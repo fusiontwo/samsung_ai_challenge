@@ -1,0 +1,32 @@
+name: Publish GHCR image
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/fusiontwo/fusiontwo1ssai:latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and test the server
+        run: |
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE" .
+          container=$(docker run -d -p 127.0.0.1::8080 "$IMAGE")
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          address=$(docker port "$container" 8080/tcp)
+          response=$(curl -fsS --retry 5 --retry-connrefused "http://$address/")
+          test "$response" = ok
+      - name: Publish and verify the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          docker buildx imagetools inspect "$IMAGE"
+          gh api /users/fusiontwo/packages/container/fusiontwo1ssai --jq '.visibility' || true
