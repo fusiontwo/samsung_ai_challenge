@@ -32,3 +32,11 @@ Environment for all entries so far: dev host yereum-PC, RTX 5080 16GB (SM120), d
 ## FAIL-0004 — prefetch offloader + CUDA graph capture
 - Symptom: `CUDA error: capturing stream has unjoined work` during graph capture.
 - Fix: dev configs set `enforce_eager: true`. Dev latency numbers are therefore not comparable to graph-mode numbers.
+
+## FAIL-0005 — dev BF16/BF16 reference does not fit 160K tokens
+- Config: `configs/experiments/dev/dev_ref_bf16.yaml` (GPU embedding, BF16 KV, max_model_len 160000).
+- Symptom: `ValueError: … max seq len (160000), 5.04 GiB KV cache is needed … available KV cache memory (4.43 GiB)`
+  during `finalize_extensible_kv_cache`.
+- Root cause (verified): same capacity squeeze as FAIL-0002 with the 1.89 GiB embedding on GPU.
+- Fix: reference uses `embed_on_cpu: copy` (bit-exact gather of the same BF16 rows; weights and KV stay BF16).
+  The A100 reference (`configs/baseline/ref_bf16_uncapped.yaml`) keeps the embedding on GPU.

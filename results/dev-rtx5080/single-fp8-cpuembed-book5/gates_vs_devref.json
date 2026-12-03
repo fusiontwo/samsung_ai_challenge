@@ -1,0 +1,30 @@
+{
+ "candidate": "results/dev-rtx5080/single-fp8-cpuembed-book5",
+ "reference": "results/dev-rtx5080/single-ref-bf16-book5",
+ "single_run": "results/dev-rtx5080/single-ref-bf16-book5",
+ "thresholds": {
+  "mean_ratio": 0.95,
+  "min_ratio": 0.6,
+  "slo_factor": 10.0,
+  "mem_cap_gib": 24.0
+ },
+ "req_throughput": 0.0287,
+ "output_tok_throughput": 3.5,
+ "num_errors": 0,
+ "mean_ratio": 0.9942,
+ "min_ratio": 0.9166,
+ "min_ratio_id": "en_sum/5/0",
+ "peak_gpu_GiB": null,
+ "slo": {
+  "status": "PASS",
+  "violations": []
+ },
+ "checks": {
+  "errors": true,
+  "mean_accuracy": true,
+  "min_accuracy": true,
+  "slo": true,
+  "memory": false
+ },
+ "verdict": "INVALID"
+}

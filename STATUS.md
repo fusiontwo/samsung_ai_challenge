@@ -13,11 +13,11 @@ Registered submission so far: v1.0.0 placeholder (user, 2026-12-04). Next candid
 | Host embedding table (`embed_on_cpu: copy`) | WORKS on dev GPU | EXP-001 (0 errors, exact SSE/max_tokens/determinism API tests) |
 | Hybrid prefix caching (vLLM align mode) | WORKS on dev GPU | EXP-001: 143,616 of ~144.6K tokens reused per follow-up |
 | S3 in-flight prefix deferral | MECHANISM VALIDATED, no net win on dev GPU, off by default | EXP-002, EXP-003 (`experiments/EXPERIMENTS.md`) |
-| FP8 KV accuracy vs BF16 KV | IN PROGRESS (dev proxy, EXP-004) | — |
+| FP8 KV accuracy vs BF16 KV | dev proxy PASS (mean 0.994, min 0.917, n=6, one book); A100 gate open | EXP-004 |
 | Baseline images (B0 vLLM, B2 SGLang) | built / image loaded; not run | `docker/baseline_*` |
 | Production image `hermes:dev` | builds; validate-image NOT RUN on A100 | `docker/hermes/` |
 | A100 campaign script | READY, NOT RUN (no A100) | `scripts/a100_campaign.sh` |
 | B0–B5 baselines, release gates, QPS | BLOCKED (A100) | — |
-| Figures | 1 of 8 (Fig. 1 from measured weights + analytic KV) | `figures/` |
+| Figures | 2 of 8 (Fig. 1 capacity wall; Fig. 2 S3 vs prefill cap, dev GPU) | `figures/` |
 
 Dev-host notes: disk 98% full (30 GB free; SGLang image is 56 GB); wired NIC throttled, Wi-Fi proxy in use for downloads.

@@ -12,9 +12,8 @@
 4. Optional: fix the throttled wired NIC (eno1 ~1 MB/s) or keep using the Wi-Fi proxy (`scripts/dev/netproxy.py`).
 
 ## Agent work, next
-1. Finish the S3 prefix-deferral A/B on the dev GPU (`results/dev-rtx5080/ab-defer-book5-r0.2`), then a 2-book interleave.
-2. Dev-GPU BF16/BF16 reference on book 5 (`configs/experiments/dev/dev_ref_bf16.yaml`) → FP8-KV accuracy ratio
-   (functional proxy; the release gate needs the A100 reference).
+1. DONE (EXP-002/003). Next: S5 cache-aware prefill budget split, with S3 as the safety net.
+2. DONE (EXP-004). Next: repeat the summary request ≥3× per config to measure ROUGE variance.
 3. SGLang B2 functional start on the dev GPU (image fetch in progress); record supported hybrid prefix caching.
 4. Measure non-torch growth / allocator slack; try `--kv-cache-memory-bytes` and smaller `max_num_batched_tokens`.
 5. Checkpoint retention policy (`--prefix-cache-retention-interval`) experiment for prefix-divergence workloads.

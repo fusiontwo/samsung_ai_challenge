@@ -59,3 +59,16 @@ GPU "5080" = RTX 5080 16GB dev host with dev-only weight offload + eager mode: f
   trade-off can differ.
 - Method note: for scheduler A/Bs, compare prefill work, cached fraction and TTFT distributions; req/s from a single
   12-request trace is dominated by summary-length noise. Repeat with ≥3 seeds before claiming a QPS change.
+
+## EXP-004 — FP8 KV accuracy proxy vs BF16/BF16 (book 5, single run)
+- GPU 5080 · reference `experiments/dev/dev_ref_bf16.yaml` (BF16 weights, BF16 KV, bit-exact host embedding, FAIL-0005)
+  vs EXP-001 (FP8 e4m3 KV). Same 6 official requests, one at a time.
+- Result (`results/dev-rtx5080/single-fp8-cpuembed-book5/gates_vs_devref.json`): 0 errors; **mean ratio 0.994,
+  min ratio 0.917** (`en_sum/5/0`: 0.344 vs 0.375); all 5 short requests 1.000 in both. SLO proxy PASS.
+  Gate verdict INVALID only because that run had no NVML sampler (memory unmeasured ⇒ fail, by design).
+- Variance context: the FP8 config scored the same summary 0.344 (EXP-001), 0.397 and 0.328 (EXP-002 arms): a spread
+  of 0.07, larger than the FP8-vs-BF16 gap (0.031). One sample cannot separate KV precision from batch-dependent
+  numerics.
+- Verdict: no evidence that FP8 KV breaks accuracy on a 144K-token book; both the official (0.95/0.60) and internal
+  (0.98/0.80) accuracy thresholds pass on this sample. **The release gate still needs the A100 BF16 reference over all
+  60 requests**, and the summary score needs repeated runs (≥3) to estimate its variance.
