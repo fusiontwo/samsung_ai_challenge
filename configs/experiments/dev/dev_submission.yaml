@@ -1,0 +1,15 @@
+# DEV ONLY: the production config + prefetch (explicit async H2D) offload of 3 of every 4 decoder layers so it fits
+# on the 16GB dev GPU. (UVA zero-copy offload was tried first: pathologically slow prefill, see FAIL-0003.)
+extends: ../../production/submission.yaml
+name: dev-submission
+vllm_args:
+  offload_backend: prefetch
+  offload_group_size: 4
+  offload_num_in_group: 3
+  offload_prefetch_step: 1
+  enforce_eager: true            # prefetch offloader + CUDA graph capture fails (FAIL-0004); dev only
+  max_num_seqs: 8
+hermes:
+  dev_only: true
+  memory_cap_gib: 15.4
+  memory_margin_gib: 0.4

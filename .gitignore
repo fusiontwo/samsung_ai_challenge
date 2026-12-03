@@ -1,0 +1,19 @@
+# never commit: models, datasets, gold answers, large logs, credentials
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+models/
+*.safetensors
+*.bin
+.env
+*.token
+*credentials*
+# raw run outputs contain prompts/gold/outputs: keep only summaries in git (see results/README.md)
+results/**/requests.jsonl
+results/**/server.log
+results/**/trace.json
+experiments/**/raw/
+artifacts/**/*.nsys-rep
+artifacts/**/*.ncu-rep
+artifacts/**/*.pt.trace.json

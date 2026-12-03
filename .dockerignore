@@ -1,0 +1,9 @@
+# The image gets only what docker/hermes/Dockerfile COPYs; everything else is excluded explicitly.
+**
+!src/
+!configs/production/
+!pyproject.toml
+!docker/hermes/entrypoint.sh
+!LICENSE*
+!licenses/
+**/__pycache__

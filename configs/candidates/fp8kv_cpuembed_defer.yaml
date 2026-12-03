@@ -1,0 +1,5 @@
+# v1.0.1 production config + in-flight prefix deferral (S3).
+extends: ../production/submission.yaml
+name: cand-fp8kv-cpuembed-defer
+hermes:
+  prefix_defer: true

@@ -1,0 +1,16 @@
+# DEV ONLY (RTX 5080 16GB): BF16/BF16 accuracy reference. Prefetch offload of 3 of every 4 decoder layers.
+extends: ../../baseline/b1_vllm_bf16.yaml
+name: dev-ref-bf16
+vllm_args:
+  offload_backend: prefetch
+  offload_group_size: 4
+  offload_num_in_group: 3
+  offload_prefetch_step: 1
+  enforce_eager: true            # prefetch offloader + CUDA graph capture fails (FAIL-0004); dev only
+  max_model_len: 230000
+  max_num_seqs: 8
+  max_num_batched_tokens: 8192
+hermes:
+  dev_only: true
+  memory_cap_gib: 15.4
+  memory_margin_gib: 0.4

@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Everything that must hold before asking the user to approve a submission. Never pushes.
+# Usage: scripts/release_check.sh IMAGE
+# Env:   CAND_RESULT (official-client result dir of IMAGE on an A100), REF_RESULT (BF16/BF16 reference),
+#        SINGLE_RESULT (single-run of IMAGE for the SLO proxy), DEV_CONFIG (dev GPUs only; makes the check NOT releasable)
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+IMAGE="$1"
+OUT="$ROOT/artifacts/release_check/$(date +%Y%m%d-%H%M%S)"; mkdir -p "$OUT"
+status=0
+step() { echo "== $1"; }
+note() { echo "$1" | tee -a "$OUT/summary.txt"; }
+
+step "unit + compliance tests"
+if "$ROOT/.venv/bin/python" -m pytest -q "$ROOT/tests/unit" "$ROOT/tests/compliance" > "$OUT/pytest.txt" 2>&1; then note "PASS tests"; else note "FAIL tests"; status=1; fi
+
+step "git state"
+if [[ -z "$(git -C "$ROOT" status --porcelain)" ]]; then note "PASS git clean @ $(git -C "$ROOT" rev-parse --short HEAD)"
+else note "FAIL git working tree dirty (release must be reproducible from a commit)"; status=1; fi
+lbl=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE" 2>/dev/null)
+if [[ "$lbl" == "$(git -C "$ROOT" rev-parse HEAD)" ]]; then note "PASS image built from HEAD ($lbl)"
+else note "FAIL image revision label '$lbl' != HEAD"; status=1; fi
+
+step "image validation"
+if "$ROOT/scripts/validate_image.sh" "$IMAGE" > "$OUT/validate.txt" 2>&1; then note "PASS validate-image"; else note "FAIL validate-image (see validate.txt)"; status=1; fi
+
+step "performance gates"
+if [[ -n "${DEV_CONFIG:-}" ]]; then
+  note "BLOCKED gates: DEV_CONFIG set (non-A100 host) - this check cannot release"; status=1
+elif [[ -n "${CAND_RESULT:-}" && -n "${REF_RESULT:-}" && -n "${SINGLE_RESULT:-}" ]]; then
+  gpu=$(python3 -c "import json;print(json.load(open('$CAND_RESULT/gpu_mem.json'))['device'])" 2>/dev/null)
+  [[ "$gpu" == *A100* ]] || { note "FAIL candidate result not from an A100 ($gpu)"; status=1; }
+  for mode in official internal; do
+    flag=$([[ $mode == internal ]] && echo --internal)
+    "$ROOT/.venv/bin/python" "$ROOT/benchmarks/evaluation/gates.py" "$CAND_RESULT" --ref "$REF_RESULT" --single "$SINGLE_RESULT" \
+      $flag --out "$OUT/gates_$mode.json" > /dev/null
+    v=$(python3 -c "import json;print(json.load(open('$OUT/gates_$mode.json'))['verdict'])")
+    note "$([[ $v == VALID ]] && echo PASS || echo FAIL) gates ($mode thresholds): $v"
+    [[ $v == VALID ]] || status=1
+  done
+else
+  note "BLOCKED gates: CAND_RESULT/REF_RESULT/SINGLE_RESULT not given"; status=1
+fi
+
+echo; cat "$OUT/summary.txt"
+echo "image id: $(docker image inspect -f '{{.Id}}' "$IMAGE")"
+(( status == 0 )) && echo "RELEASE-CHECK PASS (still requires explicit user approval before any push)" || echo "RELEASE-CHECK NOT PASSED"
+exit $status

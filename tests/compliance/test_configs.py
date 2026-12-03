@@ -1,0 +1,50 @@
+"""Every config that can reach an image must pass the launcher's compliance guard."""
+from pathlib import Path
+
+import pytest
+
+from hermes.server.launch import build_argv, check_compliance, load_config
+
+ROOT = Path(__file__).resolve().parents[2]
+RELEASABLE = sorted((ROOT / "configs/production").glob("*.yaml")) + sorted((ROOT / "configs/candidates").glob("*.yaml"))
+
+
+@pytest.mark.parametrize("path", RELEASABLE, ids=lambda p: p.name)
+def test_releasable_configs_are_compliant(path):
+    cfg = load_config(path)
+    assert not cfg.get("hermes", {}).get("dev_only"), "dev_only config in a releasable directory"
+    assert check_compliance(cfg) == []
+    argv = build_argv(cfg, None)
+    joined = " ".join(argv)
+    for bad in ("--quantization", "--speculative", "--cpu-offload-gb", "--load-format"):
+        assert bad not in joined
+
+
+def test_guard_rejects_forbidden():
+    assert check_compliance({"vllm_args": {"quantization": "fp8"}})
+    assert check_compliance({"vllm_args": {"speculative_config": {"method": "qwen3_next_mtp"}}})
+    assert check_compliance({"vllm_args": {"dtype": "float16"}})
+    assert check_compliance({"vllm_args": {"cpu_offload_gb": 4}})
+    assert not check_compliance({"vllm_args": {"cpu_offload_gb": 4}, "hermes": {"dev_only": True}})
+    assert check_compliance({"vllm_args": {"cpu_offload_gb": 4, "quantization": "x"}, "hermes": {"dev_only": True}})
+
+
+def test_env_contract_in_argv(monkeypatch):
+    monkeypatch.setenv("MODEL_PATH", "/model")
+    monkeypatch.setenv("SERVED_MODEL_NAME", "submission")
+    monkeypatch.setenv("PORT", "8000")
+    argv = build_argv({"vllm_args": {"enable_prefix_caching": True}}, {"gpu_memory_utilization": 0.55})
+    assert argv[:3] == ["vllm", "serve", "/model"]
+    assert "--host" in argv and argv[argv.index("--host") + 1] == "0.0.0.0"
+    assert argv[argv.index("--port") + 1] == "8000"
+    assert argv[argv.index("--served-model-name") + 1] == "submission"
+    assert "--gpu-memory-utilization" in argv
+
+
+def test_embed_modes():
+    from hermes.server.launch import feature_env
+    assert feature_env({"hermes": {"embed_on_cpu": "copy"}})["HERMES_EMBED_ON_CPU"] == "copy"
+    assert feature_env({"hermes": {"embed_on_cpu": True}})["HERMES_EMBED_ON_CPU"] == "copy"
+    assert feature_env({"hermes": {}})["HERMES_EMBED_ON_CPU"] == "0"
+    assert check_compliance({"vllm_args": {}, "hermes": {"embed_on_cpu": "uva"}})
+    assert check_compliance({"vllm_args": {}, "hermes": {"embed_on_cpu": "copy"}})  # needs prompt-embeds path

@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Attach provenance to a result directory: git commit/dirty state, image id+digest, model revision,
+GPU, client, config, and the server's printed memory plan/features. Written atomically."""
+import argparse
+import json
+import os
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def sh(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout.strip()
+    except Exception:
+        return None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--image")
+    ap.add_argument("--client")
+    ap.add_argument("--model-dir")
+    a = ap.parse_args()
+    out = Path(a.out)
+    log = (out / "server.log").read_text(errors="replace") if (out / "server.log").exists() else ""
+    plan = re.search(r"\[hermes\] memory plan (\{.*\})", log)
+    feats = re.search(r"\[hermes\] features (\{.*\})", log)
+    execl = re.search(r"\[hermes\] exec (.*)", log)
+    prov = {
+        "git_commit": sh("git", "-C", str(ROOT), "rev-parse", "HEAD"),
+        "git_dirty": bool(sh("git", "-C", str(ROOT), "status", "--porcelain")),
+        "image": a.image,
+        "image_id": sh("docker", "image", "inspect", "-f", "{{.Id}}", a.image) if a.image else None,
+        "image_repo_digests": sh("docker", "image", "inspect", "-f", "{{json .RepoDigests}}", a.image) if a.image else None,
+        "model_revision": (Path(a.model_dir) / "REVISION").read_text().strip() if a.model_dir and (Path(a.model_dir) / "REVISION").exists() else None,
+        "gpu": sh("nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader"),
+        "host": os.uname().nodename,
+        "client": a.client,
+        "memory_plan": json.loads(plan.group(1)) if plan else None,
+        "features": json.loads(feats.group(1)) if feats else None,
+        "server_cmd": execl.group(1) if execl else None,
+    }
+    fd, tmp = tempfile.mkstemp(dir=out)
+    with os.fdopen(fd, "w") as f:
+        json.dump(prov, f, indent=1)
+    os.replace(tmp, out / "provenance.json")
+    print(json.dumps(prov, indent=1))
+
+
+if __name__ == "__main__":
+    main()

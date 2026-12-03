@@ -1,0 +1,18 @@
+$ bash -c cd '/home/yereum/samsung_ai_challenge' && git rev-parse HEAD && git status --short | head -50
+5ccf7de33f9520e0c4473241e4a5de1ba8d4e7b7
+?? .dockerignore
+?? .gitignore
+?? AGENTS.md
+?? Makefile
+?? artifacts/
+?? benchmarks/
+?? docs/
+?? pyproject.toml
+?? requirements-dev.lock
+?? requirements-dev.txt
+?? results/
+?? scripts/
+?? src/
+?? tests/
+?? third_party/
+[exit=0]

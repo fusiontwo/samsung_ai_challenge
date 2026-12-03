@@ -1,0 +1,16 @@
+# v1.0.1 candidate: compliance-first serving path. Every knob is explicit so a run is reproducible from this file.
+name: v1.0.1-fp8kv-cpuembed
+vllm_args:
+  dtype: bfloat16                 # weights stay BF16 (rule)
+  language_model_only: true       # vision tower not built/loaded (text-only API)
+  enable_prompt_embeds: true      # embeddings computed outside the CUDA graph -> CPU table possible
+  enable_prefix_caching: true     # hybrid "align" prefix caching (KV + GDN state checkpoints)
+  kv_cache_dtype: fp8_e4m3        # 16 KiB/token instead of 32: 262144-token contexts fit under 24GiB
+  max_model_len: 262144
+  max_num_seqs: 64
+  max_num_batched_tokens: 8192
+  generation_config: vllm         # do not import sampling defaults from the model's generation_config.json
+hermes:
+  memory_cap_gib: 24
+  memory_margin_gib: 1.0          # internal target: peak <= 23 GiB
+  embed_on_cpu: copy

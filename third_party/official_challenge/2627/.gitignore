@@ -1,0 +1,8 @@
+models/
+results/
+*.log
+*.tar
+.venv/
+__pycache__/
+
+.aidm/

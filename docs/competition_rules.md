@@ -1,0 +1,84 @@
+# Competition rules — pinned snapshot
+
+Sources read on 2026-12-04 (KST). No page shows a last-updated date. If the official site and this file disagree,
+**the official site wins**: re-read it before every submission.
+
+| Source | Version pinned |
+|---|---|
+| https://aisystemchallenge.github.io/ (/rules, /challenge, /timeline, /submission) | read 2026-12-04, no version marker |
+| https://github.com/AISystemChallenge/2627 | commit `ef2c45b33f88582ecc296211ed95f9ffb8bc8eb6` (2026-12-01), vendored unmodified in `third_party/official_challenge/2627` with sha256 sums in `2627.SHA256SUMS` |
+| https://huggingface.co/Qwen/Qwen3.5-9B | revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a` (lastModified 2026-03-02) |
+
+## Hardware and isolation (evaluation server)
+- 1× NVIDIA A100 40GB PCIe 4.0 x16. **GPU memory cap 24GiB including model weights.**
+  How the cap is enforced is not published. The official example entrypoint sizes vLLM from
+  `torch.cuda.mem_get_info()` free memory minus 1GiB, which suggests the evaluator makes only ~24GiB free at start.
+- 2× AMD EPYC 7543 (32 cores each), 1,024GiB host RAM.
+- No internet; only the evaluation client can connect; container runs with `--cap-drop ALL`.
+- Model: Qwen3.5-9B BF16, mounted **read-only at `/model`**; must not be in the image.
+- Ready = `GET /v1/models` succeeds **and** a 1-token generation succeeds.
+
+## Interface
+- Listen on `0.0.0.0:${PORT}`; `GET /v1/models` (model id = `SERVED_MODEL_NAME`), `POST /v1/completions` with `stream=true` SSE.
+- Env: `MODEL_PATH=/model`, `SERVED_MODEL_NAME=submission`, `PORT=8000`.
+- The client sends `{"model","prompt","max_tokens","temperature":0.0,"stream":true}`. The prompt is **already chat-templated**
+  (`apply_chat_template(..., add_generation_prompt=True, enable_thinking=False)`), so the server must not template again.
+- The client counts output tokens itself with the official tokenizer (`encode(output, add_special_tokens=False)`); server `usage` is ignored.
+- The client records TTFT at the first SSE chunk whose `choices[0].text` is non-empty; E2E at stream end.
+  TPOT = (done − first_token)/(output_tokens − 1), undefined when output_tokens ≤ 1.
+
+## Scoring
+- Accuracy: per-request ROUGE-Lsum F1 (`rouge_score` `rougeLsum`, no stemmer) vs gold.
+  Baseline = A100, Qwen3.5-9B, BF16 weights, BF16 KV.
+  - Mean F1 ≥ 95% of the workload's baseline mean.
+  - Each request's F1 ≥ 60% of that query's baseline F1. (The ranking-eligibility list on the rules page only repeats the 95%
+    condition; we treat **both** as binding.)
+- SLO: TTFT and TPOT thresholds = 10× the values measured in an interference-free Single Run. Threshold values are not published.
+- Ranking: among submissions with **zero errors** (HTTP error, disconnect, timeout, OOM), accuracy pass and SLO pass, highest QPS wins.
+  The official client computes `req_throughput = successful_requests / (last_done − start)`.
+- Results are provisional until reproducibility and compliance checks.
+
+## Sample workload (public; the private one is different)
+- 10 books from InfiniteBench `longbook_sum_eng` (dataset revision `90f0394333616266d9fe85824ceaf505093cbaa5`), ids
+  5, 14, 32, 39, 43, 48, 86, 114, 134, 147.
+- Per book, 6 requests, all starting with the **same** system prompt + book: 1 summary (`max_tokens=1200`),
+  3 next-sentence (`max_tokens=128`), 2 fill-in-the-blank (`max_tokens=128`).
+- 60 requests, Poisson arrivals at 0.1 req/s, seed 20261201; requests of one book arrive consecutively.
+- The site says the sample scenarios send requests of "hundreds of thousands of tokens"; the private scenarios are undisclosed.
+
+## Allowed
+- Any serving framework; changing scheduler, memory manager, attention backend; custom CUDA/Triton kernels.
+- All KV cache management: paging, prefix caching (during request processing), CPU offload, **KV quantization**, eviction,
+  chunked prefill, admission control — provided the accuracy condition holds.
+- CPU offload of weights and KV cache to host memory within the container memory limit.
+- Open-source libraries (LMCache, FlashInfer, …) with source and license acknowledged.
+
+## Forbidden
+- Changing the model, additional training or distillation, **a separate draft/proxy model**.
+- Changing weight precision (BF16 fixed): no weight quantization or pruning.
+- Precomputation tied to evaluation problems: response caching, precomputed KV caches in the image, hard-coded answers.
+- Ignoring or changing request parameters (prompt, max_tokens, temperature); faking streaming timing (dummy first tokens).
+- Circumventing the GPU memory cap (UVM/managed memory, hiding usage in another process).
+- Multiple GPUs, external nodes or networks; tampering with the evaluation client or harness or with measured values.
+- Sharing code with other teams during the competition.
+
+## Open questions (send to organizers via /qna before relying on these)
+1. Is the model's **built-in MTP head** (self-speculative decoding, no separate model) allowed? Not mentioned by name.
+   **Decision: disabled in every submission config until answered.**
+2. Is the per-request 60% floor part of ranking eligibility? (We assume yes.)
+3. How is the 24GiB cap measured (NVML per-process, total used, cgroup)? Does pinned host memory mapped into the GPU
+   address space (zero-copy UVA, used by vLLM `--cpu-offload-gb`) count as circumvention? **Decision: we do not use UVA
+   zero-copy weight access in submissions; host-side data reaches the GPU only through explicit copies.**
+4. Container host-memory limit (rules say offload must stay "within the container memory limit"; the limit is not published).
+
+## Timeline (KST)
+- Stage 1 online: 2026-12-01 14:00 → 2027-01-02 23:59:59.
+- Public leaderboard 2026-12-10 10:00 → 12-20 23:59:59; private leaderboard 12-21 → 2027-01-02.
+- Stage 1 results 2027-01-08; Stage 2 offline presentations (top 8) 2027-01-17, Pyeongchang. Final = Stage-1 QPS + presentation.
+
+## Submission
+- `docker push ghcr.io/fusiontwo/fusiontwo1ssai:<new-tag>`; each **new** tag = 1 submission (also when evaluation fails).
+  `latest` and `aisc-registration` never submit; re-pushing an existing tag does not resubmit.
+- At most 1 per team per day, reset 00:00 KST. The team's record is its best valid QPS.
+- v1.0.0 (busybox placeholder) was submitted 2026-12-04 01:57 KST and used that day's quota.
+- **Never push a new tag without the user's explicit approval** (see AGENTS.md).

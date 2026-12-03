@@ -1,0 +1,50 @@
+# AGENTS.md — working agreement for agents on HERMES
+
+## Goal
+Highest **valid** QPS in the Samsung AI System Challenge 26/27: serve Qwen3.5-9B (BF16 weights) on one A100 40GB
+with ≤24GiB GPU memory, zero errors, accuracy ≥95% of the BF16/BF16 baseline on average and ≥60% per request,
+TTFT and TPOT ≤10× single-run values. Full rules: `docs/competition_rules.md`; allowed/forbidden: `docs/compliance_matrix.md`.
+
+## Hard prohibitions (never, in any config that can be released)
+- Weight quantization/pruning, a different model, training/distillation, any draft model; built-in MTP stays **off**
+  until the organizers confirm in writing.
+- Changing/ignoring prompt, max_tokens, temperature; re-applying the chat template (prompts arrive templated).
+- Dummy tokens or fake stream timing; retries/dummy answers that hide failures.
+- UVM/managed memory, hiding GPU memory in other processes, UVA zero-copy weight access (dev-only, see matrix row 9).
+- Model weights, datasets, gold answers, tokens or credentials inside the image or git.
+- **Pushing a new tag to `ghcr.io/fusiontwo/fusiontwo1ssai`** = an official submission (1/day, KST midnight reset,
+  failures count). Only after `make release-check` passes **and the user explicitly approves that tag**.
+  The user logs in to GHCR themselves (classic PAT, write:packages) in their own terminal.
+- Modifying the official client (`third_party/official_challenge/2627`, verified by `2627.SHA256SUMS`).
+
+## Layout
+| Path | What |
+|---|---|
+| `src/hermes/server/launch.py` | config → `vllm serve` argv, compliance guard, 24GiB memory plan |
+| `src/hermes/engine/vllm_plugin.py` | vLLM general plugin (entry point `hermes`): feature-flagged patches |
+| `src/hermes/memory/budget.py` | analytic memory model (validated against safetensors headers) |
+| `configs/{baseline,experiments,candidates,production}` | YAML configs; `production/submission.yaml` is what the image runs |
+| `docker/{baseline_vllm,baseline_sglang,hermes}` | images: B0 official example, SGLang baseline, our submission |
+| `benchmarks/official/single_run.py` | official requests one at a time (SLO + accuracy reference) |
+| `benchmarks/stress/loadgen.py` | extended workloads (held-out books, rates, bursts, closed loop) |
+| `benchmarks/evaluation/{gates,nvml_sampler,wait_ready}.py` | validity gates, GPU memory peak, readiness probe |
+| `scripts/run_bench.sh` | run an image like the evaluator (ro /model, cap-drop ALL) + client + sampler |
+| `third_party/official_challenge/2627` | official repo @ ef2c45b, unmodified |
+| `results/` | run outputs (raw prompt/gold/output files are git-ignored) |
+| `docs/` | rules, compliance, model analysis, research, design, troubleshooting |
+
+## Commands
+`make setup | doctor | test | build | validate-image | baseline-vllm | baseline-sglang | bench-official |
+bench-single | bench-stress | profile | compare | release-check` — see `Makefile` header for variables.
+
+## Validity criteria for any reported number
+- Label the GPU. Numbers from the dev box (RTX 5080 16GB, needs CPU offload) are **functional only**, never A100 claims.
+- A result is VALID only if `benchmarks/evaluation/gates.py` says so against a BF16/BF16 reference of the same workload.
+  Internal safety targets: peak ≤23GiB, mean ratio ≥0.98, min ratio ≥0.80, latency ≤80% of the proxy SLO.
+- Failed requests stay in denominators. Every result dir carries `provenance.json` (commit, image digest, config).
+
+## Decisions so far (append, don't rewrite)
+- 2026-12-04: base = `vllm/vllm-openai:v0.34.0@sha256:20fdb089…` (official recommendation); SGLang = second baseline.
+- 2026-12-04: work on branch `dev/hermes`; root `Dockerfile` stays the v1.0.0 placeholder until a release is approved.
+- 2026-12-04: dev host wired NIC is throttled; `scripts/dev/netproxy.py wlp9s0` + `HTTPS_PROXY` for downloads,
+  `scripts/dev/fetch_image_oci.py` for images. Dev-only, never in images.

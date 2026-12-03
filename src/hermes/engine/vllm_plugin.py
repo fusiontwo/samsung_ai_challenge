@@ -1,0 +1,134 @@
+"""HERMES vLLM general plugin (entry point `vllm.general_plugins: hermes`).
+
+Loaded by vLLM in every process (API server, engine core, workers) before the model is built.
+Every patch is behind an environment flag set by the launcher from the YAML config, and is a no-op
+unless enabled, so the same image can run the plain baseline and each feature in isolation.
+
+Features
+- HERMES_EMBED_ON_CPU=copy  Keep the 248320x4096 BF16 input-embedding table (1.9 GiB) in pinned host memory.
+    Lookup = CPU index_select into a pinned staging buffer + one explicit async H2D copy. Requires
+    `--enable-prompt-embeds --language-model-only` so the runner computes embeddings outside the CUDA graph.
+    Cost: one D2H copy of the step's token ids (a stream sync) per step.
+- HERMES_EMBED_ON_CPU=uva   Same table, but the GPU reads the rows in place through a UVA view of pinned memory
+    (zero-copy, inside CUDA graphs, no sync). Compliance UNCLEAR (docs/compliance_matrix.md row 9): dev/experiments only.
+"""
+from __future__ import annotations
+
+import logging
+import os
+
+logger = logging.getLogger("hermes")
+_REGISTERED = False
+
+
+def _log(msg: str, *args) -> None:
+    # vLLM reconfigures logging after plugins load (existing loggers may be disabled): write to stderr directly.
+    import sys
+    print(f"[hermes] (pid {os.getpid()}) " + (msg % args if args else msg), file=sys.stderr, flush=True)
+
+
+def register() -> None:
+    global _REGISTERED
+    if _REGISTERED:
+        return
+    _REGISTERED = True
+    mode = os.environ.get("HERMES_EMBED_ON_CPU", "0").lower()
+    if mode in ("1", "copy"):
+        _patch_embed_on_cpu("copy")
+    elif mode == "uva":
+        _patch_embed_on_cpu("uva")
+    if os.environ.get("HERMES_PREFIX_DEFER", "0") == "1":
+        from hermes.scheduler import prefix_defer
+        prefix_defer.install()
+        _log("plugin: prefix_defer installed (min_blocks=%d, max_hold=%.0fs)",
+             prefix_defer.MIN_SHARED_BLOCKS, prefix_defer.MAX_HOLD_S)
+
+
+class _PinnedRing:
+    """Ring of pinned staging buffers. A slot is reused only after the H2D copy that read it completed,
+    so the CPU never overwrites a buffer an in-flight copy is still reading (async scheduling safe)."""
+
+    def __init__(self, hidden: int, dtype, slots: int = 4, init_tokens: int = 8192):
+        import torch
+        self.torch, self.hidden, self.dtype = torch, hidden, dtype
+        self.bufs = [torch.empty(init_tokens, hidden, dtype=dtype, pin_memory=True) for _ in range(slots)]
+        self.events = [None] * slots
+        self.i = 0
+
+    def get(self, n: int):
+        torch = self.torch
+        i = self.i
+        self.i = (self.i + 1) % len(self.bufs)
+        if self.events[i] is not None:
+            self.events[i].synchronize()
+        if self.bufs[i].shape[0] < n:
+            self.bufs[i] = torch.empty(max(n, 2 * self.bufs[i].shape[0]), self.hidden, dtype=self.dtype, pin_memory=True)
+        return i, self.bufs[i][:n]
+
+    def mark(self, i: int):
+        ev = self.torch.cuda.Event()
+        ev.record()
+        self.events[i] = ev
+
+
+# vLLM 0.34 resolves Qwen3.5 to a platform-specific implementation (vllm/models/qwen3_5/nvidia/model.py) on
+# CUDA; the generic one stays for other platforms. Patch every implementation that exists.
+QWEN35_IMPLS = ("vllm.models.qwen3_5.nvidia.model", "vllm.model_executor.models.qwen3_5")
+
+
+def _patch_embed_on_cpu(mode: str) -> None:
+    import importlib
+
+    for modname in QWEN35_IMPLS:
+        try:
+            mod = importlib.import_module(modname)
+        except Exception as e:  # pragma: no cover - depends on the vLLM build
+            _log("skip %s (%s)", modname, type(e).__name__)
+            continue
+        _patch_embed_class(mod.Qwen3_5ForConditionalGeneration, mode)
+
+
+def _patch_embed_class(cls, mode: str) -> None:
+    import torch
+
+    orig_load = cls.load_weights
+    orig_embed = cls.embed_input_ids
+
+    def load_weights(self, weights):
+        loaded = orig_load(self, weights)
+        emb = self.language_model.model.embed_tokens
+        w = emb.weight
+        _log("load_weights hook: embed_tokens %s on %s", tuple(w.shape), w.device)
+        if w.device.type != "cuda":
+            return loaded
+        cpu = torch.empty(w.shape, dtype=w.dtype, pin_memory=True)
+        cpu.copy_(w.detach())
+        self._hermes_embed_cpu = cpu
+        if mode == "uva":
+            from vllm.utils.torch_utils import get_accelerator_view_from_cpu_tensor
+            w.data = get_accelerator_view_from_cpu_tensor(cpu)
+        else:
+            # Keep a parameter object (some code paths introspect it) but release its GPU storage.
+            w.data = torch.empty((0, w.shape[1]), dtype=w.dtype, device=w.device)
+            self._hermes_ring = _PinnedRing(w.shape[1], w.dtype)
+        torch.cuda.empty_cache()
+        _log("embed_tokens moved to pinned host memory (%.2f GiB, mode=%s)",
+                       cpu.numel() * cpu.element_size() / 2**30, mode)
+        return loaded
+
+    def embed_input_ids(self, input_ids, multimodal_embeddings=None, *, is_multimodal=None):
+        cpu = getattr(self, "_hermes_embed_cpu", None)
+        if cpu is None or mode == "uva" or (multimodal_embeddings is not None and len(multimodal_embeddings) > 0):
+            return orig_embed(self, input_ids, multimodal_embeddings, is_multimodal=is_multimodal)
+        n = input_ids.shape[0]
+        ids = input_ids.to("cpu", non_blocking=False).long()  # D2H + implicit stream sync
+        slot, stage = self._hermes_ring.get(n)
+        torch.index_select(cpu, 0, ids, out=stage)
+        out = torch.empty((n, cpu.shape[1]), dtype=cpu.dtype, device=input_ids.device)
+        out.copy_(stage, non_blocking=True)
+        self._hermes_ring.mark(slot)
+        return out
+
+    cls.load_weights = load_weights
+    cls.embed_input_ids = embed_input_ids
+    _log("plugin: embed_on_cpu=%s patch installed on %s.%s", mode, cls.__module__, cls.__name__)

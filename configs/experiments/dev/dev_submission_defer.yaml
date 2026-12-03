@@ -1,0 +1,5 @@
+# DEV ONLY: dev_submission + in-flight prefix deferral (scheduler feature S3).
+extends: dev_submission.yaml
+name: dev-submission-defer
+hermes:
+  prefix_defer: true

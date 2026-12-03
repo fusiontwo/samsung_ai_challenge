@@ -1,0 +1,6 @@
+# Accuracy-reference-equivalent numerics (BF16 KV) with the CPU embedding table: ~237K-token KV pool at 24GiB.
+extends: ../production/submission.yaml
+name: cand-bf16kv-cpuembed
+vllm_args:
+  kv_cache_dtype: auto
+  max_model_len: -1               # auto: largest length that fits (262144 does not fit with BF16 KV)

@@ -1,0 +1,5 @@
+$ df -h / /home/yereum/samsung_ai_challenge
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p2  1.5T  1.3T   73G  95% /
+/dev/nvme0n1p2  1.5T  1.3T   73G  95% /
+[exit=0]

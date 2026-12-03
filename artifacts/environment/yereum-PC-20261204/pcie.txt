@@ -1,0 +1,4 @@
+$ bash -c nvidia-smi --query-gpu=pcie.link.gen.current,pcie.link.gen.max,pcie.link.width.current,pcie.link.width.max --format=csv
+pcie.link.gen.current, pcie.link.gen.max, pcie.link.width.current, pcie.link.width.max
+1, 5, 16, 16
+[exit=0]

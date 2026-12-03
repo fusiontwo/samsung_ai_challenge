@@ -1,0 +1,159 @@
+"""HERMES launcher: turn a YAML config into a vLLM server process under the 24GiB GPU cap.
+
+Responsibilities
+- Resolve the config (HERMES_CONFIG env or --config) and apply the official environment contract
+  (MODEL_PATH, SERVED_MODEL_NAME, PORT, host 0.0.0.0).
+- Compliance guard: refuse configs that set forbidden engine options (weight quantization, speculative
+  decoding, UVA weight offload in production) before anything starts.
+- Memory budget: size vLLM so that the whole process stays under `memory_cap_gib - memory_margin_gib`,
+  measured from the device's *free* memory at start (the evaluator exposes only part of a 40GB A100).
+- Export HERMES_* feature flags read by the hermes vLLM plugin (src/hermes/engine/vllm_plugin.py).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shlex
+import sys
+from pathlib import Path
+
+import yaml
+
+GiB = 1 << 30
+
+# Keys that may never appear in any config that can be released.
+FORBIDDEN_ALWAYS = {
+    "quantization": "weight quantization is prohibited (BF16 fixed)",
+    "speculative_config": "speculative decoding (draft model / built-in MTP) disabled until organizers confirm",
+    "speculative_model": "separate draft model is prohibited",
+    "num_speculative_tokens": "speculative decoding disabled",
+    "load_format": "weights must be loaded unchanged from /model",
+}
+# Keys allowed only in dev configs (configs/experiments with dev_only: true).
+FORBIDDEN_PRODUCTION = {
+    "cpu_offload_gb": "zero-copy UVA weight access: compliance unclear, dev-only",
+    "enforce_eager": "allowed but slow; production must say so explicitly via hermes.allow_eager",
+}
+
+
+def load_config(path: str | os.PathLike) -> dict:
+    cfg = yaml.safe_load(Path(path).read_text())
+    base = cfg.pop("extends", None)
+    if base:
+        parent = load_config(Path(path).parent / base)
+        for k, v in cfg.items():
+            if isinstance(v, dict) and isinstance(parent.get(k), dict):
+                parent[k] = {**parent[k], **v}
+            else:
+                parent[k] = v
+        cfg = parent
+    return cfg
+
+
+def check_compliance(cfg: dict) -> list[str]:
+    errs = []
+    va = cfg.get("vllm_args", {}) or {}
+    dtype = va.get("dtype", "bfloat16")
+    if dtype not in ("bfloat16", "auto"):
+        errs.append(f"dtype={dtype}: weights must stay BF16")
+    for k, why in FORBIDDEN_ALWAYS.items():
+        if k in va:
+            errs.append(f"{k}: {why}")
+    h = cfg.get("hermes", {}) or {}
+    if str(h.get("embed_on_cpu", "")).lower() == "uva" and not h.get("dev_only"):
+        errs.append("embed_on_cpu=uva: zero-copy UVA weight access, compliance unclear, dev-only")
+    if h.get("embed_on_cpu") and h.get("embed_on_cpu") != "uva" and not (va.get("enable_prompt_embeds") and va.get("language_model_only")):
+        errs.append("embed_on_cpu=copy needs enable_prompt_embeds and language_model_only (embeddings outside the graph)")
+    if not h.get("dev_only", False):
+        for k, why in FORBIDDEN_PRODUCTION.items():
+            if k in va and not (k == "enforce_eager" and cfg.get("hermes", {}).get("allow_eager")):
+                errs.append(f"{k}: {why}")
+    return errs
+
+
+def memory_plan(cfg: dict) -> dict:
+    """Return the gpu_memory_utilization to pass to vLLM and the numbers behind it."""
+    h = cfg.get("hermes", {})
+    cap = float(h.get("memory_cap_gib", 24)) * GiB
+    margin = float(h.get("memory_margin_gib", 1.0)) * GiB
+    import torch  # local import: only needed when actually launching
+
+    free, total = torch.cuda.mem_get_info()
+    # The CUDA context created by this probe is released when the launcher execs vLLM.
+    budget = min(cap - margin, free - margin)
+    util = budget / total
+    max_util = float(h.get("max_gpu_memory_utilization", 0.95))
+    util = max(0.05, min(util, max_util))
+    return {"free_GiB": free / GiB, "total_GiB": total / GiB, "cap_GiB": cap / GiB, "margin_GiB": margin / GiB,
+            "budget_GiB": budget / GiB, "gpu_memory_utilization": round(util - 0.0005, 3)}
+
+
+def build_argv(cfg: dict, plan: dict | None) -> list[str]:
+    va = dict(cfg.get("vllm_args", {}) or {})
+    model = os.environ.get("MODEL_PATH", "/model")
+    argv = ["vllm", "serve", model,
+            "--served-model-name", os.environ.get("SERVED_MODEL_NAME", "submission"),
+            "--host", "0.0.0.0", "--port", os.environ.get("PORT", "8000")]
+    if plan is not None and "gpu_memory_utilization" not in va and "kv_cache_memory_bytes" not in va:
+        va["gpu_memory_utilization"] = plan["gpu_memory_utilization"]
+    for k, v in va.items():
+        flag = "--" + k.replace("_", "-")
+        if v is True:
+            argv.append(flag)
+        elif v is False:
+            argv.append("--no-" + k.replace("_", "-"))
+        elif isinstance(v, (dict, list)):
+            argv += [flag, json.dumps(v)]
+        else:
+            argv += [flag, str(v)]
+    return argv
+
+
+def feature_env(cfg: dict) -> dict:
+    h = cfg.get("hermes", {})
+    emb = h.get("embed_on_cpu", False)
+    emb = "copy" if emb is True else (str(emb) if emb else "0")
+    if emb not in ("0", "copy", "uva"):
+        raise ValueError(f"embed_on_cpu must be false|copy|uva, got {emb}")
+    env = {"HERMES_EMBED_ON_CPU": emb,
+           "HERMES_METRICS": "1" if h.get("metrics", True) else "0",
+           "HERMES_PREFIX_DEFER": "1" if h.get("prefix_defer") else "0",
+           "HERMES_CONFIG_NAME": str(cfg.get("name", "unnamed"))}
+    for k, v in (h.get("env", {}) or {}).items():
+        env[str(k)] = str(v)
+    return env
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", default=os.environ.get("HERMES_CONFIG", "/opt/hermes/configs/production/submission.yaml"))
+    ap.add_argument("--dry-run", action="store_true", help="print the command and exit (no GPU needed)")
+    args = ap.parse_args(argv)
+
+    cfg = load_config(args.config)
+    errs = check_compliance(cfg)
+    if errs:
+        print("[hermes] config rejected by compliance guard:\n  " + "\n  ".join(errs), file=sys.stderr)
+        sys.exit(2)
+
+    plan = None if args.dry_run else memory_plan(cfg)
+    cmd = build_argv(cfg, plan)
+    env = {**os.environ, **feature_env(cfg)}
+    # Offline by construction: the evaluation server has no internet.
+    env.setdefault("HF_HUB_OFFLINE", "1")
+    env.setdefault("TRANSFORMERS_OFFLINE", "1")
+    env.setdefault("VLLM_NO_USAGE_STATS", "1")
+    env.setdefault("DO_NOT_TRACK", "1")
+    print(f"[hermes] config={args.config} name={cfg.get('name')}", flush=True)
+    if plan:
+        print("[hermes] memory plan " + json.dumps(plan), flush=True)
+    print("[hermes] exec " + shlex.join(cmd), flush=True)
+    print("[hermes] features " + json.dumps(feature_env(cfg)), flush=True)
+    if args.dry_run:
+        return
+    os.execvpe(cmd[0], cmd, env)
+
+
+if __name__ == "__main__":
+    main()

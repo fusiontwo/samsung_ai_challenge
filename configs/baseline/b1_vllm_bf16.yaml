@@ -1,0 +1,11 @@
+# B1: vLLM BF16 weights + BF16 KV, defaults otherwise (prefix caching on by default for hybrid models).
+name: b1-vllm-bf16
+vllm_args:
+  dtype: bfloat16
+  language_model_only: true
+  kv_cache_dtype: auto
+  max_model_len: -1
+  generation_config: vllm
+hermes:
+  memory_cap_gib: 24
+  memory_margin_gib: 1.0

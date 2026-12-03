@@ -1,0 +1,14 @@
+# Accuracy reference ONLY (not a competition baseline): BF16 weights + BF16 KV, no 24GiB cap (uses up to 38GiB of
+# an A100 40GB) so that the 208K/262K-token prompts fit. Mirrors the organizers' baseline definition (A100, BF16/BF16).
+name: ref-bf16-uncapped
+vllm_args:
+  dtype: bfloat16
+  language_model_only: true
+  kv_cache_dtype: auto
+  max_model_len: 262144
+  max_num_seqs: 8
+  generation_config: vllm
+hermes:
+  memory_cap_gib: 39
+  memory_margin_gib: 1.0
+  reference_only: true

@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Validity gates: compare a candidate run against a reference run of the same workload.
+
+Inputs are directories written by the official client (summary.json, requests.jsonl, tasks.json),
+optionally with `gpu_mem.json` written by our NVML sampler (benchmarks/evaluation/nvml_sampler.py).
+
+Metric conventions (docs/evaluation_protocol.md):
+- accuracy ratio of a request = cand_score / ref_score.
+  * ref_score == 0 and cand_score == 0 -> ratio 1.0 (nothing to lose); ref_score == 0 and cand_score > 0 -> 1.0.
+  * a failed candidate request (error) -> ratio 0 and an error; failed requests are never dropped from denominators.
+- mean ratio = mean(cand scores) / mean(ref scores) (the rule compares workload means), mean(ref)==0 -> 1.0.
+- SLO proxy: per-request TTFT/TPOT thresholds = slo_factor x the *reference single-run* value of that request
+  (official rule: 10x single-run). TPOT undefined (<=1 output token) -> not checked for that request.
+  If no single-run reference is given, SLO is reported as UNKNOWN, never as PASS.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import statistics
+from pathlib import Path
+
+OFFICIAL = {"mean_ratio": 0.95, "min_ratio": 0.60, "slo_factor": 10.0, "mem_cap_gib": 24.0}
+INTERNAL = {"mean_ratio": 0.98, "min_ratio": 0.80, "slo_factor": 8.0, "mem_cap_gib": 23.0}
+
+
+def load_run(d: str | Path) -> dict:
+    d = Path(d)
+    reqs = {}
+    for line in (d / "requests.jsonl").read_text().splitlines():
+        r = json.loads(line)
+        reqs[r["id"]] = r
+    tasks = {t["id"]: t for t in json.loads((d / "tasks.json").read_text())["stages"][0]["requests"]}
+    for k, t in tasks.items():
+        reqs[k]["tpot_ms"] = t["tpot_ms"]
+        reqs[k]["ttft_ms"] = t["ttft_ms"]
+    summary = json.loads((d / "summary.json").read_text())
+    mem = json.loads((d / "gpu_mem.json").read_text()) if (d / "gpu_mem.json").exists() else None
+    return {"dir": str(d), "reqs": reqs, "summary": summary, "mem": mem}
+
+
+def ratio(c, r):
+    if r is None or r == 0:
+        return 1.0
+    return (c or 0.0) / r
+
+
+def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
+    ids = sorted(ref["reqs"])
+    missing = [i for i in ids if i not in cand["reqs"]]
+    errors = [i for i in ids if i in cand["reqs"] and cand["reqs"][i]["error"]]
+    ratios = {i: (0.0 if (i in missing or i in errors) else ratio(cand["reqs"][i]["score"], ref["reqs"][i]["score"]))
+              for i in ids}
+    c_scores = [0.0 if (i in missing or i in errors) else (cand["reqs"][i]["score"] or 0.0) for i in ids]
+    r_scores = [ref["reqs"][i]["score"] or 0.0 for i in ids]
+    mean_ratio = 1.0 if statistics.mean(r_scores) == 0 else statistics.mean(c_scores) / statistics.mean(r_scores)
+    worst = min(ratios.items(), key=lambda kv: kv[1])
+
+    slo = {"status": "UNKNOWN", "violations": []}
+    if single is not None:
+        viol = []
+        for i in ids:
+            c, s = cand["reqs"].get(i), single["reqs"].get(i)
+            if c is None or s is None or c["error"]:
+                continue
+            if s["ttft_ms"] and c["ttft_ms"] is not None and c["ttft_ms"] > th["slo_factor"] * s["ttft_ms"]:
+                viol.append({"id": i, "metric": "ttft", "value": c["ttft_ms"], "limit": th["slo_factor"] * s["ttft_ms"]})
+            if s["tpot_ms"] and c["tpot_ms"] is not None and c["tpot_ms"] > th["slo_factor"] * s["tpot_ms"]:
+                viol.append({"id": i, "metric": "tpot", "value": c["tpot_ms"], "limit": th["slo_factor"] * s["tpot_ms"]})
+        slo = {"status": "PASS" if not viol else "FAIL", "violations": viol}
+
+    peak = cand["mem"]["peak_used_GiB"] if cand["mem"] else None
+    checks = {
+        "errors": len(errors) + len(missing) == 0,
+        "mean_accuracy": mean_ratio >= th["mean_ratio"],
+        "min_accuracy": worst[1] >= th["min_ratio"],
+        "slo": slo["status"] == "PASS",
+        "memory": peak is not None and peak <= th["mem_cap_gib"],
+    }
+    s = cand["summary"]["overall"]
+    return {"candidate": cand["dir"], "reference": ref["dir"], "single_run": single["dir"] if single else None,
+            "thresholds": th, "req_throughput": s["req_throughput"], "output_tok_throughput": s["output_tok_throughput"],
+            "num_errors": len(errors) + len(missing), "mean_ratio": round(mean_ratio, 4),
+            "min_ratio": round(worst[1], 4), "min_ratio_id": worst[0], "peak_gpu_GiB": peak,
+            "slo": slo, "checks": checks,
+            "verdict": "VALID" if all(checks.values()) else "INVALID"}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("candidate")
+    ap.add_argument("--ref", required=True, help="BF16/BF16 reference run of the same workload")
+    ap.add_argument("--single", help="single-run (no interference) reference for SLO proxy")
+    ap.add_argument("--internal", action="store_true", help="use internal safety-margin thresholds")
+    ap.add_argument("--out")
+    a = ap.parse_args()
+    res = evaluate(load_run(a.candidate), load_run(a.ref), load_run(a.single) if a.single else None,
+                   INTERNAL if a.internal else OFFICIAL)
+    txt = json.dumps(res, indent=1)
+    if a.out:
+        Path(a.out).write_text(txt)
+    print(txt)
+
+
+if __name__ == "__main__":
+    main()

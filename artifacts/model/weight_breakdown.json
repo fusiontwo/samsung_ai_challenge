@@ -1,0 +1,18 @@
+{
+ "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+ "bytes": {
+  "lm_head": 2034237440,
+  "embed_tokens": 2034237440,
+  "decoder_layers": 13839139328,
+  "mtp": 486581248,
+  "visual": 912020960
+ },
+ "GiB": {
+  "lm_head": 1.895,
+  "embed_tokens": 1.895,
+  "decoder_layers": 12.889,
+  "mtp": 0.453,
+  "visual": 0.849
+ },
+ "language_model_GiB": 16.678
+}

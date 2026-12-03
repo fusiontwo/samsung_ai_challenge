@@ -1,0 +1,26 @@
+$ docker run --rm --gpus all --entrypoint python3 vllm/vllm-openai:v0.34.0 -c 
+import torch, triton, vllm, sys
+print("python", sys.version.split()[0]); print("torch", torch.__version__, "cuda", torch.version.cuda)
+print("triton", triton.__version__); print("vllm", vllm.__version__)
+p = torch.cuda.get_device_properties(0)
+print("gpu", p.name, "cc", f"{p.major}.{p.minor}", "mem_GiB", round(p.total_memory/2**30, 2), "SMs", p.multi_processor_count)
+free, total = torch.cuda.mem_get_info(); print("free_GiB", round(free/2**30,2))
+a = torch.randn(4096, 4096, device="cuda", dtype=torch.bfloat16); b = a @ a; torch.cuda.synchronize()
+print("bf16 matmul ok", float(b.float().abs().mean()) > 0)
+try:
+    import flashinfer; print("flashinfer", flashinfer.__version__)
+except Exception as e: print("flashinfer", "unavailable", type(e).__name__)
+try:
+    import fla; print("fla", getattr(fla, "__version__", "?"))
+except Exception as e: print("fla", "unavailable", type(e).__name__)
+
+python 3.12.3
+torch 2.14.0+cu130 cuda 13.0
+triton 3.8.0
+vllm 0.34.0
+gpu NVIDIA GeForce RTX 5080 cc 12.0 mem_GiB 15.44 SMs 84
+free_GiB 14.81
+bf16 matmul ok True
+flashinfer 0.7.3
+fla unavailable ModuleNotFoundError
+[exit=0]

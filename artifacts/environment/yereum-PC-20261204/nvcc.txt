@@ -1,0 +1,5 @@
+$ bash -c command -v nvcc && nvcc --version || ls -d /usr/local/cuda* 2>/dev/null || echo "nvcc not found"
+/usr/local/cuda
+/usr/local/cuda-13
+/usr/local/cuda-13.2
+[exit=0]
