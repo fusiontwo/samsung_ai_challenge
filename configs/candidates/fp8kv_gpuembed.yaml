@@ -1,0 +1,7 @@
+# Ablation: production config without the host embedding table (measures the decode cost of the per-step D2H sync).
+extends: ../production/submission.yaml
+name: cand-fp8kv-gpuembed
+vllm_args:
+  enable_prompt_embeds: false
+hermes:
+  embed_on_cpu: false

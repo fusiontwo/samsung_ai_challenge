@@ -1,0 +1,7 @@
+# EXP-003: per-step prefill cap (HOL relief for cached short requests) + S3 prefix deferral (no duplicate prefill).
+extends: ../production/submission.yaml
+name: cand-fp8kv-cpuembed-lpt-defer
+vllm_args:
+  long_prefill_token_threshold: 2048
+hermes:
+  prefix_defer: true

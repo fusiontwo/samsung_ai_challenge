@@ -1,0 +1,3 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] books=[5] requests=6 input_tokens_sum=867449
+{"num_requests": 6, "num_errors": 0, "duration_s": 198.82, "req_throughput": 0.0302, "output_tok_throughput": 3.7, "accuracy": 0.8881}

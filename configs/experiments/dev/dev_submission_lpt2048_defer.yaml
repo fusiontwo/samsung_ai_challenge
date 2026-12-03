@@ -1,0 +1,5 @@
+# DEV ONLY: per-step prefill cap (HOL relief) + in-flight prefix deferral (prevents the duplicate prefill the cap causes).
+extends: dev_submission_lpt2048.yaml
+name: dev-submission-lpt2048-defer
+hermes:
+  prefix_defer: true

@@ -31,6 +31,8 @@ def main():
     plan = re.search(r"\[hermes\] memory plan (\{.*\})", log)
     feats = re.search(r"\[hermes\] features (\{.*\})", log)
     execl = re.search(r"\[hermes\] exec (.*)", log)
+    chash = re.search(r"config_hash=([0-9a-f]+)", log)
+    cname = re.search(r"\[hermes\] config=(\S+) name=(\S+)", log)
     prov = {
         "git_commit": sh("git", "-C", str(ROOT), "rev-parse", "HEAD"),
         "git_dirty": bool(sh("git", "-C", str(ROOT), "status", "--porcelain")),
@@ -44,6 +46,9 @@ def main():
         "memory_plan": json.loads(plan.group(1)) if plan else None,
         "features": json.loads(feats.group(1)) if feats else None,
         "server_cmd": execl.group(1) if execl else None,
+        "config_path": cname.group(1) if cname else None,
+        "config_name": cname.group(2) if cname else None,
+        "config_hash": chash.group(1) if chash else None,
     }
     fd, tmp = tempfile.mkstemp(dir=out)
     with os.fdopen(fd, "w") as f:

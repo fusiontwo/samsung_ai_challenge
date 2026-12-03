@@ -48,3 +48,8 @@ def test_embed_modes():
     assert feature_env({"hermes": {}})["HERMES_EMBED_ON_CPU"] == "0"
     assert check_compliance({"vllm_args": {}, "hermes": {"embed_on_cpu": "uva"}})
     assert check_compliance({"vllm_args": {}, "hermes": {"embed_on_cpu": "copy"}})  # needs prompt-embeds path
+
+
+def test_boolean_flag_spelling():
+    argv = build_argv({"vllm_args": {"enable_prompt_embeds": False, "enforce_eager": False, "language_model_only": True}}, None)
+    assert "--disable-prompt-embeds" in argv and "--no-enforce-eager" in argv and "--language-model-only" in argv

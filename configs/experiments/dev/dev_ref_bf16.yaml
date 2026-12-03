@@ -7,7 +7,7 @@ vllm_args:
   offload_num_in_group: 3
   offload_prefetch_step: 1
   enforce_eager: true            # prefetch offloader + CUDA graph capture fails (FAIL-0004); dev only
-  max_model_len: 230000
+  max_model_len: 160000          # dev pool holds ~177K BF16 tokens; enough for book 5 (144.7K + 1200)
   max_num_seqs: 8
   max_num_batched_tokens: 8192
 hermes:

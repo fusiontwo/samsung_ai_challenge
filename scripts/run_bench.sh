@@ -2,7 +2,7 @@
 # Start a serving image the way the evaluator does, wait for readiness (/v1/models + 1-token generation),
 # run a client against it while sampling NVML, then stop the server and keep its log.
 #
-# Usage: scripts/run_bench.sh IMAGE OUT_DIR [client]   (client: official | single | stress:<args...>)
+# Usage: scripts/run_bench.sh IMAGE OUT_DIR [client]   (client: official | single[:<args>] | stress:<args...>)
 # Env:   MODEL_DIR (host model dir, mounted read-only at /model), HERMES_CONFIG (path inside image, optional),
 #        GPU_DEVICE (default 0), STARTUP_TIMEOUT (s, default 1800), EXTRA_DOCKER_ARGS, BENCH_PY
 set -euo pipefail
@@ -47,9 +47,11 @@ case "$CLIENT" in
     # Official client, unmodified, executed from the vendored copy.
     "$PY" "$ROOT/third_party/official_challenge/2627/client/bench.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
       --tokenizer "$MODEL_DIR" --out "$OUT" 2>&1 | tee "$OUT/client.log" ;;
-  single)
+  single|single:*)
+    SARGS=""; [[ "$CLIENT" == single:* ]] && SARGS="${CLIENT#single:}"
+    # shellcheck disable=SC2086
     "$PY" "$ROOT/benchmarks/official/single_run.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
-      --tokenizer "$MODEL_DIR" --out "$OUT" 2>&1 | tee "$OUT/client.log" ;;
+      --tokenizer "$MODEL_DIR" --out "$OUT" $SARGS 2>&1 | tee "$OUT/client.log" ;;
   stress:*)
     # shellcheck disable=SC2086
     "$PY" "$ROOT/benchmarks/stress/loadgen.py" --base-url "http://127.0.0.1:${PORT_HOST}" \

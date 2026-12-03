@@ -102,7 +102,9 @@ def build_argv(cfg: dict, plan: dict | None) -> list[str]:
         if v is True:
             argv.append(flag)
         elif v is False:
-            argv.append("--no-" + k.replace("_", "-"))
+            # vLLM 0.34 EnableDisableAction: --enable-X/--disable-X; other booleans: --X/--no-X
+            argv.append("--disable-" + k[len("enable_"):].replace("_", "-") if k.startswith("enable_")
+                        else "--no-" + k.replace("_", "-"))
         elif isinstance(v, (dict, list)):
             argv += [flag, json.dumps(v)]
         else:
@@ -145,7 +147,9 @@ def main(argv=None):
     env.setdefault("TRANSFORMERS_OFFLINE", "1")
     env.setdefault("VLLM_NO_USAGE_STATS", "1")
     env.setdefault("DO_NOT_TRACK", "1")
-    print(f"[hermes] config={args.config} name={cfg.get('name')}", flush=True)
+    import hashlib
+    chash = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()[:16]
+    print(f"[hermes] config={args.config} name={cfg.get('name')} config_hash={chash}", flush=True)
     if plan:
         print("[hermes] memory plan " + json.dumps(plan), flush=True)
     print("[hermes] exec " + shlex.join(cmd), flush=True)

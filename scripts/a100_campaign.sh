@@ -40,10 +40,12 @@ run cand-single production/submission.yaml single
 run cand-official production/submission.yaml official
 run cand-bf16-official candidates/bf16kv_cpuembed.yaml official
 run cand-defer-official candidates/fp8kv_cpuembed_defer.yaml official
+run cand-gpuembed-official candidates/fp8kv_gpuembed.yaml official   # ablation: embed_on_cpu
+run cand-lptdefer-official candidates/fp8kv_cpuembed_lpt_defer.yaml official
 # 5. held-out generalisation and load sweep for the best candidate
 for rate in 0.1 0.2 0.4; do run "cand-defer-heldout-r$rate" candidates/fp8kv_cpuembed_defer.yaml "stress:--books heldout:10 --rate $rate"; done
 # 6. gates (reference single run gives the SLO proxy; stress runs are gated on errors/memory only)
-for c in b1-official cand-official cand-bf16-official cand-defer-official; do
+for c in b1-official cand-official cand-bf16-official cand-defer-official cand-gpuembed-official cand-lptdefer-official; do
   [[ -f "$OUT/$c/summary.json" ]] && gate "$c" ref-single || echo "$c missing"
 done
 .venv/bin/python benchmarks/evaluation/prom_summary.py "$OUT"/*/ 2>/dev/null | tee "$OUT/engine_metrics.jsonl" || true

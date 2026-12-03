@@ -1,0 +1,5 @@
+# DEV ONLY: dev_submission + cap each long prefill at 2048 tokens/step so cached short requests are not blocked (HOL).
+extends: dev_submission.yaml
+name: dev-submission-lpt2048
+vllm_args:
+  long_prefill_token_threshold: 2048

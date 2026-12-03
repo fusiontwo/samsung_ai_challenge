@@ -1,0 +1,61 @@
+# Experiment registry
+
+Every row: ID · question · GPU · configs (hash in each result's `provenance.json`) · workload · result · verdict.
+GPU "5080" = RTX 5080 16GB dev host with dev-only weight offload + eager mode: functional/relative evidence only.
+
+## EXP-001 — official requests, single run, book 5 (functional)
+- GPU 5080 · `experiments/dev/dev_submission.yaml` (FP8 KV, host embedding, prefetch offload 3/4 layers, eager)
+- Workload: first 6 official requests (book 5, 144K tokens), one at a time.
+- Result (`results/dev-rtx5080/single-fp8-cpuembed-book5`): 0 errors; ROUGE mean 0.891 (summary 0.344, 5 short 1.000);
+  cold TTFT 41.4 s; cached TTFT 0.80–0.91 s; prefix hit 143,616 tokens per follow-up (132 × 1088-token blocks).
+- Verdict: serving path functional, hybrid prefix caching effective for sequential reuse. Accuracy ratio needs the
+  BF16 reference (EXP-004).
+
+## EXP-002 — S3 in-flight prefix deferral, same-book burst
+- GPU 5080 · base `dev_submission.yaml` vs `dev_submission_defer.yaml` · loadgen `--books ids:5 --rate 0.2 --seed 11`
+  (6 requests within ~25 s, all arriving during the 43 s cold prefill), fresh server per arm.
+- Result (`results/dev-rtx5080/ab-defer-book5-r0.2/{base,defer}`):
+
+| arm | errors | prefill tokens computed | cached fraction | queue time Σ | TTFT req2..6 (s) | summary out_tok | req/s |
+|---|---|---|---|---|---|---|---|
+| base | 0 | 149,370 | 0.828 | 92.1 s | 38.1 26.1 24.7 20.5 15.1 | 854 | 0.0234 |
+| defer | 0 | 149,370 | 0.828 | 88.6 s | 37.3 25.3 23.8 19.7 14.2 | 657 | 0.0302 |
+
+- Finding: **no duplicate prefill in stock vLLM 0.34 for this pattern**. A long cold prefill saturates the 8192-token
+  step budget, so later requests wait in the queue and then hit the cache. The deferral hold fired once and changed
+  nothing measurable (TTFT −0.8 s is within run noise; the req/s gap comes from the summary length, 657 vs 854 tokens).
+- Side finding: the same temperature-0 prompt produced different summaries in the two arms (ROUGE 0.397 vs 0.328) —
+  batch-dependent numerics. Per-request accuracy must be judged with run-to-run variance in mind.
+- Verdict: S3 stays **off** by default (no evidence of benefit). The observed cost is head-of-line blocking:
+  cached short requests wait 14–38 s behind a cold prefill → EXP-003.
+
+## EXP-003 — head-of-line blocking across books (`long_prefill_token_threshold`)
+- GPU 5080 · base vs `dev_submission_lpt2048.yaml` · loadgen `--books ids:134,32 --order interleave --rate 0.3 --seed 21`
+  (12 requests, 2 books × 6, arrivals interleaved within ~36 s; fresh server per arm)
+- Result (`results/dev-rtx5080/ab-hol-2books-interleave/{base,lpt2048,lpt2048-defer}`):
+
+| arm | errors | prefill tokens computed | cached fraction | preemptions | queue Σ | prefill Σ | TTFT short reqs (s) | req/s |
+|---|---|---|---|---|---|---|---|---|
+| base | 0 | 152,257 | 0.825 | 0 | 128 s | 61 s | 6.9–27.2 | 0.0519 |
+| lpt2048 | 0 | **510,209** | **0.414** | 3 | 326 s | 512 s | 64.2–81.3 | 0.0344 |
+| lpt2048 + S3 defer | 0 | 152,257 | 0.825 | 0 | 136 s | 87 s | 1.5–32.0 | 0.0392 |
+
+- Finding: capping per-step prefill lets the second book's cold prefill and the follow-up requests run concurrently with
+  the first cold prefill. The follow-ups start before any GDN checkpoint for their prefix exists, so they **re-prefill
+  the whole book**. That is the duplicate-prefill pathology S3 targets. Stock vLLM avoids it only by accident: the
+  8192-token budget is saturated by one cold prefill, which serialises everything (HOL blocking, but cache-friendly).
+- S3 arm: 2 holds, both set a junction in the running owner (70,720 / 72,896 tokens = block-floored shared prefix);
+  prefill work and cached fraction return **exactly** to the base values; preemptions 3 → 0.
+- Short-request TTFT (10 requests): base mean 15.2 s / max 27.2; lpt2048 70.7 / 81.3; lpt2048+S3 16.0 / 32.0.
+  Book 134 (first) gets faster (blank requests 1.5–3.7 s vs 6.9–12.9 s) and book 32 slower: the cap now shares
+  steps between both cold prefills instead of finishing one first. Max TPOT rises 372 → 557 ms (decode shares steps
+  with 2048-token prefill chunks under dev weight offload); still < 10× single-run TPOT (~230 ms).
+- req/s is confounded: summary lengths differ between arms (842/876 vs 1200/864 tokens at temperature 0,
+  batch-dependent numerics) and on this GPU decode is ~4 tok/s, so one extra 330 tokens costs ~75 s of makespan.
+- Verdict: `long_prefill_token_threshold` alone **rejected** (3.4× prefill work). S3 is **validated as a mechanism**
+  (eliminates the duplicate prefill completely and is a no-op when nothing is duplicated, EXP-002) but the cap+S3
+  combination shows **no net win on the dev GPU**. Both stay off in production; cap+S3 goes into the A100 campaign as a
+  candidate (`candidates/fp8kv_cpuembed_lpt_defer.yaml`), where prefill is ~10× faster relative to decode and the
+  trade-off can differ.
+- Method note: for scheduler A/Bs, compare prefill work, cached fraction and TTFT distributions; req/s from a single
+  12-request trace is dominated by summary-length noise. Repeat with ≥3 seeds before claiming a QPS change.
