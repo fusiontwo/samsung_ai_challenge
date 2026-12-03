@@ -14,7 +14,7 @@
 ## Agent work, next
 1. DONE (EXP-002/003). Next: S5 cache-aware prefill budget split, with S3 as the safety net.
 2. DONE (EXP-004). Next: repeat the summary request ≥3× per config to measure ROUGE variance.
-3. SGLang B2 functional start on the dev GPU (image fetch in progress); record supported hybrid prefix caching.
+3. DONE (EXP-005). On A100: tune SGLang mamba state pool for a fair B2.
 4. Measure non-torch growth / allocator slack; try `--kv-cache-memory-bytes` and smaller `max_num_batched_tokens`.
 5. Checkpoint retention policy (`--prefix-cache-retention-interval`) experiment for prefix-divergence workloads.
 6. Host prefix tier: vLLM `--kv-offloading-size` + native connector (hybrid-capable) under memory pressure (2+ books).

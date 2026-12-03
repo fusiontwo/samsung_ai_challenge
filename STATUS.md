@@ -14,7 +14,7 @@ Registered submission so far: v1.0.0 placeholder (user, 2026-12-04). Next candid
 | Hybrid prefix caching (vLLM align mode) | WORKS on dev GPU | EXP-001: 143,616 of ~144.6K tokens reused per follow-up |
 | S3 in-flight prefix deferral | MECHANISM VALIDATED, no net win on dev GPU, off by default | EXP-002, EXP-003 (`experiments/EXPERIMENTS.md`) |
 | FP8 KV accuracy vs BF16 KV | dev proxy PASS (mean 0.994, min 0.917, n=6, one book); A100 gate open | EXP-004 |
-| Baseline images (B0 vLLM, B2 SGLang) | built / image loaded; not run | `docker/baseline_*` |
+| Baseline images (B0 vLLM, B2 SGLang) | built; B2 functional on dev GPU (EXP-005); no perf runs | `docker/baseline_*` |
 | Production image `hermes:dev` | builds; validate-image NOT RUN on A100 | `docker/hermes/` |
 | A100 campaign script | READY, NOT RUN (no A100) | `scripts/a100_campaign.sh` |
 | B0–B5 baselines, release gates, QPS | BLOCKED (A100) | — |

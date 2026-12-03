@@ -30,7 +30,7 @@ compare relative to each other. Absolute throughput and latency are not comparab
 |---|---|
 | FP8 KV accuracy vs BF16/BF16 | dev proxy on book 5: mean ratio 0.994, min 0.917 (EXP-004); summary run-to-run spread 0.07 > FP8 gap 0.031; release gate needs the A100 reference |
 | B0–B5 baselines, release candidate gates, peak memory under the real 24GiB cap | BLOCKED: no A100 |
-| SGLang baseline | image loaded (56 GB), not started |
+| SGLang baseline (B2) | image builds; functional start + API tests 5/5 on dev GPU (EXP-005); performance needs A100 |
 | Figures | 2 of 8 |
 
 ## Needs the user

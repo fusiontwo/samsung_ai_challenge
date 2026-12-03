@@ -72,3 +72,14 @@ GPU "5080" = RTX 5080 16GB dev host with dev-only weight offload + eager mode: f
 - Verdict: no evidence that FP8 KV breaks accuracy on a 144K-token book; both the official (0.95/0.60) and internal
   (0.98/0.80) accuracy thresholds pass on this sample. **The release gate still needs the A100 BF16 reference over all
   60 requests**, and the summary score needs repeated runs (≥3) to estimate its variance.
+
+## EXP-005 — SGLang v0.5.23 baseline image (B2), functional start
+- GPU 5080 · `hermes-baseline:b2-sglang` built from the locally loaded image
+  (`--build-arg SGLANG_BASE=lmsysorg/sglang@sha256:f7876bef…`, see Dockerfile note) · dev-only
+  `--cpu-offload-gb 6 --disable-cuda-graph`, context 16384, `--cap-drop ALL`, read-only model.
+- Result: ready in ~17 s after weight load; `tests/integration/test_api.py` 5/5 pass (SSE framing, exact max_tokens,
+  determinism, EOS, no re-templating).
+- A100-relevant observation: SGLang sizes the GDN ("mamba") state pool separately and **caps max_running_requests by
+  it** (here 2: 13 slots, 5 per request for prefix-cache checkpoints). Under 24GiB on A100 its knobs
+  (`--mamba-full-memory-ratio`, `--max-mamba-cache-size`; not `--mamba-ssm-dtype bfloat16`, which changes numerics)
+  must be set for a fair B2. No performance claim.
