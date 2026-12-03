@@ -27,6 +27,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE"
+          docker push --platform linux/amd64 "$IMAGE"
           docker buildx imagetools inspect "$IMAGE"
           gh api /users/fusiontwo/packages/container/fusiontwo1ssai --jq '.visibility' || true
