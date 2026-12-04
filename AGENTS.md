@@ -55,3 +55,6 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   + S3 + cache-aware admission + host KV tier (private pinned buffer, cgroup-sized, 32 GiB). Rationale: at the sample
   rate QPS is arrival-bound, so validity (per-request TPOT/TTFT) decides; stock vLLM's worst TPOT is 27–72× single run
   in the A100 model. v1.0.1 push unchanged. v1.0.2 needs explicit user approval before any push (2026-12-06 slot).
+- 2026-12-04 21:25 KST: user chose to put **v1.0.2** in the 2026-12-05 slot instead of v1.0.1 (v1.0.1 runner stopped,
+  nothing pushed). v1.0.2 is approved without A100 gates (same exception as v1.0.1). Push 2026-12-05 00:00:30 KST,
+  release-checked image id only; log `artifacts/submissions/v1.0.2/push.log`. 12-06 slot: free, needs a new approval.

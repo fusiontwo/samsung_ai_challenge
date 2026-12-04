@@ -7,9 +7,8 @@
    (b) does zero-copy UVA access to pinned host weights count as allowed CPU offload? (c) how is the 24GiB cap measured
    (NVML device used / per-process / cgroup)? (d) container host-memory limit? (e) is the per-request 60% floor part
    of ranking eligibility?
-3. **Approve a submission tag.** v1.0.1 (approved) pushes 2026-12-05 00:00:30 KST. **v1.0.2** (HERMES v2: S6 SLO
-   controller + S3 + host KV tier, `configs/production/submission.yaml`) is the candidate for the 2026-12-06 slot,
-   once release-check passes (A100 gates BLOCKED as for v1.0.1); the agent asks before any push.
+3. **Approve each submission tag** (1/day, KST midnight reset). v1.0.2 approved 2026-12-04 21:25 KST for the 12-05 slot
+   (replaces v1.0.1, which was never pushed). The 12-06 slot is free for a follow-up the agent proposes and you approve.
 4. Optional: fix the throttled wired NIC (eno1 ~1 MB/s) or keep using the Wi-Fi proxy (`scripts/dev/netproxy.py`).
 
 ## Agent work, next

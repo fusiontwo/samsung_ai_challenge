@@ -1,7 +1,7 @@
 # STATUS — 2026-12-04 (evening: HERMES v2 / v1.0.2 candidate)
 
 **No A100 result exists. No valid-QPS claim is made.** Dev GPU: RTX 5080 16GB (needs dev-only weight offload + eager mode).
-Registered submission so far: v1.0.0 placeholder (user, 2026-12-04). v1.0.1 approved by the user without A100 gates; push scheduled 2026-12-05 00:00:30 KST.
+Registered submission so far: v1.0.0 placeholder (user, 2026-12-04). v1.0.1 approved, then superseded before its slot; **v1.0.2 (HERMES v2) approved by the user (2026-12-04 21:25 KST) without A100 gates; push scheduled 2026-12-05 00:00:30 KST.**
 
 | Area | State | Evidence |
 |---|---|---|

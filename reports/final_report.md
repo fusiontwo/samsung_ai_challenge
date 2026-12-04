@@ -25,10 +25,10 @@ are evidence of function and relative effects, **not A100 performance**. No vali
 | 15 | Optimization loop with experiment IDs | PASS | `experiments/EXPERIMENTS.md` EXP-001…007 (variance study EXP-006), configs hashed in `provenance.json` |
 | 16 | Failure IDs, troubleshooting log | PASS | `docs/troubleshooting/failures.md` FAIL-0001…0007 |
 | 17 | Production Docker image | PASS (dev validation) | `docker/hermes`; v1.0.1 image: release-check PASS except the A100 gates |
-| 18 | Versions v1.0.1 → v2.0.0 | PARTIAL | v1.0.1 submitted 12-05; v1.0.2 (HERMES v2) built and release-checked on dev, awaiting approval for the 12-06 slot |
+| 18 | Versions v1.0.1 → v2.0.0 | PARTIAL | v1.0.1 release-checked, never pushed (superseded); v1.0.2 (HERMES v2) = first real submission, 12-05 slot |
 | 19 | 8 figures from real data | PARTIAL (4/8) | Fig. 1 capacity wall, Fig. 2 S3 vs prefill cap, Fig. 3 S5 TTFT/TPOT trade-off, Fig. 4 SLO model (labelled MODEL); the rest need A100 data |
 | 20 | Docs: README, AGENTS, STATUS, NEXT_ACTIONS, reports | PASS | kept current |
-| 21 | Submission | IN PROGRESS | v1.0.1 push scheduled 2026-12-05 00:00:30 KST (§3) |
+| 21 | Submission | IN PROGRESS | v1.0.2 push scheduled 2026-12-05 00:00:30 KST (§3) |
 
 ## 2. What we learned (dev GPU, mechanisms)
 1. Prefix reuse is the dominant lever: 83% of sample prompt tokens are reusable and hybrid prefix caching captures them
@@ -45,14 +45,16 @@ are evidence of function and relative effects, **not A100 performance**. No vali
 4. FP8 KV does not show a systematic accuracy loss at 144K context. Output variance comes only from batch
    composition: identical conditions are bit-identical (EXP-006).
 
-## 3. Submission v1.0.1
+## 3. Submission (v1.0.1 approved, then superseded by v1.0.2 before its slot)
 - Image built from commit 109fba2 (`configs/production/submission.yaml`: BF16 weights, FP8 e4m3 KV, host embedding,
   prefix caching, 262,144 context, 24 GiB plan with 1 GiB margin), id `sha256:75e15090…`.
 - release-check: tests PASS, git clean PASS, image-from-HEAD PASS, validate-image PASS (offline, cap-drop ALL, ro model,
   restart, no secrets/weights/data, installed code = source), graph-mode API + prefix-cache checks PASS (dev GPU).
   Performance gates BLOCKED (A100). The user approved submitting without them.
-- Push: 2026-12-05 00:00:30 KST (the 12-04 slot was used by v1.0.0). Verification: registry tag, GitHub release,
-  release-job run, webhook deliveries 200. Result: see §5.
+- 2026-12-04 21:25 KST: the user moved the 2026-12-05 slot to **v1.0.2** (§6; a superset of v1.0.1). The v1.0.1 push
+  was cancelled before anything was sent (`artifacts/submissions/v1.0.1/push.log`).
+- v1.0.2 push: 2026-12-05 00:00:30 KST, same procedure (release-checked image id only, fresh tag, no other tag).
+  Verification: registry tag, GitHub release, release-job run, webhook deliveries 200. Result: see §5.
 
 ## 4. User-only actions
 1. A100 (or ≥24GB GPU) access → `scripts/a100_campaign.sh` produces every BLOCKED item above.
