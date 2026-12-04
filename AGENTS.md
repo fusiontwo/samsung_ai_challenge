@@ -51,3 +51,7 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
 - 2026-12-04 11:40 KST: user approved submitting v1.0.1 (`configs/production/submission.yaml`, image id
   sha256:75e15090…, commit 109fba2) **without A100 gates** (no A100 access; release-check otherwise PASS). Push scheduled for
   2026-12-05 00:00:30 KST over the wired link (~2.5 h at 1.2 MB/s); log `artifacts/submissions/v1.0.1/push.log`.
+- 2026-12-04 evening: user asked for a ground-up redesign for tomorrow's slot. HERMES v2 = S6 metric-exact SLO controller
+  + S3 + cache-aware admission + host KV tier (private pinned buffer, cgroup-sized, 32 GiB). Rationale: at the sample
+  rate QPS is arrival-bound, so validity (per-request TPOT/TTFT) decides; stock vLLM's worst TPOT is 27–72× single run
+  in the A100 model. v1.0.1 push unchanged. v1.0.2 needs explicit user approval before any push (2026-12-06 slot).

@@ -15,7 +15,7 @@ vllm_args:
   cache_aware_admission_threshold: 0.0
 hermes:
   memory_cap_gib: 24
-  memory_margin_gib: 1.0          # internal target: peak <= 23 GiB
+  memory_margin_gib: 1.2          # internal target: peak <= 23 GiB (+0.2: host tier adds ~0.22 GiB GPU, EXP-009)
   embed_on_cpu: copy
   slo_controller: true            # S6 metric-exact SLO controller (incl. S5 reservation, SRPT, TTFT pressure)
   prefix_defer: true              # S3 in-flight prefix deferral + junction checkpoint

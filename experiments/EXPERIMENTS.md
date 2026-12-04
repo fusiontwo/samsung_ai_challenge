@@ -188,3 +188,11 @@ GPU "5080" = RTX 5080 16GB dev host with dev-only weight offload + eager mode: f
   24 requests, **0 errors with concurrent restores** (1.76 GB CPU→GPU, 11.3 GB GPU→CPU), TPOT ≤ 4.97×. Prefill
   999,618 tokens for 546K unique: the 8 GiB dev tier holds < 4 books (~3.3 GB each incl. GDN checkpoints), so LRU
   evicted from the host tier too; production uses 32 GiB (~10 books).
+
+## EXP-012 — official client, unmodified, on the v1.0.2 path (dev GPU)
+- GPU 5080 · `dev_submission.yaml` (= v1.0.2 production + dev offload; host tier clamped to dev RAM) · official
+  `bench.py` (60 requests, Poisson 0.1, seed 20261201) · docker default /dev/shm.
+- **60/60, 0 errors**, accuracy mean 0.8453, prefill 1,238,318 tokens (cached fraction 0.828 = no duplicate prefill;
+  the A100 model's 1.24M), host tier 20.8 GB stored / 1.28 GB restored, TPOT ≤ 5.67× the dev single-run decode
+  (κ raised under TTFT pressure: this GPU is ~2× too slow for the arrival rate, so TTFT is queueing, dev-only),
+  peak GPU 14.03 GiB (dev cap 15.4).
