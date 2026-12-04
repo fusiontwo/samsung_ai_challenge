@@ -13,20 +13,20 @@ are evidence of function and relative effects, **not A100 performance**. No vali
 | 3 | Environment survey | PASS | `artifacts/environment/yereum-PC-20261204/` |
 | 4 | Repo structure, Make targets, pinned versions/digests | PASS | `Makefile` (all 12 targets), base images pinned by digest, `requirements-dev.lock`, model revision c202236 + sha256 |
 | 5 | Model analysis (8 questions) | PASS (analytic + dev), A100 parts BLOCKED | `docs/model_analysis.md` §5: Q3, Q4, Q6 analytic; Q5 measured; Q1, Q2, Q7, Q8 partly measured, A100 profile open |
-| 6 | Literature matrix, novelty analysis | PASS | `docs/research/literature_matrix.md`, `novelty_analysis.md` (overlap with Strata, Marconi stated) |
+| 6 | Literature matrix, novelty analysis | PASS | `docs/research/literature_matrix.md` + `docs/research/sota_2025/` (57 entries, 2025+, each source opened), novelty vs SLOWeave/TaiChi in `docs/design/hermes_v2_design.md` §4 |
 | 7 | Baselines B0–B5 | BLOCKED (A100) | B0 and B2 images build; B2 serves correctly on dev GPU (EXP-005); no performance runs |
 | 8 | A. Hybrid-state caching | PASS (dev) | vLLM align mode: 143,616/144.6K tokens reused per follow-up (EXP-001); S3 junction checkpoint (EXP-003) |
 | 9 | B. Elastic mixed-precision KV | PARTIAL | FP8 KV in production; accuracy proxy mean 0.994, min 0.917 (EXP-004/006). Per-request *elastic* precision NOT implemented (no SM80 kernel path in v0.34 worth the risk) |
-| 10 | C. Compute-or-transfer controller | NOT IMPLEMENTED | analysis only (model_analysis Q7: restore ≫ recompute for long prefixes); needs A100 host-tier measurements |
-| 11 | D. SLO-aware scheduler | PARTIAL | S3 prefix deferral: removes duplicate prefill (EXP-003). S5 ready-request reservation: short-request TTFT −30% but TPOT up to 9× single run (EXP-007), so not shipped. S6 TPOT guard and A100 tuning BLOCKED (A100) |
+| 10 | C. Compute-or-transfer controller | PASS (dev), simplified | restore is 70–300× cheaper than recompute here, so the decision is always "load": host KV tier in v1.0.2 (EXP-009/009b/011b: −49 % prefill on revisits, bit-identical outputs) |
+| 11 | D. SLO-aware scheduler | PASS (dev + model), A100 tuning BLOCKED | S6 metric-exact controller (EXP-008/011/012): TPOT bounded by κ_eff, short TTFT −20/−34 %, 0 errors; A100 model: worst TPOT 27–72× → 4.3–6.5× (Fig. 4) |
 | 12 | Host-resident embedding (memory) | PASS (dev) | −1.89 GiB GPU weights, bit-exact; graph mode verified (validate-image, v1.0.1) |
 | 13 | Kernel work on measured top-3 bottlenecks | BLOCKED (A100 profile) | no A100 profile yet; dev-GPU profiles are dominated by dev-only offload and would point at the wrong kernels |
 | 14 | Workload matrix + held-out data | PASS (tooling), runs partial | `loadgen.py`: held-out books, Poisson/burst/closed loop, interleave; dev runs on books 5, 32, 134 |
 | 15 | Optimization loop with experiment IDs | PASS | `experiments/EXPERIMENTS.md` EXP-001…007 (variance study EXP-006), configs hashed in `provenance.json` |
 | 16 | Failure IDs, troubleshooting log | PASS | `docs/troubleshooting/failures.md` FAIL-0001…0007 |
 | 17 | Production Docker image | PASS (dev validation) | `docker/hermes`; v1.0.1 image: release-check PASS except the A100 gates |
-| 18 | Versions v1.0.1 → v2.0.0 | PARTIAL | v1.0.1 = first real submission (approved without A100 gates); later versions wait for A100 data |
-| 19 | 8 figures from real data | PARTIAL (3/8) | Fig. 1 capacity wall, Fig. 2 S3 vs prefill cap, Fig. 3 S5 TTFT/TPOT trade-off; the rest need A100 data |
+| 18 | Versions v1.0.1 → v2.0.0 | PARTIAL | v1.0.1 submitted 12-05; v1.0.2 (HERMES v2) built and release-checked on dev, awaiting approval for the 12-06 slot |
+| 19 | 8 figures from real data | PARTIAL (4/8) | Fig. 1 capacity wall, Fig. 2 S3 vs prefill cap, Fig. 3 S5 TTFT/TPOT trade-off, Fig. 4 SLO model (labelled MODEL); the rest need A100 data |
 | 20 | Docs: README, AGENTS, STATUS, NEXT_ACTIONS, reports | PASS | kept current |
 | 21 | Submission | IN PROGRESS | v1.0.1 push scheduled 2026-12-05 00:00:30 KST (§3) |
 
@@ -62,3 +62,13 @@ are evidence of function and relative effects, **not A100 performance**. No vali
 
 ## 5. Submission verification
 (filled in after the push)
+
+## 6. HERMES v2 → v1.0.2 (2026-12-04 evening)
+- Started from the scoring rule: at the sample rate QPS is arrival-bound (A100 model: 0.1082 for every valid system),
+  so the ranking is decided by validity; stock vLLM's worst-request TPOT is 27–72× its single run (strict reading),
+  because a running cold prefill takes the whole step budget ahead of later-admitted short requests.
+- v1.0.2 = v1.0.1 serving path + S6 metric-exact SLO controller (online step model, per-request mean-TPOT credit at
+  every stopping point, TTFT-pressure coupling, S5 reservation, SRPT) + S3 + cache-aware admission + 32 GiB host KV tier
+  (private pinned buffer; works with docker's 64 MiB /dev/shm; sized from the cgroup).
+- Dev evidence: EXP-008…012 (official client 60/60, 0 errors; TPOT ≤ κ_eff; host tier −49 % prefill on revisits with
+  bit-identical outputs). Model evidence: Fig. 4. No A100 number; release gates BLOCKED as for v1.0.1.

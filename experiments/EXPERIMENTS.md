@@ -196,3 +196,9 @@ GPU "5080" = RTX 5080 16GB dev host with dev-only weight offload + eager mode: f
   the A100 model's 1.24M), host tier 20.8 GB stored / 1.28 GB restored, TPOT ≤ 5.67× the dev single-run decode
   (κ raised under TTFT pressure: this GPU is ~2× too slow for the arrival rate, so TTFT is queueing, dev-only),
   peak GPU 14.03 GiB (dev cap 15.4).
+
+## v1.0.2 release-check (dev host) — 2026-12-04 21:16 KST
+- `hermes:v1.0.2` id `sha256:2e70fbe2…` from commit f2f31d9: tests PASS, git clean PASS, image from HEAD PASS,
+  validate-image PASS (offline startup 108 s, cap-drop ALL, ro model, restart 90 s, no secrets/data, plugin = source),
+  A100 gates BLOCKED (DEV_CONFIG). Graph-mode API tests 5/5 (dev_prod_graph.yaml = production + dev UVA; S6, S3,
+  host tier 10 GiB clamped, docker default /dev/shm). `artifacts/release_check/20261204-211610/`.

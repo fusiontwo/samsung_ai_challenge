@@ -1,8 +1,18 @@
-# HERMES — latest report (2026-12-04)
+# HERMES — latest report (2026-12-04, evening)
 
 **Headline: no A100 measurement exists, so no valid-QPS number is reported.** Everything below was measured on the
 dev host (RTX 5080 16GB) with dev-only weight offload and eager mode. It shows that the mechanisms work and how they
 compare relative to each other. Absolute throughput and latency are not comparable to the competition setting.
+
+## HERMES v2 / v1.0.2 candidate (new this evening)
+- **Why**: at the sample rate the A100 model gives every valid system the same QPS (arrival-bound), so validity decides.
+  Stock vLLM (v1.0.1) lets a running cold prefill take the whole 8K step, and short answers decoding behind it reach
+  27–72× their single-run TPOT (MODEL, Fig. 4). That fails a per-request SLO.
+- **What**: S6 metric-exact SLO controller (online step-time model; each step is sized so every request's client-side
+  mean TPOT stays ≤ κ × its own single-run decode at any stopping point; κ 4.5, up to 6.5 when TTFT is at risk) + S3 +
+  cache-aware admission + 32 GiB host KV tier.
+- **Evidence (dev GPU)**: official client 60/60, 0 errors (EXP-012); short TTFT −20/−34 % with TPOT bounded (EXP-008);
+  host tier −49 % prefill and TTFT 39.8→0.9 s on revisits with bit-identical outputs (EXP-009). Survey: 57 entries.
 
 ## What works (dev GPU)
 - **Serving path**: OpenAI SSE API passes framing, exact max_tokens, determinism and EOS checks; prompts are used as
