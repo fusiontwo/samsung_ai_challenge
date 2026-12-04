@@ -12,7 +12,9 @@
 4. Optional: fix the throttled wired NIC (eno1 ~1 MB/s) or keep using the Wi-Fi proxy (`scripts/dev/netproxy.py`).
 
 ## Agent work, next
-1. DONE (EXP-002/003). Next: S5 cache-aware prefill budget split, with S3 as the safety net.
+1. DONE: S3 (EXP-002/003), S5 (EXP-007: TTFT −30%, TPOT cost). Next: S6 TPOT guard (bounded prefill per mixed step).
+   **A100 first check:** TPOT of short requests decoding next to cold prefill with max_num_batched_tokens 8192 (v1.0.1)
+   vs an aligned smaller budget (e.g. 4352 = 4×1088 FP8 blocks); this decides v1.0.2.
 2. DONE (EXP-004). Next: repeat the summary request ≥3× per config to measure ROUGE variance.
 3. DONE (EXP-005). On A100: tune SGLang mamba state pool for a fair B2.
 4. Measure non-torch growth / allocator slack; try `--kv-cache-memory-bytes` and smaller `max_num_batched_tokens`.

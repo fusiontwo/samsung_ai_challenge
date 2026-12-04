@@ -104,3 +104,28 @@ GPU "5080" = RTX 5080 16GB dev host with dev-only weight offload + eager mode: f
   If the official per-request floor (≥60% of the baseline's score) applies to them, a single flipped short answer
   would be ratio 0. That failure is possible under *any* batching, even BF16 vs BF16, so it must be measured on the
   A100 over all 60 requests with ≥3 repetitions.
+
+## EXP-007 — S5 ready-request budget reservation (+ cache-aware admission + S3)
+- GPU 5080 · base `dev_submission.yaml` vs `dev_submission_s5.yaml` · 2-book interleave (books 134, 32, rate 0.3) with
+  seeds 21 and 22; same-book burst (book 5, seed 11). Fresh server per run; 0 errors everywhere.
+
+| trace | arm | prefill computed | cached | queue Σ | short TTFT mean / p50 / max (s) | max TPOT (ms) | summary out | req/s |
+|---|---|---|---|---|---|---|---|---|
+| seed 21 | base | 152,257 | 0.825 | 128 s | 15.2 / 13.1 / 27.2 | 372 | 842, 876 | 0.0519 |
+| seed 21 | cap2048+S3 (EXP-003) | 152,257 | 0.825 | 136 s | 16.0 / 16.8 / 32.0 | 557 | 1200, 864 | 0.0392 |
+| seed 21 | **S5** | 152,257 | 0.825 | **78 s** | **9.6 / 9.6 / 21.4** | 950 | 892, 998 | 0.0467 |
+| seed 22 | base | 152,279 | 0.825 | 203 s | 22.6 / 21.5 / 30.8 | 807 | 846, 768 | 0.0547 |
+| seed 22 | **S5** | 152,279 | 0.825 | **140 s** | **16.0 / 16.7 / 30.5** | **2102** | 968, 858 | 0.0489 |
+| book-5 burst | S5 | 149,370 | 0.828 | 88 s | = S3 arm of EXP-002 (bit-identical outputs) | 241 | 657 | 0.0318 |
+
+- TTFT: S5 lowers short-request TTFT by 37% / 29% and queue time by 39% / 31% with no extra prefill work. On the
+  same-book burst it changes nothing (no request is "ready" while the shared prefix is still being prefilled), as designed.
+- **TPOT cost**: requests admitted earlier decode in the same steps as the other book's cold prefill chunks. Max TPOT
+  950 / 2102 ms, the latter 9× the single-run TPOT (~230 ms). On the A100 a decode-only step is ~10× shorter than here
+  while a mixed step with an 8K prefill chunk is not, so the ratio would be **worse**. The same effect already exists
+  in stock vLLM (base 807 ms in seed 22): **a TPOT-SLO risk for any config with large prefill chunks.**
+- req/s lower for S5 in both seeds, but S5 also produced longer summaries in both (998 vs 876, 968 vs 846 tokens at
+  ~4 tok/s on this GPU); not separable here.
+- Verdict: S5 works as a TTFT mechanism but **must not ship without a TPOT guard**. Not in production. Next (S6): while
+  any request is decoding, bound the prefill tokens per step so a mixed step stays under a TPOT budget derived from
+  the single-run TPOT; tune on the A100.

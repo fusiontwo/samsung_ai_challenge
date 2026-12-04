@@ -49,6 +49,11 @@ process; each feature is env-flagged from the config, so baseline and ablations 
   70K–145K-token prefill (EXP-002/003). A static cap is not the answer (EXP-003). S3 makes sharing safe, so the next
   step is a **cache-aware prefill budget split** (S5): reserve part of each step for requests whose remaining
   uncached work is small, with S3 preventing duplicate cold prefills; gate on TTFT/TPOT SLO proxies.
+- S5 implemented (`src/hermes/scheduler/ready_reserve.py`, EXP-007): TTFT of cached short requests −30%, no extra
+  prefill work, but TPOT of requests decoding next to a cold prefill rises (max 2.1 s ≈ 9× single run on the dev GPU).
+- S6 (next): TPOT guard. While any request decodes, cap prefill tokens per step so the mixed step time stays below a
+  budget derived from the single-run TPOT. On the A100 this matters even for stock settings: a mixed step with an
+  8192-token chunk at 100K+ context is estimated at ~0.5–1 s vs a ~20–30 ms decode-only step.
 
 ## Correctness argument for S3
 Deferral changes only *when* a request is scheduled, never its tokens: prompt/max_tokens/temperature untouched;

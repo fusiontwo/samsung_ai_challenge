@@ -75,7 +75,9 @@ def install() -> None:
         budget = self.max_num_scheduled_tokens
         left = [r.num_prompt_tokens - r.num_computed_tokens for r in self.running
                 if r.num_computed_tokens < r.num_prompt_tokens]
-        cap = plan_cap(budget, left, ready_remainders(self) if left else [])
+        ready = ready_remainders(self) if left else []
+        STATS["ready_seen"] += len(ready)
+        cap = plan_cap(budget, left, ready)
         old = cfg.long_prefill_token_threshold
         if cap == 0 or (0 < old <= cap):
             return orig(self, *args, **kwargs)

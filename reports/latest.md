@@ -25,13 +25,19 @@ compare relative to each other. Absolute throughput and latency are not comparab
   single-trace req/s comparisons are noisy. Scheduler A/Bs use prefill work and TTFT distributions, with ≥3 seeds
   before any QPS claim.
 
+## New since the first report
+- EXP-006: identical conditions give bit-identical outputs; ROUGE variance comes only from batch composition.
+- EXP-007 (S5): short-request TTFT −30% on two seeds without extra prefill, but TPOT up to 9× single run. Not shipped.
+  The TPOT of short requests decoding next to 8192-token prefill chunks is the main A100 risk, including for v1.0.1.
+- v1.0.1: release-check PASS except the A100 gates; user-approved push 2026-12-05 00:00:30 KST.
+
 ## Open / blocked
 | Item | State |
 |---|---|
 | FP8 KV accuracy vs BF16/BF16 | dev proxy on book 5: mean ratio 0.994, min 0.917 (EXP-004); summary run-to-run spread 0.07 > FP8 gap 0.031; release gate needs the A100 reference |
 | B0–B5 baselines, release candidate gates, peak memory under the real 24GiB cap | BLOCKED: no A100 |
 | SGLang baseline (B2) | image builds; functional start + API tests 5/5 on dev GPU (EXP-005); performance needs A100 |
-| Figures | 2 of 8 |
+| Figures | 3 of 8 |
 
 ## Needs the user
 A100 access; organizer answers on MTP, UVA, the cap measurement and the host-memory limit; approval of any submission
