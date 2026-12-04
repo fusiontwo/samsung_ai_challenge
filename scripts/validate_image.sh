@@ -30,8 +30,8 @@ docker run --rm --network none --entrypoint python3 "$IMAGE" -c \
   "from importlib.metadata import entry_points as e; assert any(p.name=='hermes' for p in e(group='vllm.general_plugins'))" \
   && pass plugin_entry_point || fail plugin_entry_point
 img_sum=$(docker run --rm --network none --entrypoint bash "$IMAGE" -c \
-  'cd "$(python3 -c "import hermes,os;print(os.path.dirname(hermes.__file__))")" && find . -name "*.py" | sort | xargs sha256sum' 2>/dev/null)
-src_sum=$(cd "$ROOT/src/hermes" && find . -name "*.py" | sort | xargs sha256sum)
+  'cd "$(python3 -c "import hermes,os;print(os.path.dirname(hermes.__file__))")" && find . -name "*.py" -not -path "*__pycache__*" | LC_ALL=C sort | xargs sha256sum' 2>/dev/null)
+src_sum=$(cd "$ROOT/src/hermes" && find . -name "*.py" -not -path "*__pycache__*" | LC_ALL=C sort | xargs sha256sum)
 [[ "$img_sum" == "$src_sum" ]] && pass plugin_matches_source || fail plugin_matches_source "installed hermes package differs from src/ (stale image?)"
 
 # 2. offline startup: no network at all, cap-drop ALL, read-only model, readiness probed from inside
