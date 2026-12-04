@@ -1,0 +1,12 @@
+{
+ "restart": "PASS",
+ "clean_startup_log": "PASS",
+ "plugin_entry_point": "PASS",
+ "memory_plan_logged": "PASS",
+ "offline_startup": "PASS",
+ "history_secrets": "PASS",
+ "plugin_matches_source": "PASS",
+ "fs_no_model_data": "PASS",
+ "image": "hermes:v1.0.2",
+ "image_id": "sha256:63f9e026d6c3206f0940a4a1cb3d2022f9ab27d9b508f97d1ebe426458eaa687"
+}
