@@ -15,7 +15,7 @@ step "unit + compliance tests"
 if "$ROOT/.venv/bin/python" -m pytest -q "$ROOT/tests/unit" "$ROOT/tests/compliance" > "$OUT/pytest.txt" 2>&1; then note "PASS tests"; else note "FAIL tests"; status=1; fi
 
 step "git state"
-if [[ -z "$(git -C "$ROOT" status --porcelain)" ]]; then note "PASS git clean @ $(git -C "$ROOT" rev-parse --short HEAD)"
+if [[ -z "$(git -C "$ROOT" status --porcelain -- . ':!artifacts/release_check' ':!artifacts/validate')" ]]; then note "PASS git clean @ $(git -C "$ROOT" rev-parse --short HEAD)"
 else note "FAIL git working tree dirty (release must be reproducible from a commit)"; status=1; fi
 lbl=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE" 2>/dev/null)
 if [[ "$lbl" == "$(git -C "$ROOT" rev-parse HEAD)" ]]; then note "PASS image built from HEAD ($lbl)"
