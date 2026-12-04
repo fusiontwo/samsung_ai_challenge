@@ -1,0 +1,5 @@
+validate_allowlist.txt: exact paths from the *base image* (vllm/vllm-openai:v0.34.0) that the data/weights scan flags but
+are not model weights or evaluation data:
+- compressed_tensors/.../hadamards.safetensors: library constant table (Hadamard matrices), shipped by pip package.
+- vllm-workspace/examples/.../openai_example_batch.jsonl: vLLM documentation example.
+Never add files from our own layers here.

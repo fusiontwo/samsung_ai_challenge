@@ -1,0 +1,13 @@
+# DEV ONLY (RTX 5080 16GB): the production config in CUDA-graph mode (no enforce_eager), to exercise the host
+# embedding + prompt-embeds path with graph capture before a submission. UVA offload is used only because the dev
+# GPU is too small and it, unlike the prefetch offloader, is compatible with graph capture. Short prompts only (FAIL-0003).
+extends: ../../production/submission.yaml
+name: dev-prod-graph
+vllm_args:
+  cpu_offload_gb: 6
+  max_model_len: 32768
+  max_num_seqs: 16
+hermes:
+  dev_only: true
+  memory_cap_gib: 15.4
+  memory_margin_gib: 0.4

@@ -16,5 +16,6 @@ RUN chmod 0755 /opt/hermes/entrypoint.sh
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 VLLM_NO_USAGE_STATS=1 DO_NOT_TRACK=1 \
     MODEL_PATH=/model SERVED_MODEL_NAME=submission PORT=8000 \
     HERMES_CONFIG=/opt/hermes/configs/production/submission.yaml
+LABEL org.opencontainers.image.source="https://github.com/fusiontwo/samsung_ai_challenge"
 EXPOSE 8000
 ENTRYPOINT ["/opt/hermes/entrypoint.sh"]

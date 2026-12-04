@@ -40,3 +40,16 @@ Environment for all entries so far: dev host yereum-PC, RTX 5080 16GB (SM120), d
 - Root cause (verified): same capacity squeeze as FAIL-0002 with the 1.89 GiB embedding on GPU.
 - Fix: reference uses `embed_on_cpu: copy` (bit-exact gather of the same BF16 rows; weights and KV stay BF16).
   The A100 reference (`configs/baseline/ref_bf16_uncapped.yaml`) keeps the embedding on GPU.
+
+## FAIL-0006 — local image `hermes:dev` carried a stale plugin
+- Found by: validate-image with the production config in graph mode: "Model loading took 10.67 GiB" (host embedding
+  not applied); installed `vllm_plugin.py` lacks `QWEN35_IMPLS` (md5 differs from `src/`).
+- Root cause (verified): the image was built before the FAIL-0001 fix; dev experiments mounted `src/` via PYTHONPATH,
+  so they ran current code, but the image itself was never rebuilt. EXP-001..005 results are unaffected.
+- Fix: validate-image now fails if the installed `hermes` package differs from `src/` (`plugin_matches_source`);
+  release-check already requires the image revision label to equal HEAD. Image rebuilt from a clean commit.
+
+## FAIL-0007 — validate-image data scan false positives from the base image
+- Symptom: `fs_no_model_data` FAIL on `compressed_tensors/.../hadamards.safetensors` and a vLLM example `.jsonl`.
+- Root cause: both ship in `vllm/vllm-openai:v0.34.0`; neither is weights nor evaluation data.
+- Fix: exact-path allowlist `scripts/validate_allowlist.txt` with justification (`validate_allowlist.README`).

@@ -1,0 +1,10 @@
+{
+ "clean_startup_log": "FAIL",
+ "plugin_entry_point": "PASS",
+ "memory_plan_logged": "PASS",
+ "offline_startup": "FAIL",
+ "history_secrets": "PASS",
+ "fs_no_model_data": "FAIL",
+ "image": "hermes:dev",
+ "image_id": "sha256:2476395811b6a0e96c81f2ff6d07e316a2f1e75f283709597ceccfd46d8409e1"
+}

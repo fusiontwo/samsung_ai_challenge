@@ -22,12 +22,17 @@ docker run --rm --network none --entrypoint bash "$IMAGE" -c '
      -o -path "*/huggingface/token" -o -name "requests.jsonl" \) -print 2>/dev/null
   echo "--- hermes files"; find /opt/hermes -type f | head -100
   echo "--- hf cache"; ls -la /root/.cache/huggingface 2>/dev/null | head' > "$OUT/fs_scan.txt" 2>&1
-sed -n '1,/^--- hermes files/p' "$OUT/fs_scan.txt" | grep -v '^---' | grep -vE '/dist-packages/.*(tests?|testdata|examples?)/' > "$OUT/suspicious.txt"
+sed -n '1,/^--- hermes files/p' "$OUT/fs_scan.txt" | grep -v '^---' | grep -vE '/dist-packages/.*(tests?|testdata|examples?)/' \
+  | grep -vxF -f "$ROOT/scripts/validate_allowlist.txt" > "$OUT/suspicious.txt"
 if [[ -s "$OUT/suspicious.txt" ]]; then fail fs_no_model_data "$(wc -l < "$OUT/suspicious.txt") suspicious files (see suspicious.txt)"
 else pass fs_no_model_data; fi
 docker run --rm --network none --entrypoint python3 "$IMAGE" -c \
   "from importlib.metadata import entry_points as e; assert any(p.name=='hermes' for p in e(group='vllm.general_plugins'))" \
   && pass plugin_entry_point || fail plugin_entry_point
+img_sum=$(docker run --rm --network none --entrypoint bash "$IMAGE" -c \
+  'cd "$(python3 -c "import hermes,os;print(os.path.dirname(hermes.__file__))")" && find . -name "*.py" | sort | xargs sha256sum' 2>/dev/null)
+src_sum=$(cd "$ROOT/src/hermes" && find . -name "*.py" | sort | xargs sha256sum)
+[[ "$img_sum" == "$src_sum" ]] && pass plugin_matches_source || fail plugin_matches_source "installed hermes package differs from src/ (stale image?)"
 
 # 2. offline startup: no network at all, cap-drop ALL, read-only model, readiness probed from inside
 NAME="hermes-validate-$$"
