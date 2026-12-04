@@ -182,3 +182,9 @@ GPU "5080" = RTX 5080 16GB dev host with dev-only weight offload + eager mode: f
 - This dev path is pathologically slow at prefill (UVA weights, ~2 s per 1K tokens; FAIL-0003), so the offered load is
   ~7× capacity: TTFT up to 380 s (queueing), TPOT ≤ 1.17 s = 6.5× the 0.18 s decode step = κ_max, as designed.
 - The repeated prompt gave a different (equally valid) answer: different batch composition (EXP-006), not a defect.
+- **EXP-011** (books 5, 48, 86 revisit, Poisson 0.08, 1200-token summaries): both arms 0 errors, TPOT ≤ 4.52× (κ = 4.5,
+  no TTFT pressure), but no reload happened (the GPU pool held the books at this rate) — same prefill in both arms.
+- **EXP-011b** (4 books 5, 48, 86, 43 revisit, Poisson 0.08, max_tokens 300; host tier 8 GiB on the dev PC):
+  24 requests, **0 errors with concurrent restores** (1.76 GB CPU→GPU, 11.3 GB GPU→CPU), TPOT ≤ 4.97×. Prefill
+  999,618 tokens for 546K unique: the 8 GiB dev tier holds < 4 books (~3.3 GB each incl. GDN checkpoints), so LRU
+  evicted from the host tier too; production uses 32 GiB (~10 books).

@@ -1,4 +1,4 @@
-# DEV ONLY: the production config + prefetch (explicit async H2D) offload of 3 of every 4 decoder layers so it fits
+# DEV ONLY: the production config (v1.0.2 since 2026-12-04 21:00; v1.0.1 arm: dev_v101.yaml) + prefetch (explicit async H2D) offload of 3 of every 4 decoder layers so it fits
 # on the 16GB dev GPU. (UVA zero-copy offload was tried first: pathologically slow prefill, see FAIL-0003.)
 extends: ../../production/submission.yaml
 name: dev-submission

@@ -214,6 +214,24 @@ def ready_remainders(sched):
     return out
 
 
+def expected_hit(sched, req) -> int:
+    """Prompt tokens a waiting request will not have to compute: its current prefix-cache hit, or the junction a
+    running prefill of the same document will leave cached (S3 holds it until then)."""
+    hit = 0
+    try:
+        hit = sched.kv_cache_manager.get_num_cached_tokens(req)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from hermes.scheduler import prefix_defer
+        owner, junction = prefix_defer.find_inflight_owner(sched, req)
+        if owner is not None:
+            hit = max(hit, junction)
+    except Exception:  # noqa: BLE001
+        pass
+    return min(hit, req.num_prompt_tokens - 1)
+
+
 def plan_step(st: _State, sched, now, wall_now):
     """Return (token_budget or None for 'unchanged', long_prefill_cap or 0) and reorder sched.running in place."""
     running = sched.running
@@ -233,8 +251,7 @@ def plan_step(st: _State, sched, now, wall_now):
     if KAPPA_MAX > KAPPA and (prefilling or sched.waiting):
         t, worst = t_start - now, 0.0
         queue = [(r, r.num_computed_tokens) for r in prefilling]
-        queue += [(r, sched.num_cached_tokens_hint(r) if hasattr(sched, "num_cached_tokens_hint") else 0)
-                  for r in itertools.islice(sched.waiting, WINDOW)]
+        queue += [(r, expected_hit(sched, r)) for r in itertools.islice(sched.waiting, WINDOW)]
         for r, start in queue:
             t += model.prefill_time(start, r.num_prompt_tokens - start, budget0)
             single = model.prefill_time(0, r.num_prompt_tokens, budget0)

@@ -1,0 +1,15 @@
+# DEV ONLY: the v1.0.1 submission config (archived) with the dev-GPU offload overrides of dev_submission.yaml,
+# as the baseline arm for v1.0.2 A/Bs.
+extends: ../../archive/v1.0.1_submission.yaml
+name: dev-v101
+vllm_args:
+  offload_backend: prefetch
+  offload_group_size: 4
+  offload_num_in_group: 3
+  offload_prefetch_step: 1
+  enforce_eager: true
+  max_num_seqs: 8
+hermes:
+  dev_only: true
+  memory_cap_gib: 15.4
+  memory_margin_gib: 0.4

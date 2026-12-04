@@ -175,3 +175,14 @@ def test_unobserved_first_token_is_constrained():
     tau = slo.KAPPA * st.model.predict_decode(1, 0.05)
     k = budget - 1
     assert st.model.predict(k, k * (0 + k / 2) / 1e9, 1, 0.05) <= tau
+
+
+def test_expected_hit_uses_inflight_owner_junction():
+    owner = types.SimpleNamespace(num_computed_tokens=1000, num_prompt_tokens=10_000, block_hashes=list(range(9)))
+    follower = types.SimpleNamespace(num_computed_tokens=0, num_prompt_tokens=9_500, block_hashes=list(range(8)) + [99])
+    sched = types.SimpleNamespace(running=[owner], cache_config=types.SimpleNamespace(block_size=1000),
+                                  hash_block_size=1000,
+                                  kv_cache_manager=types.SimpleNamespace(get_num_cached_tokens=lambda r: 0))
+    assert slo.expected_hit(sched, follower) == 8000      # 8 shared blocks -> junction 8000
+    lone = types.SimpleNamespace(num_computed_tokens=0, num_prompt_tokens=5000, block_hashes=[50, 51])
+    assert slo.expected_hit(sched, lone) == 0

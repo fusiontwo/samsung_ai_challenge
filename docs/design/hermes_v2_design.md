@@ -33,7 +33,7 @@ throughput as possible doing it, and never recompute a document prefix.**
 | S5 | Budget reservation for cached ("ready") waiting requests, now inside S6's allowance | same file | revised |
 | S7 | Shortest-remaining-prefill-first among running prefills; decodes first | same file | new |
 | S3 | In-flight prefix deferral + junction checkpoint (hybrid GDN) | `prefix_defer.py` | v1 (unchanged) |
-| T1 | Host KV tier: vLLM native `OffloadingConnector` (KV + GDN checkpoints, pinned host RAM), sized from the cgroup | `launch.py::host_kv_plan` | new, dev-gated |
+| T1 | Host KV tier: vLLM native `OffloadingConnector` (KV + GDN checkpoints) in a private pinned buffer (no /dev/shm), 32 GiB capped by the cgroup | `launch.py::host_kv_plan`, plugin `HERMES_HOSTKV_PRIVATE` | new |
 | M1 | Host-resident input embedding (−1.89 GiB GPU) | `vllm_plugin.py` | v1 |
 | K1 | FP8 e4m3 KV (capacity: 262K context + 2 concurrent documents under 24 GiB) | config | v1 |
 
@@ -63,7 +63,16 @@ the step's token budget becomes #decodes + allowance. (4) When projected TTFT of
 With a 1.5× FP8-attention penalty and 1200-token summaries the picture is the same (stock ×6: TTFT 13.9×, TPOT 89×;
 HERMES 5.6×, 6.5×). Cost of validity at saturation: −2 to −3.5 % QPS vs stock, which is invalid there.
 
-### Dev GPU: EXP-008 (filled in below when the runs finish)
+### Dev GPU (RTX 5080, weight offload; functional + relative evidence, `experiments/EXPERIMENTS.md`)
+- **EXP-008/008b/008c** (2 books interleaved, rate 0.3, 2 seeds): 0 errors; short-request TTFT −34 % / −20 % vs v1.0.1
+  settings (mean 15.2→10.0 s, 22.6→18.0 s), identical prefill work, TPOT bounded by κ_eff × own decode step (worst
+  6.1× under the TTFT-pressure κ of 6.2; 4.5× without pressure, EXP-011). The online step model predicts mixed steps
+  within ~5–15 % after ~20 steps. Two leaks found and fixed (first token in flight; EOS not counted by the client).
+- **EXP-009/009b** (3 books revisited after GPU eviction, sequential): host tier halves prefill work (742K→377K
+  tokens), short TTFT max 39.8→0.9 s, +35 % req/s, 18/18 outputs bit-identical, also with docker's default
+  64 MiB /dev/shm (private pinned buffer).
+- **EXP-010** (CUDA graphs + async scheduling + host tier, 25 concurrent requests): 0 errors.
+- **EXP-011/011b** (revisit under Poisson load, concurrent restore): see EXPERIMENTS.md.
 
 ## 4. Relation to prior work (honest novelty)
 - Closest: **SLOWeave** (arXiv 2609.07883, 2026): per-step binary search of the largest chunk under the tightest
