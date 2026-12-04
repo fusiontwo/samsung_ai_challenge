@@ -28,7 +28,7 @@ are evidence of function and relative effects, **not A100 performance**. No vali
 | 18 | Versions v1.0.1 → v2.0.0 | PARTIAL | v1.0.1 release-checked, never pushed (superseded); v1.0.2 (HERMES v2) = first real submission, 12-05 slot |
 | 19 | 8 figures from real data | PARTIAL (4/8) | Fig. 1 capacity wall, Fig. 2 S3 vs prefill cap, Fig. 3 S5 TTFT/TPOT trade-off, Fig. 4 SLO model (labelled MODEL); the rest need A100 data |
 | 20 | Docs: README, AGENTS, STATUS, NEXT_ACTIONS, reports | PASS | kept current |
-| 21 | Submission | IN PROGRESS | v1.0.2 push scheduled 2026-12-05 00:00:30 KST (§3) |
+| 21 | Submission | DONE (v1.0.2, 2026-12-05) | registry tag, release, release job, webhook 200 all verified (§5); score not yet visible |
 
 ## 2. What we learned (dev GPU, mechanisms)
 1. Prefix reuse is the dominant lever: 83% of sample prompt tokens are reusable and hybrid prefix caching captures them
@@ -62,8 +62,14 @@ are evidence of function and relative effects, **not A100 performance**. No vali
    How is the SLO aggregated (per request / mean / percentile)? Does the 60% per-request floor apply?
 3. Approve every future submission tag (1/day, KST midnight reset).
 
-## 5. Submission verification
-(filled in after the push)
+## 5. Submission verification — v1.0.2 (2026-12-05 slot)
+- Push started 2026-12-05 00:00:37 KST and finished 02:25:32 KST on the first attempt (wired link), tag
+  `ghcr.io/fusiontwo/fusiontwo1ssai:v1.0.2`, digest `sha256:63f9e026…` = the release-checked image (commit 34e5eef).
+- Registry: tag present (platform manifest `sha256:4061f94c…`, 46 layers).
+- GitHub release `v1.0.2` published 2026-12-04T17:25:59Z (02:25:59 KST), not draft or pre-release.
+- `aisc-submission.yml`: registry_package run 47386918766 **success** (the companion run skipped, as for v1.0.0).
+- Release webhook deliveries: published / created / released, all **200**.
+- The evaluation result arrives on the leaderboard (public from 2026-12-10 10:00 KST); no score is known yet.
 
 ## 6. HERMES v2 → v1.0.2 (2026-12-04 evening)
 - Started from the scoring rule: at the sample rate QPS is arrival-bound (A100 model: 0.1082 for every valid system),
