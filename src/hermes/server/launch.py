@@ -97,7 +97,7 @@ def _read_int(path):
         return None
 
 
-def host_memory_bytes(cgroup_root="/sys/fs/cgroup", meminfo="/proc/meminfo") -> dict:
+def host_memory_bytes(cgroup_root="/sys/fs/cgroup", meminfo="/proc/meminfo", shm_path="/dev/shm") -> dict:
     """Memory this container may still use: min(cgroup limit - cgroup usage, MemAvailable). None = unknown."""
     lim = _read_int(f"{cgroup_root}/memory.max") or _read_int(f"{cgroup_root}/memory/memory.limit_in_bytes")
     use = _read_int(f"{cgroup_root}/memory.current") or _read_int(f"{cgroup_root}/memory/memory.usage_in_bytes") or 0
@@ -111,7 +111,14 @@ def host_memory_bytes(cgroup_root="/sys/fs/cgroup", meminfo="/proc/meminfo") -> 
     except OSError:
         pass
     cands = [x for x in (None if lim is None else lim - use, avail) if x is not None]
-    return {"cgroup_limit": lim, "cgroup_usage": use, "mem_available": avail, "usable": min(cands) if cands else None}
+    shm_free = None
+    try:
+        import shutil
+        shm_free = shutil.disk_usage(shm_path).free
+    except OSError:
+        pass
+    return {"cgroup_limit": lim, "cgroup_usage": use, "mem_available": avail, "usable": min(cands) if cands else None,
+            "shm_free": shm_free}
 
 
 def host_kv_plan(cfg: dict, mem: dict | None = None) -> dict:
@@ -127,6 +134,13 @@ def host_kv_plan(cfg: dict, mem: dict | None = None) -> dict:
     if usable is None:
         return {"enabled": False, "reason": "host memory unknown", **mem}
     allowed = 0.5 * usable / GiB - reserve
+    # vLLM 0.34 backs the CPU tier with an mmap file in /dev/shm and refuses to start if it does not fit
+    # (docker's default /dev/shm is 64 MiB): never ask for more than 90 % of the free /dev/shm space.
+    if not h.get("host_kv_private", True):
+        shm_free = mem.get("shm_free")
+        if shm_free is None:
+            return {"enabled": False, "reason": "/dev/shm unavailable", **mem}
+        allowed = min(allowed, 0.9 * shm_free / GiB - 0.5)
     size = int(min(want, allowed))
     if size < int(h.get("host_kv_min_gib", 4)):
         return {"enabled": False, "reason": f"only {allowed:.1f} GiB allowed", "allowed_GiB": allowed, **mem}
@@ -170,6 +184,7 @@ def feature_env(cfg: dict) -> dict:
            "HERMES_PREFIX_DEFER": "1" if h.get("prefix_defer") else "0",
            "HERMES_READY_RESERVE": "1" if h.get("ready_reserve") else "0",
            "HERMES_SLO": "1" if h.get("slo_controller") else "0",
+           "HERMES_HOSTKV_PRIVATE": "1" if (h.get("host_kv_gib") and h.get("host_kv_private", True)) else "0",
            "HERMES_CONFIG_NAME": str(cfg.get("name", "unnamed"))}
     for k, v in (h.get("env", {}) or {}).items():
         env[str(k)] = str(v)

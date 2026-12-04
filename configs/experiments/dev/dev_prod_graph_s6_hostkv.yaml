@@ -1,0 +1,7 @@
+# DEV ONLY: v1.0.2 candidate path in CUDA-graph mode + host KV tier (small, dev RAM), to smoke-test S6 + async
+# scheduling + graphs + OffloadingConnector together.
+extends: dev_prod_graph_s6.yaml
+name: dev-prod-graph-s6-hostkv
+hermes:
+  host_kv_gib: 4
+  host_kv_reserve_gib: 2

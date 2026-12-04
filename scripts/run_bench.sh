@@ -2,9 +2,10 @@
 # Start a serving image the way the evaluator does, wait for readiness (/v1/models + 1-token generation),
 # run a client against it while sampling NVML, then stop the server and keep its log.
 #
-# Usage: scripts/run_bench.sh IMAGE OUT_DIR [client]   (client: official | single[:<args>] | stress:<args...>)
+# Usage: scripts/run_bench.sh IMAGE OUT_DIR [client]   (client: official | single[:<args>] | stress:<args...> | smoke:<args...>)
 # Env:   MODEL_DIR (host model dir, mounted read-only at /model), HERMES_CONFIG (path inside image, optional),
-#        GPU_DEVICE (default 0), STARTUP_TIMEOUT (s, default 1800), EXTRA_DOCKER_ARGS, BENCH_PY
+#        GPU_DEVICE (default 0), STARTUP_TIMEOUT (s, default 1800), EXTRA_DOCKER_ARGS, BENCH_PY,
+#        IPC_ARGS (default --ipc=host; set to "" to get docker's default 64 MiB /dev/shm like an unknown evaluator)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE="$1"; OUT="$2"; CLIENT="${3:-official}"
@@ -21,7 +22,7 @@ cfg_env=(); [[ -n "${HERMES_CONFIG:-}" ]] && cfg_env=(-e "HERMES_CONFIG=$HERMES_
 
 # Evaluator-like isolation: one GPU, read-only model, no capabilities, no network except the published port.
 docker run -d --name "$NAME" --gpus "device=${GPU_DEVICE:-0}" --cap-drop ALL --security-opt no-new-privileges \
-  --ipc=host -p "127.0.0.1:${PORT_HOST}:8000" \
+  ${IPC_ARGS---ipc=host} -p "127.0.0.1:${PORT_HOST}:8000" \
   -v "$MODEL_DIR:/model:ro" -e MODEL_PATH=/model -e SERVED_MODEL_NAME=submission -e PORT=8000 \
   "${cfg_env[@]}" ${EXTRA_DOCKER_ARGS:-} "$IMAGE" > "$OUT/container_id"
 
@@ -56,6 +57,10 @@ case "$CLIENT" in
     # shellcheck disable=SC2086
     "$PY" "$ROOT/benchmarks/stress/loadgen.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
       --tokenizer "$MODEL_DIR" --out "$OUT" ${CLIENT#stress:} 2>&1 | tee "$OUT/client.log" ;;
+  smoke:*)
+    # shellcheck disable=SC2086
+    "$PY" "$ROOT/scripts/dev/graph_smoke.py" --url "http://127.0.0.1:${PORT_HOST}" --tokenizer "$MODEL_DIR" \
+      --out "$OUT" ${CLIENT#smoke:} 2>&1 | tee "$OUT/client.log" ;;
   *) echo "unknown client $CLIENT"; exit 2 ;;
 esac
 

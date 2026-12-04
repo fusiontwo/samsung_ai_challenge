@@ -144,15 +144,21 @@ def test_exhausted_slack_gives_decode_only_step():
 def test_host_kv_plan_respects_container_memory():
     from hermes.server.launch import host_kv_plan, build_argv, GiB
     cfg = {"hermes": {"host_kv_gib": 64}}
-    big = {"usable": 1000 * GiB}
+    big = {"usable": 1000 * GiB, "shm_free": 1000 * GiB}
     p = host_kv_plan(cfg, big)
     assert p["enabled"] and p["size_GiB"] == 64
-    small = {"usable": 48 * GiB}                 # 0.5*48 - 16 = 8 GiB allowed
+    small = {"usable": 48 * GiB, "shm_free": 1000 * GiB}   # 0.5*48 - 16 = 8 GiB allowed
     p = host_kv_plan(cfg, small)
     assert p["enabled"] and p["size_GiB"] == 8
-    tiny = {"usable": 30 * GiB}                  # -1 GiB allowed -> off
+    tiny = {"usable": 30 * GiB, "shm_free": 1000 * GiB}    # -1 GiB allowed -> off
+    # private pinned tensor (default): /dev/shm size does not matter
+    assert host_kv_plan(cfg, {"usable": 1000 * GiB, "shm_free": 64 << 20})["size_GiB"] == 64
+    shm_cfg = {"hermes": {"host_kv_gib": 64, "host_kv_private": False}}
+    assert not host_kv_plan(shm_cfg, {"usable": 1000 * GiB, "shm_free": 64 << 20})["enabled"]   # docker default shm
+    assert host_kv_plan(shm_cfg, {"usable": 1000 * GiB, "shm_free": 20 * GiB})["size_GiB"] == 17
+    assert not host_kv_plan(shm_cfg, {"usable": 1000 * GiB})["enabled"]
     assert not host_kv_plan(cfg, tiny)["enabled"]
-    assert not host_kv_plan(cfg, {"usable": None})["enabled"]
+    assert not host_kv_plan(cfg, {"usable": None, "shm_free": GiB})["enabled"]
     assert not host_kv_plan({"hermes": {}}, big)["enabled"]
     argv = build_argv({"vllm_args": {}}, None, host_kv_plan(cfg, big))
     assert argv[argv.index("--kv-offloading-backend") + 1] == "native"

@@ -129,3 +129,56 @@ GPU "5080" = RTX 5080 16GB dev host with dev-only weight offload + eager mode: f
 - Verdict: S5 works as a TTFT mechanism but **must not ship without a TPOT guard**. Not in production. Next (S6): while
   any request is decoding, bound the prefill tokens per step so a mixed step stays under a TPOT budget derived from
   the single-run TPOT; tune on the A100.
+
+## EXP-008 — S6 metric-exact SLO controller (+S5 inside it, SRPT, cache-aware admission, S3)
+- GPU 5080 · `dev_submission_s6.yaml` · same traces as EXP-007 (books 134+32 interleaved, rate 0.3, seeds 21/22).
+  0 errors everywhere. Single-run TPOT on this GPU ≈ 230 ms.
+
+| trace | arm | short TTFT mean / max (s) | max TPOT (ms) / × single | req/s | prefill computed |
+|---|---|---|---|---|---|
+| seed 21 | base (EXP-007) | 15.2 / 27.2 | 372 / 1.6 | 0.0519 | 152,257 |
+| seed 21 | S5 (EXP-007) | 9.6 / 21.4 | 950 / 4.1 | 0.0467 | 152,257 |
+| seed 21 | S6 v0 (first token lag bug) | 9.8 / 22.3 | 1344 / 5.8 | 0.0480 | 152,257 |
+| seed 21 | **S6 (008b)** | **10.0 / 24.0** | **1279 / 5.6** | 0.0515 | 152,257 |
+| seed 22 | base (EXP-007) | 22.6 / 30.8 | 807 / 3.5 | 0.0547 | 152,279 |
+| seed 22 | S5 (EXP-007) | 16.0 / 30.5 | 2102 / 9.1 | 0.0489 | 152,279 |
+| seed 22 | S6 v0 | 16.4 / 31.6 | 1667 / 7.2 | 0.0527 | 152,279 |
+| seed 22 | **S6 (008b)** | **18.0 / 33.9** | **1408 / 6.1** | 0.0472 | 152,279 |
+
+- S6 v0 had two leaks, both fixed in 008b: (1) with async scheduling the step after a request's first token is
+  planned before that token is observed → treat an unobserved first token as arriving at the in-flight step's end;
+  (2) the client does not count the text-less EOS step → constrain on n−1 intervals.
+- EXP-008c (seed 22, per-step trace `HERMES_SLO_TRACE=1`): after ~20 steps the online model predicts mixed steps
+  within ~5–15 % (e.g. pred 1.606 s / actual 1.582 s; 1.733 / 1.780) and decode steps within ~13 %. The residual
+  TPOT above 4.5× is **by design**: this trace overloads the dev GPU, projected TTFT pressure raised κ to 5.8–6.5
+  (logged), and every request's TPOT stayed ≤ κ_eff × its single-run decode (worst 6.1× ≤ 6.5×).
+- On this GPU a decode step (~230 ms, weight offload) is only ~8× cheaper than an 8K prefill step, so stock vLLM
+  cannot show its A100 failure here (A100 model: decode ~17 ms vs 1–2 s mixed step → stock worst TPOT 27–72×).
+  What the dev GPU verifies: the controller runs inside vLLM 0.34 with async scheduling, calibrates online, bounds
+  TPOT by κ_eff, keeps the TTFT gain of S5 and changes no output (accuracy means equal to base within batch noise).
+
+## EXP-009 — host KV tier (vLLM native OffloadingConnector) on a revisit workload
+- GPU 5080 · `dev_submission_s6.yaml` vs `dev_submission_s6_hostkv.yaml` (8 GiB host tier) · books 5, 48, 86
+  (366K unique tokens > 313K-token GPU pool), order `revisit` (all first halves, then all second halves), closed
+  loop, 1 request at a time, max_tokens 128 (functional test, deterministic batch = 1).
+
+| arm | errors | prefill computed | cached fraction | short TTFT mean / max | req/s |
+|---|---|---|---|---|---|
+| S6, GPU cache only | 0 | 742,281 | 0.663 | 6.9 / 39.8 s | 0.0547 |
+| **S6 + host tier** | 0 | **376,713** | **0.829** | **0.7 / 0.9 s** | **0.0737 (+35 %)** |
+
+- **18/18 outputs bit-identical** between the arms: restored KV + GDN state = recomputed. 6.1 GB restored with
+  0.12 s total transfer time (PCIe 5 dev host; A100 PCIe 4 ≈ 2× slower, still ≪ recompute).
+- vLLM 0.34 backs the tier with an mmap file in /dev/shm and refuses to start if /dev/shm is too small (docker
+  default 64 MiB; the evaluator's flags are unpublished). Fix: plugin `HERMES_HOSTKV_PRIVATE` switches to vLLM's
+  per-rank pinned-tensor path (single GPU: nothing to share). EXP-009b re-runs the host arm without `--ipc=host`.
+- **EXP-009b** (same as the host arm, but docker default 64 MiB /dev/shm, no `--ipc=host`; private pinned tier):
+  starts normally, 0 errors, prefill 376,713, short TTFT 0.7 / 0.9 s, **18/18 outputs bit-identical** to the GPU-only arm.
+
+## EXP-010 — CUDA-graph mode smoke: S6 + async scheduling + graphs + host tier
+- GPU 5080 · `dev_prod_graph_s6_hostkv.yaml` (production path, graphs on, UVA dev offload 6 GiB, 32K context, 4 GiB host
+  tier, no `--ipc=host`) · `scripts/dev/graph_smoke.py`: 4 documents × 20K tokens × 6 requests + 1 repeat, Poisson 1 req/s.
+- 25/25 requests, **0 errors**, "Breakable CUDA graph enabled", 1.49 GB stored to the host tier (no reloads: no eviction).
+- This dev path is pathologically slow at prefill (UVA weights, ~2 s per 1K tokens; FAIL-0003), so the offered load is
+  ~7× capacity: TTFT up to 380 s (queueing), TPOT ≤ 1.17 s = 6.5× the 0.18 s decode step = κ_max, as designed.
+- The repeated prompt gave a different (equally valid) answer: different batch composition (EXP-006), not a defect.

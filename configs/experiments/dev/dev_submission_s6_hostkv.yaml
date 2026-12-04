@@ -1,6 +1,6 @@
 # DEV ONLY: S6 + host (CPU) KV tier through vLLM's native OffloadingConnector (KV + GDN checkpoints in pinned host
 # memory; restores a prefix evicted from the GPU instead of recomputing it). Size capped by the launcher to half of
-# the memory the container may still use.
+# the memory the container may still use; private pinned tensor (no /dev/shm region) by default.
 extends: dev_submission_s6.yaml
 name: dev-submission-s6-hostkv
 hermes:

@@ -1,0 +1,7 @@
+# DEV ONLY: S6 with per-step trace logging (diagnostics).
+extends: dev_submission_s6.yaml
+name: dev-submission-s6-trace
+hermes:
+  env:
+    HERMES_SLO_LOG_EVERY: 100
+    HERMES_SLO_TRACE: 1

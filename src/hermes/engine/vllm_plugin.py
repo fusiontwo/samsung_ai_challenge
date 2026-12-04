@@ -45,6 +45,8 @@ def register() -> None:
     if os.environ.get("HERMES_READY_RESERVE", "0") == "1" and os.environ.get("HERMES_SLO", "0") != "1":
         from hermes.scheduler import ready_reserve
         ready_reserve.install()
+    if os.environ.get("HERMES_HOSTKV_PRIVATE", "0") == "1":
+        _patch_hostkv_private()
     if os.environ.get("HERMES_SLO", "0") == "1":
         # S6 includes S5's reservation (inside the TPOT allowance), so S5 is not installed separately.
         from hermes.scheduler import slo_controller
@@ -139,3 +141,17 @@ def _patch_embed_class(cls, mode: str) -> None:
     cls.load_weights = load_weights
     cls.embed_input_ids = embed_input_ids
     _log("plugin: embed_on_cpu=%s patch installed on %s.%s", mode, cls.__module__, cls.__name__)
+
+
+def _patch_hostkv_private() -> None:
+    """Host KV tier without /dev/shm: vLLM 0.34's CPU offload backs its buffer with an mmap file in /dev/shm on CUDA
+    (shared between workers for multi-GPU dedup) and refuses to start when /dev/shm is small (docker default 64 MiB,
+    the evaluator's flags are unpublished). With one GPU there is nothing to share, so use vLLM's own per-rank tensor
+    path (pinned host tensor, explicit DMA copies) instead."""
+    try:
+        from vllm.v1.kv_offload.cpu.spec import CPUOffloadingSpec
+    except Exception as e:  # noqa: BLE001
+        _log("hostkv_private: vLLM CPU offload spec not found (%s); not patched", e)
+        return
+    CPUOffloadingSpec._uses_shared_region = lambda self: False
+    _log("plugin: host KV tier uses a private pinned tensor (no /dev/shm region)")

@@ -49,6 +49,7 @@ READY_MAX_TOKENS = int(os.environ.get("HERMES_SLO_READY_MAX_TOKENS", "4096"))
 WINDOW = int(os.environ.get("HERMES_SLO_WINDOW", "64"))
 T_MAX_S = float(os.environ.get("HERMES_SLO_TMAX_S", "0"))              # optional cap on any step (0 = off)
 LOG_EVERY = int(os.environ.get("HERMES_SLO_LOG_EVERY", "500"))
+TRACE = os.environ.get("HERMES_SLO_TRACE", "0") == "1"                # per-step plan/actual lines (dev diagnostics)
 
 STATS = collections.Counter()
 
@@ -257,7 +258,10 @@ def plan_step(st: _State, sched, now, wall_now):
         # The client divides by (text tokens - 1) and the final EOS step carries no text, so the token this step
         # produces may be EOS: worst case is n-1 counted intervals spanning n steps (n >= 2); for n == 1 the
         # client's TPOT exists only if this token is text (1 interval).
-        allow = min(allow, tau * max(n - 1, 1) - (t_start - f))
+        a_i = tau * max(n - 1, 1) - (t_start - f)
+        if TRACE and a_i < allow:
+            st.trace_bind = (r.request_id[:12], n, round(t_start - f, 3), round(tau, 3))
+        allow = min(allow, a_i)
     if T_MAX_S > 0:
         allow = min(allow, T_MAX_S)
     if allow == math.inf:
@@ -277,6 +281,10 @@ def plan_step(st: _State, sched, now, wall_now):
     elif p_allow < cap:
         STATS["prefill_limited_steps"] += 1
     budget = len(decodes) + p_allow
+    if TRACE:
+        _log(f"plan t={now:.3f} inflight_end={t_start:.3f} allow={allow:.3f} kappa={st.kappa:.2f} n_dec={len(decodes)} "
+             f"start={start} p_allow={p_allow} bind={getattr(st, 'trace_bind', None)}")
+        st.trace_bind = None
     if budget <= 0:
         return None, 0
     long_cap = 0
@@ -348,7 +356,11 @@ def install() -> None:
             if entry is not None:
                 _, t_sched, shape, pred, emit = entry
                 if shape[0] or shape[2]:
-                    st.model.observe(*shape, now - max(t_sched, st.last_update))
+                    dt = now - max(t_sched, st.last_update)
+                    if TRACE:
+                        _log(f"step done t={now:.3f} n_pf={shape[0]} attn={shape[1]:.3f} n_dec={shape[2]} "
+                             f"pred={pred:.3f} actual={dt:.3f}")
+                    st.model.observe(*shape, dt)
                 for rid in emit:
                     if rid not in st.first:
                         r = self.requests.get(rid)
