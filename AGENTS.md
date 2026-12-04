@@ -48,3 +48,6 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
 - 2026-12-04: work on branch `dev/hermes`; root `Dockerfile` stays the v1.0.0 placeholder until a release is approved.
 - 2026-12-04: dev host wired NIC is throttled; `scripts/dev/netproxy.py wlp9s0` + `HTTPS_PROXY` for downloads,
   `scripts/dev/fetch_image_oci.py` for images. Dev-only, never in images.
+- 2026-12-04 11:40 KST: user approved submitting v1.0.1 (`configs/production/submission.yaml`, image id
+  sha256:75e15090…, commit 109fba2) **without A100 gates** (no A100 access; release-check otherwise PASS). Push scheduled for
+  2026-12-05 00:00:30 KST over the wired link (~2.5 h at 1.2 MB/s); log `artifacts/submissions/v1.0.1/push.log`.
