@@ -1,0 +1,3 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[single] 1/1 en_sum/5/0 in=144436 ttft=38.95s e2e=205.58s err=None
+{"num_requests": 1, "num_errors": 0, "duration_s": 205.58, "req_throughput": 0.0049, "output_tok_throughput": 3.8, "accuracy": 0.3752}

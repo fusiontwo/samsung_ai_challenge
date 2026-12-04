@@ -83,3 +83,24 @@ GPU "5080" = RTX 5080 16GB dev host with dev-only weight offload + eager mode: f
   it** (here 2: 13 slots, 5 per request for prefix-cache checkpoints). Under 24GiB on A100 its knobs
   (`--mamba-full-memory-ratio`, `--max-mamba-cache-size`; not `--mamba-ssm-dtype bfloat16`, which changes numerics)
   must be set for a fair B2. No performance claim.
+
+## EXP-006 — where does summary ROUGE variance come from?
+- GPU 5080 · `dev_ref_bf16` (BF16 KV) and `dev_submission` (FP8 KV) · request `en_sum/5/0` (144K tokens, max 1200).
+- Repeats (`results/dev-rtx5080/exp006-variance/`), each on a fresh server:
+
+| config | condition | output tokens | ROUGE |
+|---|---|---|---|
+| FP8 KV | single, cold (EXP-001, r1, r2) | 637, 637, 637 | 0.344, 0.344, 0.344 |
+| BF16 KV | single, cold (EXP-004, r2) | 774, 774 | 0.375, 0.375 |
+| BF16 KV | burst trace seed 11 (as EXP-002) | 809 | 0.366 |
+| FP8 KV | burst trace seed 11, base / S3 arm (EXP-002) | 854 / 657 | 0.397 / 0.328 |
+
+- Finding: **identical conditions reproduce bit-identical output**; variance comes only from batch
+  composition/chunking (different kernels and reduction orders per step). For BF16 the spread across conditions was
+  0.366–0.375. For FP8 it was 0.328–0.397.
+- FP8/BF16 ratio under matched conditions: single 0.917; burst 1.085 (base) and 0.896 (S3 arm). All are above the
+  internal 0.80 floor. The FP8 effect is a reshuffle of a long generation, not a systematic loss.
+- Risk noted for the release gate: the short tasks (next sentence, fill-in-the-blank) scored 1.000 everywhere here.
+  If the official per-request floor (≥60% of the baseline's score) applies to them, a single flipped short answer
+  would be ratio 0. That failure is possible under *any* batching, even BF16 vs BF16, so it must be measured on the
+  A100 over all 60 requests with ≥3 repetitions.
