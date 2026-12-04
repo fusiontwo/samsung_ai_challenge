@@ -1,0 +1,9 @@
+# DEV ONLY: dev_submission + S5 ready-request budget reservation + vLLM cache-aware admission + S3 prefix deferral.
+extends: dev_submission.yaml
+name: dev-submission-s5
+vllm_args:
+  cache_aware_admission_window: 64
+  cache_aware_admission_threshold: 0.0   # reorder regardless of KV usage
+hermes:
+  ready_reserve: true
+  prefix_defer: true

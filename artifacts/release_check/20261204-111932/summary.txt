@@ -1,0 +1,5 @@
+PASS tests
+FAIL git working tree dirty (release must be reproducible from a commit)
+PASS image built from HEAD (cf7eccd38371ecbce3ddd8200d61755169c80ea2)
+PASS validate-image
+BLOCKED gates: DEV_CONFIG set (non-A100 host) - this check cannot release

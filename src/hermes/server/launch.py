@@ -121,6 +121,7 @@ def feature_env(cfg: dict) -> dict:
     env = {"HERMES_EMBED_ON_CPU": emb,
            "HERMES_METRICS": "1" if h.get("metrics", True) else "0",
            "HERMES_PREFIX_DEFER": "1" if h.get("prefix_defer") else "0",
+           "HERMES_READY_RESERVE": "1" if h.get("ready_reserve") else "0",
            "HERMES_CONFIG_NAME": str(cfg.get("name", "unnamed"))}
     for k, v in (h.get("env", {}) or {}).items():
         env[str(k)] = str(v)

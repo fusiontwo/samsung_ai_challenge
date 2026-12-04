@@ -42,6 +42,9 @@ def register() -> None:
         prefix_defer.install()
         _log("plugin: prefix_defer installed (min_blocks=%d, max_hold=%.0fs)",
              prefix_defer.MIN_SHARED_BLOCKS, prefix_defer.MAX_HOLD_S)
+    if os.environ.get("HERMES_READY_RESERVE", "0") == "1":
+        from hermes.scheduler import ready_reserve
+        ready_reserve.install()
 
 
 class _PinnedRing:

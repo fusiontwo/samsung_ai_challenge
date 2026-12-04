@@ -1,0 +1,9 @@
+# S5 candidate: ready-request budget reservation + cache-aware admission + S3 prefix deferral.
+extends: ../production/submission.yaml
+name: cand-fp8kv-cpuembed-s5
+vllm_args:
+  cache_aware_admission_window: 64
+  cache_aware_admission_threshold: 0.0
+hermes:
+  ready_reserve: true
+  prefix_defer: true

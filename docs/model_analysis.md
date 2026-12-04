@@ -60,7 +60,7 @@ With all weights on GPU, the 24GiB cap leaves ≈5.3 GiB for KV after weights an
 | 2 | Decode: weights vs KV loading | weights 14.8 GiB/step vs KV 3.2 GiB per 100K-token sequence (BF16) → weights dominate at batch 1, KV dominates once Σcontext > ~460K tokens | analytic; [A100: open] |
 | 3 | Cost of extra GDN checkpoints | one checkpoint = 1 Mamba page per GDN layer = 2.05 MiB × 24 = 49 MiB ≈ 1.5K BF16 tokens | analytic |
 | 4 | Granularity waste | page unification pads the GDN page by ~9.9% (BF16) / ~3.8% (FP8) and forces 576/1088-token blocks | from vLLM code |
-| 5 | Recompute despite prefix hit | yes: a hit is usable only at a cached GDN checkpoint; requests arriving mid-prefill see none → full recompute (motivates `prefix_defer`) | code analysis; measurement in progress |
+| 5 | Recompute despite prefix hit | a hit is usable only at a cached GDN checkpoint. Measured (5080): with stock settings one cold prefill fills the 8192-token step, so later same-book requests wait and then hit (no recompute, EXP-002); as soon as prefill is shared (cap 2048) they start mid-prefill and recompute whole books: 3.4× prefill work, cached fraction 0.83→0.41 (EXP-003). S3 removes it completely | measured (dev GPU) |
 | 6 | Concurrency bound by memory | FP8+host-embed pool ≈ 474K tokens ≈ 2 distinct 200K books, or 4 × 110K | analytic |
 | 7 | When host offload pays | KV restore 0.64 ms/1K tokens at 51 GB/s [measured: RTX 5080 PCIe5]; A100 PCIe4 ≈ 25 GB/s → ~1.3 ms/1K tokens vs recompute ~2–4 s/1K tokens at 100K context → restore wins by >1000× for long prefixes | partly measured |
-| 8 | Chunk size vs TPOT | [A100: open] | sweep pending |
+| 8 | Chunk size vs TPOT | dev GPU: decode steps that share a 2048-token prefill chunk raise TPOT 230→460–560 ms (EXP-003); the A100 sweep is open | partly measured (dev GPU); [A100: open] |
