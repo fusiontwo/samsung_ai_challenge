@@ -89,8 +89,55 @@ def memory_plan(cfg: dict) -> dict:
             "budget_GiB": budget / GiB, "gpu_memory_utilization": round(util - 0.0005, 3)}
 
 
-def build_argv(cfg: dict, plan: dict | None) -> list[str]:
+def _read_int(path):
+    try:
+        v = open(path).read().strip().split()[0]
+        return None if v in ("max", "") else int(v)
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def host_memory_bytes(cgroup_root="/sys/fs/cgroup", meminfo="/proc/meminfo") -> dict:
+    """Memory this container may still use: min(cgroup limit - cgroup usage, MemAvailable). None = unknown."""
+    lim = _read_int(f"{cgroup_root}/memory.max") or _read_int(f"{cgroup_root}/memory/memory.limit_in_bytes")
+    use = _read_int(f"{cgroup_root}/memory.current") or _read_int(f"{cgroup_root}/memory/memory.usage_in_bytes") or 0
+    if lim is not None and lim >= 1 << 60:      # cgroup v1 "unlimited"
+        lim = None
+    avail = None
+    try:
+        for line in open(meminfo):
+            if line.startswith("MemAvailable:"):
+                avail = int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    cands = [x for x in (None if lim is None else lim - use, avail) if x is not None]
+    return {"cgroup_limit": lim, "cgroup_usage": use, "mem_available": avail, "usable": min(cands) if cands else None}
+
+
+def host_kv_plan(cfg: dict, mem: dict | None = None) -> dict:
+    """Size of the host (CPU) KV tier: the configured GiB, but never more than half of what the container may
+    still use minus a reserve (the container limit is not published; OOM-kill would be an error)."""
+    h = cfg.get("hermes", {}) or {}
+    want = float(h.get("host_kv_gib", 0) or 0)
+    if want <= 0:
+        return {"enabled": False, "reason": "not configured"}
+    mem = host_memory_bytes() if mem is None else mem
+    usable = mem.get("usable")
+    reserve = float(h.get("host_kv_reserve_gib", 16))
+    if usable is None:
+        return {"enabled": False, "reason": "host memory unknown", **mem}
+    allowed = 0.5 * usable / GiB - reserve
+    size = int(min(want, allowed))
+    if size < int(h.get("host_kv_min_gib", 4)):
+        return {"enabled": False, "reason": f"only {allowed:.1f} GiB allowed", "allowed_GiB": allowed, **mem}
+    return {"enabled": True, "size_GiB": size, "allowed_GiB": round(allowed, 1), **mem}
+
+
+def build_argv(cfg: dict, plan: dict | None, host_kv: dict | None = None) -> list[str]:
     va = dict(cfg.get("vllm_args", {}) or {})
+    if host_kv and host_kv.get("enabled"):
+        va.setdefault("kv_offloading_backend", "native")
+        va["kv_offloading_size"] = host_kv["size_GiB"]
     model = os.environ.get("MODEL_PATH", "/model")
     argv = ["vllm", "serve", model,
             "--served-model-name", os.environ.get("SERVED_MODEL_NAME", "submission"),
@@ -122,6 +169,7 @@ def feature_env(cfg: dict) -> dict:
            "HERMES_METRICS": "1" if h.get("metrics", True) else "0",
            "HERMES_PREFIX_DEFER": "1" if h.get("prefix_defer") else "0",
            "HERMES_READY_RESERVE": "1" if h.get("ready_reserve") else "0",
+           "HERMES_SLO": "1" if h.get("slo_controller") else "0",
            "HERMES_CONFIG_NAME": str(cfg.get("name", "unnamed"))}
     for k, v in (h.get("env", {}) or {}).items():
         env[str(k)] = str(v)
@@ -141,7 +189,8 @@ def main(argv=None):
         sys.exit(2)
 
     plan = None if args.dry_run else memory_plan(cfg)
-    cmd = build_argv(cfg, plan)
+    host_kv = host_kv_plan(cfg)
+    cmd = build_argv(cfg, plan, host_kv)
     env = {**os.environ, **feature_env(cfg)}
     # Offline by construction: the evaluation server has no internet.
     env.setdefault("HF_HUB_OFFLINE", "1")
@@ -153,6 +202,8 @@ def main(argv=None):
     print(f"[hermes] config={args.config} name={cfg.get('name')} config_hash={chash}", flush=True)
     if plan:
         print("[hermes] memory plan " + json.dumps(plan), flush=True)
+    if (cfg.get("hermes", {}) or {}).get("host_kv_gib"):
+        print("[hermes] host kv tier " + json.dumps(host_kv), flush=True)
     print("[hermes] exec " + shlex.join(cmd), flush=True)
     print("[hermes] features " + json.dumps(feature_env(cfg)), flush=True)
     if args.dry_run:

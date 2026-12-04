@@ -1,0 +1,8 @@
+# DEV ONLY: S6 + host (CPU) KV tier through vLLM's native OffloadingConnector (KV + GDN checkpoints in pinned host
+# memory; restores a prefix evicted from the GPU instead of recomputing it). Size capped by the launcher to half of
+# the memory the container may still use.
+extends: dev_submission_s6.yaml
+name: dev-submission-s6-hostkv
+hermes:
+  host_kv_gib: 8
+  host_kv_reserve_gib: 2       # dev PC has ~20 GiB free RAM; the evaluator has 1 TiB (limit unpublished)

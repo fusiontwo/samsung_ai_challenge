@@ -1,0 +1,10 @@
+# v1.0.2 candidate: v1.0.1 serving path + S6 metric-exact SLO controller (S5 reservation + SRPT inside it)
+# + vLLM cache-aware admission + S3 in-flight prefix deferral. Pure scheduling changes: no accuracy effect.
+extends: ../production/submission.yaml
+name: v1.0.2-cand-s6
+vllm_args:
+  cache_aware_admission_window: 64
+  cache_aware_admission_threshold: 0.0
+hermes:
+  slo_controller: true
+  prefix_defer: true

@@ -9,6 +9,7 @@ Book sets:  --books official | heldout:N | ids:1,2,3       (heldout = longbook_s
             sample, chosen deterministically from --seed; the official 10 are never included)
 Arrivals:   --arrival poisson --rate R | --arrival burst --burst K --rate R | --arrival closed --concurrency C
 Order:      --order official (book-major, as in the sample) | --order interleave (round-robin across books)
+            | --order revisit (all first halves, then all second halves: books come back after eviction)
 Output files have the official format (+ trace.json with the arrival trace and config).
 """
 import argparse
@@ -71,6 +72,14 @@ def build(tok, a):
         for t in tasks:
             by[t["ref"]].append(t)
         tasks = [t for grp in zip(*by.values()) for t in grp] if by else []
+    elif a.order == "revisit":
+        # every book's first half (summary + early questions) in book order, then every book's second half:
+        # a book is revisited after the others were served (stresses GPU eviction / the host KV tier)
+        by = collections.defaultdict(list)
+        for t in tasks:
+            by[t["ref"]].append(t)
+        halves = [(g[: (len(g) + 1) // 2], g[(len(g) + 1) // 2:]) for g in by.values()]
+        tasks = [t for h, _ in halves for t in h] + [t for _, h in halves for t in h]
     if a.limit:
         tasks = tasks[: a.limit]
     rng = random.Random(f"{a.seed}:arrival")
@@ -123,7 +132,7 @@ def main():
     ap.add_argument("--rate", type=float, default=0.1)
     ap.add_argument("--burst", type=int, default=6)
     ap.add_argument("--concurrency", type=int, default=4)
-    ap.add_argument("--order", choices=["official", "interleave"], default="official")
+    ap.add_argument("--order", choices=["official", "interleave", "revisit"], default="official")
     ap.add_argument("--max-tokens", type=int, default=bench.MAX_TOKENS)
     ap.add_argument("--short-max-tokens", type=int, default=bench.SHORT_MAX_TOKENS)
     ap.add_argument("--next-per-book", type=int, default=bench.NEXT_PER_BOOK)

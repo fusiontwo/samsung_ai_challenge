@@ -1,0 +1,372 @@
+"""Metric-exact SLO controller (HERMES scheduler feature S6, flag HERMES_SLO=1).
+
+Why (measured + modelled):
+- The official client scores TPOT per request as a MEAN: (t_last - t_first) / (n_tokens - 1), and TTFT/TPOT must
+  stay <= 10x an interference-free single run. Short questions produce ~10-60 tokens. In stock vLLM a running cold
+  prefill chunk (8192 tokens, ~0.5-2 s on an A100 at 100K-200K context) is scheduled ahead of requests admitted
+  after it, so a short request that decodes next to it gets ~1 token per multi-second step: TPOT 27-70x single run
+  in the A100 model (benchmarks/sim/a100_sim.py), 9x on the dev GPU (EXP-007).
+- A fixed chunk cap or vLLM's fixed prefill cadence (`prefill_schedule_interval`) trades this blindly: too small
+  wastes prefill throughput, too large breaks TPOT, and the right value depends on context length and GPU.
+
+What it does, every scheduling step:
+1. Online step-time model. Each step's wall time is regressed on its shape (prefill tokens, prefill attention work
+   sum n*(start+n/2), decode count, decode context) with a ridge prior (A100 estimates). It self-calibrates on any
+   GPU within tens of steps and predicts both mixed steps and a request's *own* single-run decode step time.
+2. Per-request mean-TPOT invariant. For each decoding request i with n_i tokens after the in-flight step and first
+   token at f_i, this step may last at most  Delta_i = tau_i * max(n_i - 1, 1) - (T_start - f_i),  tau_i = kappa * d_i
+   (n_i - 1: the step's token may be a text-less EOS, which the client times but does not count), where d_i
+   is the predicted batch-1 decode step at i's context. If every step respects min_i Delta_i, the client's mean TPOT
+   of every request stays <= tau_i at *every* possible stopping point (EOS can come at any token). Decode-only steps
+   (cheaper than tau) bank slack; prefill chunks spend it. Steady state: each step fills exactly tau with a prefill
+   chunk, so decodes ride along with prefill instead of stalling it.
+3. Prefill allowance = the largest token count whose predicted step time fits min_i Delta_i (quadratic in the chunk
+   because attention cost grows with position); the step token budget is set to (#decodes + allowance) for this
+   step only. Decodes are ordered first, running prefills shortest-remaining-first (protects TTFT of follow-up
+   questions whose prefix is cached), and S5's reservation keeps room for cached waiting requests.
+4. TTFT pressure. When the projected TTFT of queued requests approaches the 10x bound (overload), kappa is raised
+   from HERMES_SLO_KAPPA towards HERMES_SLO_KAPPA_MAX: the TPOT margin is spent to protect TTFT, never beyond it.
+
+Pure scheduling: prompts, max_tokens, sampling and outputs are untouched; only *when* tokens are computed changes.
+Fail-safe: any exception in the controller logs once and falls back to stock scheduling for that step.
+"""
+from __future__ import annotations
+
+import collections
+import itertools
+import math
+import os
+import sys
+import time
+
+KAPPA = float(os.environ.get("HERMES_SLO_KAPPA", "4.5"))
+KAPPA_MAX = float(os.environ.get("HERMES_SLO_KAPPA_MAX", "6.5"))
+TTFT_TARGET = float(os.environ.get("HERMES_SLO_TTFT_TARGET", "6.0"))   # projected TTFT/single ratio that counts as pressure
+SAFETY = float(os.environ.get("HERMES_SLO_SAFETY", "0.85"))           # fraction of the allowance the prediction may use
+MARGIN_S = float(os.environ.get("HERMES_SLO_MARGIN_S", "0.003"))
+MIN_PREFILL = int(os.environ.get("HERMES_SLO_MIN_PREFILL", "64"))
+READY_MAX_TOKENS = int(os.environ.get("HERMES_SLO_READY_MAX_TOKENS", "4096"))
+WINDOW = int(os.environ.get("HERMES_SLO_WINDOW", "64"))
+T_MAX_S = float(os.environ.get("HERMES_SLO_TMAX_S", "0"))              # optional cap on any step (0 = off)
+LOG_EVERY = int(os.environ.get("HERMES_SLO_LOG_EVERY", "500"))
+
+STATS = collections.Counter()
+
+
+def _log(msg):
+    print(f"[hermes] (pid {os.getpid()}) slo: {msg}", file=sys.stderr, flush=True)
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Step-time model
+# ----------------------------------------------------------------------------------------------------------------
+class StepModel:
+    """t_decode = b0 + b1*n_dec + b2*C        (C = decode context, Mtok)
+       t_mixed  = c0 + c1*n_tok + c2*A + c3*C  (n_tok in Ktok, A = sum n*(start+n/2) in Gtok^2)
+    Fitted by least squares on recent observations plus prior pseudo-observations (A100 estimates)."""
+
+    PRIOR_DEC = (0.0162, 0.0002, 0.0126)
+    PRIOR_MIX = (0.020, 0.0735, 0.84, 0.0126)
+
+    def __init__(self, window=400, refit_every=8):
+        self.dec = list(self.PRIOR_DEC)
+        self.mix = list(self.PRIOR_MIX)
+        self.obs_dec = collections.deque(maxlen=window)
+        self.obs_mix = collections.deque(maxlen=window)
+        self.refit_every, self.n_new = refit_every, 0
+        self.err = collections.deque(maxlen=200)   # relative prediction errors, for logging
+
+    @staticmethod
+    def _prior_points_dec():
+        return [(1, n, c) for n in (1, 2, 4, 16) for c in (0.0, 0.1, 0.4)]
+
+    @staticmethod
+    def _prior_points_mix():
+        return [(1, k, a, c) for k in (0.5, 2, 8) for a in (0.0, 0.5, 2.0) for c in (0.0, 0.2)]
+
+    def predict_decode(self, n_dec, c_mtok):
+        b = self.dec
+        return b[0] + b[1] * n_dec + b[2] * c_mtok
+
+    def predict(self, n_pf, attn_g, n_dec, c_mtok):
+        if n_pf <= 0:
+            return self.predict_decode(n_dec, c_mtok)
+        c = self.mix
+        mixed = c[0] + c[1] * (n_pf + n_dec) / 1000.0 + c[2] * attn_g + c[3] * c_mtok
+        return max(mixed, self.predict_decode(n_dec, c_mtok))
+
+    def prefill_time(self, start, n, budget):
+        """Predicted time to prefill n tokens from position start alone, in chunks of `budget`."""
+        if n <= 0:
+            return 0.0
+        c = self.mix
+        chunks = math.ceil(n / max(budget, 1))
+        return chunks * c[0] + c[1] * n / 1000.0 + c[2] * n * (start + n / 2.0) / 1e9
+
+    def max_prefill(self, allow, n_dec, c_mtok, start, cap):
+        """Largest n <= cap with predict(n, n*(start+n/2), ...) <= allow (closed form, attention is quadratic in n)."""
+        c = self.mix
+        rest = allow - (c[0] + c[1] * n_dec / 1000.0 + c[3] * c_mtok)
+        if rest <= 0:
+            return 0
+        a2, a1 = c[2] / 2e9, c[1] / 1000.0 + c[2] * start / 1e9
+        if a2 > 0:
+            n = (-a1 + math.sqrt(a1 * a1 + 4 * a2 * rest)) / (2 * a2)
+        else:
+            n = rest / a1 if a1 > 0 else cap
+        return max(0, min(cap, int(n)))
+
+    def observe(self, n_pf, attn_g, n_dec, c_mtok, dt):
+        if dt <= 0 or dt > 120:
+            return
+        pred = self.predict(n_pf, attn_g, n_dec, c_mtok)
+        self.err.append((dt - pred) / dt)
+        if n_pf > 0:
+            self.obs_mix.append(((1.0, (n_pf + n_dec) / 1000.0, attn_g, c_mtok), dt))
+        else:
+            self.obs_dec.append(((1.0, float(n_dec), c_mtok), dt))
+        self.n_new += 1
+        if self.n_new >= self.refit_every:
+            self.n_new = 0
+            self._refit()
+
+    def _refit(self):
+        import numpy as np
+        for obs, prior_pts, coef_name in ((self.obs_dec, self._prior_points_dec(), "dec"),
+                                          (self.obs_mix, self._prior_points_mix(), "mix")):
+            if not obs:
+                continue
+            coef = getattr(self, coef_name)
+            X = [list(x) for x, _ in obs]
+            y = [t for _, t in obs]
+            # prior pseudo-observations at the current coefficients' scale: keep the fit well-posed when the
+            # observed shapes do not span every feature (e.g. no decode context yet)
+            prior = list(self.PRIOR_DEC if coef_name == "dec" else self.PRIOR_MIX)
+            w = 0.3
+            for p in prior_pts:
+                X.append([w * v for v in p])
+                y.append(w * sum(a * b for a, b in zip(p, prior)))
+            sol, *_ = np.linalg.lstsq(np.asarray(X), np.asarray(y), rcond=None)
+            new = [max(float(v), 0.0) for v in sol]
+            if new[0] <= 0:
+                new[0] = coef[0]
+            setattr(self, coef_name, new)
+
+    def summary(self):
+        e = sorted(abs(x) for x in self.err)
+        med = e[len(e) // 2] if e else float("nan")
+        return {"dec": [round(v, 5) for v in self.dec], "mix": [round(v, 5) for v in self.mix],
+                "n_dec_obs": len(self.obs_dec), "n_mix_obs": len(self.obs_mix), "median_abs_rel_err": round(med, 3)}
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Controller state (one per Scheduler)
+# ----------------------------------------------------------------------------------------------------------------
+class _State:
+    def __init__(self):
+        self.model = StepModel()
+        self.first: dict[str, float] = {}           # request id -> monotonic time its first token was observed
+        self.pending = collections.deque()          # (scheduler_output, t_sched, features, pred, emit_ids)
+        self.last_update = 0.0
+        self.kappa = KAPPA
+        self.failed = False
+
+    def inflight_end(self, now):
+        if not self.pending:
+            return now
+        return max(now, self.last_update + sum(p[3] for p in self.pending))
+
+    def inflight_tokens(self, rid):
+        return sum(1 for p in self.pending if rid in p[4])
+
+
+def step_shape(sched, out):
+    """(n_pf, attn_g, n_dec, c_mtok, emit_ids) of a scheduler output, after vLLM advanced num_computed_tokens."""
+    n_pf, attn, n_dec, ctx, emit = 0, 0.0, 0, 0, set()
+    for rid, n in out.num_scheduled_tokens.items():
+        r = sched.requests.get(rid)
+        if r is None:
+            continue
+        start = r.num_computed_tokens - n
+        if start < r.num_prompt_tokens:                       # prefill (possibly finishing the prompt)
+            n_pf += n
+            attn += n * (start + n / 2.0)
+            if r.num_computed_tokens >= r.num_prompt_tokens:
+                emit.add(rid)
+        else:
+            n_dec += 1
+            ctx += start
+            emit.add(rid)
+    return n_pf, attn / 1e9, n_dec, ctx / 1e6, emit
+
+
+def ready_remainders(sched):
+    from vllm.v1.request import RequestStatus
+    out = []
+    probe = sched.kv_cache_manager.get_num_cached_tokens
+    for req in itertools.islice(sched.waiting, WINDOW):
+        if req.status != RequestStatus.WAITING or req.num_computed_tokens:
+            continue
+        rem = req.num_prompt_tokens - probe(req)
+        if 0 < rem <= READY_MAX_TOKENS:
+            out.append((req, rem))
+    return out
+
+
+def plan_step(st: _State, sched, now, wall_now):
+    """Return (token_budget or None for 'unchanged', long_prefill_cap or 0) and reorder sched.running in place."""
+    running = sched.running
+    decodes = [r for r in running if r.num_computed_tokens >= r.num_prompt_tokens]
+    prefilling = [r for r in running if r.num_computed_tokens < r.num_prompt_tokens]
+    if prefilling:
+        prefilling.sort(key=lambda r: r.num_prompt_tokens - r.num_computed_tokens)
+        running[:] = decodes + prefilling
+    budget0 = sched.max_num_scheduled_tokens
+    model = st.model
+    t_start = st.inflight_end(now)
+
+    ready = ready_remainders(sched) if sched.waiting else []
+
+    # TTFT pressure -> kappa (projection of queued prefill work in service order)
+    st.kappa = KAPPA
+    if KAPPA_MAX > KAPPA and (prefilling or sched.waiting):
+        t, worst = t_start - now, 0.0
+        queue = [(r, r.num_computed_tokens) for r in prefilling]
+        queue += [(r, sched.num_cached_tokens_hint(r) if hasattr(sched, "num_cached_tokens_hint") else 0)
+                  for r in itertools.islice(sched.waiting, WINDOW)]
+        for r, start in queue:
+            t += model.prefill_time(start, r.num_prompt_tokens - start, budget0)
+            single = model.prefill_time(0, r.num_prompt_tokens, budget0)
+            if single > 0:
+                worst = max(worst, (wall_now - r.arrival_time + t) / single)
+        p = worst / TTFT_TARGET
+        st.kappa = KAPPA + (KAPPA_MAX - KAPPA) * min(max(2.0 * (p - 0.5), 0.0), 1.0)
+
+    # per-request mean-TPOT allowance
+    allow = math.inf
+    c_mtok = sum(r.num_computed_tokens for r in decodes) / 1e6
+    for r in decodes:
+        # tokens that will exist when this step starts (observed + produced by steps still in flight)
+        n = r.num_output_tokens + st.inflight_tokens(r.request_id)
+        if n < 1:
+            continue
+        # first token not observed yet (async scheduling: it is produced by an in-flight step) -> it arrives at
+        # t_start at the latest; using t_start is exact for that worst case.
+        f = st.first.get(r.request_id, t_start)
+        tau = st.kappa * model.predict_decode(1, r.num_computed_tokens / 1e6)
+        # The client divides by (text tokens - 1) and the final EOS step carries no text, so the token this step
+        # produces may be EOS: worst case is n-1 counted intervals spanning n steps (n >= 2); for n == 1 the
+        # client's TPOT exists only if this token is text (1 interval).
+        allow = min(allow, tau * max(n - 1, 1) - (t_start - f))
+    if T_MAX_S > 0:
+        allow = min(allow, T_MAX_S)
+    if allow == math.inf:
+        return None, 0
+    allow = allow * SAFETY - MARGIN_S
+    starts = [r.num_computed_tokens for r in prefilling] + [r.num_prompt_tokens - rem for r, rem in ready]
+    if not starts and sched.waiting:
+        starts = [0]
+    start = max(starts) if starts else 0
+    cap = budget0 - len(decodes)
+    p_allow = model.max_prefill(allow, len(decodes), c_mtok, start, cap) if cap > 0 else 0
+    if p_allow < MIN_PREFILL:
+        p_allow = 0
+    STATS["steps_controlled"] += 1
+    if p_allow == 0:
+        STATS["decode_only_steps"] += 1
+    elif p_allow < cap:
+        STATS["prefill_limited_steps"] += 1
+    budget = len(decodes) + p_allow
+    if budget <= 0:
+        return None, 0
+    long_cap = 0
+    if ready and prefilling and p_allow > 0:
+        reserve = sum(rem + 1 for _, rem in ready)
+        long_cap = max(p_allow - reserve, MIN_PREFILL)
+    return min(budget, budget0), long_cap
+
+
+def install() -> None:
+    from vllm.v1.core.sched.scheduler import Scheduler
+
+    if getattr(Scheduler, "_hermes_slo", False):
+        return
+    orig_schedule = Scheduler.schedule
+    orig_update = Scheduler.update_from_output
+
+    def state(self) -> _State:
+        st = getattr(self, "_hermes_slo_state", None)
+        if st is None:
+            st = self._hermes_slo_state = _State()
+        return st
+
+    def schedule(self, *args, **kwargs):
+        st = state(self)
+        now = time.monotonic()
+        budget, long_cap = None, 0
+        if not st.failed and self.scheduler_config.enable_chunked_prefill and self.running:
+            try:
+                budget, long_cap = plan_step(st, self, now, time.time())
+            except Exception as e:  # never let the controller take the engine down
+                st.failed = True
+                _log(f"controller error, falling back to stock scheduling: {type(e).__name__}: {e}")
+                budget, long_cap = None, 0
+        cfg = self.scheduler_config
+        old_budget, old_cap = self.max_num_scheduled_tokens, cfg.long_prefill_token_threshold
+        try:
+            if budget is not None:
+                self.max_num_scheduled_tokens = budget
+            if long_cap and not (0 < old_cap <= long_cap):
+                cfg.long_prefill_token_threshold = long_cap
+            out = orig_schedule(self, *args, **kwargs)
+        finally:
+            self.max_num_scheduled_tokens = old_budget
+            cfg.long_prefill_token_threshold = old_cap
+        if not st.failed:
+            try:
+                n_pf, attn_g, n_dec, c_mtok, emit = step_shape(self, out)
+                pred = st.model.predict(n_pf, attn_g, n_dec, c_mtok) if (n_pf or n_dec) else 0.0
+                st.pending.append((out, now, (n_pf, attn_g, n_dec, c_mtok), pred, emit))
+            except Exception as e:
+                st.failed = True
+                _log(f"shape error, controller disabled: {type(e).__name__}: {e}")
+        return out
+
+    def update_from_output(self, scheduler_output, model_runner_output):
+        res = orig_update(self, scheduler_output, model_runner_output)
+        st = getattr(self, "_hermes_slo_state", None)
+        if st is None or st.failed:
+            return res
+        try:
+            now = time.monotonic()
+            entry = None
+            for i, p in enumerate(st.pending):
+                if p[0] is scheduler_output:
+                    entry = p
+                    del st.pending[i]
+                    break
+            if entry is not None:
+                _, t_sched, shape, pred, emit = entry
+                if shape[0] or shape[2]:
+                    st.model.observe(*shape, now - max(t_sched, st.last_update))
+                for rid in emit:
+                    if rid not in st.first:
+                        r = self.requests.get(rid)
+                        if r is not None and r.num_output_tokens > 0:
+                            st.first[rid] = now
+            st.last_update = now
+            if len(st.first) > 4 * max(len(self.requests), 16):
+                st.first = {k: v for k, v in st.first.items() if k in self.requests}
+            STATS["updates"] += 1
+            if STATS["updates"] % LOG_EVERY == 0:
+                _log(f"kappa={st.kappa:.2f} stats={dict(STATS)} model={st.model.summary()}")
+        except Exception as e:
+            st.failed = True
+            _log(f"update error, controller disabled: {type(e).__name__}: {e}")
+        return res
+
+    Scheduler.schedule = schedule
+    Scheduler.update_from_output = update_from_output
+    Scheduler._hermes_slo = True
+    _log(f"installed (kappa={KAPPA}, kappa_max={KAPPA_MAX}, ttft_target={TTFT_TARGET}, safety={SAFETY}, "
+         f"min_prefill={MIN_PREFILL}, ready_max_tokens={READY_MAX_TOKENS}, t_max={T_MAX_S})")

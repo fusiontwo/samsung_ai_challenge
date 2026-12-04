@@ -1,0 +1,14 @@
+# DEV ONLY: v1.0.2 candidate (S6 + S3 + cache-aware admission) in CUDA-graph mode on the dev GPU (UVA dev offload,
+# short prompts), to exercise the controller with async scheduling + graphs before a submission.
+extends: ../../candidates/fp8kv_cpuembed_s6.yaml
+name: dev-prod-graph-s6
+vllm_args:
+  cpu_offload_gb: 6
+  max_model_len: 32768
+  max_num_seqs: 16
+hermes:
+  dev_only: true
+  memory_cap_gib: 15.4
+  memory_margin_gib: 0.4
+  env:
+    HERMES_SLO_LOG_EVERY: 50

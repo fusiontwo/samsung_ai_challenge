@@ -1,0 +1,6 @@
+# v1.0.2 candidate + host KV tier (vLLM native OffloadingConnector), sized by the launcher to
+# min(64 GiB, half of the memory the container may still use - 16 GiB); disabled when that is < 4 GiB.
+extends: fp8kv_cpuembed_s6.yaml
+name: v1.0.2-cand-s6-hostkv
+hermes:
+  host_kv_gib: 64

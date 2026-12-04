@@ -1,0 +1,10 @@
+rate x1.0  stock   kappa=None tmax=None: QPS 0.1082  makespan 555s  prefill 1.27M  maxTTFTx warm 117.9 cold 2.32  maxTPOTx 27.0 meanTPOTx 3.00  viol(warm) 14
+rate x1.0  hermes  kappa=4.5 tmax=99.0: QPS 0.1082  makespan 555s  prefill 1.24M  maxTTFTx warm 116.1 cold 2.26  maxTPOTx 4.3 meanTPOTx 1.35  viol(warm) 14
+rate x2.0  stock   kappa=None tmax=None: QPS 0.2153  makespan 279s  prefill 1.28M  maxTTFTx warm 167.3 cold 4.06  maxTPOTx 69.9 meanTPOTx 15.33  viol(warm) 31
+rate x2.0  hermes  kappa=4.5 tmax=99.0: QPS 0.2160  makespan 278s  prefill 1.24M  maxTTFTx warm 208.5 cold 2.72  maxTPOTx 4.4 meanTPOTx 2.42  viol(warm) 27
+rate x3.0  stock   kappa=None tmax=None: QPS 0.2906  makespan 206s  prefill 1.29M  maxTTFTx warm 322.4 cold 5.61  maxTPOTx 71.6 meanTPOTx 36.64  viol(warm) 47
+rate x3.0  hermes  kappa=4.5 tmax=99.0: QPS 0.2804  makespan 214s  prefill 1.24M  maxTTFTx warm 1535.6 cold 3.79  maxTPOTx 4.7 meanTPOTx 3.39  viol(warm) 42
+rate x4.0  stock   kappa=None tmax=None: QPS 0.2954  makespan 203s  prefill 1.28M  maxTTFTx warm 1359.9 cold 6.35  maxTPOTx 71.6 meanTPOTx 43.12  viol(warm) 51
+rate x4.0  hermes  kappa=4.5 tmax=99.0: QPS 0.2850  makespan 211s  prefill 1.24M  maxTTFTx warm 899.8 cold 5.31  maxTPOTx 6.2 meanTPOTx 4.12  viol(warm) 47
+rate x6.0  stock   kappa=None tmax=None: QPS 0.2959  makespan 203s  prefill 1.28M  maxTTFTx warm 2405.2 cold 11.21  maxTPOTx 71.6 meanTPOTx 43.12  viol(warm) 52
+rate x6.0  hermes  kappa=4.5 tmax=99.0: QPS 0.2883  makespan 208s  prefill 1.24M  maxTTFTx warm 2127.7 cold 5.36  maxTPOTx 6.5 meanTPOTx 4.86  viol(warm) 50
