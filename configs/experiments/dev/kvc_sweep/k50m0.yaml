@@ -1,0 +1,7 @@
+# DEV ONLY: K3 selection sweep (single runs of the 10 sample summaries): keep fraction 0.5, uniform mix 0.
+extends: ../dev_v3_kvc_free.yaml
+name: dev-kvc-k50m0
+hermes:
+  env:
+    HERMES_KVC_KEEP_FRAC: "0.5"
+    HERMES_KVC_MIX: "0"

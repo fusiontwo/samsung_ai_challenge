@@ -1,0 +1,7 @@
+# DEV ONLY: dev_v4_kvx with the trigger forced on (every eligible long-output request goes exact from its first
+# decode step): exercises the CPU path in single runs / accuracy probes.
+extends: dev_v4_kvx.yaml
+name: dev-v4-kvx-always
+hermes:
+  env:
+    HERMES_KVC_TRIGGER: "always"

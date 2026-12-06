@@ -1,0 +1,7 @@
+# DEV ONLY: v3 + K3 phase 1+2: decode of long-output requests reads max(64K, 50%) of the prompt blocks, and the
+# dropped blocks are released to the KV pool 3 s after selection (lets the next book in).
+extends: dev_v3_kvc.yaml
+name: dev-v3-kvc-free
+hermes:
+  env:
+    HERMES_KVC_FREE: "1"

@@ -1,0 +1,12 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[single] 1/10 en_sum/5/0 in=144436 ttft=36.99s e2e=195.35s err=None
+[single] 2/10 en_sum/14/0 in=208473 ttft=60.99s e2e=217.13s err=None
+[single] 3/10 en_sum/32/0 in=73727 ttft=15.19s e2e=214.98s err=None
+[single] 4/10 en_sum/39/0 in=76139 ttft=15.73s e2e=242.27s err=None
+[single] 5/10 en_sum/43/0 in=179868 ttft=49.23s e2e=235.65s err=None
+[single] 6/10 en_sum/48/0 in=105032 ttft=23.79s e2e=135.68s err=None
+[single] 7/10 en_sum/86/0 in=117536 ttft=28.48s e2e=236.19s err=None
+[single] 8/10 en_sum/114/0 in=100010 ttft=23.1s e2e=243.18s err=None
+[single] 9/10 en_sum/134/0 in=71051 ttft=15.22s e2e=203.66s err=None
+[single] 10/10 en_sum/147/0 in=120648 ttft=28.34s e2e=212.94s err=None
+{"num_requests": 10, "num_errors": 0, "duration_s": 2137.01, "req_throughput": 0.0047, "output_tok_throughput": 4.0, "accuracy": 0.3803}

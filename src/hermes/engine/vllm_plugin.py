@@ -11,6 +11,12 @@ Features
     Cost: one D2H copy of the step's token ids (a stream sync) per step.
 - HERMES_EMBED_ON_CPU=uva   Same table, but the GPU reads the rows in place through a UVA view of pinned memory
     (zero-copy, inside CUDA graphs, no sync). Compliance UNCLEAR (docs/compliance_matrix.md row 9): dev/experiments only.
+- HERMES_KVC=1              (needs HERMES_SEG_FA2) decode-time KV block selection for long-output requests,
+    SnapKV-style block scores from the final prompt chunk (src/hermes/engine/kv_compress.py). Accuracy-gated.
+- HERMES_LLDCE=1            (needs HERMES_SEG_FA2) exact final-layer dead-compute elimination: layer 31's prefill
+    attention is computed only for the rows vLLM samples (src/hermes/engine/last_layer_dce.py).
+- HERMES_SEG_FA2=1          FP8 KV storage, BF16 prefill attention: dequantize cached context per segment and run
+    FlashAttention-2's non-paged kernel, exact LSE merge (src/hermes/engine/seg_fa2_patch.py). Decode unchanged.
 """
 from __future__ import annotations
 
@@ -47,6 +53,24 @@ def register() -> None:
         ready_reserve.install()
     if os.environ.get("HERMES_HOSTKV_PRIVATE", "0") == "1":
         _patch_hostkv_private()
+    if os.environ.get("HERMES_SEG_FA2", "0") == "1":
+        from hermes.engine import seg_fa2_patch
+        seg_fa2_patch.install(log=_log)
+        if os.environ.get("HERMES_KVC", "0") == "1":
+            # K3 decode-time KV block selection (scores come from the SEG-FA2 prefill path)
+            from hermes.engine import kv_compress
+            from hermes.kernels.seg_fa2 import gather_dequant
+            kv_compress.install(log=_log)
+            seg_fa2_patch._KVC, seg_fa2_patch._gather_dequant = kv_compress, gather_dequant
+            if os.environ.get("HERMES_KVX", "0") == "1":
+                # K3-exact: the released blocks are attended exactly on the CPU (src/hermes/engine/kvx.py)
+                from hermes.engine import kvx
+                kvx.install(log=_log)
+        if os.environ.get("HERMES_LLDCE", "0") == "1":
+            # LL-DCE: last layer's prefill attention only for sampled rows (exact; runs on the SEG-FA2 path)
+            from hermes.engine import last_layer_dce
+            last_layer_dce.install(log=_log)
+            seg_fa2_patch._LLDCE = last_layer_dce
     if os.environ.get("HERMES_SLO", "0") == "1":
         # S6 includes S5's reservation (inside the TPOT allowance), so S5 is not installed separately.
         from hermes.scheduler import slo_controller

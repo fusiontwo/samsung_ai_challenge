@@ -1,0 +1,5 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (266014 > 262144). Running this sequence through the model will result in indexing errors
+[loadgen] dropped 12 tasks longer than 262144 (prompt+max_tokens)
+[loadgen] books=[19, 20, 45, 46, 50, 83, 93, 100] requests=36 input_tokens_sum=5023418
+{"num_requests": 36, "num_errors": 0, "duration_s": 1020.18, "req_throughput": 0.0353, "output_tok_throughput": 6.0, "accuracy": 0.8525}

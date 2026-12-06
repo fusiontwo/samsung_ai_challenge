@@ -1,0 +1,5 @@
+# DEV ONLY: control for dev_v3_kvc_graph_native_audit.yaml (same path, K3 off).
+extends: dev_v3_kvc_graph_native_audit.yaml
+name: dev-v3-graph-native
+hermes:
+  kv_compress: false

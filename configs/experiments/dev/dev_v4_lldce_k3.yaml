@@ -1,0 +1,5 @@
+# DEV ONLY: v3 + K3 (pressure-triggered, MIX 0.5, release + audit) + LL-DCE
+extends: dev_v3_kvc_free_audit.yaml
+name: dev-v4-lldce-k3
+hermes:
+  lldce: true

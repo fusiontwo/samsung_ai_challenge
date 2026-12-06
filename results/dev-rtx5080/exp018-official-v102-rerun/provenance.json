@@ -1,0 +1,17 @@
+{
+ "git_commit": "3a102b639e1eba3f07d87b5d21537ecdafeff707",
+ "git_dirty": true,
+ "image": "hermes:v1.0.2",
+ "image_id": "sha256:63f9e026d6c3206f0940a4a1cb3d2022f9ab27d9b508f97d1ebe426458eaa687",
+ "image_repo_digests": "[\"hermes@sha256:63f9e026d6c3206f0940a4a1cb3d2022f9ab27d9b508f97d1ebe426458eaa687\",\"ghcr.io/fusiontwo/fusiontwo1ssai@sha256:63f9e026d6c3206f0940a4a1cb3d2022f9ab27d9b508f97d1ebe426458eaa687\"]",
+ "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+ "gpu": "Failed to initialize NVML: Driver/library version mismatch\nNVML library version: 580.196",
+ "host": "yereum-PC",
+ "client": "official",
+ "memory_plan": null,
+ "features": null,
+ "server_cmd": null,
+ "config_path": null,
+ "config_name": null,
+ "config_hash": null
+}

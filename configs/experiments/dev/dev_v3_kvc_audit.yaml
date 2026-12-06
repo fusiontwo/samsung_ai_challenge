@@ -1,0 +1,6 @@
+# DEV ONLY: dev_v3_kvc with the K3 audit (per-step stale-read / slot / mapping checks; adds host syncs).
+extends: dev_v3_kvc.yaml
+name: dev-v3-kvc-audit
+hermes:
+  env:
+    HERMES_KVC_AUDIT: "1"

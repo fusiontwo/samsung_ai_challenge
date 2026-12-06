@@ -186,3 +186,74 @@ def test_expected_hit_uses_inflight_owner_junction():
     assert slo.expected_hit(sched, follower) == 8000      # 8 shared blocks -> junction 8000
     lone = types.SimpleNamespace(num_computed_tokens=0, num_prompt_tokens=5000, block_hashes=[50, 51])
     assert slo.expected_hit(sched, lone) == 0
+
+
+def test_edf_reorder_burst_is_shortest_document_first():
+    """Burst: equal arrivals -> cold documents ordered by predicted single-run prefill (shortest first);
+    requests that are not plain WAITING keep their slots."""
+    RequestStatus = types.SimpleNamespace(WAITING="WAITING", WAITING_FOR_REMOTE_KVS="WAITING_FOR_REMOTE_KVS")
+
+    class Q(list):
+        def remove_requests(self, reqs):
+            for r in reqs:
+                self.remove(r)
+
+        def prepend_request(self, r):
+            self.insert(0, r)
+
+    def req(rid, prompt, arrival, status=RequestStatus.WAITING, computed=0):
+        return types.SimpleNamespace(request_id=rid, num_prompt_tokens=prompt, arrival_time=arrival,
+                                     status=status, num_computed_tokens=computed)
+
+    blocked = req("blocked", 50_000, 0.0, status=RequestStatus.WAITING_FOR_REMOTE_KVS)
+    q = Q([req("a209k", 209_000, 0.0), blocked, req("b71k", 71_000, 0.0), req("c120k", 120_000, 0.0)])
+    sched = types.SimpleNamespace(waiting=q, max_num_scheduled_tokens=8192)
+    assert slo.edf_reorder(slo._State(), sched)
+    assert [r.request_id for r in q] == ["b71k", "blocked", "c120k", "a209k"]
+
+
+def test_edf_reorder_no_starvation_for_old_long_document():
+    """Sustained load: a long document that arrived long ago is due before a fresh short one."""
+    RequestStatus = types.SimpleNamespace(WAITING="WAITING", WAITING_FOR_REMOTE_KVS="WAITING_FOR_REMOTE_KVS")
+
+    class Q(list):
+        def remove_requests(self, reqs):
+            for r in reqs:
+                self.remove(r)
+
+        def prepend_request(self, r):
+            self.insert(0, r)
+
+    st = slo._State()
+    long_t = slo.EDF_FACTOR * st.model.prefill_time(0, 200_000, 8192)
+    old = types.SimpleNamespace(request_id="old200k", num_prompt_tokens=200_000, arrival_time=0.0,
+                                status=RequestStatus.WAITING, num_computed_tokens=0)
+    new = types.SimpleNamespace(request_id="new70k", num_prompt_tokens=70_000, arrival_time=long_t,
+                                status=RequestStatus.WAITING, num_computed_tokens=0)
+    q = Q([new, old])
+    slo.edf_reorder(st, types.SimpleNamespace(waiting=q, max_num_scheduled_tokens=8192))
+    assert [r.request_id for r in q] == ["old200k", "new70k"]
+
+
+def test_edf_deadline_uses_the_10x_bound():
+    """Arrivals differ: a short document arriving a bit later must still go before a long one whose 10x deadline is
+    later (an arrival + 1x single-run key would wrongly keep FCFS here)."""
+    class Q(list):
+        def remove_requests(self, reqs):
+            for r in reqs:
+                self.remove(r)
+
+        def prepend_request(self, r):
+            self.insert(0, r)
+
+    st = slo._State()
+    s_long = st.model.prefill_time(0, 200_000, 8192)
+    s_short = st.model.prefill_time(0, 70_000, 8192)
+    gap = 2.0 * (s_long - s_short)          # later than 1x would allow, well within the 10x deadlines
+    long_ = types.SimpleNamespace(request_id="long", num_prompt_tokens=200_000, arrival_time=0.0,
+                                  status="WAITING", num_computed_tokens=0)
+    short = types.SimpleNamespace(request_id="short", num_prompt_tokens=70_000, arrival_time=gap,
+                                  status="WAITING", num_computed_tokens=0)
+    q = Q([long_, short])
+    slo.edf_reorder(st, types.SimpleNamespace(waiting=q, max_num_scheduled_tokens=8192))
+    assert [r.request_id for r in q] == ["short", "long"]

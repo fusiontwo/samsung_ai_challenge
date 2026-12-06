@@ -1,0 +1,75 @@
+{
+  "seed": 20261201,
+  "units": {
+    "ttft_ms": "ms",
+    "e2e_ms": "ms",
+    "tpot_ms": "ms"
+  },
+  "stages": [
+    {
+      "name": "sample",
+      "type": "poisson",
+      "num_requests": 4,
+      "num_errors": 4,
+      "req_throughput": 0.0,
+      "requests": [
+        {
+          "seq": 0,
+          "id": "en_sum/5/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 5,
+          "input_tokens": 144436,
+          "output_tokens": 327,
+          "ttft_ms": 38340.4,
+          "e2e_ms": 110197.3,
+          "tpot_ms": null,
+          "accuracy": null,
+          "error": "ClientPayloadError: Response payload is not completed: <TransferEncodingError: 400, message='Not enough data to satisfy transfer length header.'>"
+        },
+        {
+          "seq": 6,
+          "id": "en_sum/14/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 14,
+          "input_tokens": 208473,
+          "output_tokens": 0,
+          "ttft_ms": null,
+          "e2e_ms": 1.6,
+          "tpot_ms": null,
+          "accuracy": null,
+          "error": "ClientOSError: [Errno 32] Broken pipe"
+        },
+        {
+          "seq": 30,
+          "id": "en_sum/48/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 48,
+          "input_tokens": 105032,
+          "output_tokens": 0,
+          "ttft_ms": null,
+          "e2e_ms": 1.0,
+          "tpot_ms": null,
+          "accuracy": null,
+          "error": "ServerDisconnectedError: Server disconnected"
+        },
+        {
+          "seq": 42,
+          "id": "en_sum/114/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 114,
+          "input_tokens": 100010,
+          "output_tokens": 0,
+          "ttft_ms": null,
+          "e2e_ms": 0.7,
+          "tpot_ms": null,
+          "accuracy": null,
+          "error": "ServerDisconnectedError: Server disconnected"
+        }
+      ]
+    }
+  ]
+}

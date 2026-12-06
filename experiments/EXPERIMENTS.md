@@ -202,3 +202,185 @@ GPU "5080" = RTX 5080 16GB dev host with dev-only weight offload + eager mode: f
   validate-image PASS (offline startup 108 s, cap-drop ALL, ro model, restart 90 s, no secrets/data, plugin = source),
   A100 gates BLOCKED (DEV_CONFIG). Graph-mode API tests 5/5 (dev_prod_graph.yaml = production + dev UVA; S6, S3,
   host tier 10 GiB clamped, docker default /dev/shm). `artifacts/release_check/20261204-211610/`.
+
+## EXP-013 — HERMES v3 kernels: attention microbenchmarks and SEG-FA2 (dev GPU, 2026-12-05)
+- **Attention microbench** (`benchmarks/kernels/attn_prefill_bench.py`, one full-attention layer shape: 16 Q / 4 KV
+  heads, hdim 256, causal chunk C after P cached tokens, paged KV; `results/dev-rtx5080/attn_bench/attn_prefill_bench.json`):
+  at C=8192, P=32K-196K: FA2-BF16 ~87 TF/s, FlashInfer-BF16 ~94 TF/s, **FlashInfer-FP8 ~70 TF/s (1.33-1.36x slower
+  than FlashInfer-BF16)**; C=2048 is ~10% less efficient than 8192. SM120, not SM80: relative evidence only.
+- **FP8->BF16 gather+dequant** of a whole 196K context (K and V, one layer): 3.4 ms vs 287-388 ms attention per 8K chunk.
+- **SEG-FA2 kernel** (`benchmarks/kernels/seg_fa2_bench.py`, `results/dev-rtx5080/attn_bench/seg_fa2_bench.json`):
+  max |error| vs an fp32 reference over the dequantized KV <= FlashInfer-FP8's own (e.g. 6.8e-5 vs 7.6e-5 at P=70K,
+  C=8192; unaligned P and C included); **1.29-1.34x faster than FlashInfer-FP8** at C=8192, P=0-196K
+  (196K: 370.7 -> 285.3 ms), i.e. FlashInfer-BF16 speed: dequant + merge overhead ~0.
+- **End to end** (`dev_v3_segfa2.yaml` = v1.0.2 dev path + `seg_fa2`; book 5, 6 official requests, single run;
+  `results/dev-rtx5080/exp013-segfa2-single-book5`): 0 errors, gates vs the dev BF16 reference **VALID**,
+  mean ratio **0.998**, min **0.977** (v1.0.2 FP8 path: 0.994 / 0.917); summary length 778 tokens (BF16 ref 774,
+  FP8-FlashInfer 637). First-request TTFT 46.9 s vs 41.4 s: Triton JIT of the two new kernels (~14.5 s, measured)
+  on the first prefill -> fixed by `do_not_specialize` on token counts + a warm-up at wrapper construction
+  (before the server reports ready); afterwards no recompilation for any chunk/context length.
+- **Small chunks** (`results/dev-rtx5080/attn_bench/seg_fa2_small_chunks.json`): SEG-FA2 stays faster than
+  FlashInfer-FP8 down to C=256 (1.13-1.18x) and is 1.23-1.30x at C>=1088, P=16K-196K: the per-call context
+  dequantization never dominates, so no per-request routing is needed.
+- **FAIL-0005 (fixed before any release)**: the first A/B build crashed the engine on the first long prefill
+  (`KeyError` on an uninitialised counter inside `plan()`; 5/6 requests errored, `exp014` deleted). Fix = a
+  zero-error architecture for the patch: FlashInfer is planned on every step as the fallback; any Python exception in
+  SEG setup/plan/run logs once, switches the process to FlashInfer for good and serves the call with FlashInfer.
+  `tests/correctness/test_seg_fa2_patch.py` (GPU, vLLM image) drives the patched wrapper the way vLLM does
+  (global indptr offsets, 2-D out views, mixed batch) and injects an error: 3/3 pass. It also caught a second bug
+  (A/B decision popped a buffer still needed in the same call; caught by the fallback, then fixed).
+- **EXP-014a/015a** (A/B build, dev; archived under `results/dev-rtx5080/archive/`): 0 errors on book 5 single run and
+  on the official client (60/60, accuracy 0.8527 vs v1.0.2's 0.8453 in EXP-012). The online A/B measured SEG-FA2
+  **1.29x faster** than FlashInfer in the real server (652 vs 839 ms over 16 calls; 621 vs 800 ms) but **rejected**
+  it: absolute max |diff| 0.5. Real attention outputs reach |x| ~ 100, where one bf16 ulp is 0.5, so an absolute
+  threshold rejects an exact kernel. Criterion changed to relative error (rel L2 <= 0.02, max/max <= 0.05). The
+  fallback itself behaved as designed (FlashInfer for the rest of the run, 0 errors).
+
+## EXP-014..018 — v3 dev runs (SEG-FA2 + online A/B; EDF), 2026-12-05
+- **EXP-014** (book 5 single run, relative A/B criterion): A/B chose **SEG-FA2 (1.29x faster** in the real server, rel
+  L2 2.9e-3, rel max 6.1e-3); 0 errors; gates vs dev BF16 reference VALID (mean 0.998 class, min 0.977).
+- **EXP-015** (official client, SEG-FA2 + EDF with deadline arrival + 1x single, the buggy factor): 60/60, 0 errors,
+  accuracy 0.846 (v1.0.2 EXP-012: 0.8453), A/B 1.30x -> SEG-FA2, peak GPU 13.85 GiB (dev cap 15.4).
+  Duration 1493 s vs EXP-012's 1243 s.
+- **EXP-016** (same, EDF off): 60/60, 0 errors, accuracy 0.8473, duration **1711 s**. EDF is not the cause.
+- Diagnosis: same prefill work in all runs (1,238,318 computed tokens); the extra time is in **single-request decode
+  steps** (vLLM iteration histogram, steps with 1 token: 816 / 1803 / 2972), i.e. the other requests were waiting
+  (memory, host-tier loads). On the dev GPU the KV pool is ~4.4 GiB (~280K FP8 tokens) and is 2x overloaded at the
+  official rate, so 0.375 GiB of SEG scratch (~24K tokens) is large there, and run-to-run variance of this overloaded
+  schedule is itself large (EXP-015 vs 016 differ by 220 s with the same kernels). Actions: scratch cut to 320 MiB
+  (segment 16K: no speed loss; a 4096-query split would save 96 MiB more but costs ~6% attention speed,
+  `results/dev-rtx5080/attn_bench/seg_fa2_qchunk.json`); EDF deadline fixed to arrival + 10x single (unit test);
+  EXP-018 re-runs the submitted v1.0.2 image to measure the variance.
+- **FAIL-0006** (operator error): a kernel microbenchmark run concurrently with EXP-017's server start took GPU
+  memory; vLLM refused to start (KV for 262K did not fit). Rule: one GPU job at a time on the dev host.
+- **EXP-017** (v3: SEG-FA2 + EDF 10x, scratch 320 MiB): 60/60, 0 errors, accuracy 0.8481, duration 1574 s, max TTFT
+  1091 s, A/B -> SEG-FA2, peak GPU 13.90 GiB. **EXP-018** (v1.0.2 image re-run): 60/60, 0 errors, accuracy 0.8462,
+  duration 1394 s (EXP-012: 1243 s) -> v1.0.2's own run-to-run spread on this overloaded dev schedule is ~150 s.
+  v3 is slower on the dev GPU by ~180-330 s; not yet separated into KV-capacity loss vs kernel/EDF effects.
+- **EXP-019 not run (FAIL-0007, host)**: unattended-upgrades replaced the NVIDIA userspace with 580.196 at 2026-12-05
+  06:39 KST while the loaded kernel module is 580.178 -> `Failed to initialize NVML: Driver/library version mismatch`;
+  no GPU until the host is rebooted. Pending after reboot: EXP-019 (`dev_submission_minus_segscratch.yaml`).
+
+## EXP-019..020 — capacity ablation and K3 (KV block selection), 2026-12-05 (after the host reboot)
+- Host rebooted (driver 580.196). The same configs now get more KV: GPU KV pool per run, tokens:
+  v1.0.2 EXP-012/018 (old driver) 307K/306K, v3 EXP-015/017 284K/289K (-6%: SEG scratch), EXP-019 (v1.0.2 with
+  memory_cap 15.08 instead of 15.4, new driver) **319K**. So EXP-019 is *not* the intended "v1.0.2 minus scratch"
+  ablation; it is a post-reboot v1.0.2 baseline: 60/60, 0 errors, accuracy 0.8467, duration 1355 s, max TTFT 670 s.
+  A foreign GPU process (another project, `dixtral-gpu`) appeared in 1 of 95 15-s samples.
+  Rule: compare only runs from the same driver/session; every new variant gets a same-session baseline.
+- **EXP-020** (v3 + K3 select+free, first build, official client): 60/60, 0 errors, duration 1203 s vs 1314 s for
+  v3 in the same session (EXP-021), but accuracy 0.8248 (summaries 0.250 vs 0.392): 5/10 summaries degenerate
+  ("Netherductductduct...") after ~80 tokens identical to v3, and run to 1200 tokens. **Invalid; the -8.4% is not a
+  result** (it includes degenerate outputs).
+- **FAIL-0008 root cause (code level, `kv_compress.compact`)**: compaction was gated on `r["scores"]`, which the same
+  function deleted after deciding the keep set, so only the *first* decode step read the compacted table. Every later
+  step read the original block table, whose dropped blocks the scheduler freed 3 s later (`free_dropped`); once a
+  freed block was reallocated to another request and overwritten, the summary attended to foreign KV. This explains
+  all observations: identical text for ~80 tokens (= the 3 s free delay at the dev TPOT), corruption only in the 5
+  summaries whose freed blocks were reallocated before they finished, the other 5 within run-to-run noise of v3,
+  and all non-summary requests exact (ratio 1.000). It also means compression itself was never measured in EXP-020.
+- **Fix + guards**: the keep set is decided once and applied on every decode step; blocks are freed only after the
+  worker compacted the request on >= 2 steps and 3 s passed (pending host-tier stores); the metadata rows must match
+  the recorded request rows (per-row query lengths) or nothing is compacted, and a batch with a freed request but
+  no row mapping raises -> the scheduler preempts freed requests instead of letting them read a stale table.
+  Audit mode `HERMES_KVC_AUDIT=1` checks every step: any page written by one row inside another row's read range
+  (stale reference to a reallocated block), a freed request read without compaction, and the new token's slot
+  vs the last read position (seq_lens / slot_mapping / block table agreement). Unit tests cover the FAIL-0008
+  regression (compaction on every step), row-mapping rejection, the audit detecting a simulated stale read, and the
+  free preconditions. Also fixed: config inheritance replaced nested dicts (a child `hermes.env` dropped the
+  parent's env keys) -> recursive merge + test.
+
+## EXP-021..025 — K3 after the FAIL-0008 fix: controlled separation of the failure hypotheses (dev GPU, 2026-12-05)
+Same driver session, official client unmodified, 60 requests, RTX 5080 (functional/relative only, not A100 claims).
+| Run | config | compress | free | audit | duration | acc | summary mean | per-req ratio vs v3 (mean / min) |
+|---|---|---|---|---|---|---|---|---|
+| EXP-019 | v1.0.2 | - | - | - | 1355 s | 0.8467 | 0.396 | 0.998 / 0.80 (a blank) |
+| EXP-021 | v3 (SEG-FA2 + EDF) | - | - | - | 1314 s | 0.8484 | 0.3915 | baseline |
+| EXP-023 | v3 + K3 | on | off | on | 1464 s | 0.8494 | 0.3725 | 0.998 / 0.768 |
+| EXP-024 | v3 + K3 | on | on | on | **1024 s (-22%, QPS +28%)** | 0.8457 | 0.375 | 0.993 / 0.697 |
+- Hypotheses from the directive, each isolated:
+  1. *stale reference / reallocated freed block*: audit (every decode step, 3340 steps, 383 blocks released and
+     reallocated in EXP-024) found 0 reads of pages written by another row and 0 freed-uncompacted reads.
+  2. *row mapping under concurrency*: rows are checked against per-row query lengths each step; 0 mismatches
+     (`skipped_unmapped` 0), batches of up to 26 rows.
+  3. *seq_lens / slot_mapping / table after compaction*: the audit checks that each decode row's new-token slot is
+     the page/offset right after its last read position: 0 mismatches.
+  4. *CUDA async race / block lifetime*: blocks are released only after >= 2 compacted steps (the scheduler runs
+     one step ahead with async scheduling) and 3 s (pending host-tier stores); 0 violations; outputs never
+     degenerate (EXP-020's signature is gone).
+  5. *context loss from compression itself*: EXP-023 (compress, never free) loses the same as EXP-024 (summary mean
+     0.3725 vs 0.375) -> the remaining loss is the compression policy, not memory safety.
+  Short-output requests (never compressed): EXP-024 vs EXP-021 identical text on all 30 short requests with ids
+  `*/1..*/n` (checked subset); for scale, v1.0.2 vs v3 is 29/30.
+- EXP-023 is slower than v3 (1464 s): compression without release keeps all memory and adds the scoring pass.
+  The QPS gain comes entirely from releasing memory (more summaries decode together, fewer decode-only steps:
+  engine steps 4680 -> 3338, queue time sum 16744 -> 8200 s, prefill time unchanged 418 -> 440 s).
+- **EXP-025** selection sweep, the 10 sample summaries one at a time (batch 1 is deterministic: the identical
+  outputs of k50m50 and k65m50 on books where both keep the same 64K floor confirm it), vs v3 in the same session:
+  | selection | summary mean | ratio mean / min |
+  |---|---|---|
+  | v3 (no compression) | 0.3938 | - |
+  | keep 50%, top-score only (m0) | 0.3887 | 0.992 / 0.855 |
+  | **keep 50%, half uniform + half top-score (m50)** | **0.3972** | **1.016 / 0.870** |
+  | keep 65%, m50 | 0.3803 | 0.966 / 0.837 |
+  More kept blocks is not better: greedy continuations diverge chaotically once any logit changes, and ROUGE-Lsum of
+  a 1000-token summary moves +-0.05 between two exact runs of v3 at different batch shapes (en_sum/86: 0.334 single,
+  0.380 official; en_sum/48: 0.318 / 0.353). The per-request floor of the rule (0.60) is far from every observation;
+  the internal 0.80 target was missed once (EXP-024, 0.697, m0) under concurrency. Default -> MIX 0.5.
+
+## EXP-027..028 — K3 (MIX 0.5) on the A100 decode path and the stress matrix (dev GPU, 2026-12-05)
+Image hermes:v3kvc3, K3 = keep max(64K, 50%), half uniform / half top-score, release + audit on. Same session as
+EXP-021. RTX 5080: relative numbers only. Pairs run back to back; foreign GPU processes logged per run (none
+overlapped a measurement window except one 15-s sample in S1-kvc and S3-v3).
+- **EXP-027** official client, FlashInfer *native* decode wrapper forced (`use_trtllm_attention: false`, the SM80
+  path): 60/60, 0 errors, **1082 s vs 1314 s for v3 (-17.7%)**, accuracy 0.8486 (v3 0.8484), summaries 0.3924 (v3
+  0.3915), per-request min ratio 0.857. Audit 3677 steps, 383 blocks released, 0 violations. (The v3 baseline used
+  the XQA decode; a native-decode v3 baseline was not run.)
+- **EXP-028** stress matrix, `benchmarks/stress/loadgen.py --seed 7`, v3 vs v3+K3:
+  | scenario | n | v3 duration | K3 duration | QPS | accuracy v3 / K3 | summary ratio mean / min | audit viol. |
+  |---|---|---|---|---|---|---|---|
+  | S2 long books 180-204K (27,28,29,46,52,56), burst | 36 | 1337.7 s | 1254.7 s | **+6.6%** | 0.8491 / 0.8516 | 1.003 / 0.805 | 0 |
+  | S4 short books ~70K, summary-heavy, burst | 16 | 564.7 s | 646.2 s | **-12.6%** | 0.5418 / 0.5516 | 1.038 / 0.946 | 0 |
+  | S3 held-out 6, closed loop 6, revisit order | 24 | 710.0 s | 510.7 s | **+39%** | 0.8842 / 0.8835 | 0.998 / 0.901 | 0 |
+  | S1 held-out 8, burst, interleaved | 36 | 1020.2 s | 784.7 s | **+30%** | 0.8525 / 0.8492 | 0.991 / 0.682 | 0 |
+  All 0 errors, no K3 disable, no safety preemption.
+- S4 regression, root cause: not overhead. The K3 run generated 22% more summary tokens (7054 vs 5721; one hit the
+  1200 cap without repetition: max 6-gram count 1) in a decode-bound workload, and ~70K books under the 64K floor
+  release only 10-18% of their prompt (59 blocks in total). Output length is not systematically longer under K3
+  (shorter in 6 of 8 paired runs). Fix: `HERMES_KVC_MIN_DROP_FRAC` (default 0.25) -> requests whose release would be
+  < 25% of the prompt are not compressed at all (no risk without a memory gain); A100 model QPS unchanged.
+- Accuracy tail, all summary pairs so far: v3 vs v3 at different batch shapes (control, n=30): ratio mean 1.007,
+  sd 0.099, min 0.801; K3 m50 vs v3 (n=44): mean 1.013, sd 0.117, min 0.682 (S1 en_sum/50), 1 of 44 below 0.80.
+  Mean indistinguishable; the tail is slightly wider. The rule floor is 0.60 vs the BF16 reference.
+- **A100 path defect found by code reading (fixed, not reachable on the eager dev runs above)**: with FULL CUDA
+  graphs vLLM builds attention metadata for `num_reqs_after_padding` rows; K3 treated the extra rows as a row-mapping
+  failure, so on A100 it would have skipped compaction on every pure-decode step and, once blocks were released,
+  disabled itself and preempted the released requests. Fixed (real rows compacted, padded rows untouched,
+  regression test). Second guard: XQA/trtllm decode with FULL graphs replays the captured block-table address, so
+  K3 disables itself there before releasing anything (A100 does not use that path). New audit check
+  `audit_plan_mismatch`: the native wrapper's planned page counts / last-page lengths must match the compacted
+  lengths. Graph-mode verification on the dev GPU: EXP-031.
+
+## EXP-026 + K3 accuracy root cause per book -> pressure-triggered K3 (2026-12-05 evening)
+- **EXP-026** (rerun of the start that a foreign GPU process broke; archived as exp026a): official client, XQA decode,
+  K3 m50 + release + audit: 60/60, 0 errors, **1005.5 s vs 1314 s (-23.5%)**, accuracy 0.8443 (v3 0.8484),
+  summaries 0.3666, per-request min ratio 0.660 (en_sum/86). Audit 3150 steps, 383 blocks released, 0 violations.
+- Summary score per book over every official-sample run (v1.0.2, v3 x2 configurations, K3 x6 variants): the K3 loss is
+  concentrated in two books, in every K3 variant (both decode paths, batch 1 and concurrent): book 86 (117K tokens)
+  0.251-0.335 with K3 vs 0.334-0.380 without; book 5 (144K) 0.275-0.373 vs 0.349-0.414. The others are within the
+  no-K3 spread. So it is context loss of the compression itself on some documents (not a memory-safety or
+  decode-path defect: audit clean, native decode and XQA alike). Worst seen 0.66x of v3 -- too close to the 0.60
+  rule floor to accept as an always-on policy.
+- **Fix: compress only under memory pressure** (`HERMES_KVC_TRIGGER=pressure`, default). The keep set is decided at
+  the first decode step on which one of the first 8 waiting requests does not fit (prompt minus expected cache hit,
+  as the SLO controller computes it, needs more blocks than are free); until then the request decodes over its full
+  context and keeps its scores. Once decided, the keep set stays (its blocks may be released). A KV-usage threshold
+  was tried first in the model and fails (long10-burst +1% instead of +10%: a cold book needs ~1/3 of the pool, so
+  requests wait at 70% usage).
+- A100 model (`hard_sim`, v3-k3p = pressure trigger), QPS always-on vs pressure: sample-x1 (official rate) 0.1082 /
+  0.1082 with **0 requests compressed** under pressure (7 always-on); sample-burst 0.2828 / 0.2812; dist20-r0.5
+  0.2412 / 0.2406; dist20-burst 0.2400 / 0.2393; long10-burst 0.1428 / 0.1423. I.e. the gain is kept where memory
+  is short and accuracy exposure disappears where it is not. On the 16 GB dev GPU memory is always short, so dev
+  runs compress about as before (EXP-032 re-checks official + S1 + S4 with the final code).
+- Also new: `HERMES_KVC_MIN_DROP_FRAC` 0.25 (S4), FULL-graph padding fix + trtllm/graph guard + plan audit.
+  Unit/GPU tests: tests/correctness/test_kv_compress.py 13 (pressure trigger, padded batch, small release added).

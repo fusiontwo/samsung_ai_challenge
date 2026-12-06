@@ -1,0 +1,6 @@
+# DEV ONLY ablation: v1.0.2 dev path with the KV budget reduced by SEG-FA2's scratch (0.32 GiB) and nothing else.
+# Tests whether the v3 dev slowdown (EXP-015..017) is the KV-capacity loss rather than the kernel.
+extends: dev_submission.yaml
+name: dev-submission-minus-segscratch
+hermes:
+  memory_cap_gib: 15.08

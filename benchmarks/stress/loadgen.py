@@ -62,6 +62,9 @@ def build(tok, a):
                                  a.next_per_book, a.blank_per_book)
         except (ValueError, SystemExit) as e:
             print(f"[loadgen] skip book {b}: {e}", flush=True)
+    if a.kinds:
+        keep = set(a.kinds.split(","))
+        tasks = [t for t in tasks if t["kind"] in keep]
     if a.max_input_tokens:
         dropped = [t for t in tasks if t["input_tokens"] + t["max_tokens"] > a.max_input_tokens]
         tasks = [t for t in tasks if t["input_tokens"] + t["max_tokens"] <= a.max_input_tokens]
@@ -137,6 +140,7 @@ def main():
     ap.add_argument("--short-max-tokens", type=int, default=bench.SHORT_MAX_TOKENS)
     ap.add_argument("--next-per-book", type=int, default=bench.NEXT_PER_BOOK)
     ap.add_argument("--blank-per-book", type=int, default=bench.BLANK_PER_BOOK)
+    ap.add_argument("--kinds", help="keep only these task kinds: en_sum, en_sum_next, en_sum_blank (comma-separated)")
     ap.add_argument("--max-input-tokens", type=int, default=262144)
     ap.add_argument("--limit", type=int)
     ap.add_argument("--dry-run", action="store_true")

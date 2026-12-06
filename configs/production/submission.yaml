@@ -1,6 +1,11 @@
-# v1.0.2: v1.0.1 serving path + HERMES v2 scheduling (docs/design/hermes_v2_design.md) + host KV tier.
-# Every knob is explicit so a run is reproducible from this file. v1.0.1: configs/archive/v1.0.1_submission.yaml
-name: v1.0.2-s6-hostkv
+# v1.0.3: v1.0.2 (S6 SLO controller + S3 + host KV tier, configs/archive/v1.0.2_submission.yaml)
+#   + SEG-FA2 prefill attention (FP8 KV storage, BF16 FA2 compute, online A/B vs FlashInfer on the serving GPU)
+#   + EDF admission of cold documents (inside the S6 controller)
+#   + K3 decode-time KV block release, memory-pressure trigger only (keep max(64K, 50%), half uniform / half scored)
+#   + LL-DCE exact last-layer dead-compute elimination (layer 31 prefill attention only for sampled rows).
+# Designs: docs/design/hermes_v3_design.md, docs/research/qps_deepdive2/README.md. KVX (CPU exact attention) stays off.
+# Every knob is explicit so a run is reproducible from this file.
+name: v1.0.3-segfa2-k3p-lldce
 vllm_args:
   dtype: bfloat16                 # weights stay BF16 (rule)
   language_model_only: true       # vision tower not built/loaded (text-only API)
@@ -21,3 +26,10 @@ hermes:
   prefix_defer: true              # S3 in-flight prefix deferral + junction checkpoint
   host_kv_gib: 32                 # host KV tier (vLLM OffloadingConnector, private pinned buffer); the launcher
                                   # caps it to half of the container's free memory - 16 GiB and disables it < 4 GiB
+  seg_fa2: true                   # SEG-FA2 (scratch subtracted from the vLLM budget by the launcher)
+  kv_compress: true               # K3 (HERMES_KVC); trigger = memory pressure (default HERMES_KVC_TRIGGER=pressure)
+  lldce: true                     # LL-DCE (exact)
+  env:
+    HERMES_KVC_MIX: "0.5"         # half of the kept budget spread uniformly over the document (EXP-025)
+    HERMES_KVC_FREE: "1"          # release the dropped blocks to the KV pool (the QPS gain, EXP-024/026/032)
+    HERMES_KVC_TRIGGER: "pressure"

@@ -1,0 +1,159 @@
+{
+  "seed": 20261201,
+  "units": {
+    "ttft_ms": "ms",
+    "e2e_ms": "ms",
+    "tpot_ms": "ms"
+  },
+  "stages": [
+    {
+      "name": "sample",
+      "type": "poisson",
+      "num_requests": 10,
+      "num_errors": 0,
+      "req_throughput": 0.0041,
+      "requests": [
+        {
+          "seq": 0,
+          "id": "en_sum/5/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 5,
+          "input_tokens": 144436,
+          "output_tokens": 1060,
+          "ttft_ms": 38036.2,
+          "e2e_ms": 267864.1,
+          "tpot_ms": 217.0,
+          "accuracy": 0.4144,
+          "error": null
+        },
+        {
+          "seq": 6,
+          "id": "en_sum/14/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 14,
+          "input_tokens": 208473,
+          "output_tokens": 1054,
+          "ttft_ms": 62439.7,
+          "e2e_ms": 292849.0,
+          "tpot_ms": 218.8,
+          "accuracy": 0.427,
+          "error": null
+        },
+        {
+          "seq": 12,
+          "id": "en_sum/32/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 32,
+          "input_tokens": 73727,
+          "output_tokens": 1029,
+          "ttft_ms": 15761.6,
+          "e2e_ms": 235526.6,
+          "tpot_ms": 213.8,
+          "accuracy": 0.4309,
+          "error": null
+        },
+        {
+          "seq": 18,
+          "id": "en_sum/39/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 39,
+          "input_tokens": 76139,
+          "output_tokens": 921,
+          "ttft_ms": 15742.0,
+          "e2e_ms": 215077.8,
+          "tpot_ms": 216.7,
+          "accuracy": 0.4069,
+          "error": null
+        },
+        {
+          "seq": 24,
+          "id": "en_sum/43/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 43,
+          "input_tokens": 179868,
+          "output_tokens": 1000,
+          "ttft_ms": 49837.4,
+          "e2e_ms": 267082.7,
+          "tpot_ms": 217.5,
+          "accuracy": 0.3763,
+          "error": null
+        },
+        {
+          "seq": 30,
+          "id": "en_sum/48/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 48,
+          "input_tokens": 105032,
+          "output_tokens": 1200,
+          "ttft_ms": 24045.3,
+          "e2e_ms": 283050.0,
+          "tpot_ms": 216.0,
+          "accuracy": 0.3182,
+          "error": null
+        },
+        {
+          "seq": 36,
+          "id": "en_sum/86/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 86,
+          "input_tokens": 117536,
+          "output_tokens": 955,
+          "ttft_ms": 27863.7,
+          "e2e_ms": 235113.3,
+          "tpot_ms": 217.2,
+          "accuracy": 0.3338,
+          "error": null
+        },
+        {
+          "seq": 42,
+          "id": "en_sum/114/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 114,
+          "input_tokens": 100010,
+          "output_tokens": 879,
+          "ttft_ms": 22674.0,
+          "e2e_ms": 213956.2,
+          "tpot_ms": 217.9,
+          "accuracy": 0.372,
+          "error": null
+        },
+        {
+          "seq": 48,
+          "id": "en_sum/134/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 134,
+          "input_tokens": 71051,
+          "output_tokens": 778,
+          "ttft_ms": 15039.5,
+          "e2e_ms": 185550.1,
+          "tpot_ms": 219.4,
+          "accuracy": 0.4335,
+          "error": null
+        },
+        {
+          "seq": 54,
+          "id": "en_sum/147/0",
+          "stage": "sample",
+          "kind": "en_sum",
+          "ref": 147,
+          "input_tokens": 120648,
+          "output_tokens": 985,
+          "ttft_ms": 29035.2,
+          "e2e_ms": 240896.4,
+          "tpot_ms": 215.3,
+          "accuracy": 0.4248,
+          "error": null
+        }
+      ]
+    }
+  ]
+}

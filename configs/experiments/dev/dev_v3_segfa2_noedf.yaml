@@ -1,0 +1,6 @@
+# DEV ONLY ablation: dev_v3_segfa2 with the EDF admission order switched off (isolates SEG-FA2 vs EDF on the dev GPU).
+extends: dev_v3_segfa2.yaml
+name: dev-v3-segfa2-noedf
+hermes:
+  env:
+    HERMES_SLO_EDF: "0"

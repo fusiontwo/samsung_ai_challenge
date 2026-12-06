@@ -1,0 +1,4 @@
+16:30:27 114184, .artifacts/env/spatex-train-gpu/bin/python, 472 MiB
+16:30:42 114184, .artifacts/env/spatex-train-gpu/bin/python, 5916 MiB
+16:30:57 114899, VLLM::EngineCore, 8148 MiB
+16:31:12 114899, VLLM::EngineCore, 6682 MiB

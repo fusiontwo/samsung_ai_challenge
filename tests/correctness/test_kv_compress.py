@@ -1,0 +1,331 @@
+"""K3 decode-time block selection (src/hermes/engine/kv_compress.py). Runs in the vLLM image:
+  docker run --rm --gpus all -v $PWD:/w -w /w -e PYTHONPATH=src --entrypoint python3 vllm/vllm-openai:v0.34.0 \
+      -m pytest -q tests/correctness/test_kv_compress.py
+Checks: (1) the compacted block table / seq_len select exactly the kept blocks + tail, so attention over the compacted
+view equals reference attention over that key subset (positions untouched); (2) scoring picks the blocks the window
+queries attend to; (3) non-eligible rows and prefill rows are never touched."""
+import dataclasses
+
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from hermes.engine import kv_compress as K  # noqa: E402
+
+BLOCK = K.BLOCK
+
+
+@dataclasses.dataclass
+class Common:
+    num_reqs: int
+    block_table_tensor: "torch.Tensor"
+    seq_lens: "torch.Tensor"
+    seq_lens_cpu_upper_bound: "torch.Tensor"
+    query_start_loc_cpu: "torch.Tensor" = None
+    slot_mapping: "torch.Tensor" = None
+
+
+def _setup(monkeypatch, lens, qlens, eligible_rows, page):
+    K.REQ.clear()
+    monkeypatch.setattr(K, "TRIGGER", "always")
+    K.STATE.update(enabled=True, rows=[f"r{i}" for i in range(len(lens))], qlens=qlens)
+    for i, L in enumerate(lens):
+        K.REQ[f"r{i}"] = {"max_tokens": 1200 if i in eligible_rows else 128, "prompt_len": L - 1,
+                          "scores": None, "keep": None}
+    per = BLOCK // page
+    maxp = max((L + page - 1) // page for L in lens)
+    bt = torch.arange(len(lens) * maxp, dtype=torch.int32).view(len(lens), maxp) + 1000
+    qsl = torch.tensor([0] + list(__import__("itertools").accumulate(qlens)), dtype=torch.int32)
+    # slot of each scheduled token = its true position through the original table
+    slots = []
+    for i, (L, q) in enumerate(zip(lens, qlens)):
+        for pos in range(L - q, L):
+            slots.append(int(bt[i, pos // page]) * page + pos % page)
+    return Common(len(lens), bt, torch.tensor(lens, dtype=torch.int32), torch.tensor(lens, dtype=torch.int32),
+                  qsl, torch.tensor(slots, dtype=torch.int64)), per
+
+
+@pytest.mark.parametrize("page", [BLOCK, 64])
+def test_compact_selects_kept_blocks_and_tail(monkeypatch, page):
+    monkeypatch.setattr(K, "KEEP_MIN", 10 * BLOCK)
+    monkeypatch.setattr(K, "KEEP_FRAC", 0.0)
+    monkeypatch.setattr(K, "MIN_PROMPT", 1000)
+    L0 = 100 * BLOCK + 37 + 1          # prompt 100 blocks + 37 tokens, 1 generated token
+    common, per = _setup(monkeypatch, [L0, 5000, 70_000], [1, 1, 300], {0, 2}, page)
+    sc = torch.zeros(101)
+    hot = [3, 17, 50, 51, 52, 80, 90]
+    sc[hot] = 1.0
+    K.REQ["r0"]["scores"] = sc
+    K.REQ["r2"]["scores"] = torch.ones(65)
+    cm, changed = K.compact(common, page)
+    assert changed
+    keep = K.REQ["r0"]["keep"]
+    tail0 = 100 - K.RECENT
+    budget = 10 - 1 - K.RECENT
+    assert keep[-1] == tail0 and keep[0] == 0 and len(keep) - 2 == budget
+    assert set(hot) <= set(keep[:-1])
+    cols = [b * per + j for b in keep[:-1] for j in range(per)] + list(range(tail0 * per, (L0 + page - 1) // page))
+    assert torch.equal(cm.block_table_tensor[0, :len(cols)], common.block_table_tensor[0, cols])
+    removed = (tail0 - (len(keep) - 1)) * BLOCK
+    assert int(cm.seq_lens[0]) == L0 - removed and int(cm.seq_lens_cpu_upper_bound[0]) == L0 - removed
+    # row 1: not eligible (short prompt / short output); row 2: prefill row -> untouched
+    assert torch.equal(cm.block_table_tensor[1:], common.block_table_tensor[1:])
+    assert cm.seq_lens[1:].tolist() == common.seq_lens[1:].tolist()
+    assert K.REQ["r2"]["keep"] is None
+
+
+def test_compacted_view_equals_attention_over_key_subset(monkeypatch):
+    """Positions are carried by the (already rotated) keys, so dropping blocks = masking those keys."""
+    monkeypatch.setattr(K, "KEEP_MIN", 6 * BLOCK)
+    monkeypatch.setattr(K, "KEEP_FRAC", 0.0)
+    monkeypatch.setattr(K, "MIN_PROMPT", 1000)
+    g = torch.Generator().manual_seed(0)
+    L = 20 * BLOCK + 11
+    common, per = _setup(monkeypatch, [L], [1], {0}, BLOCK)
+    K.REQ["r0"]["scores"] = torch.rand(21, generator=g)
+    cm, _ = K.compact(common, BLOCK)
+    pool = torch.randn(2000, BLOCK, 8, generator=g)             # page id -> keys
+    kfull = pool[common.block_table_tensor[0].long() - 1000].reshape(-1, 8)[:L]
+    n = int(cm.seq_lens[0])
+    kview = pool[cm.block_table_tensor[0].long() - 1000].reshape(-1, 8)[:n]
+    keep = K.REQ["r0"]["keep"]
+    mask = torch.zeros(L, dtype=torch.bool)
+    for b in keep[:-1]:
+        mask[b * BLOCK:(b + 1) * BLOCK] = True
+    mask[keep[-1] * BLOCK:] = True
+    assert torch.equal(kview, kfull[mask])
+    before = K.STATS["audit_slot_mismatch"]
+    K._audit(common, cm.block_table_tensor, cm.seq_lens, BLOCK, 1, {0})       # new token = last read position
+    assert K.STATS["audit_slot_mismatch"] == before and K.STATS["audit_stale_read"] == 0
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU (Triton gather)")
+def test_scores_find_attended_blocks(monkeypatch):
+    from hermes.kernels.seg_fa2 import gather_dequant
+    monkeypatch.setattr(K, "MIN_PROMPT", 1000)
+    HQ, HKV, D, PAGE = 16, 4, 256, 64
+    L, c = 12 * BLOCK, 512
+    n_pages = L // PAGE
+    k_cache = (torch.randn(n_pages, HKV, PAGE, D, device="cuda") * 0.1).to(torch.float8_e4m3fn)
+    pages = torch.arange(n_pages, device="cuda", dtype=torch.int32)
+    q = torch.zeros(c, HQ, D, device="cuda", dtype=torch.bfloat16)
+    # make the window queries match the keys of block 7 strongly
+    kb = k_cache.float()[7 * BLOCK // PAGE:(8 * BLOCK) // PAGE].permute(0, 2, 1, 3).reshape(-1, HKV, D)
+    q[-K.WINDOW:] = (kb.mean(0).repeat_interleave(HQ // HKV, 0) * 400).to(torch.bfloat16)
+    scale = D ** -0.5
+    kf = k_cache.float().permute(0, 2, 1, 3).reshape(-1, HKV, D).repeat_interleave(HQ // HKV, 1)
+    logits = torch.einsum("qhd,khd->hqk", q.float(), kf) * scale
+    lse = torch.logsumexp(logits, -1)                            # [HQ, c] (full non-causal rows: test only)
+    K.REQ.clear()
+    K.STATE.update(enabled=True, prefill_rows=["r0"])
+    K.REQ["r0"] = {"max_tokens": 1200, "prompt_len": L, "scores": None, "keep": None}
+    kbuf = torch.empty(L, HKV, D, device="cuda", dtype=torch.bfloat16)
+    K.score_final_chunk(0, q, k_cache, pages, L, c, scale, 1.0, lse, gather_dequant, kbuf, 4096)
+    sc = K.REQ["r0"]["scores"]
+    assert K.STATS["errors"] == 0
+    assert int(sc.argmax()) == 7
+    assert abs(float(sc.sum()) - HQ * K.WINDOW) / (HQ * K.WINDOW) < 0.02   # probabilities sum to 1 per row
+
+
+def test_free_dropped_nulls_exactly_the_dropped_blocks(monkeypatch):
+    import types
+
+    class Blk:
+        def __init__(self, i, null=False):
+            self.block_id, self.is_null = i, null
+
+    class Pool:
+        def __init__(self):
+            self.freed = []
+
+        def free_blocks(self, bl):
+            self.freed += list(bl)
+
+        def get_num_free_blocks(self):
+            return len(self.freed)
+
+    class FullAttentionManager:
+        block_size = BLOCK
+
+    null = Blk(0, True)
+    m = FullAttentionManager()
+    m._null_block, m.block_pool = null, Pool()
+    m.req_to_blocks = {"r0": [Blk(i + 1) for i in range(30)], "r1": [Blk(i + 100) for i in range(30)]}
+    sched = types.SimpleNamespace(running=[types.SimpleNamespace(request_id="r0", num_computed_tokens=28 * BLOCK),
+                                           types.SimpleNamespace(request_id="r1", num_computed_tokens=28 * BLOCK)],
+                                  waiting=[],
+                                  kv_cache_manager=types.SimpleNamespace(coordinator=types.SimpleNamespace(
+                                      single_type_managers=(object(), m))))
+    K.REQ.clear()
+    K.STATE.update(enabled=True, attn_mgr=None)
+    K.REQ["r0"] = {"keep": [0, 4, 9, 25], "keep_t": 0.0, "prompt_len": 27 * BLOCK, "compacted_steps": 1}
+    K.REQ["r1"] = {"keep": [], "keep_t": 0.0, "prompt_len": 27 * BLOCK}       # not compacted
+    K.free_dropped(sched)
+    assert not m.block_pool.freed, "must not free before the worker compacted the request on >= 2 steps"
+    K.REQ["r0"]["compacted_steps"] = 2
+    K.free_dropped(sched)
+    b = m.req_to_blocks["r0"]
+    dropped = [i for i in range(1, 25) if i not in (4, 9)]
+    assert all(b[i] is null for i in dropped)
+    assert all(b[i] is not null for i in [0, 4, 9] + list(range(25, 30)))
+    assert sorted(x.block_id for x in m.block_pool.freed) == sorted(i + 1 for i in dropped)
+    assert all(x is not null for x in m.req_to_blocks["r1"])
+    K.free_dropped(sched)                       # idempotent
+    assert len(m.block_pool.freed) == len(dropped)
+
+
+def test_compaction_persists_on_every_decode_step(monkeypatch):
+    """FAIL-0008 regression: the keep set must be applied on every decode step, not only on the first one."""
+    monkeypatch.setattr(K, "KEEP_MIN", 10 * BLOCK)
+    monkeypatch.setattr(K, "KEEP_FRAC", 0.0)
+    monkeypatch.setattr(K, "MIN_PROMPT", 1000)
+    L0 = 60 * BLOCK + 5
+    common, _ = _setup(monkeypatch, [L0], [1], {0}, BLOCK)
+    K.REQ["r0"]["scores"] = torch.rand(61)
+    _, ch1 = K.compact(common, BLOCK)
+    keep = K.REQ["r0"]["keep"]
+    removed = (keep[-1] - (len(keep) - 1)) * BLOCK
+    for step in range(1, 4):                 # later steps: the sequence grew, the scores are gone
+        L = L0 + step
+        c = Common(1, common_bt(L), torch.tensor([L], dtype=torch.int32), torch.tensor([L], dtype=torch.int32),
+                   torch.tensor([0, 1], dtype=torch.int32),
+                   torch.tensor([int(common_bt(L)[0, (L - 1) // BLOCK]) * BLOCK + (L - 1) % BLOCK]))
+        later, ch = K.compact(c, BLOCK)
+        assert ch, f"compaction must stay on at decode step {step + 1}"
+        assert int(later.seq_lens[0]) == L - removed
+    assert ch1 and K.REQ["r0"]["compacted_steps"] == 4
+
+
+def common_bt(L, page=BLOCK):
+    maxp = (L + page - 1) // page
+    return (torch.arange(maxp, dtype=torch.int32) + 1000).view(1, maxp)
+
+
+def test_rows_must_match_query_lengths(monkeypatch):
+    monkeypatch.setattr(K, "MIN_PROMPT", 1000)
+    common, _ = _setup(monkeypatch, [40 * BLOCK, 50 * BLOCK], [1, 1], {0, 1}, BLOCK)
+    K.REQ["r0"]["scores"] = torch.rand(41)
+    K.STATE["qlens"] = [1, 7]                 # stale row info (e.g. a dummy run): must not compact
+    _, changed = K.compact(common, BLOCK)
+    assert not changed and K.STATS["skipped_unmapped"] >= 1
+
+
+def test_audit_detects_stale_read_of_reallocated_block(monkeypatch):
+    """Simulates the FAIL-0008 situation: row 0 (freed, uncompacted) reads a page that row 1 writes."""
+    monkeypatch.setattr(K, "MIN_PROMPT", 10 ** 9)          # nothing eligible -> no compaction
+    common, _ = _setup(monkeypatch, [5 * BLOCK, 3 * BLOCK], [1, 1], set(), BLOCK)
+    stolen = int(common.block_table_tensor[0, 2])            # a block row 0 still has in its table ...
+    common.block_table_tensor[1, 2] = stolen                 # ... was reallocated to row 1, which writes into it
+    common.slot_mapping[1] = stolen * BLOCK + (3 * BLOCK - 1) % BLOCK
+    K.REQ["r0"]["freed"] = True
+    before = dict(K.STATS)
+    K.STATE["enabled"] = True
+    K._audit(common, common.block_table_tensor, common.seq_lens, BLOCK, 2, set())
+    assert K.STATS["audit_stale_read"] > before.get("audit_stale_read", 0)
+    assert K.STATS["audit_freed_uncompacted"] > before.get("audit_freed_uncompacted", 0)
+
+
+def test_mixed_selection_covers_document_and_respects_budget(monkeypatch):
+    monkeypatch.setattr(K, "KEEP_MIN", 20 * BLOCK)
+    monkeypatch.setattr(K, "KEEP_FRAC", 0.0)
+    monkeypatch.setattr(K, "MIX", 0.5)
+    r = {"prompt_len": 100 * BLOCK + 3, "scores": torch.zeros(101)}
+    r["scores"][[5, 6, 7]] = 1.0
+    keep = K._select(r)
+    kept, tail0 = keep[:-1], keep[-1]
+    assert len(kept) == 20 - (100 - tail0) and {5, 6, 7} <= set(kept)
+    assert max(kept[1:]) > 80 and min(kept[1:]) < 20          # spread over the whole document
+    assert len(set(kept)) == len(kept)
+
+
+def test_full_cudagraph_padded_batch_compacts_real_rows_only(monkeypatch):
+    """FULL CUDA graphs pass num_reqs_after_padding (inactive rows after the real ones). The real rows must still be
+    compacted (A100 production path) and the padded rows left untouched; a freed request must never trigger the
+    'row mapping unavailable' fallback because of padding."""
+    monkeypatch.setattr(K, "KEEP_MIN", 10 * BLOCK)
+    monkeypatch.setattr(K, "KEEP_FRAC", 0.0)
+    monkeypatch.setattr(K, "MIN_PROMPT", 1000)
+    monkeypatch.setattr(K, "AUDIT", True)
+    L0 = 60 * BLOCK + 5
+    common, _ = _setup(monkeypatch, [L0, 3000], [1, 1], {0}, BLOCK)
+    K.REQ["r0"]["scores"] = torch.rand(61)
+    K.REQ["r0"]["freed"] = True                  # worst case: dropped blocks already released
+    pad = 2                                      # padded to a captured batch size of 4
+    bt = torch.cat([common.block_table_tensor, torch.zeros(pad, common.block_table_tensor.shape[1], dtype=torch.int32)])
+    sl = torch.cat([common.seq_lens, torch.zeros(pad, dtype=torch.int32)])
+    qsl = torch.cat([common.query_start_loc_cpu, common.query_start_loc_cpu[-1:] + torch.arange(1, pad + 1)])
+    slots = torch.cat([common.slot_mapping, torch.full((pad,), -1, dtype=torch.int64)])
+    padded = Common(4, bt, sl, sl.clone(), qsl.to(torch.int32), slots)
+    before = dict(K.STATS)
+    cm, changed = K.compact(padded, BLOCK)
+    assert changed and K.STATE["enabled"]
+    keep = K.REQ["r0"]["keep"]
+    removed = (keep[-1] - (len(keep) - 1)) * BLOCK
+    assert int(cm.seq_lens[0]) == L0 - removed
+    assert cm.seq_lens[1:].tolist() == sl[1:].tolist() and torch.equal(cm.block_table_tensor[1:], bt[1:])
+    for k in ("audit_stale_read", "audit_slot_mismatch", "audit_freed_uncompacted", "skipped_unmapped"):
+        assert K.STATS.get(k, 0) == before.get(k, 0), k
+    assert not K.STATE.get("must_preempt")
+
+
+def test_metadata_with_fewer_rows_than_scheduled_is_rejected(monkeypatch):
+    monkeypatch.setattr(K, "MIN_PROMPT", 1000)
+    common, _ = _setup(monkeypatch, [40 * BLOCK, 50 * BLOCK], [1, 1], {0, 1}, BLOCK)
+    K.REQ["r0"]["scores"] = torch.rand(41)
+    short = dataclasses.replace(common, num_reqs=1)
+    _, changed = K.compact(short, BLOCK)
+    assert not changed and K.STATS["skipped_unmapped"] >= 1
+
+
+def test_small_release_is_not_worth_compressing(monkeypatch):
+    """EXP-028 S4: ~70K-token books with a 64K floor released 10-18% only; below MIN_DROP_FRAC nothing is dropped."""
+    monkeypatch.setattr(K, "KEEP_MIN", 65536)
+    monkeypatch.setattr(K, "KEEP_FRAC", 0.5)
+    monkeypatch.setattr(K, "MIN_DROP_FRAC", 0.25)
+    assert K._select({"prompt_len": 70_000, "scores": torch.rand(65)}) == []
+    keep = K._select({"prompt_len": 150_000, "scores": torch.rand(138)})
+    assert keep and (keep[-1] - (len(keep) - 1)) * BLOCK >= 0.25 * 150_000
+
+
+class _Req:
+    def __init__(self, n):
+        self.num_prompt_tokens = n
+
+
+class _Mgr:
+    def __init__(self, free_blocks):
+        import types
+        self.block_pool = types.SimpleNamespace(get_num_free_blocks=lambda: free_blocks)
+
+    def get_num_cached_tokens(self, req):
+        return getattr(req, "cached", 0)
+
+
+class _Sched:
+    def __init__(self, waiting_tokens, free_blocks):
+        self.waiting, self.kv_cache_manager = [_Req(n) for n in waiting_tokens], _Mgr(free_blocks)
+
+
+def test_pressure_trigger_defers_selection_until_memory_is_short(monkeypatch):
+    """TRIGGER=pressure: no compaction (full-context decode) while memory suffices; scores are kept and the keep set is
+    decided on the first decode step under pressure; once decided it persists after the pressure ends."""
+    monkeypatch.setattr(K, "KEEP_MIN", 10 * BLOCK)
+    monkeypatch.setattr(K, "KEEP_FRAC", 0.0)
+    monkeypatch.setattr(K, "MIN_PROMPT", 1000)
+    L0 = 60 * BLOCK + 5
+    common, _ = _setup(monkeypatch, [L0], [1], {0}, BLOCK)
+    monkeypatch.setattr(K, "TRIGGER", "pressure")
+    monkeypatch.setitem(__import__("sys").modules, "hermes.scheduler.slo_controller", None)   # plain cache probe
+    K.REQ["r0"]["scores"] = torch.rand(61)
+    for waiting, free in (([], 0), ([50 * BLOCK], 60)):  # nobody waits / the waiting request fits
+        K._update_pressure(_Sched(waiting, free))
+        assert not K.STATE["pressure"]
+        _, changed = K.compact(common, BLOCK)
+        assert not changed and K.REQ["r0"]["keep"] is None and K.REQ["r0"]["scores"] is not None
+    K._update_pressure(_Sched([10 * BLOCK, 80 * BLOCK], 60))      # the second one does not fit
+    assert K.STATE["pressure"]
+    _, changed = K.compact(common, BLOCK)
+    assert changed and K.REQ["r0"]["keep"]
+    K._update_pressure(_Sched([], 0))
+    _, changed = K.compact(common, BLOCK)
+    assert changed, "a decided keep set must stay applied (its blocks may already be released)"

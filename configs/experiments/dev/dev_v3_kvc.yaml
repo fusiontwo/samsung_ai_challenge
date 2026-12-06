@@ -1,0 +1,9 @@
+# DEV ONLY: v3 (SEG-FA2 + EDF) + K3 decode-time KV block selection (decode reads only the kept blocks of long
+# summary requests; release is enabled by dev_v3_kvc_free.yaml). Keep max(64K, 50%) of each long summary prompt;
+# half of that budget is spread uniformly over the document (MIX 0.5, best of the EXP-025 sweep), half by score.
+extends: dev_v3_segfa2.yaml
+name: dev-v3-kvc
+hermes:
+  kv_compress: true
+  env:
+    HERMES_KVC_MIX: "0.5"

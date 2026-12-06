@@ -24,6 +24,8 @@ What it does, every scheduling step:
    because attention cost grows with position); the step token budget is set to (#decodes + allowance) for this
    step only. Decodes are ordered first, running prefills shortest-remaining-first (protects TTFT of follow-up
    questions whose prefix is cached), and S5's reservation keeps room for cached waiting requests.
+   Cold waiting documents are admitted in EDF order (deadline = arrival + 10 x predicted cold single-run prefill):
+   in a burst, FCFS lets a short document wait behind long ones (max TTFT/single 22x in the model vs 6.5x).
 4. TTFT pressure. When the projected TTFT of queued requests approaches the 10x bound (overload), kappa is raised
    from HERMES_SLO_KAPPA towards HERMES_SLO_KAPPA_MAX: the TPOT margin is spent to protect TTFT, never beyond it.
 
@@ -50,6 +52,8 @@ WINDOW = int(os.environ.get("HERMES_SLO_WINDOW", "64"))
 T_MAX_S = float(os.environ.get("HERMES_SLO_TMAX_S", "0"))              # optional cap on any step (0 = off)
 LOG_EVERY = int(os.environ.get("HERMES_SLO_LOG_EVERY", "500"))
 TRACE = os.environ.get("HERMES_SLO_TRACE", "0") == "1"                # per-step plan/actual lines (dev diagnostics)
+EDF = os.environ.get("HERMES_SLO_EDF", "1") == "1"                    # order cold waiting documents by TTFT deadline
+EDF_FACTOR = float(os.environ.get("HERMES_SLO_EDF_FACTOR", "10"))      # deadline = arrival + factor * single-run TTFT
 
 STATS = collections.Counter()
 
@@ -232,6 +236,38 @@ def expected_hit(sched, req) -> int:
     return min(hit, req.num_prompt_tokens - 1)
 
 
+def edf_reorder(st: _State, sched) -> bool:
+    """Order plain waiting requests (not started, not blocked) by TTFT deadline = arrival + EDF_FACTOR x predicted
+    cold single-run prefill time (the SLO bound is 10x; the factor matters because arrivals differ). With a burst this is
+    shortest-document-first; under sustained load an old long document still wins once its deadline is nearest
+    (no starvation). Preemptive EDF minimises the maximum lateness on one machine (Horn 1974), i.e. it is the order
+    that keeps max TTFT/single smallest. vLLM's cache-aware reorder runs afterwards with ties broken by position,
+    so cached follow-ups still go first and cold documents keep this order. Only slots held by plain waiting
+    requests are permuted (same rule as vLLM's own reorder)."""
+    waiting = sched.waiting
+    if len(waiting) < 2:
+        return False
+    head = list(itertools.islice(waiting, WINDOW))
+    slots = [i for i, r in enumerate(head)
+             if getattr(r.status, "name", r.status) == "WAITING" and not r.num_computed_tokens]
+    if len(slots) < 2:
+        return False
+    b = sched.max_num_scheduled_tokens
+    key = {i: head[i].arrival_time + EDF_FACTOR * st.model.prefill_time(0, head[i].num_prompt_tokens, b)
+           for i in slots}
+    order = sorted(slots, key=lambda i: (key[i], i))
+    if order == slots:
+        return False
+    new = list(head)
+    for slot, src in zip(slots, order):
+        new[slot] = head[src]
+    waiting.remove_requests(head)
+    for r in reversed(new):
+        waiting.prepend_request(r)
+    STATS["edf_reorders"] += 1
+    return True
+
+
 def plan_step(st: _State, sched, now, wall_now):
     """Return (token_budget or None for 'unchanged', long_prefill_cap or 0) and reorder sched.running in place."""
     running = sched.running
@@ -329,6 +365,11 @@ def install() -> None:
         st = state(self)
         now = time.monotonic()
         budget, long_cap = None, 0
+        if EDF and not st.failed:
+            try:
+                edf_reorder(st, self)
+            except Exception as e:  # noqa: BLE001
+                _log(f"edf reorder error (ignored): {type(e).__name__}: {e}")
         if not st.failed and self.scheduler_config.enable_chunked_prefill and self.running:
             try:
                 budget, long_cap = plan_step(st, self, now, time.time())

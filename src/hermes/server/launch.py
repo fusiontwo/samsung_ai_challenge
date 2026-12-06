@@ -41,14 +41,16 @@ def load_config(path: str | os.PathLike) -> dict:
     cfg = yaml.safe_load(Path(path).read_text())
     base = cfg.pop("extends", None)
     if base:
-        parent = load_config(Path(path).parent / base)
-        for k, v in cfg.items():
-            if isinstance(v, dict) and isinstance(parent.get(k), dict):
-                parent[k] = {**parent[k], **v}
-            else:
-                parent[k] = v
-        cfg = parent
+        cfg = _deep_merge(load_config(Path(path).parent / base), cfg)
     return cfg
+
+
+def _deep_merge(parent: dict, child: dict) -> dict:
+    """child overrides parent; nested dicts (e.g. hermes.env) are merged recursively, not replaced."""
+    out = dict(parent)
+    for k, v in child.items():
+        out[k] = _deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
 
 
 def check_compliance(cfg: dict) -> list[str]:
@@ -81,7 +83,12 @@ def memory_plan(cfg: dict) -> dict:
 
     free, total = torch.cuda.mem_get_info()
     # The CUDA context created by this probe is released when the launcher execs vLLM.
-    budget = min(cap - margin, free - margin)
+    extra = 0
+    if h.get("seg_fa2"):
+        # SEG-FA2 scratch is allocated after vLLM's memory profile: reserve it here
+        from hermes.engine.seg_fa2_patch import scratch_bytes
+        extra = scratch_bytes()
+    budget = min(cap - margin, free - margin) - extra
     util = budget / total
     max_util = float(h.get("max_gpu_memory_utilization", 0.95))
     util = max(0.05, min(util, max_util))
@@ -185,6 +192,10 @@ def feature_env(cfg: dict) -> dict:
            "HERMES_READY_RESERVE": "1" if h.get("ready_reserve") else "0",
            "HERMES_SLO": "1" if h.get("slo_controller") else "0",
            "HERMES_HOSTKV_PRIVATE": "1" if (h.get("host_kv_gib") and h.get("host_kv_private", True)) else "0",
+           "HERMES_SEG_FA2": "1" if h.get("seg_fa2") else "0",
+           "HERMES_KVC": "1" if (h.get("kv_compress") and h.get("seg_fa2")) else "0",
+           "HERMES_LLDCE": "1" if (h.get("lldce") and h.get("seg_fa2")) else "0",
+           "HERMES_KVX": "1" if (h.get("kv_exact") and h.get("kv_compress") and h.get("seg_fa2")) else "0",
            "HERMES_CONFIG_NAME": str(cfg.get("name", "unnamed"))}
     for k, v in (h.get("env", {}) or {}).items():
         env[str(k)] = str(v)

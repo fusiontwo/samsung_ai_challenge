@@ -1,0 +1,23 @@
+# v1.0.2: v1.0.1 serving path + HERMES v2 scheduling (docs/design/hermes_v2_design.md) + host KV tier.
+# Every knob is explicit so a run is reproducible from this file. v1.0.1: configs/archive/v1.0.1_submission.yaml
+name: v1.0.2-s6-hostkv
+vllm_args:
+  dtype: bfloat16                 # weights stay BF16 (rule)
+  language_model_only: true       # vision tower not built/loaded (text-only API)
+  enable_prompt_embeds: true      # embeddings computed outside the CUDA graph -> CPU table possible
+  enable_prefix_caching: true     # hybrid "align" prefix caching (KV + GDN state checkpoints)
+  kv_cache_dtype: fp8_e4m3        # 16 KiB/token instead of 32: 262144-token contexts + 2 documents fit under 24GiB
+  max_model_len: 262144
+  max_num_seqs: 64
+  max_num_batched_tokens: 8192    # upper bound; S6 sets the per-step budget below it
+  generation_config: vllm         # do not import sampling defaults from the model's generation_config.json
+  cache_aware_admission_window: 64      # vLLM: cached waiting requests ahead of cold ones
+  cache_aware_admission_threshold: 0.0
+hermes:
+  memory_cap_gib: 24
+  memory_margin_gib: 1.2          # internal target: peak <= 23 GiB (+0.2: host tier adds ~0.22 GiB GPU, EXP-009)
+  embed_on_cpu: copy
+  slo_controller: true            # S6 metric-exact SLO controller (incl. S5 reservation, SRPT, TTFT pressure)
+  prefix_defer: true              # S3 in-flight prefix deferral + junction checkpoint
+  host_kv_gib: 32                 # host KV tier (vLLM OffloadingConnector, private pinned buffer); the launcher
+                                  # caps it to half of the container's free memory - 16 GiB and disables it < 4 GiB

@@ -1,0 +1,162 @@
+[
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 16384,
+  "C": 256,
+  "fi_fp8_ms": 1.176582431793213,
+  "seg32k_ms": 1.0222847938537598
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 65536,
+  "C": 256,
+  "fi_fp8_ms": 4.58342399597168,
+  "seg32k_ms": 3.9181697845458983
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 131072,
+  "C": 256,
+  "fi_fp8_ms": 9.433618927001953,
+  "seg32k_ms": 8.335584259033203
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 196608,
+  "C": 256,
+  "fi_fp8_ms": 14.414752197265624,
+  "seg32k_ms": 12.18062744140625
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 16384,
+  "C": 512,
+  "fi_fp8_ms": 2.338528060913086,
+  "seg32k_ms": 1.9075647354125977
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 65536,
+  "C": 512,
+  "fi_fp8_ms": 9.715462493896485,
+  "seg32k_ms": 7.833964538574219
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 131072,
+  "C": 512,
+  "fi_fp8_ms": 19.793370056152344,
+  "seg32k_ms": 15.802815246582032
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 196608,
+  "C": 512,
+  "fi_fp8_ms": 28.783303833007814,
+  "seg32k_ms": 23.28008270263672
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 16384,
+  "C": 1088,
+  "fi_fp8_ms": 4.721279907226562,
+  "seg32k_ms": 3.7844993591308596
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 65536,
+  "C": 1088,
+  "fi_fp8_ms": 19.480767822265626,
+  "seg32k_ms": 15.256997680664062
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 131072,
+  "C": 1088,
+  "fi_fp8_ms": 38.58219604492187,
+  "seg32k_ms": 29.94927978515625
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 196608,
+  "C": 1088,
+  "fi_fp8_ms": 57.30277709960937,
+  "seg32k_ms": 44.887411499023436
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 16384,
+  "C": 2176,
+  "fi_fp8_ms": 8.554720306396485,
+  "seg32k_ms": 6.965888214111328
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 65536,
+  "C": 2176,
+  "fi_fp8_ms": 33.8642822265625,
+  "seg32k_ms": 26.472244262695312
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 131072,
+  "C": 2176,
+  "fi_fp8_ms": 68.03517456054688,
+  "seg32k_ms": 52.6584716796875
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 196608,
+  "C": 2176,
+  "fi_fp8_ms": 100.72977294921876,
+  "seg32k_ms": 78.85311889648438
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 16384,
+  "C": 4352,
+  "fi_fp8_ms": 18.206463623046876,
+  "seg32k_ms": 14.139833068847656
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 65536,
+  "C": 4352,
+  "fi_fp8_ms": 64.38444213867187,
+  "seg32k_ms": 49.869631958007815
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 131072,
+  "C": 4352,
+  "fi_fp8_ms": 127.1482666015625,
+  "seg32k_ms": 98.7865478515625
+ },
+ {
+  "kind": "speed",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "P": 196608,
+  "C": 4352,
+  "fi_fp8_ms": 190.1205322265625,
+  "seg32k_ms": 146.567919921875
+ }
+]

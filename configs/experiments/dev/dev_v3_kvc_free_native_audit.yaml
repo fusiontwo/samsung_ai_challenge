@@ -1,0 +1,8 @@
+# DEV ONLY: the A100 decode path on the dev GPU. SM80 has no XQA/trtllm decode, so vLLM uses FlashInfer's native
+# BatchDecodeWithPagedKVCacheWrapper there; forcing use_trtllm_attention=false selects the same wrapper here.
+# K3 select+free with the audit, to verify the compacted metadata on that path.
+extends: dev_v3_kvc_free_audit.yaml
+name: dev-v3-kvc-free-native-audit
+vllm_args:
+  attention_config:
+    use_trtllm_attention: false

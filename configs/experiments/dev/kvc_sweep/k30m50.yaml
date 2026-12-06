@@ -1,0 +1,9 @@
+# DEV ONLY: K3 selection sweep: keep max(32K, 30%) of long summary prompts, half uniform + half top-score.
+# hard_sim (A100 model) estimates +3.5% QPS over keep 50% on burst scenarios; accuracy decides (EXP-030).
+extends: ../dev_v3_kvc_free.yaml
+name: dev-kvc-k30m50
+hermes:
+  env:
+    HERMES_KVC_KEEP_FRAC: "0.3"
+    HERMES_KVC_KEEP_MIN: "32768"
+    HERMES_KVC_MIX: "0.5"

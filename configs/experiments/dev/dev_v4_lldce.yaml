@@ -1,0 +1,5 @@
+# DEV ONLY: v3 (SEG-FA2 + EDF) + LL-DCE (exact final-layer dead-compute elimination, src/hermes/engine/last_layer_dce.py)
+extends: dev_v3_segfa2.yaml
+name: dev-v4-lldce
+hermes:
+  lldce: true

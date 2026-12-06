@@ -1,0 +1,5 @@
+# DEV ONLY: dev_submission (v1.0.2 + dev weight offload) + SEG-FA2 (FP8 KV storage, BF16 FA2 prefill attention).
+extends: dev_submission.yaml
+name: dev-v3-segfa2
+hermes:
+  seg_fa2: true

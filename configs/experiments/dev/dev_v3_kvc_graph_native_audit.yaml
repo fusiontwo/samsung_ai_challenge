@@ -1,0 +1,28 @@
+# DEV ONLY: the A100 execution path for K3 on the dev GPU: CUDA graphs ON (FULL decode graphs with padded batches),
+# FlashInfer native decode wrapper (what SM80 uses; forced here with use_trtllm_attention=false), SEG-FA2, K3 with
+# release + audit (incl. the plan-buffer check). UVA weight offload only because the dev GPU is too small (graph
+# compatible, slow prefill: FAIL-0003), so contexts are short and the K3 thresholds are scaled down to match.
+extends: ../../candidates/v3_segfa2_edf.yaml
+name: dev-v3-kvc-graph-native-audit
+vllm_args:
+  cpu_offload_gb: 6
+  max_model_len: 32768
+  max_num_seqs: 16
+  attention_config:
+    use_trtllm_attention: false
+hermes:
+  dev_only: true
+  memory_cap_gib: 15.4
+  memory_margin_gib: 0.4
+  host_kv_gib: 4
+  host_kv_reserve_gib: 2
+  kv_compress: true
+  env:
+    HERMES_KVC_TRIGGER: "always"      # this run tests the compaction path itself, not the trigger
+    HERMES_KVC_FREE: "1"
+    HERMES_KVC_AUDIT: "1"
+    HERMES_KVC_MIX: "0.5"
+    HERMES_KVC_MIN_PROMPT: "8192"
+    HERMES_KVC_MIN_MAX_TOKENS: "256"
+    HERMES_KVC_KEEP_FRAC: "0.3"
+    HERMES_KVC_KEEP_MIN: "4352"

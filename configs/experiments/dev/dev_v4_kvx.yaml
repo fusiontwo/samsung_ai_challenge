@@ -1,0 +1,11 @@
+# DEV ONLY: v3 + K3-exact (KVX): under memory pressure, long-output requests keep block 0 + the prompt tail on the GPU;
+# the released blocks are attended exactly on the CPU from a pinned host copy (src/hermes/engine/kvx.py) + LL-DCE.
+extends: dev_v3_kvc_free_audit.yaml
+name: dev-v4-kvx
+hermes:
+  kv_exact: true
+  lldce: true
+  env:
+    HERMES_KVX_HOST_GIB: "8"        # dev box has 60 GiB RAM (host KV tier takes its share)
+    HERMES_KVX_THREADS: "12"
+    HERMES_KVX_MIN_GBPS: "10"

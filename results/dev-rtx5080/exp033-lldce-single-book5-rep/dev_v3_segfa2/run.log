@@ -1,0 +1,26 @@
+{"ready": true, "models": ["submission"], "models_ok_s": 72.4, "first_token": ",", "elapsed_s": 72.6}
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[single] 1/6 en_sum/5/0 in=144436 ttft=38.95s e2e=180.64s err=None
+[single] 2/6 en_sum_next/5/0 in=144619 ttft=0.81s e2e=5.69s err=None
+[single] 3/6 en_sum_next/5/1 in=144630 ttft=0.8s e2e=5.46s err=None
+[single] 4/6 en_sum_next/5/2 in=144726 ttft=0.88s e2e=11.37s err=None
+[single] 5/6 en_sum_blank/5/0 in=144504 ttft=0.76s e2e=1.59s err=None
+[single] 6/6 en_sum_blank/5/1 in=144504 ttft=0.73s e2e=1.98s err=None
+{"num_requests": 6, "num_errors": 0, "duration_s": 206.72, "req_throughput": 0.029, "output_tok_throughput": 3.7, "accuracy": 0.8894}
+{
+ "git_commit": "3a102b639e1eba3f07d87b5d21537ecdafeff707",
+ "git_dirty": true,
+ "image": "hermes:v4dev",
+ "image_id": "sha256:ac47a5bec45680b8d4faed7a5bd80a07f07906103240447558c46d911f9c4555",
+ "image_repo_digests": "[\"hermes@sha256:ac47a5bec45680b8d4faed7a5bd80a07f07906103240447558c46d911f9c4555\"]",
+ "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+ "gpu": "NVIDIA GeForce RTX 5080, 16303 MiB, 580.196.07",
+ "host": "yereum-PC",
+ "client": "single:--limit 6",
+ "memory_plan": null,
+ "features": null,
+ "server_cmd": null,
+ "config_path": null,
+ "config_name": null,
+ "config_hash": null
+}
