@@ -384,3 +384,23 @@ overlapped a measurement window except one 15-s sample in S1-kvc and S3-v3).
   runs compress about as before (EXP-032 re-checks official + S1 + S4 with the final code).
 - Also new: `HERMES_KVC_MIN_DROP_FRAC` 0.25 (S4), FULL-graph padding fix + trtllm/graph guard + plan audit.
   Unit/GPU tests: tests/correctness/test_kv_compress.py 13 (pressure trigger, padded batch, small release added).
+
+## EXP-033..035 — round-2 deep dive: LL-DCE, KVX, v1.0.3 (dev GPU, 2026-12-06)
+Research: `docs/research/qps_deepdive2/README.md` (4 tracks, ~30 works). A100 numbers are [model] (`hard_sim.py`).
+- **LL-DCE** (exact; layer 31 prefill attention only for the last 2 rows per request, bit-identical to the full call;
+  1 row takes FA2's GQA-packed path and differs by 1 ulp). Unit/GPU tests 20/20. [model] +4.2% sample-burst, +4.6%
+  dist20-burst (SLO viol. 36 -> 24), +5.9% long10-burst (`results/sim/hard_v4/lldce.json`).
+  **EXP-033** single run book 5 (`results/dev-rtx5080/exp033-*`): first try had LL-DCE paused by vLLM's own
+  prompt-logprob warmup (guard fixed: pause while such a request lives instead of disabling). v3 / v3 repeat / v3+LL-DCE:
+  cold TTFT 39.46 / 38.95 / 37.34 s (-5%); 5 short answers identical in all three; the summary differs between the two
+  v3 runs as well (timing-dependent chunking), so summary text is not evidence either way.
+- **KVX** (K3-exact on the CPU; AVX2 FP8 kernel, host function on a side stream, LSE merge). Tests 4/4 (float64
+  reference, merge == full FlashInfer decode, FlashInfer LSE is base 2, async path). Dev CPU 38 GB/s (14 threads).
+  [model] net negative: -21% vs K3 at 120 GB/s (-7% with a 110K CPU-token cap), parity +1..3% only at ~300 GB/s:
+  the TPOT guard forces many short steps and each pays the full CPU pass (DRAM ~11x slower than HBM).
+  EXP-034 (dev e2e smoke) was killed by host memory pressure before it ran; KVX stays OFF.
+- **EXP-035** v1.0.3 image, dev K3+LL-DCE together, single book 5 x2: 0 errors, LL-DCE active, K3 scored 8 layers.
+  Graph-mode API tests 5/5 (K3 disables itself on SM120's XQA FULL-graph decode, by design).
+- Reference for v1.0.3's K3 part: EXP-032 (official client, dev): 1042 s vs v3 1314 s (-21%), accuracy 0.8476,
+  per-request min ratio 0.909 vs v3.
+

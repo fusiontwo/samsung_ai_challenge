@@ -1,0 +1,5 @@
+PASS tests
+PASS git clean @ 70e3428
+PASS image built from HEAD (70e3428a657eb34d50b79f4f386ebacc0fb0c3e4)
+FAIL validate-image (see validate.txt)
+BLOCKED gates: CAND_RESULT/REF_RESULT/SINGLE_RESULT not given

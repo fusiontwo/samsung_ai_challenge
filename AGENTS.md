@@ -58,3 +58,8 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
 - 2026-12-04 21:25 KST: user chose to put **v1.0.2** in the 2026-12-05 slot instead of v1.0.1 (v1.0.1 runner stopped,
   nothing pushed). v1.0.2 is approved without A100 gates (same exception as v1.0.1). Push 2026-12-05 00:00:30 KST,
   release-checked image id only; log `artifacts/submissions/v1.0.2/push.log`. 12-06 slot: free, needs a new approval.
+- 2026-12-06 22:44 KST: user asked to submit "the best performing so far, before midnight". **v1.0.3** pushed
+  22:59:50 KST (commit 70e3428, image/digest sha256:0d4ca5c4…, submission workflow success): v1.0.2 + SEG-FA2 + EDF +
+  K3 (pressure trigger) + LL-DCE. release-check as for v1.0.2: tests, git, image, validate-image PASS (DEV_CONFIG),
+  A100 gates BLOCKED (no A100; same exception), API tests 5/5 in CUDA-graph mode. KVX built but OFF (model: net negative).
+
