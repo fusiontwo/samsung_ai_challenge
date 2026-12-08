@@ -63,7 +63,8 @@ def gather_dequant(cache: torch.Tensor, pages: torch.Tensor, tok0: int, n_tok: i
     grid = (triton.cdiv(n_tok, BLOCK_T), H)
     src, bits = as_bits(cache)
     if isinstance(scale, torch.Tensor):
-        assert scale.shape == (num_pages, PAGE, H) and scale.dtype == torch.float32, (scale.shape, scale.dtype)
+        # the scale view may cover more blocks than the cache view (vLLM's extensible KV cache backs a prefix)
+        assert scale.shape[1:] == (PAGE, H) and scale.dtype == torch.float32, (scale.shape, cache.shape, scale.dtype)
         _gather_dequant_kernel[grid](src, pages, o, 1.0, tok0, n_tok,
                                      cache.stride(0), cache.stride(1), cache.stride(2),
                                      scale, scale.stride(0), scale.stride(1), scale.stride(2),
