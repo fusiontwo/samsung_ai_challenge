@@ -18,3 +18,11 @@ def test_production_config_unchanged_by_merge():
     root = Path(__file__).resolve().parents[2]
     c = load_config(root / "configs/production/submission.yaml")
     assert c["vllm_args"]["kv_cache_dtype"] == "fp8_e4m3" and c["hermes"]["memory_cap_gib"] == 24
+
+
+def test_server_keep_alive_outlives_official_client_idle_timeout():
+    """aiohttp (official client) keeps idle connections 15 s; the server must not close them first."""
+    from hermes.server.launch import feature_env
+    root = Path(__file__).resolve().parents[2]
+    c = load_config(root / "configs/production/submission.yaml")
+    assert int(feature_env(c)["VLLM_HTTP_TIMEOUT_KEEP_ALIVE"]) > 15

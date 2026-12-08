@@ -1,11 +1,13 @@
 # v1.0.5 = internal candidate v1.0.8 (configs/candidates/v108_sprint32.yaml) without the diagnostic trace:
 #   v1.0.4 + SM80 startup fix (a0c6928)
-#   + memory: expandable segments + driver reservation counted in the plan (NVML total - CUDA total), margin 0.6
+#   + memory: expandable segments + driver reservation counted in the plan (NVML total - CUDA total), margin 0.6 -> 0.8 below
 #     (A100 W03 burst: 23.83 GiB peak vs 25.35 GiB for v1.0.4; official sample 23.91 GiB)
 #   + S6: trimmed step-model refit + 40 ms single-decode cap; first-token fallback; kappa 9 / 9.5
 #   + I-12 short-tail sprint: short requests (max_tokens <= 128) decoded in steps carrying only sprinting requests,
 #     up to 32 tokens / 1 s (A100 W03 burst: 0 SLO violations under the cold reading; official sample cold VALID,
 #     TPOT max 2.26x, TTFT max 2.83x of the BF16 single run)
+#   + memory margin 0.8 (held-out burst peaked at 23.984 GiB with 0.6) and server HTTP keep-alive 75 s > the official
+#     client's 15 s idle timeout (launcher default; one ServerDisconnectedError in 60 official requests without it)
 # Every knob is explicit so a run is reproducible from this file.
 name: v1.0.5-sprint-s6fit-mem
 vllm_args:
@@ -23,7 +25,7 @@ vllm_args:
   cache_aware_admission_threshold: 0.0
 hermes:
   memory_cap_gib: 24
-  memory_margin_gib: 0.6          # own CUDA context (~0.53 GiB) + safety; the driver reservation is counted separately
+  memory_margin_gib: 0.8          # own CUDA context (~0.53 GiB) + allocator growth (A100 held-out burst: 23.98 GiB at 0.6, 23.75 at 0.8); driver reservation counted separately
   count_driver_reserved: true
   expandable_segments: true
   embed_on_cpu: copy

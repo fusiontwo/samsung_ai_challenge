@@ -24,7 +24,7 @@ vllm_args:
   cache_aware_admission_threshold: 0.0
 hermes:
   memory_cap_gib: 24
-  memory_margin_gib: 0.6          # own CUDA context (~0.53 GiB) + safety; the driver reservation is counted separately
+  memory_margin_gib: 0.8          # own CUDA context (~0.53 GiB) + allocator growth (A100 held-out burst: 23.98 GiB at 0.6, 23.75 at 0.8); driver reservation counted separately
   count_driver_reserved: true
   expandable_segments: true
   embed_on_cpu: copy

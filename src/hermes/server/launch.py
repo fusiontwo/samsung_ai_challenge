@@ -262,7 +262,12 @@ def feature_env(cfg: dict) -> dict:
                           if (h.get("spa") and h.get("seg_fa2")) else "0"),
            "HERMES_EXPANDABLE_SEGMENTS": "1" if h.get("expandable_segments") else "0",
            "HERMES_GDN_FI_SM80": "1" if h.get("gdn_flashinfer_sm80") else "0",
-           "HERMES_CONFIG_NAME": str(cfg.get("name", "unnamed"))}
+           "HERMES_CONFIG_NAME": str(cfg.get("name", "unnamed")),
+           # The official client (aiohttp TCPConnector defaults) keeps idle connections 15 s; vLLM's uvicorn closes
+           # them after 5 s. A request sent on a connection the server is closing fails with ServerDisconnectedError
+           # (A100, official client, 0.1 rps: 1 of 60 in v105m8-official). The server must outlive the client's
+           # idle timeout, so the client always closes first.
+           "VLLM_HTTP_TIMEOUT_KEEP_ALIVE": str(int(h.get("http_keep_alive_s", 75)))}
     for k, v in (h.get("env", {}) or {}).items():
         env[str(k)] = str(v)
     return env
