@@ -82,3 +82,12 @@ Sources read on 2026-12-04 (KST). No page shows a last-updated date. If the offi
 - At most 1 per team per day, reset 00:00 KST. The team's record is its best valid QPS.
 - v1.0.0 (busybox placeholder) was submitted 2026-12-04 01:57 KST and used that day's quota.
 - **Never push a new tag without the user's explicit approval** (see AGENTS.md).
+
+## Re-audit 2026-12-08 22:00 KST
+- /rules/ "최종 수정일: 2026년 12월 4일 14:00 KST" (unchanged since our read). Official repo: still only commit ef2c45b
+  (2026-12-01); client/bench.py and sample_workloads.py unchanged. /qna/ has no entries.
+- Not published anywhere: how the 24 GiB cap is measured; whether the single-run TTFT/TPOT reference is cold or warm
+  (prefix cache) per request; the private workload's size / rate / tasks. We therefore gate against BOTH a warm
+  (configs/baseline/ref_bf16_uncapped.yaml) and a cold (ref_bf16_uncapped_cold.yaml) BF16 single run.
+- /challenge/: gpu-memory-utilization must be derived from memory free at startup (our launcher does).
+- Metric text discrepancy: criteria say "ROUGE-L F1", README workload section and code use rougeLsum (we use the code).

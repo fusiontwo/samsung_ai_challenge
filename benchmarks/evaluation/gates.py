@@ -57,8 +57,20 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
     worst = min(ratios.items(), key=lambda kv: kv[1])
 
     slo = {"status": "UNKNOWN", "violations": []}
+    worst_ttft = worst_tpot = None
     if single is not None:
         viol = []
+        wt, wp = [], []
+        for i in ids:
+            c, s = cand["reqs"].get(i), single["reqs"].get(i)
+            if c is None or s is None or c["error"]:
+                continue
+            if s["ttft_ms"] and c["ttft_ms"] is not None:
+                wt.append((c["ttft_ms"] / s["ttft_ms"], i))
+            if s["tpot_ms"] and c["tpot_ms"] is not None:
+                wp.append((c["tpot_ms"] / s["tpot_ms"], i))
+        worst_ttft = [round(max(wt)[0], 3), max(wt)[1]] if wt else None
+        worst_tpot = [round(max(wp)[0], 3), max(wp)[1]] if wp else None
         for i in ids:
             c, s = cand["reqs"].get(i), single["reqs"].get(i)
             if c is None or s is None or c["error"]:
@@ -82,7 +94,7 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
             "thresholds": th, "req_throughput": s["req_throughput"], "output_tok_throughput": s["output_tok_throughput"],
             "num_errors": len(errors) + len(missing), "mean_ratio": round(mean_ratio, 4),
             "min_ratio": round(worst[1], 4), "min_ratio_id": worst[0], "peak_gpu_GiB": peak,
-            "slo": slo, "checks": checks,
+            "slo": slo, "worst_ttft_ratio": worst_ttft, "worst_tpot_ratio": worst_tpot, "checks": checks,
             "verdict": "VALID" if all(checks.values()) else "INVALID"}
 
 
