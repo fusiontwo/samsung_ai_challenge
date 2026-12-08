@@ -1,0 +1,6 @@
+# v1.0.9 candidate: v1.0.8 + decoder layer 31 KV kept in BF16 (vLLM kv_cache_dtype_skip_layers; I-11 precision-
+# protected KV: FP8 KV flips W03 en_sum_next/134/1, the only check v1.0.8 fails on W03 under the cold reading).
+extends: v108_sprint32.yaml
+name: v1.0.9-cand-skip31
+vllm_args:
+  kv_cache_dtype_skip_layers: ["31"]

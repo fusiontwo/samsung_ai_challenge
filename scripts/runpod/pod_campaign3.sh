@@ -75,14 +75,17 @@ gate $OUT/v108-official $OUT/ref-single warm-official; gate $OUT/v108-official $
 # P0 accuracy: FP8 KV flips en_sum_next/134/1 (W03) in every FP8 system, BF16 KV does not -> per-token-head scaled
 # 8-bit KV formats (vLLM v0.34 built-ins) on W03: accuracy, throughput, memory in one run each
 # memory-exact candidate (expandable segments + driver reservation counted, no torch-limit guard)
-run w03-v105mem $OUT/w03-v105mem candidates/v105_mem.yaml "$W3"
-gate $OUT/w03-v105mem $OUT/w03-ref w03; gate $OUT/w03-v105mem $OUT/w03-ref w03cold $OUT/ref-single-cold
-run v105mem-official $OUT/v105mem-official candidates/v105_mem.yaml official
-gate $OUT/v105mem-official $OUT/ref-single warm-official; gate $OUT/v105mem-official $OUT/ref-single-cold cold-official
+# v105mem runs dropped: memory fix validated inside v1.0.6/v1.0.8 (23.83-23.91 GiB on W03 and official)
+# I-11 first: v1.0.8 fails W03 only on en_sum_next/134/1 (FP8 KV flip)
+run w03-skip31 $OUT/w03-skip31 experiments/a100/exp_skip31.yaml "$W3"
+gate $OUT/w03-skip31 $OUT/w03-ref w03cold $OUT/ref-single-cold
+run w03-v109 $OUT/w03-v109 candidates/v109_skip31.yaml "$W3"
+gate $OUT/w03-v109 $OUT/w03-ref w03; gate $OUT/w03-v109 $OUT/w03-ref w03cold $OUT/ref-single-cold
+run v109-official $OUT/v109-official candidates/v109_skip31.yaml official
+gate $OUT/v109-official $OUT/ref-single warm-official; gate $OUT/v109-official $OUT/ref-single-cold cold-official
+run w03-skip3_31 $OUT/w03-skip3_31 experiments/a100/exp_skip3_31.yaml "$W3"
 run w03-kvi8 $OUT/w03-kvi8 experiments/a100/exp_kvi8.yaml "$W3"
 run w03-kvtq $OUT/w03-kvtq experiments/a100/exp_kvtq.yaml "$W3"
-run w03-skip31 $OUT/w03-skip31 experiments/a100/exp_skip31.yaml "$W3"
-run w03-skip3_31 $OUT/w03-skip3_31 experiments/a100/exp_skip3_31.yaml "$W3"
 for c in w03-kvi8 w03-kvtq w03-skip31 w03-skip3_31; do gate $OUT/$c $OUT/w03-ref w03; gate $OUT/$c $OUT/w03-ref w03cold $OUT/ref-single-cold; done
 .venv/bin/python benchmarks/evaluation/flips.py $OUT/w03-ref $OUT/w03-prod $OUT/w03-kvi8 $OUT/w03-kvtq $OUT/w03-skip31 $OUT/w03-skip3_31 $OUT/w03-b1 2>&1 | tail -20
 # KV-precision sensitivity (research emulation on the BF16 cache, book 134 of W03, same questions): which part flips
