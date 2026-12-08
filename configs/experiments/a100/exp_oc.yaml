@@ -4,4 +4,5 @@ extends: exp_k8.yaml
 name: exp-oc
 hermes:
   env:
+    HERMES_SLO_TRACE: "1"           # DIAGNOSTIC (k8-official: S6 allowed 0.4-0.95 s steps while short answers decoded); drop before release
     HERMES_SLO_OVERCOMMIT: "1"
