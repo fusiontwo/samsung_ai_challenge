@@ -70,8 +70,10 @@ run v105mem-official $OUT/v105mem-official candidates/v105_mem.yaml official
 gate $OUT/v105mem-official $OUT/ref-single warm-official; gate $OUT/v105mem-official $OUT/ref-single-cold cold-official
 run w03-kvi8 $OUT/w03-kvi8 experiments/a100/exp_kvi8.yaml "$W3"
 run w03-kvtq $OUT/w03-kvtq experiments/a100/exp_kvtq.yaml "$W3"
-for c in w03-kvi8 w03-kvtq; do gate $OUT/$c $OUT/w03-ref w03; gate $OUT/$c $OUT/w03-ref w03cold $OUT/ref-single-cold; done
-.venv/bin/python benchmarks/evaluation/flips.py $OUT/w03-ref $OUT/w03-prod $OUT/w03-kvi8 $OUT/w03-kvtq $OUT/w03-b1 2>&1 | tail -20
+run w03-skip31 $OUT/w03-skip31 experiments/a100/exp_skip31.yaml "$W3"
+run w03-skip3_31 $OUT/w03-skip3_31 experiments/a100/exp_skip3_31.yaml "$W3"
+for c in w03-kvi8 w03-kvtq w03-skip31 w03-skip3_31; do gate $OUT/$c $OUT/w03-ref w03; gate $OUT/$c $OUT/w03-ref w03cold $OUT/ref-single-cold; done
+.venv/bin/python benchmarks/evaluation/flips.py $OUT/w03-ref $OUT/w03-prod $OUT/w03-kvi8 $OUT/w03-kvtq $OUT/w03-skip31 $OUT/w03-skip3_31 $OUT/w03-b1 2>&1 | tail -20
 # KV-precision sensitivity (research emulation on the BF16 cache, book 134 of W03, same questions): which part flips
 FQ="stress:--books official --arrival closed --concurrency 1 --id-prefix /134/"
 for m in kv_fp8 k_fp8 v_fp8 kv_int8tok kv_fp8tok kv_fp8_L31 kv_fp8_L3 kv_fp8_Lmid; do run fq-$m $OUT/fq-$m experiments/a100/fq_$m.yaml "$FQ"; done

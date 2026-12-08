@@ -233,6 +233,8 @@ def build_argv(cfg: dict, plan: dict | None, host_kv: dict | None = None) -> lis
             # vLLM 0.34 EnableDisableAction: --enable-X/--disable-X; other booleans: --X/--no-X
             argv.append("--disable-" + k[len("enable_"):].replace("_", "-") if k.startswith("enable_")
                         else "--no-" + k.replace("_", "-"))
+        elif isinstance(v, list) and all(isinstance(x, (str, int, float)) for x in v):
+            argv += [flag, *map(str, v)]          # list[str] engine args are nargs="+" (e.g. kv_cache_dtype_skip_layers)
         elif isinstance(v, (dict, list)):
             argv += [flag, json.dumps(v)]
         else:
