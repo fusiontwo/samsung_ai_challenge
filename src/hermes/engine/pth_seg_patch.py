@@ -31,6 +31,7 @@ DEC = os.environ.get("HERMES_PTH_DEC", "0") == "1"
 DEC_TILE = int(os.environ.get("HERMES_PTH_DEC_TILE", "64"))
 DEC_WARPS = int(os.environ.get("HERMES_PTH_DEC_WARPS", "2"))
 DEC_STAGES = int(os.environ.get("HERMES_PTH_DEC_STAGES", "1"))
+DEC_WAVES = int(os.environ.get("HERMES_PTH_DEC_WAVES", "8"))
 DEC_MAX_SEQS = int(os.environ.get("HERMES_PTH_DEC_MAX_SEQS", "64"))   # = max_num_seqs of the configs
 
 
@@ -101,9 +102,9 @@ def install(log=print) -> None:
         if DEC:
             from hermes.kernels.pth_decode import PthDecode
             shared["dec"] = PthDecode(DEC_MAX_SEQS, HQ, HKV, HEAD, device=dev, tile=DEC_TILE, warps=DEC_WARPS,
-                                      stages=DEC_STAGES)
-            log("pth_seg: split-KV decode kernel on (tile %d, warps %d, stages %d, max seqs %d)" % (
-                DEC_TILE, DEC_WARPS, DEC_STAGES, DEC_MAX_SEQS))
+                                      stages=DEC_STAGES, waves=DEC_WAVES)
+            log("pth_seg: split-KV decode kernel on (tile %d, warps %d, stages %d, waves %d, max seqs %d)" % (
+                DEC_TILE, DEC_WARPS, DEC_STAGES, DEC_WAVES, DEC_MAX_SEQS))
         log("pth_seg: SEG-FA2 scratch allocated for per-token-head KV (segment %d, max chunk %d)" % (SEG_TOKENS,
                                                                                                   MAX_CHUNK))
 

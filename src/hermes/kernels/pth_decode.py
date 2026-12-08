@@ -100,9 +100,9 @@ def _pth_decode_merge(po_ptr, pm_ptr, pl_ptr, out_ptr, s_o_t, s_o_h,
 class PthDecode:
     """Partial buffers sized once for max_seqs; call() is graph-capturable (fixed launch shapes per batch size)."""
 
-    def __init__(self, max_seqs: int, hq: int = 16, hkv: int = 4, d: int = 256, max_splits: int = 64,
-                 device="cuda", tile: int = 64, warps: int = 2, stages: int = 1):
-        self.HQ, self.HKV, self.D, self.max_splits = hq, hkv, d, max_splits
+    def __init__(self, max_seqs: int, hq: int = 16, hkv: int = 4, d: int = 256, max_splits: int = 256,
+                 device="cuda", tile: int = 64, warps: int = 2, stages: int = 1, waves: int = 8):
+        self.HQ, self.HKV, self.D, self.max_splits, self.waves = hq, hkv, d, max_splits, waves
         self.tile, self.warps, self.stages = tile, warps, stages
         try:
             self.sms = torch.cuda.get_device_properties(device).multi_processor_count
@@ -115,9 +115,9 @@ class PthDecode:
         self.pl = torch.empty_like(self.pm)
 
     def splits(self, nseq: int) -> int:
-        """Enough CTAs for ~4 waves, a power of two in [8, max_splits] (the A100 has 108 SMs: 1-3 long decodes get
-        64 splits x 4 KV heads)."""
-        want = max(1, (4 * self.sms) // max(1, nseq * self.HKV))
+        """Enough CTAs for `waves` waves, a power of two in [8, max_splits] (a single long decode on the A100 at the
+        stock 64 segments x 4 KV heads leaves the SMs latency-bound)."""
+        want = max(1, (self.waves * self.sms) // max(1, nseq * self.HKV))
         s = 8
         while s < want and s < self.max_splits:
             s *= 2

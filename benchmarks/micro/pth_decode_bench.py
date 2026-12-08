@@ -33,10 +33,10 @@ def main():
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     shapes = ([120000], [100000] * 4, [60000] * 8, [30000] * 16, [150000, 80000, 20000])
-    cfgs = list(itertools.product((32, 64, 128), (2, 4, 8), (1, 2, 3)))
+    cfgs = list(itertools.product((32, 64), (2, 4), (1, 2), (4, 8, 16)))
     tot = {c: 0.0 for c in cfgs}
     stock = {16: 0.0, 64: 0.0}
-    print("%-28s %10s %10s %10s %s" % ("shape", "unified16", "unified64", "hermes", "best cfg (tile,warps,stages)"))
+    print("%-28s %10s %10s %10s %s" % ("shape", "unified16", "unified64", "hermes", "best cfg (tile,warps,stages,waves)"))
     for lens in shapes:
         im, kc, vc, bt, sl, q = _setup(lens, page=1088)
         n = len(lens)
@@ -57,7 +57,7 @@ def main():
             stock[nseg] += st[nseg]
         best = None
         for c in cfgs:
-            dec = P.PthDecode(max_seqs=n, device=q.device, tile=c[0], warps=c[1], stages=c[2])
+            dec = P.PthDecode(max_seqs=n, device=q.device, tile=c[0], warps=c[1], stages=c[2], waves=c[3])
             try:
                 t = tm(lambda: dec(q, kc, vc, im._k_scale_cache, im._v_scale_cache, bt, sl, out, D ** -0.5, n))
             except Exception:  # noqa: BLE001
@@ -72,7 +72,8 @@ def main():
     print("sum over shapes: unified16 %.3f ms, unified64 %.3f ms, hermes best overall %s %.3f ms" % (
         stock[16], stock[64], c, tot[c]))
     if a.out:
-        Path(a.out).write_text("HERMES_PTH_DEC_TILE=%d\nHERMES_PTH_DEC_WARPS=%d\nHERMES_PTH_DEC_STAGES=%d\n" % c)
+        Path(a.out).write_text("HERMES_PTH_DEC_TILE=%d\nHERMES_PTH_DEC_WARPS=%d\nHERMES_PTH_DEC_STAGES=%d\n"
+                               "HERMES_PTH_DEC_WAVES=%d\n" % c)
 
 
 if __name__ == "__main__":
