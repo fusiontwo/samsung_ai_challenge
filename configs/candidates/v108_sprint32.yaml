@@ -1,0 +1,11 @@
+# v1.0.8 candidate: v1.0.6 (mem + S6 fit fix + sprint) with the sprint covering whole short answers (next-sentence
+# answers are 11-24 tokens: w03-v106b's 9 TPOT violations were all next/blank answers at 180-265 ms vs limits
+# 75-133 ms) and a looser target for the long answers that remain under S6 control (kappa 9, max 9.5).
+extends: v106_sprint.yaml
+name: v1.0.8-cand-sprint32
+hermes:
+  env:
+    HERMES_SLO_SPRINT: "32"
+    HERMES_SLO_SPRINT_T: "1.0"
+    HERMES_SLO_KAPPA: "9.0"
+    HERMES_SLO_KAPPA_MAX: "9.5"

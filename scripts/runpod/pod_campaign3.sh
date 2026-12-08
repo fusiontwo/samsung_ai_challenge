@@ -66,8 +66,11 @@ run w03-v106b $OUT/w03-v106b candidates/v106_sprint.yaml "$W3"
 gate $OUT/w03-v106b $OUT/w03-ref w03; gate $OUT/w03-v106b $OUT/w03-ref w03cold $OUT/ref-single-cold
 run v106b-official $OUT/v106b-official candidates/v106_sprint.yaml official
 gate $OUT/v106b-official $OUT/ref-single warm-official; gate $OUT/v106b-official $OUT/ref-single-cold cold-official
-run v107-official $OUT/v107-official candidates/v107_oc.yaml official
-gate $OUT/v107-official $OUT/ref-single warm-official; gate $OUT/v107-official $OUT/ref-single-cold cold-official
+# v107-official dropped: I-13 discarded (w03-v107 0.247 vs v106 0.3314)
+run w03-v108 $OUT/w03-v108 candidates/v108_sprint32.yaml "$W3"
+gate $OUT/w03-v108 $OUT/w03-ref w03; gate $OUT/w03-v108 $OUT/w03-ref w03cold $OUT/ref-single-cold
+run v108-official $OUT/v108-official candidates/v108_sprint32.yaml official
+gate $OUT/v108-official $OUT/ref-single warm-official; gate $OUT/v108-official $OUT/ref-single-cold cold-official
 .venv/bin/python benchmarks/evaluation/steptrace.py $OUT/w03-k8 $OUT/w03-sprint $OUT/w03-oc $OUT/w03-v106 $OUT/w03-v107 2>&1
 # P0 accuracy: FP8 KV flips en_sum_next/134/1 (W03) in every FP8 system, BF16 KV does not -> per-token-head scaled
 # 8-bit KV formats (vLLM v0.34 built-ins) on W03: accuracy, throughput, memory in one run each
