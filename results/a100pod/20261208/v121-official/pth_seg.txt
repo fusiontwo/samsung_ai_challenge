@@ -1,0 +1,3 @@
+[hermes] (pid 21610) pth_seg: SEG-FA2 scratch allocated for per-token-head KV (segment 16384, max chunk 8192)
+[hermes] (pid 21610) pth_seg: stats {'prefill_rows': 64, 'prefill_tokens': 128}
+[hermes] (pid 21610) pth_seg: stats {'prefill_rows': 7065, 'prefill_tokens': 8969192, 'calls': 2000, 'decode_rows': 4192}

@@ -1,0 +1,20 @@
+STATUS ready after 282s
+[hermes] memory plan {"free_GiB": 78.83587646484375, "total_GiB": 79.250732421875, "cap_GiB": 24.0, "margin_GiB": 0.8, "budget_GiB": 22.450732421875, "driver_reserved_GiB": 0.749267578125, "gpu_memory_utilization": 0.283, "preexisting_used_bytes": 0}
+[hermes] (pid 24724) seg_fa2: FlashInfer prefill wrapper replaced (segment 16384 tokens, autotune True)
+[hermes] (pid 25260) seg_fa2: FlashInfer prefill wrapper replaced (segment 16384 tokens, autotune True)
+(EngineCore pid=25260) INFO 12-08 21:32:41 [model_runner.py:441] Model loading took 14.82 GiB memory and 9.046952 seconds
+(EngineCore pid=25260) INFO 12-08 21:33:59 [gpu_worker.py:795] Available KV cache memory: 4.46 GiB
+[hermes] (pid 24652) seg_fa2: FlashInfer prefill wrapper replaced (segment 16384 tokens, autotune True)
+[hermes] (pid 26321) seg_fa2: FlashInfer prefill wrapper replaced (segment 16384 tokens, autotune True)
+(EngineCore pid=26321) INFO 12-08 21:35:41 [model_runner.py:441] Model loading took 14.82 GiB memory and 8.875440 seconds
+(EngineCore pid=26321) INFO 12-08 21:35:44 [gpu_worker.py:795] Available KV cache memory: 6.67 GiB
+[hermes] (pid 26321) seg_fa2: scratch allocated (352 MiB, segment 16384 tokens, max chunk 8192), kernels warmed up in 0.5 s, mode trial
+(EngineCore pid=26321) INFO 12-08 21:35:55 [gpu_worker.py:1175] Free memory on device (78.73/79.25 GiB) on startup. Desired GPU memory utilization is (0.283, 22.43 GiB). Actual usage is 15.01 GiB for consumed memory (weights + non-torch), 0.75 GiB for peak activation, and 0.32 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=6668132074` (6.21 GiB) to fit into requested memory, o
+(EngineCore pid=26321) INFO 12-08 21:35:59 [extensible_kv_cache.py:693] Memory after warmup: 62.44 GiB free, 0.03 GiB committed to the KV cache, 0.98 GiB kept for transient activations (0.98 GiB allocated at peak, 0.98 GiB of torch reservation growth); 312 KV cache blocks (5.18 GiB) fit within the requested 22.43 GiB. Torch may reserve up to 72.85 GiB.
+(EngineCore pid=26321) INFO 12-08 21:35:59 [kv_cache_utils.py:1168] GPU KV cache size: 331,129 tokens, Maximum concurrency for 262,144 tokens per request: 1.26x
+22565 MiB
+[hermes] jit prewarm: empty JIT cache, running the profiling pass once
+[hermes] (pid 24724) jit prewarm: engine will exit after the memory profiling pass
+[hermes] (pid 25260) jit prewarm: engine will exit after the memory profiling pass
+[hermes] (pid 25260) jit prewarm: profiling pass done, JIT caches written; engine exits (rc 0)
+[hermes] jit prewarm: done in 193 s (rc -9)

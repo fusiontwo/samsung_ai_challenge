@@ -1,0 +1,10 @@
+W1208 21:08:47.832000 19441 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1208 21:08:47.833000 19441 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1208 21:08:47.834000 19441 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+shape                         unified16  unified64     hermes best cfg (tile,warps,stages,waves)
+[120000]x1                        2.258      1.255      0.773 (32, 2, 1, 16)
+[100000, 100000, 100000]x4        3.509      2.202      1.948 (32, 2, 1, 16)
+[60000, 60000, 60000]x8           3.127      2.585      1.948 (32, 2, 1, 16)
+[30000, 30000, 30000]x16          2.590      3.084      1.987 (32, 2, 2, 16)
+[150000, 80000, 20000]x3          2.628      1.702      1.379 (32, 2, 1, 16)
+sum over shapes: unified16 14.112 ms, unified64 10.828 ms, hermes best overall (32, 2, 2, 16) 8.147 ms

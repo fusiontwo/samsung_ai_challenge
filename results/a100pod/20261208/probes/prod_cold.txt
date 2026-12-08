@@ -1,0 +1,12 @@
+STATUS dead after 162s
+[hermes] memory plan {"free_GiB": 78.83587646484375, "total_GiB": 79.250732421875, "cap_GiB": 24.0, "margin_GiB": 0.8, "budget_GiB": 22.450732421875, "driver_reserved_GiB": 0.749267578125, "gpu_memory_utilization": 0.283, "preexisting_used_bytes": 0}
+[hermes] (pid 14448) seg_fa2: FlashInfer prefill wrapper replaced (segment 16384 tokens, autotune True)
+[hermes] (pid 15034) seg_fa2: FlashInfer prefill wrapper replaced (segment 16384 tokens, autotune True)
+(EngineCore pid=15034) INFO 12-08 21:00:19 [model_runner.py:441] Model loading took 14.82 GiB memory and 7.503010 seconds
+(EngineCore pid=15034) INFO 12-08 21:01:36 [gpu_worker.py:795] Available KV cache memory: 4.46 GiB
+[hermes] (pid 15034) seg_fa2: scratch allocated (352 MiB, segment 16384 tokens, max chunk 8192), kernels warmed up in 0.7 s, mode trial
+(EngineCore pid=15034) INFO 12-08 21:01:48 [gpu_worker.py:1175] Free memory on device (78.73/79.25 GiB) on startup. Desired GPU memory utilization is (0.283, 22.43 GiB). Actual usage is 17.21 GiB for consumed memory (weights + non-torch), 0.75 GiB for peak activation, and 0.32 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=4296253162` (4.0 GiB) to fit into requested memory, or
+(EngineCore pid=15034) INFO 12-08 21:01:53 [extensible_kv_cache.py:693] Memory after warmup: 60.22 GiB free, 0.03 GiB committed to the KV cache, 0.98 GiB kept for transient activations (0.98 GiB allocated at peak, 0.98 GiB of torch reservation growth); 178 KV cache blocks (2.96 GiB) fit within the requested 22.43 GiB. Torch may reserve up to 72.85 GiB.
+(EngineCore pid=15034) ERROR 12-08 21:01:53 [core.py:1757] ValueError: To serve at least one request with the model's max seq len (262144), (4.1 GiB KV cache is needed, which is larger than the available KV cache memory (2.94 GiB). Based on the available memory, the estimated maximum model length is 186048. The KV cache gets what is left after the model, its activations, CUDA graphs and warmup within `gpu_memory_util
+ValueError: To serve at least one request with the model's max seq len (262144), (4.1 GiB KV cache is needed, which is larger than the available KV cache memory (2.94 GiB). Based on the available memory, the estimated maximum model length is 186048. The KV cache gets what is left after the model, its activations, CUDA graphs and warmup within `gpu_memory_utilization`=0.283; increase it (with the extensible KV cache i
+0 MiB

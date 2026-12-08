@@ -1,0 +1,105 @@
+{
+ "candidate": "results/a100pod/20261208/w03-v120b",
+ "reference": "results/a100pod/20261208/w03-ref",
+ "single_run": "results/a100pod/20261208/ref-single-cold",
+ "thresholds": {
+  "mean_ratio": 0.95,
+  "min_ratio": 0.6,
+  "slo_factor": 10.0,
+  "mem_cap_gib": 24.0
+ },
+ "req_throughput": 0.2159,
+ "output_tok_throughput": 35.6,
+ "num_errors": 0,
+ "mean_ratio": 1.0019,
+ "min_ratio": 0.9508,
+ "min_ratio_id": "en_sum/114/0",
+ "peak_gpu_GiB": 23.717,
+ "slo": {
+  "status": "FAIL",
+  "violations": [
+   {
+    "id": "en_sum/147/0",
+    "metric": "ttft",
+    "value": 159556.9,
+    "limit": 145812.0
+   },
+   {
+    "id": "en_sum_blank/147/0",
+    "metric": "ttft",
+    "value": 159548.3,
+    "limit": 145579.0
+   },
+   {
+    "id": "en_sum_blank/147/1",
+    "metric": "ttft",
+    "value": 159546.6,
+    "limit": 145688.0
+   },
+   {
+    "id": "en_sum_blank/48/0",
+    "metric": "ttft",
+    "value": 163277.9,
+    "limit": 119207.0
+   },
+   {
+    "id": "en_sum_blank/48/1",
+    "metric": "ttft",
+    "value": 164064.4,
+    "limit": 119428.0
+   },
+   {
+    "id": "en_sum_next/147/0",
+    "metric": "ttft",
+    "value": 160807.2,
+    "limit": 146830.0
+   },
+   {
+    "id": "en_sum_next/147/1",
+    "metric": "ttft",
+    "value": 159777.4,
+    "limit": 146435.0
+   },
+   {
+    "id": "en_sum_next/147/2",
+    "metric": "ttft",
+    "value": 159775.2,
+    "limit": 146814.0
+   },
+   {
+    "id": "en_sum_next/48/0",
+    "metric": "ttft",
+    "value": 164071.0,
+    "limit": 119851.0
+   },
+   {
+    "id": "en_sum_next/48/1",
+    "metric": "ttft",
+    "value": 164069.6,
+    "limit": 119558.0
+   },
+   {
+    "id": "en_sum_next/48/2",
+    "metric": "ttft",
+    "value": 164067.7,
+    "limit": 119434.0
+   }
+  ]
+ },
+ "worst_ttft_ratio": [
+  13.738,
+  "en_sum_blank/48/1"
+ ],
+ "worst_tpot_ratio": [
+  6.75,
+  "en_sum_blank/114/0"
+ ],
+ "checks": {
+  "errors": true,
+  "mean_accuracy": true,
+  "min_accuracy": true,
+  "slo": false,
+  "memory": true
+ },
+ "verdict": "INVALID"
+}

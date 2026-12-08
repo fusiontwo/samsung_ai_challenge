@@ -1,0 +1,3 @@
+[hermes] (pid 9570) pth_seg: stats {'prefill_rows': 7666, 'prefill_tokens': 2855020, 'calls': 2000, 'decode_rows': 6186}
+[hermes] (pid 9570) pth_seg: stats {'prefill_rows': 9873, 'prefill_tokens': 5919535, 'calls': 4000, 'decode_rows': 8953}
+[hermes] (pid 9570) pth_seg: stats {'prefill_rows': 12217, 'prefill_tokens': 10894728, 'calls': 6000, 'decode_rows': 11360}

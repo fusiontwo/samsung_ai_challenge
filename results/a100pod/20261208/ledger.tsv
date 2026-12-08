@@ -592,3 +592,52 @@
 2026-12-08T18:37:45Z	gate	v105rc-official	cold-official	INVALID	GATED	INVALID failed=slo qps 0.1082 mean 1.0044 min 0.9953 viol 1 ttft_x [1.265, 'en_sum/32/0'] tpot_x [12.0, 'en_sum_blank/32/0'] peak 23.69
 2026-12-08T18:45:04Z	run	h10-v105rc	production/submission.yaml	stress:--books heldout:10 --seed 303 --arrival burst --burst 60	OK	requests=54 lines=54 errors=0 qps=0.1845
 2026-12-08T18:45:04Z	gate	h10-v105rc	h10	INVALID	GATED	INVALID failed=slo qps 0.1845 mean 1.0157 min 0.6346 viol 46 ttft_x [268.762, 'en_sum_blank/89/1'] tpot_x [10.093, 'en_sum_next/50/2'] peak 23.75
+2026-12-08T19:41:29Z	setup	pod-window-2	-	-	OK	NVIDIA A100-SXM4-80GB
+2026-12-08T19:44:11Z	run	w03-v120	candidates/v120_i14.yaml	stress:--books official --arrival burst --burst 60	FAIL	rc=3 no summary (FileNotFoundError)
+2026-12-08T19:44:11Z	analyse	w03-v120-pth	-	-	OK	16 check lines, 0 disabled
+2026-12-08T19:44:11Z	gate	w03-v120	w03	-	GATE_ERROR	missing candidate or reference
+2026-12-08T19:44:11Z	gate	w03-v120	w03cold	-	GATE_ERROR	missing candidate or reference
+2026-12-08T20:03:54Z	run	v120-official	candidates/v120_i14.yaml	official	OK	requests=60 lines=60 errors=0 qps=0.0562
+2026-12-08T20:03:55Z	gate	v120-official	warm-official	INVALID	GATED	INVALID failed=slo,memory qps 0.0562 mean 0.9977 min 0.858 viol 65 ttft_x [1225.58, 'en_sum_blank/86/1'] tpot_x [29.0, 'en_sum_blank/5/1'] peak 24.172
+2026-12-08T20:03:55Z	gate	v120-official	cold-official	INVALID	GATED	INVALID failed=slo,memory qps 0.0562 mean 0.9995 min 0.8645 viol 44 ttft_x [43.644, 'en_sum/86/0'] tpot_x [24.88, 'en_sum_next/5/2'] peak 24.172
+2026-12-08T20:06:17Z	note	campaign7	-	-	STOPPED	v120 runs used the stock Triton path (pth_seg disabled at the first real prefill: scale-view shape assert); campaign9 reruns with the fix
+2026-12-08T20:06:19Z	setup	pip-install-c9	-	-	OK
+2026-12-08T20:12:52Z	run	w03-v120b	candidates/v120_i14.yaml	stress:--books official --arrival burst --burst 60	OK	requests=60 lines=60 errors=0 qps=0.2159
+2026-12-08T20:12:52Z	analyse	w03-v120b-pth	-	-	OK	16 checks, max rel_l2 3.56e-03, 0 disabled; stats {'prefill_rows': 10265, 'prefill_tokens': 9407456, 'calls': 4000, 'decode_rows': 12400}
+2026-12-08T20:12:52Z	gate	w03-v120b	w03	INVALID	GATED	INVALID failed=slo qps 0.2159 mean 1.0019 min 0.9508 viol 53 ttft_x [391.188, 'en_sum_blank/48/1'] tpot_x [15.5, 'en_sum_blank/114/1'] peak 23.717
+2026-12-08T20:12:52Z	gate	w03-v120b	w03cold	INVALID	GATED	INVALID failed=slo qps 0.2159 mean 1.0019 min 0.9508 viol 11 ttft_x [13.738, 'en_sum_blank/48/1'] tpot_x [6.75, 'en_sum_blank/114/0'] peak 23.717
+2026-12-08T20:24:01Z	run	v120b-official	candidates/v120_i14.yaml	official	OK	requests=60 lines=60 errors=0 qps=0.1082
+2026-12-08T20:24:01Z	analyse	v120b-official-pth	-	-	OK	16 checks, max rel_l2 3.47e-03, 0 disabled; stats {'prefill_rows': 7065, 'prefill_tokens': 9284304, 'calls': 2000, 'decode_rows': 4320}
+2026-12-08T20:24:01Z	gate	v120b-official	warm-official	INVALID	GATED	INVALID failed=slo,memory qps 0.1082 mean 1.0006 min 0.9204 viol 16 ttft_x [25.992, 'en_sum_next/5/0'] tpot_x [31.667, 'en_sum_blank/86/0'] peak 24.07
+2026-12-08T20:24:01Z	gate	v120b-official	cold-official	INVALID	GATED	INVALID failed=slo,memory qps 0.1082 mean 1.0024 min 0.9504 viol 4 ttft_x [1.724, 'en_sum/32/0'] tpot_x [18.75, 'en_sum_blank/43/0'] peak 24.07
+2026-12-08T20:35:16Z	run	v105st-official	production/submission.yaml	official	OK	requests=60 lines=60 errors=0 qps=0.1082
+2026-12-08T20:35:16Z	gate	v105st-official	cold-official	INVALID	GATED	INVALID failed=memory qps 0.1082 mean 1.0001 min 0.8 viol 0 ttft_x [1.403, 'en_sum/32/0'] tpot_x [3.0, 'en_sum_blank/39/0'] peak 24.101
+2026-12-08T20:43:52Z	run	h10-v120b	candidates/v120_i14.yaml	stress:--books heldout:10 --seed 303 --arrival burst --burst 60	OK	requests=54 lines=54 errors=0 qps=0.1385
+2026-12-08T20:43:52Z	analyse	h10-v120b-pth	-	-	OK	16 checks, max rel_l2 3.50e-03, 0 disabled; stats {'prefill_rows': 12217, 'prefill_tokens': 10894728, 'calls': 6000, 'decode_rows': 11360}
+2026-12-08T20:43:52Z	gate	h10-v120b	h10	INVALID	GATED	INVALID failed=slo qps 0.1385 mean 1.0002 min 0.9083 viol 50 ttft_x [346.649, 'en_sum_blank/30/0'] tpot_x [28.75, 'en_sum_blank/36/0'] peak 23.775
+2026-12-08T20:55:02Z	run	v105ka5-official	experiments/a100/exp_v105_ka5.yaml	official	OK	requests=60 lines=60 errors=0 qps=0.1082
+2026-12-08T20:55:02Z	gate	v105ka5-official	cold-official	VALID	GATED	VALID failed=none qps 0.1082 mean 1.0041 min 0.8169 viol 0 ttft_x [1.334, 'en_sum/32/0'] tpot_x [4.0, 'en_sum_blank/14/1'] peak 23.69
+2026-12-08T20:57:53Z	probe	v120-cold	-	-	STATUS dead	Available KV cache memory: 4.21 GiB Actual usage is 17.47 GiB 
+2026-12-08T20:59:20Z	probe	v120-warm	-	-	STATUS ready	Available KV cache memory: 6.42 GiB Actual usage is 15.26 GiB 
+2026-12-08T21:02:08Z	probe	prod-cold	-	-	STATUS dead	Available KV cache memory: 4.46 GiB Actual usage is 17.21 GiB 
+2026-12-08T21:03:37Z	probe	prod-warm	-	-	STATUS ready	Available KV cache memory: 6.67 GiB Actual usage is 15.01 GiB 
+2026-12-08T21:08:45Z	setup	pip-install-c10	-	-	OK
+2026-12-08T21:10:45Z	micro	pth-decode	-	-	OK	sum over shapes: unified16 14.112 ms, unified64 10.828 ms, hermes best overall (32, 2, 2, 16) 8.147 ms
+2026-12-08T21:17:05Z	run	w03-v121	candidates/v121_i14dec.yaml	stress:--books official --arrival burst --burst 60	OK	requests=60 lines=60 errors=0 qps=0.2283
+2026-12-08T21:17:05Z	analyse	w03-v121-pth	-	-	OK	16 checks, max rel_l2 3.47e-03, 0 disabled; stats {'prefill_rows': 7970, 'prefill_tokens': 4188488, 'calls': 2000, 'decode_rows': 7243}
+2026-12-08T21:17:05Z	gate	w03-v121	w03	INVALID	GATED	INVALID failed=slo,memory qps 0.2283 mean 1.0008 min 0.9155 viol 55 ttft_x [458.047, 'en_sum_next/39/0'] tpot_x [12.25, 'en_sum_blank/86/1'] peak 24.156
+2026-12-08T21:17:05Z	gate	w03-v121	w03cold	INVALID	GATED	INVALID failed=slo,memory qps 0.2283 mean 1.0008 min 0.9155 viol 25 ttft_x [19.967, 'en_sum_next/39/0'] tpot_x [15.5, 'en_sum_blank/32/0'] peak 24.156
+2026-12-08T21:28:15Z	run	v121-official	candidates/v121_i14dec.yaml	official	OK	requests=60 lines=60 errors=0 qps=0.1082
+2026-12-08T21:28:15Z	analyse	v121-official-pth	-	-	OK	16 checks, max rel_l2 3.51e-03, 0 disabled; stats {'prefill_rows': 7065, 'prefill_tokens': 8969192, 'calls': 2000, 'decode_rows': 4192}
+2026-12-08T21:28:15Z	gate	v121-official	warm-official	INVALID	GATED	INVALID failed=slo qps 0.1082 mean 1.0009 min 0.8832 viol 10 ttft_x [25.927, 'en_sum_next/5/0'] tpot_x [22.25, 'en_sum_blank/5/1'] peak 23.799
+2026-12-08T21:28:15Z	gate	v121-official	cold-official	INVALID	GATED	INVALID failed=slo qps 0.1082 mean 1.0028 min 0.9549 viol 2 ttft_x [1.688, 'en_sum/32/0'] tpot_x [16.333, 'en_sum_blank/32/0'] peak 23.799
+2026-12-08T21:41:51Z	setup	pip-install-c11	-	-	OK
+2026-12-08T21:42:43Z	micro	pth-decode-aligned	-	-	OK	sum over shapes: unified16 15.206 ms, unified64 11.582 ms, hermes best overall (64, 4, 2, 8) 4.012 ms
+2026-12-08T21:48:41Z	run	w03-v121b	candidates/v121_i14dec.yaml	stress:--books official --arrival burst --burst 60	OK	requests=60 lines=60 errors=0 qps=0.2473
+2026-12-08T21:48:41Z	analyse	w03-v121b-pth	-	-	OK	16 checks, max rel_l2 3.47e-03, 0 disabled; stats {'prefill_rows': 8746, 'prefill_tokens': 4030968, 'calls': 2000, 'decode_rows': 6794}
+2026-12-08T21:48:41Z	gate	w03-v121b	w03	INVALID	GATED	INVALID failed=slo,memory qps 0.2473 mean 1.0012 min 0.9163 viol 52 ttft_x [511.466, 'en_sum_next/32/1'] tpot_x [10.367, 'en_sum_next/48/0'] peak 24.076
+2026-12-08T21:48:41Z	gate	w03-v121b	w03cold	INVALID	GATED	INVALID failed=slo,memory qps 0.2473 mean 1.0012 min 0.9163 viol 10 ttft_x [19.632, 'en_sum_next/32/1'] tpot_x [13.095, 'en_sum_next/48/0'] peak 24.076
+2026-12-08T21:59:51Z	run	v121b-official	candidates/v121_i14dec.yaml	official	OK	requests=60 lines=60 errors=0 qps=0.1082
+2026-12-08T21:59:51Z	analyse	v121b-official-pth	-	-	OK	16 checks, max rel_l2 3.48e-03, 0 disabled; stats {'prefill_rows': 7057, 'prefill_tokens': 8451384, 'calls': 2000, 'decode_rows': 4256}
+2026-12-08T21:59:51Z	gate	v121b-official	warm-official	INVALID	GATED	INVALID failed=slo qps 0.1082 mean 1.0011 min 0.9004 viol 9 ttft_x [25.998, 'en_sum_next/5/0'] tpot_x [16.0, 'en_sum_blank/5/1'] peak 23.797
+2026-12-08T21:59:52Z	gate	v121b-official	cold-official	VALID	GATED	VALID failed=none qps 0.1082 mean 1.0029 min 0.9249 viol 0 ttft_x [1.641, 'en_sum/32/0'] tpot_x [9.25, 'en_sum_blank/48/1'] peak 23.797
