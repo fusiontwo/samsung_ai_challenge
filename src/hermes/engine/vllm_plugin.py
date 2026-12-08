@@ -46,6 +46,8 @@ def register() -> None:
         _patch_device_cap_torch_limit()
     if os.environ.get("HERMES_GDN_FI_SM80", "0") == "1":
         _patch_gdn_flashinfer_sm80()
+    if float(os.environ.get("HERMES_MEM_TRACE_S", "0") or 0) > 0:
+        _patch_mem_trace(float(os.environ["HERMES_MEM_TRACE_S"]))
     mode = os.environ.get("HERMES_EMBED_ON_CPU", "0").lower()
     if mode in ("1", "copy"):
         _patch_embed_on_cpu("copy")
@@ -158,6 +160,53 @@ def _patch_device_cap_torch_limit() -> None:
         gw.Worker.extend_kv_cache = extend_kv_cache
     except Exception as e:  # noqa: BLE001
         _log("plugin: device cap guard not installed (%s: %s)", type(e).__name__, e)
+
+
+def _patch_mem_trace(every_s: float) -> None:
+    """Memory timeline (directive 7.1/13): every `every_s` seconds the engine core (scheduler and worker share the
+    process with one GPU) logs one JSON line `[hermes] memtrace {...}`: torch live bytes now and the PEAK live bytes
+    since the previous line (torch.cuda.max_memory_allocated, reset each line, so short transients are not missed by
+    a 1 Hz NVML poll), torch reserved now / peak, device used (cudaMemGetInfo, includes non-torch and the KV cache's
+    own VMM mapping), KV blocks used / total, running and waiting requests. Read-only; ~20 us per line."""
+    try:
+        import json
+        import sys
+        import time
+        import torch
+        from vllm.v1.core.sched.scheduler import Scheduler
+        orig = Scheduler.update_from_output
+        if getattr(orig, "_hermes_mem", False):
+            return
+        st = {"t": 0.0}
+        G = float(1 << 30)
+
+        def update_from_output(self, scheduler_output, model_runner_output):
+            res = orig(self, scheduler_output, model_runner_output)
+            now = time.monotonic()
+            if now - st["t"] >= every_s:
+                st["t"] = now
+                try:
+                    free, total = torch.cuda.mem_get_info()
+                    bp = self.kv_cache_manager.block_pool
+                    nb = bp.num_gpu_blocks
+                    rec = {"t": round(time.time(), 3),
+                           "live": round(torch.cuda.memory_allocated() / G, 3),
+                           "live_peak": round(torch.cuda.max_memory_allocated() / G, 3),
+                           "reserved": round(torch.cuda.memory_reserved() / G, 3),
+                           "reserved_peak": round(torch.cuda.max_memory_reserved() / G, 3),
+                           "device_used": round((total - free) / G, 3),
+                           "kv_used_blocks": nb - bp.get_num_free_blocks(), "kv_blocks": nb,
+                           "running": len(self.running), "waiting": len(self.waiting)}
+                    torch.cuda.reset_peak_memory_stats()
+                    print("[hermes] memtrace " + json.dumps(rec), file=sys.stderr, flush=True)
+                except Exception as e:  # noqa: BLE001
+                    _log("plugin: memtrace error (%s)", e)
+            return res
+        update_from_output._hermes_mem = True
+        Scheduler.update_from_output = update_from_output
+        _log("plugin: memory trace every %.2f s", every_s)
+    except Exception as e:  # noqa: BLE001
+        _log("plugin: memory trace not installed (%s: %s)", type(e).__name__, e)
 
 
 def _patch_gdn_flashinfer_sm80() -> None:

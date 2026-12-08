@@ -4,6 +4,7 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
 OUT=results/a100pod/20261208
+export HERMES_MEM_TRACE_S=0.5     # memory timeline in every server.log of this campaign (read-only instrumentation)
 run() { local name=$1 cfg=$2 client=$3
   [[ -f "$OUT/$name/summary.json" ]] && { echo "skip $name"; return; }
   echo "$(date +%T) == $name ($cfg, $client)"
@@ -47,6 +48,17 @@ PYTHONPATH=src timeout 900 python3 benchmarks/kernels/bubble_bench.py --out "$OU
 S=$OUT/sweep_heldout12
 scripts/runpod/pod_sweep.sh production/submission.yaml prod "$S" 0.1 0.2 0.4 0.8
 scripts/runpod/pod_sweep.sh candidates/v105_safe.yaml v105safe "$S" 0.2 0.4 0.8
+# closed-loop concurrency sweep (production, held-out 12 books)
+for c in 2 4 8; do
+  run "$S/prod-c$c" production/submission.yaml "stress:--books heldout:12 --seed 101 --order official --arrival closed --concurrency $c"
+  for ref in warm cold; do .venv/bin/python benchmarks/evaluation/gates.py "$S/prod-c$c" --ref "$S/ref-$ref" \
+    --single "$S/ref-$ref" --out "$S/prod-c$c/gates_$ref.json" > /dev/null 2>&1 || true; done
+done
+# official team example lineage: stock vLLM, BF16 KV, under the 24 GiB cap (B1), official client
+run b1-official baseline/b1_vllm_bf16.yaml official
+.venv/bin/python benchmarks/evaluation/gates.py $OUT/b1-official --ref $OUT/ref-single --single $OUT/ref-single \
+  --out $OUT/b1-official/gates_ref-single.json > /dev/null 2>&1 || true
+.venv/bin/python benchmarks/evaluation/memtrace.py $OUT/*/ $S/*/ 2>/dev/null | grep -v "no memtrace"
 # W04/W06: cold documents, no prefix reuse (one short question per held-out book): prefill-bound
 C=$OUT/sweep_cold20
 export SWEEP_WORKLOAD="--books heldout:20 --seed 202 --kinds en_sum_next --next-per-book 1 --blank-per-book 0"
