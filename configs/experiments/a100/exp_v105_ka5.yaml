@@ -1,5 +1,5 @@
 # TPOT/stream study: v1.0.5 release config with vLLM's default HTTP keep-alive (5 s) instead of 75 s
-extends: ../../production/submission.yaml
+extends: ../../archive/v1.0.5_submission.yaml
 name: exp-v105-ka5
 hermes:
   http_keep_alive_s: 5

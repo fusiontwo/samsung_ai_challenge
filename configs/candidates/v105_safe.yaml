@@ -2,7 +2,7 @@
 # A100 burst (sample-burst-fix, 2026-12-08) reached 24.18 GiB device-used with production v1.0.4: torch's reservation
 # grew ~0.9 GiB past the plan. Here: expandable segments (fragmentation -> less reservation growth) + device cap guard
 # (torch allocator capped from the device-level 24 GiB rule after the KV cache is sized) + 0.3 GiB more margin.
-extends: ../production/submission.yaml
+extends: ../archive/v1.0.5_submission.yaml
 name: v1.0.5-cand-safe
 hermes:
   memory_margin_gib: 1.5

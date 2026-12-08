@@ -1,5 +1,5 @@
 # production + GDN prefill Triton kernels autotuned at T=7616 (real chunk) instead of vLLM's T=64 warmup.
-extends: ../../production/submission.yaml
+extends: ../../archive/v1.0.5_submission.yaml
 name: exp-gdntune
 hermes:
   env:

@@ -3,7 +3,7 @@
 # counted in the plan (NVML total - CUDA total, 0.75 GiB on the A100 pod) so the 24 GiB cap holds under an NVML
 # reading; margin = own CUDA context (~0.53 GiB) + 0.07 safety. No torch-limit guard (it only turns an overrun into
 # OOM errors). W03 model: NVML peak ~23.9 GiB with the larger pool.
-extends: ../production/submission.yaml
+extends: ../archive/v1.0.5_submission.yaml
 name: v1.0.5-cand-mem
 hermes:
   expandable_segments: true

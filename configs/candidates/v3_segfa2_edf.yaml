@@ -1,7 +1,7 @@
 # HERMES v3 candidate = v1.0.2 production + SEG-FA2 (FP8 KV storage, BF16 FA2 prefill attention, online A/B
 # against FlashInfer on the serving GPU) + EDF admission of cold documents (slo_controller, on by default).
 # Design: docs/design/hermes_v3_design.md. Fused SM80 GDN prefill is NOT enabled (no SM8x test possible yet).
-extends: ../production/submission.yaml
+extends: ../archive/v1.0.5_submission.yaml
 name: v3-cand-segfa2-edf
 hermes:
   seg_fa2: true

@@ -6,7 +6,7 @@
 # original names (EXP-040, per-request ratio 0.677). Design + evidence: docs/design/hermes_v5_spa.md.
 # NOT RELEASED: building/benchmarking it follows the user's 2026-12-08 directive; pushing a tag with it needs the
 # user's explicit approval of that tag (AGENTS.md), and ideally an organizer answer on approximate attention.
-extends: ../production/submission.yaml
+extends: ../archive/v1.0.5_submission.yaml
 name: v5-cand-spa-r20
 hermes:
   spa: true

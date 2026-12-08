@@ -1,6 +1,6 @@
 # I-11 precision-protected KV: production (FP8 KV) with decoder layer(s) [3, 31] kept in BF16 KV (vLLM
 # kv_cache_dtype_skip_layers; +2 KiB/token per protected layer). W03 en_sum_next/134/1 flips with FP8 KV.
-extends: ../../production/submission.yaml
+extends: ../../archive/v1.0.5_submission.yaml
 name: exp-skip3_31
 vllm_args:
   kv_cache_dtype_skip_layers: ["3", "31"]

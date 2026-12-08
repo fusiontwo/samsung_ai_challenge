@@ -1,5 +1,5 @@
 # Ablation A4: production without the host KV tier (no OffloadingConnector block stores during prefill).
-extends: ../../production/submission.yaml
+extends: ../../archive/v1.0.5_submission.yaml
 name: abl-nohost
 hermes:
   host_kv_gib: 0

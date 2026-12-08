@@ -17,7 +17,7 @@ def test_nested_env_is_merged(tmp_path):
 def test_production_config_unchanged_by_merge():
     root = Path(__file__).resolve().parents[2]
     c = load_config(root / "configs/production/submission.yaml")
-    assert c["vllm_args"]["kv_cache_dtype"] == "fp8_e4m3" and c["hermes"]["memory_cap_gib"] == 24
+    assert c["vllm_args"]["kv_cache_dtype"] == "int8_per_token_head" and c["hermes"]["memory_cap_gib"] == 24
 
 
 def test_server_keep_alive_outlives_official_client_idle_timeout():

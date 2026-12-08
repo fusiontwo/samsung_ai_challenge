@@ -1,6 +1,6 @@
 # v1.0.5 candidate, kernel track B #2: production + GDN prefill on FlashInfer's fused SM80 kernel (A100 only; no-op
 # elsewhere). Needs the A100 check: correctness test tests/correctness/test_gdn_fi_sm80.py, startup, accuracy gate.
-extends: ../production/submission.yaml
+extends: ../archive/v1.0.5_submission.yaml
 name: v1.0.5-cand-gdn-fi-sm80
 hermes:
   gdn_flashinfer_sm80: true
