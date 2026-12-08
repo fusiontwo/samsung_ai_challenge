@@ -257,3 +257,52 @@ def test_edf_deadline_uses_the_10x_bound():
     q = Q([long_, short])
     slo.edf_reorder(st, types.SimpleNamespace(waiting=q, max_num_scheduled_tokens=8192))
     assert [r.request_id for r in q] == ["short", "long"]
+
+
+
+class _Q(list):
+    def remove_requests(self, reqs):
+        for r in reqs:
+            self.remove(r)
+
+    def prepend_request(self, r):
+        self.insert(0, r)
+
+
+def _backfill_world(free, decode_left, cands):
+    """head: 200K cold document needing 200 blocks; one decoding summary owning 150 blocks with decode_left tokens to
+    go; candidates (rid, prompt, max_tokens, need)."""
+    blk = types.SimpleNamespace(ref_cnt=1)
+    summ = types.SimpleNamespace(request_id="sum", num_prompt_tokens=50_000, num_computed_tokens=50_100,
+                                 num_output_tokens=100, max_tokens=100 + decode_left)
+    need = {"head": 200}
+    reqs = [types.SimpleNamespace(request_id="head", num_prompt_tokens=200_000, num_tokens=200_000,
+                                  arrival_time=0.0, status="WAITING", num_computed_tokens=0, max_tokens=1200)]
+    for rid, prompt, mt, n in cands:
+        need[rid] = n
+        reqs.append(types.SimpleNamespace(request_id=rid, num_prompt_tokens=prompt, num_tokens=prompt,
+                                          arrival_time=0.0, status="WAITING", num_computed_tokens=0, max_tokens=mt))
+    coord = types.SimpleNamespace(
+        get_num_blocks_to_allocate=lambda request_id, **kw: need[request_id],
+        single_type_managers=[types.SimpleNamespace(req_to_blocks={"sum": [blk] * 150})])
+    kvm = types.SimpleNamespace(coordinator=coord, empty_kv_cache_blocks=types.SimpleNamespace(blocks=()),
+                                watermark_blocks=0, get_num_cached_tokens=lambda r: 0,
+                                block_pool=types.SimpleNamespace(get_num_free_blocks=lambda: free))
+    sched = types.SimpleNamespace(waiting=_Q(reqs), running=[summ], kv_cache_manager=kvm, max_model_len=262_144,
+                                  max_num_scheduled_tokens=8192, cache_config=types.SimpleNamespace(block_size=1000),
+                                  hash_block_size=1000)
+    return sched
+
+
+def test_backfill_moves_short_job_that_ends_before_the_head_reservation():
+    sched = _backfill_world(free=100, decode_left=1000, cands=[("long", 150_000, 1200, 90), ("short", 20_000, 64, 20)])
+    assert slo.easy_backfill(slo._State(), sched, 0.0) == 1
+    assert [r.request_id for r in sched.waiting] == ["short", "head", "long"]
+
+
+def test_backfill_keeps_order_when_head_fits_or_job_would_delay_head():
+    sched = _backfill_world(free=300, decode_left=1000, cands=[("short", 20_000, 64, 20)])
+    assert slo.easy_backfill(slo._State(), sched, 0.0) == 0            # head fits: nothing to do
+    sched = _backfill_world(free=100, decode_left=5, cands=[("short", 20_000, 64, 20)])
+    assert slo.easy_backfill(slo._State(), sched, 0.0) == 0            # head's memory is free in 5 steps
+    assert [r.request_id for r in sched.waiting] == ["head", "short"]

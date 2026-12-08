@@ -39,7 +39,7 @@ def _gather_dequant_kernel(cache_ptr, pages_ptr, out_ptr, scale, tok0, n_tok,
     slot = (tok % PAGE).to(tl.int64)
     d = tl.arange(0, D)
     src = cache_ptr + page[:, None] * s_page + h * s_head + slot[:, None] * s_slot + d[None, :]
-    x = load_f32(src, FP8_BITS, mask_t[:, None]) * scale
+    x = load_f32_masked(src, mask_t[:, None], FP8_BITS) * scale
     dst = out_ptr + (t.to(tl.int64)[:, None] * H + h) * D + d[None, :]
     tl.store(dst, x.to(out_ptr.dtype.element_ty), mask=mask_t[:, None])
 

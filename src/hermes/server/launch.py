@@ -236,6 +236,12 @@ def main(argv=None):
     host_kv = host_kv_plan(cfg)
     cmd = build_argv(cfg, plan, host_kv)
     env = {**os.environ, **feature_env(cfg)}
+    h = cfg.get("hermes", {}) or {}
+    if plan and h.get("device_cap_guard"):
+        # torch allocator cap derived from the device-level rule (vllm_plugin._patch_device_cap_torch_limit)
+        env["HERMES_DEVICE_CAP_GIB"] = str(float(h.get("memory_cap_gib", 24)) - float(h.get("device_cap_slack_gib", 0.1)))
+        env["HERMES_NONTORCH_RESERVE_GIB"] = str(h.get("nontorch_reserve_gib", 0.5))
+        env["HERMES_PREEXISTING_USED_BYTES"] = str(int((plan["total_GiB"] - plan["free_GiB"]) * GiB))
     # Offline by construction: the evaluation server has no internet.
     env.setdefault("HF_HUB_OFFLINE", "1")
     env.setdefault("TRANSFORMERS_OFFLINE", "1")

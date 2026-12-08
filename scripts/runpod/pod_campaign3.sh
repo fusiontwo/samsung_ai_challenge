@@ -1,11 +1,34 @@
 #!/usr/bin/env bash
-# Pod window 1, part 3: offered-load sweep (MSVT) of the production config and the integrated candidate.
+# Pod window 1, part 3: (a) v1.0.5-safe submission candidate: startup probe, saturation burst, official client;
+# (b) offered-load sweep (MSVT) of production and v1.0.5-safe on 12 held-out books.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
-OUT=results/a100pod/20261208/sweep_heldout12
-scripts/runpod/pod_sweep.sh production/submission.yaml prod "$OUT" 0.1 0.2 0.4 0.8
-if grep -q "STATUS ready" results/a100pod/20261208/probe_v105_all.log 2>/dev/null || \
-   grep -q "Application startup complete\|STATUS ready" results/a100pod/20261208/probe_v105_all.log 2>/dev/null; then
-  scripts/runpod/pod_sweep.sh candidates/v105_all.yaml v105all "$OUT" 0.2 0.4 0.8
-fi
+OUT=results/a100pod/20261208
+run() { local name=$1 cfg=$2 client=$3
+  [[ -f "$OUT/$name/summary.json" ]] && { echo "skip $name"; return; }
+  echo "$(date +%T) == $name ($cfg, $client)"
+  scripts/runpod/pod_bench.sh "$cfg" "$OUT/$name" "$client" > "$OUT/$name.log" 2>&1 || echo "FAILED $name"; }
+echo "$(date +%T) == probe v105_safe"
+/root/startup_probe.sh candidates/v105_safe.yaml "$OUT/probe_v105_safe.log" | grep -E "STATUS|after warmup|KV cache size|device cap|allocator|Error" | cut -c1-330
+run sample-burst-v105safe candidates/v105_safe.yaml "stress:--books official --arrival burst --burst 60"
+run v105safe-official candidates/v105_safe.yaml official
+for c in sample-burst-v105safe v105safe-official; do for ref in ref-single ref-single-cold; do
+  [[ -d "$OUT/$ref" ]] && .venv/bin/python benchmarks/evaluation/gates.py "$OUT/$c" --ref "$OUT/ref-single" \
+    --single "$OUT/$ref" --out "$OUT/$c/gates_$ref.json" > /dev/null 2>&1
+done; done
+python3 - <<'PY'
+import json, os
+for c in ["fix-official", "v102-official", "v105all-official", "v105safe-official", "sample-burst-fix",
+          "sample-burst-v105all", "sample-burst-v105safe"]:
+    for ref in ["ref-single", "ref-single-cold"]:
+        p = f"results/a100pod/20261208/{c}/gates_{ref}.json"
+        if os.path.exists(p):
+            d = json.load(open(p))
+            print("GATE", c, ref, d["verdict"], d["checks"], "qps", d["req_throughput"], "mean", d["mean_ratio"],
+                  "min", d["min_ratio"], "peak", d["peak_gpu_GiB"], "ttft_x", d.get("worst_ttft_ratio"),
+                  "tpot_x", d.get("worst_tpot_ratio"), "viol", len(d["slo"]["violations"]))
+PY
+S=$OUT/sweep_heldout12
+scripts/runpod/pod_sweep.sh production/submission.yaml prod "$S" 0.1 0.2 0.4 0.8
+scripts/runpod/pod_sweep.sh candidates/v105_safe.yaml v105safe "$S" 0.2 0.4 0.8
 echo "$(date +%T) campaign3 done"

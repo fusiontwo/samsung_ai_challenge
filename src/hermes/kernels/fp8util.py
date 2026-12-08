@@ -25,16 +25,24 @@ def e4m3_to_f32(x):
 
 
 @triton.jit
-def load_f32(ptr, FP8_BITS: tl.constexpr, mask=None):
-    """tl.load(ptr[, mask]) as float32; FP8_BITS: ptr points at uint8 bit patterns of e4m3fn."""
-    if mask is None:
-        x = tl.load(ptr)
-    else:
-        x = tl.load(ptr, mask=mask, other=0)
+def _to_f32(x, FP8_BITS: tl.constexpr):
     if FP8_BITS:
         return e4m3_to_f32(x)
     else:
         return x.to(tl.float32)
+
+
+@triton.jit
+def load_f32(ptr, FP8_BITS: tl.constexpr):
+    """tl.load(ptr) as float32; FP8_BITS: ptr points at uint8 bit patterns of e4m3fn. (No `mask=None` default:
+    Triton on the A100 pod failed to compile that form in SPA's kernels, 2026-12-08.)"""
+    return _to_f32(tl.load(ptr), FP8_BITS)
+
+
+@triton.jit
+def load_f32_masked(ptr, mask, FP8_BITS: tl.constexpr):
+    """tl.load(ptr, mask, other=0) as float32."""
+    return _to_f32(tl.load(ptr, mask=mask, other=0), FP8_BITS)
 
 
 def as_bits(t: torch.Tensor):

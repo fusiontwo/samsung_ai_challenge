@@ -1,0 +1,6 @@
+# v1.0.6 candidate: v105_all + EASY backfill admission (track C action A3; HERMES_SLO_BACKFILL).
+extends: v105_all.yaml
+name: v1.0.6-cand-easy-backfill
+hermes:
+  env:
+    HERMES_SLO_BACKFILL: "1"

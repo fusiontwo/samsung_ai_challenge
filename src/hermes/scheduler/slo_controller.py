@@ -54,6 +54,8 @@ LOG_EVERY = int(os.environ.get("HERMES_SLO_LOG_EVERY", "500"))
 TRACE = os.environ.get("HERMES_SLO_TRACE", "0") == "1"                # per-step plan/actual lines (dev diagnostics)
 EDF = os.environ.get("HERMES_SLO_EDF", "1") == "1"                    # order cold waiting documents by TTFT deadline
 EDF_FACTOR = float(os.environ.get("HERMES_SLO_EDF_FACTOR", "10"))      # deadline = arrival + factor * single-run TTFT
+BACKFILL = os.environ.get("HERMES_SLO_BACKFILL", "0") == "1"          # EASY backfill past a head that does not fit
+BACKFILL_MAX = int(os.environ.get("HERMES_SLO_BACKFILL_MAX", "8"))     # requests moved ahead per step at most
 
 STATS = collections.Counter()
 
@@ -268,6 +270,92 @@ def edf_reorder(st: _State, sched) -> bool:
     return True
 
 
+def _need_blocks(sched, req) -> int:
+    """Blocks vLLM's whole-ISL admission test (scheduler_reserve_full_isl) needs for a request with no prefix hit."""
+    kvm = sched.kv_cache_manager
+    n = min(req.num_tokens, sched.max_model_len)
+    return kvm.coordinator.get_num_blocks_to_allocate(
+        request_id=req.request_id, num_tokens=n, new_computed_blocks=kvm.empty_kv_cache_blocks.blocks,
+        num_encoder_tokens=0, total_computed_tokens=0, num_local_computed_tokens=0, num_tokens_main_model=n,
+        apply_admission_cap=True, prefill_end=req.num_prompt_tokens) + kvm.watermark_blocks
+
+
+def _freeable_blocks(sched, rid) -> int:
+    """Blocks that return to the free pool when request rid finishes (owned by it alone)."""
+    total = 0
+    for m in sched.kv_cache_manager.coordinator.single_type_managers:
+        total += sum(1 for b in m.req_to_blocks.get(rid, ()) if b.ref_cnt <= 1)
+    return total
+
+
+def easy_backfill(st: _State, sched, now) -> int:
+    """EASY backfilling (Lifka 1995; Mu'alem & Feitelson 2001) in front of vLLM's head-of-line admission break.
+
+    vLLM admits waiting requests in queue order and stops at the first one whose whole prompt does not fit
+    (scheduler.py: `if new_blocks is None: break`). With EDF the head is often a long cold document waiting for a
+    decoding summary to free memory; everything behind it waits too. EASY gives the head a reservation R = the
+    predicted time enough blocks free up (decoding requests finish, upper bound: max_tokens), and moves a later
+    plain waiting request c ahead of it only if c fits now and its predicted service (prefill + max_tokens decode
+    steps) ends before R, so the head's start is not delayed by c's memory. The exact fit test stays vLLM's own: a
+    moved request that does not fit hits the same break, as before. Pure ordering; returns the number moved."""
+    waiting = sched.waiting
+    if len(waiting) < 2 or not sched.running:
+        return 0
+    head = list(itertools.islice(waiting, WINDOW))
+    plain = [i for i, r in enumerate(head)
+             if getattr(r.status, "name", r.status) == "WAITING" and not r.num_computed_tokens]
+    if len(plain) < 2:
+        return 0
+    h = head[plain[0]]
+    kvm = sched.kv_cache_manager
+    free = kvm.block_pool.get_num_free_blocks()
+    if expected_hit(sched, h) > 0:
+        return 0                                   # a cached head is cheap; vLLM's cache-aware order handles it
+    deficit = _need_blocks(sched, h) - free
+    if deficit <= 0:
+        return 0
+    model = st.model
+    decodes = [r for r in sched.running if r.num_computed_tokens >= r.num_prompt_tokens]
+    c_mtok = sum(r.num_computed_tokens for r in decodes) / 1e6
+    step = model.predict_decode(max(len(decodes), 1), c_mtok)
+    t0 = st.inflight_end(now)
+    finish = sorted(((r.max_tokens - r.num_output_tokens) * step, _freeable_blocks(sched, r.request_id))
+                    for r in decodes)
+    R, got = math.inf, 0
+    for t, blocks in finish:
+        got += blocks
+        if got >= deficit:
+            R = t0 + t
+            break
+    if R == math.inf:
+        return 0                                   # no prediction of when the head fits: keep FIFO/EDF order
+    budget = sched.max_num_scheduled_tokens
+    moved = []
+    for i in plain[1:]:
+        c = head[i]
+        hit = expected_hit(sched, c)
+        service = model.prefill_time(hit, c.num_prompt_tokens - hit, budget) + c.max_tokens * step
+        if t0 + service < R:
+            moved.append(i)
+            if len(moved) >= BACKFILL_MAX:
+                break
+    if not moved:
+        return 0
+    # new order of the plain slots: moved candidates first (keeping their order), then the head and the rest
+    order = moved + [i for i in plain if i not in moved]
+    new = list(head)
+    for slot, src in zip(plain, order):
+        new[slot] = head[src]
+    waiting.remove_requests(head)
+    for r in reversed(new):
+        waiting.prepend_request(r)
+    STATS["backfill_steps"] += 1
+    STATS["backfilled"] += len(moved)
+    if TRACE:
+        _log(f"backfill head={h.request_id[:12]} deficit={deficit} R={R - now:.2f}s moved={len(moved)}")
+    return len(moved)
+
+
 def plan_step(st: _State, sched, now, wall_now):
     """Return (token_budget or None for 'unchanged', long_prefill_cap or 0) and reorder sched.running in place."""
     running = sched.running
@@ -370,6 +458,13 @@ def install() -> None:
                 edf_reorder(st, self)
             except Exception as e:  # noqa: BLE001
                 _log(f"edf reorder error (ignored): {type(e).__name__}: {e}")
+        if BACKFILL and not st.failed:
+            try:
+                easy_backfill(st, self, now)
+            except Exception as e:  # noqa: BLE001
+                if not STATS["backfill_errors"]:
+                    _log(f"backfill error (ignored): {type(e).__name__}: {e}")
+                STATS["backfill_errors"] += 1
         if not st.failed and self.scheduler_config.enable_chunked_prefill and self.running:
             try:
                 budget, long_cap = plan_step(st, self, now, time.time())
@@ -439,4 +534,4 @@ def install() -> None:
     Scheduler.update_from_output = update_from_output
     Scheduler._hermes_slo = True
     _log(f"installed (kappa={KAPPA}, kappa_max={KAPPA_MAX}, ttft_target={TTFT_TARGET}, safety={SAFETY}, "
-         f"min_prefill={MIN_PREFILL}, ready_max_tokens={READY_MAX_TOKENS}, t_max={T_MAX_S})")
+         f"min_prefill={MIN_PREFILL}, ready_max_tokens={READY_MAX_TOKENS}, t_max={T_MAX_S}, backfill={BACKFILL})")
