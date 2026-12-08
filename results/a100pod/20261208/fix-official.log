@@ -1,0 +1,51 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[bench] seed=20261201 requests=60
+[bench] connected: http://127.0.0.1:18000  models=['submission']
+[bench] stage 'sample': 60 requests
+
+stage         reqs  err   req/s  out tok/s    acc
+sample          60    0    0.11         18  0.849
+OVERALL         60    0    0.11         18  0.849
+
+[bench] results -> results/a100pod/20261208/fix-official/summary.json, results/a100pod/20261208/fix-official/requests.jsonl, results/a100pod/20261208/fix-official/tasks.log, results/a100pod/20261208/fix-official/tasks.json
+{
+ "git_commit": null,
+ "git_dirty": false,
+ "image": null,
+ "image_id": null,
+ "image_repo_digests": null,
+ "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+ "gpu": "NVIDIA A100-SXM4-80GB, 81920 MiB, 595.71.05",
+ "host": "9977e2f8270d",
+ "client": "official",
+ "memory_plan": {
+  "free_GiB": 78.8358154296875,
+  "total_GiB": 79.250732421875,
+  "cap_GiB": 24.0,
+  "margin_GiB": 1.2,
+  "budget_GiB": 22.45576171875,
+  "gpu_memory_utilization": 0.283
+ },
+ "features": {
+  "HERMES_EMBED_ON_CPU": "copy",
+  "HERMES_METRICS": "1",
+  "HERMES_PREFIX_DEFER": "1",
+  "HERMES_READY_RESERVE": "0",
+  "HERMES_SLO": "1",
+  "HERMES_HOSTKV_PRIVATE": "1",
+  "HERMES_SEG_FA2": "1",
+  "HERMES_KVC": "1",
+  "HERMES_LLDCE": "1",
+  "HERMES_KVX": "0",
+  "HERMES_SPA": "0",
+  "HERMES_CONFIG_NAME": "v1.0.4-segfa2pack-k3p-lldce",
+  "HERMES_KVC_MIX": "0.5",
+  "HERMES_KVC_FREE": "1",
+  "HERMES_KVC_TRIGGER": "pressure",
+  "HERMES_SEG_FA2_PACK_ROWS": "2048"
+ },
+ "server_cmd": "vllm serve /root/models/Qwen3.5-9B --served-model-name submission --host 0.0.0.0 --port 18000 --dtype bfloat16 --language-model-only --enable-prompt-embeds --enable-prefix-caching --kv-cache-dtype fp8_e4m3 --max-model-len 262144 --max-num-seqs 64 --max-num-batched-tokens 8192 --generation-config vllm --cache-aware-admission-window 64 --cache-aware-admission-threshold 0.0 --kv-offloading-backend native --kv-offloading-size 32 --gpu-memory-utilization 0.283",
+ "config_path": "/root/hermes/configs/production/submission.yaml",
+ "config_name": "v1.0.4-segfa2pack-k3p-lldce",
+ "config_hash": "f126a3e3cb0f042f"
+}

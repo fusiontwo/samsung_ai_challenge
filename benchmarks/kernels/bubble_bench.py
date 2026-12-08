@@ -121,6 +121,15 @@ def main():
             fl = 2 * T * Hv * K * V * 6   # rough: ~6 K x V products per token and head (state update + output)
             res["rows"].append(observe("gdn T=%d" % T, lambda: chunk_gated_delta_rule(
                 q, k, v, g, beta, scale=K ** -0.5, initial_state=st, output_final_state=True, cu_seqlens=cu), fl))
+            try:   # FlashInfer's GDN prefill (SM80 fused kernel on an A100), through vLLM's wrapper (g as exp(g))
+                from vllm.model_executor.layers.mamba.gdn.qwen_gdn_linear_attn import fi_chunk_gated_delta_rule
+                eg = torch.exp(g)
+                st0 = torch.zeros(1, Hv, V, K, device=dev)
+                res["rows"].append(observe("gdn-flashinfer T=%d" % T, lambda: fi_chunk_gated_delta_rule(
+                    q=q, k=k, v=v, g=eg, beta=beta, initial_state=st0, output_final_state=True, cu_seqlens=cu,
+                    use_qk_l2norm_in_kernel=False), fl))
+            except Exception as e:  # noqa: BLE001
+                print("gdn-flashinfer skipped:", type(e).__name__, str(e)[:200])
     except Exception as e:  # noqa: BLE001
         print("gdn skipped:", type(e).__name__, e)
 

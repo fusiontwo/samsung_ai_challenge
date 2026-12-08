@@ -21,7 +21,7 @@ import torch
 import triton
 import triton.language as tl
 
-from hermes.kernels.fp8util import as_bits, load_f32
+from hermes.kernels.fp8util import as_bits, load_f32, load_f32_masked  # noqa: F401
 
 
 @triton.jit(do_not_specialize=["tok0", "n_tok"])

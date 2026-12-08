@@ -1,0 +1,121 @@
+{
+ "candidate": "results/a100pod/20261208/v102-official",
+ "reference": "results/a100pod/20261208/ref-single",
+ "single_run": "results/a100pod/20261208/ref-single",
+ "thresholds": {
+  "mean_ratio": 0.95,
+  "min_ratio": 0.6,
+  "slo_factor": 10.0,
+  "mem_cap_gib": 24.0
+ },
+ "req_throughput": 0.1082,
+ "output_tok_throughput": 17.1,
+ "num_errors": 0,
+ "mean_ratio": 1.001,
+ "min_ratio": 0.8659,
+ "min_ratio_id": "en_sum/86/0",
+ "peak_gpu_GiB": 24.201,
+ "slo": {
+  "status": "FAIL",
+  "violations": [
+   {
+    "id": "en_sum_blank/134/0",
+    "metric": "tpot",
+    "value": 6.0,
+    "limit": 4.0
+   },
+   {
+    "id": "en_sum_blank/14/0",
+    "metric": "ttft",
+    "value": 22125.4,
+    "limit": 9909.0
+   },
+   {
+    "id": "en_sum_blank/14/0",
+    "metric": "tpot",
+    "value": 106.5,
+    "limit": 17.0
+   },
+   {
+    "id": "en_sum_blank/14/1",
+    "metric": "ttft",
+    "value": 18655.5,
+    "limit": 9780.0
+   },
+   {
+    "id": "en_sum_blank/14/1",
+    "metric": "tpot",
+    "value": 85.8,
+    "limit": 6.0
+   },
+   {
+    "id": "en_sum_next/114/0",
+    "metric": "ttft",
+    "value": 7249.6,
+    "limit": 4949.0
+   },
+   {
+    "id": "en_sum_next/14/0",
+    "metric": "ttft",
+    "value": 31476.1,
+    "limit": 10452.0
+   },
+   {
+    "id": "en_sum_next/14/1",
+    "metric": "ttft",
+    "value": 23084.7,
+    "limit": 10285.0
+   },
+   {
+    "id": "en_sum_next/14/1",
+    "metric": "tpot",
+    "value": 136.9,
+    "limit": 136.0
+   },
+   {
+    "id": "en_sum_next/14/2",
+    "metric": "ttft",
+    "value": 22426.7,
+    "limit": 10291.0
+   },
+   {
+    "id": "en_sum_next/14/2",
+    "metric": "tpot",
+    "value": 134.4,
+    "limit": 126.0
+   },
+   {
+    "id": "en_sum_next/32/0",
+    "metric": "ttft",
+    "value": 7064.3,
+    "limit": 4077.0
+   },
+   {
+    "id": "en_sum_next/43/0",
+    "metric": "ttft",
+    "value": 7859.5,
+    "limit": 7047.0
+   },
+   {
+    "id": "en_sum_next/5/0",
+    "metric": "ttft",
+    "value": 21053.3,
+    "limit": 7190.0
+   },
+   {
+    "id": "en_sum_next/5/1",
+    "metric": "ttft",
+    "value": 14721.1,
+    "limit": 7025.0
+   }
+  ]
+ },
+ "checks": {
+  "errors": true,
+  "mean_accuracy": true,
+  "min_accuracy": true,
+  "slo": false,
+  "memory": false
+ },
+ "verdict": "INVALID"
+}

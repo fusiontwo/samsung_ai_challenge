@@ -31,7 +31,7 @@ import torch
 import triton
 import triton.language as tl
 
-from hermes.kernels.fp8util import as_bits, load_f32
+from hermes.kernels.fp8util import as_bits, load_f32, load_f32_masked  # noqa: F401
 
 from hermes.kernels.seg_fa2 import gather_dequant, merge_into
 
