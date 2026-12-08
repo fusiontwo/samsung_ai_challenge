@@ -117,7 +117,7 @@ def install(log=print) -> None:
             return orig_forward(self, layer, query, key, value, kv_cache, attn_metadata, output, output_scale,
                                 output_block_scale)
         try:
-            if shared.get("checked", 0) < CHECK_CALLS:
+            if shared.get("checked", 0) < CHECK_CALLS and _long_prefill(md):
                 # online agreement check against the stock kernel on the serving GPU (first calls only, host sync)
                 ref = orig_forward(self, layer, query, key, value, kv_cache, attn_metadata,
                                    torch.empty_like(output), None, None)
@@ -141,6 +141,14 @@ def install(log=print) -> None:
             return orig_forward(self, layer, query, key, value, kv_cache, attn_metadata, output, output_scale,
                                 output_block_scale)
     Impl.forward = forward
+
+    def _long_prefill(md):
+        """Only real long-context prefill calls count as agreement checks (warmup dummies are 2-token rows)."""
+        try:
+            lens, qsl = md.hermes_seq_lens, md.hermes_qsl
+            return lens is not None and int(lens.max()) >= 16384 and md.max_query_len >= 64
+        except Exception:  # noqa: BLE001
+            return False
 
     def _split_forward(self, layer, query, key, value, kv_cache, md, output):
         nreq = int(md.hermes_num_reqs)
