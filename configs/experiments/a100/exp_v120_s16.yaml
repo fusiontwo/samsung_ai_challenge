@@ -1,0 +1,6 @@
+# ablation of v1.2.0 (I-14): stock 16-segment Triton decode (isolates the 64-segment decode change)
+extends: ../../candidates/v120_i14.yaml
+name: exp-v120-s16
+hermes:
+  env:
+    HERMES_PTH_SEG64_MAXSEQS: "0"

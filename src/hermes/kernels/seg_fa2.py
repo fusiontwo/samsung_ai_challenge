@@ -27,9 +27,11 @@ from hermes.kernels.fp8util import as_bits, load_f32, load_f32_masked  # noqa: F
 @triton.jit(do_not_specialize=["tok0", "n_tok"])
 def _gather_dequant_kernel(cache_ptr, pages_ptr, out_ptr, scale, tok0, n_tok,
                            s_page, s_head, s_slot,                       # cache strides (elements), last dim = 1
+                           sc_ptr, ss_page, ss_slot, ss_head,            # per-token-head scales (PTH only)
                            PAGE: tl.constexpr, H: tl.constexpr, D: tl.constexpr, BLOCK_T: tl.constexpr,
-                           FP8_BITS: tl.constexpr):
-    """out[t, h, :] = cache[pages[(tok0 + t) // PAGE], h, (tok0 + t) % PAGE, :] * scale   for t < n_tok."""
+                           FP8_BITS: tl.constexpr, PTH: tl.constexpr):
+    """out[t, h, :] = cache[pages[(tok0 + t) // PAGE], h, (tok0 + t) % PAGE, :] * scale   for t < n_tok.
+    PTH: scale = sc[page, slot, h] (fp32, one per token and KV head: vLLM int8/fp8_per_token_head caches)."""
     pid_t = tl.program_id(0)
     h = tl.program_id(1)
     t = pid_t * BLOCK_T + tl.arange(0, BLOCK_T)
@@ -39,23 +41,38 @@ def _gather_dequant_kernel(cache_ptr, pages_ptr, out_ptr, scale, tok0, n_tok,
     slot = (tok % PAGE).to(tl.int64)
     d = tl.arange(0, D)
     src = cache_ptr + page[:, None] * s_page + h * s_head + slot[:, None] * s_slot + d[None, :]
-    x = load_f32_masked(src, mask_t[:, None], FP8_BITS) * scale
+    x = load_f32_masked(src, mask_t[:, None], FP8_BITS)
+    if PTH:
+        sc = tl.load(sc_ptr + page * ss_page + slot * ss_slot + h * ss_head, mask=mask_t, other=0.0)
+        x = x * sc[:, None]
+    else:
+        x = x * scale
     dst = out_ptr + (t.to(tl.int64)[:, None] * H + h) * D + d[None, :]
     tl.store(dst, x.to(out_ptr.dtype.element_ty), mask=mask_t[:, None])
 
 
-def gather_dequant(cache: torch.Tensor, pages: torch.Tensor, tok0: int, n_tok: int, scale: float,
+def gather_dequant(cache: torch.Tensor, pages: torch.Tensor, tok0: int, n_tok: int, scale,
                    out: torch.Tensor) -> torch.Tensor:
-    """cache: [num_pages, H, PAGE, D] (any strides, last dim contiguous), FP8 or BF16. Returns out[:n_tok] as [n, H, D]."""
+    """cache: [num_pages, H, PAGE, D] (any strides, last dim contiguous), FP8, INT8 or BF16. Returns out[:n_tok] as
+    [n, H, D]. scale: python float (per-tensor) or an fp32 tensor [num_pages, PAGE, H] (per token and head, any
+    strides)."""
     num_pages, H, PAGE, D = cache.shape
     assert cache.stride(-1) == 1
     o = out[:n_tok]
     BLOCK_T = 32
     grid = (triton.cdiv(n_tok, BLOCK_T), H)
     src, bits = as_bits(cache)
-    _gather_dequant_kernel[grid](src, pages, o, float(scale), tok0, n_tok,
-                                 cache.stride(0), cache.stride(1), cache.stride(2),
-                                 PAGE=PAGE, H=H, D=D, BLOCK_T=BLOCK_T, FP8_BITS=bits, num_warps=4)
+    if isinstance(scale, torch.Tensor):
+        assert scale.shape == (num_pages, PAGE, H) and scale.dtype == torch.float32, (scale.shape, scale.dtype)
+        _gather_dequant_kernel[grid](src, pages, o, 1.0, tok0, n_tok,
+                                     cache.stride(0), cache.stride(1), cache.stride(2),
+                                     scale, scale.stride(0), scale.stride(1), scale.stride(2),
+                                     PAGE=PAGE, H=H, D=D, BLOCK_T=BLOCK_T, FP8_BITS=bits, PTH=True, num_warps=4)
+    else:
+        _gather_dequant_kernel[grid](src, pages, o, float(scale), tok0, n_tok,
+                                     cache.stride(0), cache.stride(1), cache.stride(2),
+                                     src, 0, 0, 0,
+                                     PAGE=PAGE, H=H, D=D, BLOCK_T=BLOCK_T, FP8_BITS=bits, PTH=False, num_warps=4)
     return o
 
 

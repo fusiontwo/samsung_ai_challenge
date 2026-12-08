@@ -1,0 +1,13 @@
+# v1.2.0 candidate (I-14): v1.0.5 with int8 per-token-head KV (vLLM int8_per_token_head: int8 + one fp32 scale per
+# token and KV head) on the Triton backend, prefill rows through SEG-FA2 (pth_seg), decode with 64 softmax segments.
+# FP8-only features (SEG-FA2 FlashInfer hook, K3 KV compression, LL-DCE) are off: they hook FlashInfer.
+extends: ../production/submission.yaml
+name: v1.2.0-cand-i14
+vllm_args:
+  kv_cache_dtype: int8_per_token_head
+  attention_backend: TRITON_ATTN
+hermes:
+  seg_fa2: false
+  kv_compress: false
+  lldce: false
+  pth_seg: true

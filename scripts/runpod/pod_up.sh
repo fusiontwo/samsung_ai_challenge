@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Create the A100 pod (RunPod, $REQ = pod request JSON incl. the public key), wait for SSH, write ~/.runpod/ssh_config,
+# set it up for campaigns (repo, model at the pinned revision, hermes install, client venv, dataset, BF16 references).
+# The API key is read from ~/.runpod/api_key and never printed. Usage: scripts/runpod/pod_up.sh REQ.json
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
+REQ=$1; K=$(tr -d '\r\n ' < ~/.runpod/api_key)
+curl -s -m 60 -X POST https://api.runpod.io/v2/pods -H "Authorization: Bearer $K" -H 'Content-Type: application/json' \
+  -d @"$REQ" > /tmp/pod_up_create.json
+P=$(python3 -c "import json;print(json.load(open('/tmp/pod_up_create.json')).get('id',''))")
+[[ -n "$P" ]] || { echo "create failed: $(head -c 300 /tmp/pod_up_create.json)"; exit 1; }
+echo "$P" > ~/.runpod/current_pod_id; echo "$(date +%T) pod $P created ($(python3 -c "import json;d=json.load(open('/tmp/pod_up_create.json'));print(d.get('gpu',{}).get('id'), d.get('costPerHr', d.get('cost')))"))"
+for i in $(seq 1 90); do
+  read -r IP PORT < <(curl -s -m 30 https://api.runpod.io/v2/pods/$P -H "Authorization: Bearer $K" | python3 -c "
+import json,sys; d=json.load(sys.stdin); pm=d.get('portMappings') or {}
+print(d.get('publicIp') or '-', pm.get('22') or pm.get(22) or '-')")
+  [[ "$IP" != "-" && "$PORT" != "-" && -n "$IP" ]] && break; sleep 10
+done
+[[ "$IP" != "-" ]] || { echo "no public ip/port after 15 min"; exit 1; }
+cat > ~/.runpod/ssh_config <<CFG
+Host a100
+  HostName $IP
+  Port $PORT
+  User root
+  IdentityFile ~/.runpod/pod_key
+  IdentitiesOnly yes
+  StrictHostKeyChecking accept-new
+  UserKnownHostsFile ~/.runpod/known_hosts
+  ServerAliveInterval 30
+CFG
+for i in $(seq 1 60); do ssh -F ~/.runpod/ssh_config -o ConnectTimeout=10 a100 true 2>/dev/null && break; sleep 10; done
+echo "$(date +%T) ssh ok ($IP:$PORT)"
+rsync -az -e "ssh -F $HOME/.runpod/ssh_config" --exclude .venv --exclude 'results/' --exclude 'artifacts/' \
+  --exclude '__pycache__' --exclude .git ./ a100:/root/hermes/ || exit 1
+R=results/a100pod/20261208
+ssh -F ~/.runpod/ssh_config a100 "mkdir -p /root/hermes/$R"
+for d in ref-single ref-single-cold w03-ref h10-ref; do
+  rsync -az -e "ssh -F $HOME/.runpod/ssh_config" "$R/$d" a100:/root/hermes/$R/ || exit 1
+done
+rsync -az -e "ssh -F $HOME/.runpod/ssh_config" $R/ledger.tsv a100:/root/hermes/$R/
+ssh -F ~/.runpod/ssh_config a100 'cd /root/hermes && rm -f /root/fetch_model.done; ( (scripts/fetch_model.sh /root/models/Qwen3.5-9B > /root/fetch_model.log 2>&1; echo "exit $?" > /root/fetch_model.done) &)
+  python3 -m pip install -q --no-deps --no-build-isolation --root-user-action=ignore /root/hermes 2>&1 | tail -1
+  python3 -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt 2>&1 | tail -1
+  .venv/bin/python -c "
+from huggingface_hub import hf_hub_download
+print(hf_hub_download(\"xinrongzhang2022/InfiniteBench\", \"longbook_sum_eng.jsonl\", repo_type=\"dataset\", revision=\"90f0394333616266d9fe85824ceaf505093cbaa5\"))" 2>&1 | tail -1
+  while [ ! -f /root/fetch_model.done ]; do sleep 5; done; cat /root/fetch_model.done; tail -2 /root/fetch_model.log; du -sh /root/models/Qwen3.5-9B'
+echo "$(date +%T) pod ready"

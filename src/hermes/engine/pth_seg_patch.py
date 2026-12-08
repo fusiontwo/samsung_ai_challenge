@@ -1,0 +1,198 @@
+"""I-14: per-token-head quantized KV (vLLM `int8_per_token_head`) with the SEG-FA2 prefill path (flag HERMES_PTH_SEG=1).
+
+Why: FP8 e4m3 KV with one per-tensor scale flips borderline multiple-choice answers (A100: W03 en_sum_next/134/1 with
+scale 1, official 114/0 with scale 0.045). vLLM's int8_per_token_head cache (int8 values + one fp32 scale per token
+and KV head, 16.25 KiB/token vs 16 KiB for FP8) keeps the answers (A100 W03: mean 1.002, min 0.95) but is only served
+by the Triton backend, whose unified kernel runs long-context prefill at 1.7K tok/s (FP8 + SEG-FA2: 9.1K tok/s).
+
+What: the Triton backend stays (KV write, decode, CUDA graphs). For mixed / prefill steps its forward is split:
+  * decode rows (query length 1, first in the batch: the builder is told to reorder like FlashInfer's) -> the stock
+    unified kernel on that sub-batch;
+  * every prefill row range -> SEG-FA2 (src/hermes/kernels/seg_fa2.py): the cached context and the chunk are
+    dequantized per segment from the int8 cache with their per-token-head scales into a BF16 scratch buffer and
+    attended with FlashAttention-2's non-paged kernel, exact LSE merge.
+Every K/V value is the value the unified kernel would dequantize (int8 x fp32 scale); only the summation order
+differs. Pure decode batches (FULL CUDA graphs) take the stock path unchanged. Any failure disables the split for the
+process and serves the call with the stock kernel (zero-error rule).
+"""
+from __future__ import annotations
+
+import collections
+import os
+
+_STATS = collections.Counter()
+HQ, HKV, HEAD = 16, 4, 256   # Qwen3.5-9B full-attention layers (checked per call)
+CHECK_CALLS = int(os.environ.get("HERMES_PTH_SEG_CHECKS", "16"))
+MAX_REL = float(os.environ.get("HERMES_PTH_SEG_MAX_REL", "0.02"))
+
+
+def install(log=print) -> None:
+    import torch
+    from vllm.v1.attention.backends import triton_attn as ta
+
+    from hermes.engine.seg_fa2_patch import MAX_CHUNK, Q_CHUNK, SEG_TOKENS
+    from hermes.kernels.seg_fa2 import SegFA2
+
+    shared: dict = {"broken": False}
+    Builder, Impl = ta.TritonAttentionMetadataBuilder, ta.TritonAttentionImpl
+
+    # decodes first, then prefills (same contract as FlashInfer's builder)
+    Builder.reorder_batch_threshold = 1
+    orig_init_builder = Builder.__init__
+
+    seg64 = int(os.environ.get("HERMES_PTH_SEG64_MAXSEQS", "8"))
+
+    def init_builder(self, *a, **kw):
+        orig_init_builder(self, *a, **kw)
+        try:
+            self._init_reorder_batch_threshold(1, supports_spec_as_decode=False)
+        except Exception:  # noqa: BLE001
+            self.reorder_batch_threshold = 1
+        # Decode split-KV width: vLLM uses 64 softmax segments only on SM120 (16 elsewhere). At 100K+ cached tokens
+        # and a handful of decodes, 16 segments x 4 KV heads leave each CTA ~6K keys in sequence (A100 W03 int8:
+        # decode-only step 35 ms vs 16 ms with FlashInfer FP8). Same mechanism as vLLM's SM120 branch: 64 segments
+        # while the batch has <= seg64 requests, the 16-segment view of the same scratch above that.
+        try:
+            if seg64 > 0 and self.max_seqs_64_segments == 0:
+                from vllm.utils.math_utils import cdiv
+                n3d = min(self.seq_threshold_3D, self.vllm_config.scheduler_config.max_num_seqs)
+                rows = max(min(seg64, n3d), cdiv(n3d, 64 // ta.NUM_PAR_SOFTMAX_SEGMENTS))
+                dpad = self.softmax_segm_output.shape[-1]
+                dev = self.softmax_segm_output.device
+                self.max_seqs_64_segments = seg64
+                self.num_par_softmax_segments = 64
+                self.softmax_segm_output = torch.empty((rows, self.num_heads_q, 64, dpad), dtype=torch.float32,
+                                                       device=dev)
+                self.softmax_segm_max = torch.empty((rows, self.num_heads_q, 64), dtype=torch.float32, device=dev)
+                self.softmax_segm_expsum = torch.empty((rows, self.num_heads_q, 64), dtype=torch.float32, device=dev)
+        except Exception as e:  # noqa: BLE001
+            log("pth_seg: 64-segment decode not enabled (%s: %s)" % (type(e).__name__, e))
+    Builder.__init__ = init_builder
+
+    orig_build = Builder.build
+
+    def build(self, common_prefix_len, common_attn_metadata, fast_build=False):
+        md = orig_build(self, common_prefix_len, common_attn_metadata, fast_build)
+        try:
+            md.hermes_qsl = common_attn_metadata.query_start_loc_cpu
+            md.hermes_seq_lens = common_attn_metadata.seq_lens_cpu_upper_bound
+            md.hermes_num_reqs = common_attn_metadata.num_reqs
+        except Exception:  # noqa: BLE001
+            md.hermes_qsl = None
+        return md
+    Builder.build = build
+
+    def _setup(dev):
+        qc = min(Q_CHUNK, MAX_CHUNK)
+        seg = SegFA2(HKV, HEAD, seg_tokens=SEG_TOKENS, max_chunk=MAX_CHUNK, device=dev, q_chunk=qc)
+        seg._scratch(max(SEG_TOKENS, qc))
+        shared["seg"] = seg
+        shared["acc"] = torch.empty(qc, HQ, HEAD, device=dev, dtype=torch.float32)
+        shared["lse"] = torch.empty(HQ, qc, device=dev, dtype=torch.float32)
+        shared["seg_out"] = torch.empty(qc, HQ, HEAD, device=dev, dtype=torch.bfloat16)
+        log("pth_seg: SEG-FA2 scratch allocated for per-token-head KV (segment %d, max chunk %d)" % (SEG_TOKENS,
+                                                                                                  MAX_CHUNK))
+
+    orig_impl_init = Impl.__init__
+
+    def impl_init(self, *a, **kw):
+        orig_impl_init(self, *a, **kw)
+        # allocate the scratch while the model is built (before vLLM sizes the KV cache from the free memory)
+        if "seg" not in shared and not shared["broken"] and getattr(self, "_is_per_token_head_quant", False):
+            try:
+                _setup(torch.device("cuda", torch.cuda.current_device()))
+            except Exception as e:  # noqa: BLE001
+                shared["broken"] = True
+                log("pth_seg: DISABLED at setup: %s: %s" % (type(e).__name__, e))
+    Impl.__init__ = impl_init
+
+    orig_forward = Impl.forward
+
+    def forward(self, layer, query, key, value, kv_cache, attn_metadata, output=None, output_scale=None,
+                output_block_scale=None):
+        md = attn_metadata
+        if (shared["broken"] or md is None or not getattr(self, "_is_per_token_head_quant", False)
+                or getattr(md, "hermes_qsl", None) is None or md.max_query_len <= 1 or output_scale is not None
+                or output_block_scale is not None or "seg" not in shared):
+            return orig_forward(self, layer, query, key, value, kv_cache, attn_metadata, output, output_scale,
+                                output_block_scale)
+        try:
+            if shared.get("checked", 0) < CHECK_CALLS:
+                # online agreement check against the stock kernel on the serving GPU (first calls only, host sync)
+                ref = orig_forward(self, layer, query, key, value, kv_cache, attn_metadata,
+                                   torch.empty_like(output), None, None)
+                res = _split_forward(self, layer, query, key, value, kv_cache, md, output)
+                n = md.num_actual_tokens
+                a, b = res[:n].float(), ref[:n].float()
+                rel = ((a - b).norm() / b.norm().clamp_min(1e-6)).item()
+                shared["checked"] = shared.get("checked", 0) + 1
+                shared["max_rel"] = max(shared.get("max_rel", 0.0), rel)
+                log("pth_seg: check %d/%d rel_l2 %.2e (tokens %d)" % (shared["checked"], CHECK_CALLS, rel, n))
+                if not rel < MAX_REL:
+                    shared["broken"] = True
+                    log("pth_seg: DISABLED: split output differs from the stock kernel (rel_l2 %.3g)" % rel)
+                    output[:n].copy_(ref[:n])
+                return output
+            return _split_forward(self, layer, query, key, value, kv_cache, md, output)
+        except Exception as e:  # noqa: BLE001
+            shared["broken"] = True
+            _STATS["errors"] += 1
+            log("pth_seg: DISABLED after error, stock Triton path from now on: %s: %s" % (type(e).__name__, e))
+            return orig_forward(self, layer, query, key, value, kv_cache, attn_metadata, output, output_scale,
+                                output_block_scale)
+    Impl.forward = forward
+
+    def _split_forward(self, layer, query, key, value, kv_cache, md, output):
+        nreq = int(md.hermes_num_reqs)
+        qsl = md.hermes_qsl.tolist()[: nreq + 1]
+        lens = md.hermes_seq_lens
+        lens = (md.seq_lens.cpu() if lens is None else lens).tolist()[:nreq]
+        qlen = [qsl[i + 1] - qsl[i] for i in range(nreq)]
+        nd = 0
+        while nd < nreq and qlen[nd] == 1:
+            nd += 1
+        if any(q == 1 for q in qlen[nd:]) or self.num_heads != HQ or self.num_kv_heads != HKV \
+                or self.head_size != HEAD or self.sliding_window not in (None, (-1, -1)) or self.logits_soft_cap \
+                or self.alibi_slopes is not None or self.sinks is not None or max(qlen) > MAX_CHUNK \
+                or md.mm_prefix_range_tensor is not None or md.rswa_window is not None:
+            _STATS["unsupported"] += 1
+            return orig_forward(self, layer, query, key, value, kv_cache, md, output, None, None)
+        key_cache, value_cache = self._pth_key_value_caches(kv_cache)       # [B, N, H, padded]
+        ksc, vsc = self._k_scale_cache, self._v_scale_cache                   # [B, N, H] fp32
+        kc = key_cache.permute(0, 2, 1, 3)[..., :HEAD]                         # [B, H, N, D]
+        vc = value_cache.permute(0, 2, 1, 3)[..., :HEAD]
+        nt = md.num_actual_tokens
+        if nd:
+            dt = qsl[nd]
+            ta.unified_attention(
+                q=query[:dt], k=key_cache, v=value_cache, out=output[:dt],
+                cu_seqlens_q=md.query_start_loc[: nd + 1], max_seqlen_q=1, seqused_k=md.seq_lens[:nd],
+                max_seqlen_k=max(lens[:nd]), softmax_scale=self.scale, causal=md.causal,
+                alibi_slopes=None, use_alibi_sqrt=self.use_alibi_sqrt, window_size=self.sliding_window,
+                block_table=md.block_table[:nd], softcap=self.logits_soft_cap, q_descale=None, k_descale=None,
+                v_descale=None, seq_threshold_3D=md.seq_threshold_3D,
+                num_par_softmax_segments=md.num_par_softmax_segments,
+                softmax_segm_output=md.softmax_segm_output, softmax_segm_max=md.softmax_segm_max,
+                softmax_segm_expsum=md.softmax_segm_expsum, sinks=None, output_scale=None, mm_prefix_range=None,
+                rswa_prefix_lens=None, rswa_window=None, kv_quant_mode=self._kv_quant_mode,
+                k_scale_cache=ksc, v_scale_cache=vsc, chunk_lookback=self.chunk_lookback, use_td=self.use_td,
+                mm_prefix_clamp_sliding_window=getattr(layer, "mm_prefix_clamp_sliding_window", False))
+            _STATS["decode_rows"] += nd
+        seg = shared["seg"]
+        q3 = query[:nt].view(nt, HQ, HEAD)
+        o3 = output[:nt].view(nt, HQ, HEAD)
+        for i in range(nd, nreq):
+            a, b = qsl[i], qsl[i + 1]
+            C = b - a
+            L = lens[i]
+            seg.run_one(q3[a:b], kc, vc, md.block_table[i], L - C, C, self.scale, ksc, vsc, o3[a:b],
+                        acc=shared["acc"][:min(C, seg.QC)], lse_acc=shared["lse"][:, :min(C, seg.QC)],
+                        seg_out=shared["seg_out"][:min(C, seg.QC)])
+            _STATS["prefill_rows"] += 1
+            _STATS["prefill_tokens"] += C
+        if _STATS["calls"] % 2000 == 0:
+            log("pth_seg: stats %s" % dict(_STATS))
+        _STATS["calls"] += 1
+        return output
+
+    log("pth_seg: installed (Triton backend, per-token-head KV: decode rows stock kernel, prefill rows SEG-FA2)")

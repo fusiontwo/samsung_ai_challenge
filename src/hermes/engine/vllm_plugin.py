@@ -17,6 +17,8 @@ Features
     attention is computed only for the rows vLLM samples (src/hermes/engine/last_layer_dce.py).
 - HERMES_SPA=1|shadow      (needs HERMES_SEG_FA2) GRAY, dev/candidate only: sparse prefill attention for chunks with a
     long cached context (block selection per chunk and KV head, dense tail rows), src/hermes/engine/spa_patch.py.
+- HERMES_PTH_SEG=1          I-14: per-token-head (int8) KV on the Triton backend with SEG-FA2 prefill rows
+    (src/hermes/engine/pth_seg_patch.py). Decode rows and pure-decode CUDA graphs: stock Triton kernel.
 - HERMES_SEG_FA2=1          FP8 KV storage, BF16 prefill attention: dequantize cached context per segment and run
     FlashAttention-2's non-paged kernel, exact LSE merge (src/hermes/engine/seg_fa2_patch.py). Decode unchanged.
 """
@@ -71,6 +73,12 @@ def register() -> None:
         ready_reserve.install()
     if os.environ.get("HERMES_HOSTKV_PRIVATE", "0") == "1":
         _patch_hostkv_private()
+    if os.environ.get("HERMES_PTH_SEG", "0") == "1":
+        try:
+            from hermes.engine import pth_seg_patch
+            pth_seg_patch.install(log=_log)
+        except Exception as e:  # noqa: BLE001
+            _log("plugin: pth_seg NOT installed (%s: %s)", type(e).__name__, e)
     if os.environ.get("HERMES_SEG_FA2", "0") == "1":
         from hermes.engine import seg_fa2_patch
         seg_fa2_patch.install(log=_log)
