@@ -51,6 +51,10 @@ case "$CLIENT" in
     # shellcheck disable=SC2086
     "$PY" "$ROOT/benchmarks/stress/loadgen.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
       --tokenizer "$MODEL_DIR" --out "$OUT" ${CLIENT#stress:} 2>&1 | tee "$OUT/client.log" ;;
+  streamprobe:*)
+    "$PY" "$ROOT/benchmarks/official/stream_probe.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
+      --tokenizer "$MODEL_DIR" --out "$OUT" --ids "${CLIENT#streamprobe:}" 2>&1 | tee "$OUT/client.log"
+    echo '{"overall": {"note": "stream probe"}}' > "$OUT/summary.json" ;;
   *) echo "unknown client $CLIENT"; exit 2 ;;
 esac
 "$PY" "$ROOT/scripts/provenance.py" --out "$OUT" --client "$CLIENT" --model-dir "$MODEL_DIR" || true

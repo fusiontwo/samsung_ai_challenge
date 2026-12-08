@@ -16,6 +16,10 @@ for c in v105safe-official; do for ref in ref-single ref-single-cold; do
   [[ -d "$OUT/$ref" ]] && .venv/bin/python benchmarks/evaluation/gates.py "$OUT/$c" --ref "$OUT/ref-single" \
     --single "$OUT/$ref" --out "$OUT/$c/gates_$ref.json" > /dev/null 2>&1
 done; done
+# SSE chunk timing of short answers (TPOT of blank answers: BF16 single-run spans ~2 ms)
+P=en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2
+run streamprobe-ref baseline/ref_bf16_uncapped.yaml "streamprobe:$P"
+run streamprobe-prod production/submission.yaml "streamprobe:$P"
 # Same-workload reference for the burst runs (the loadgen draws its own questions, seed 777; ids match the official
 # client's but the questions do not, so burst runs must not be gated against ref-single).
 run ref-burstwl-single baseline/ref_bf16_uncapped.yaml "stress:--books official --arrival closed --concurrency 1"

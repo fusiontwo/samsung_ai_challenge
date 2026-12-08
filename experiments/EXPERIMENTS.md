@@ -465,3 +465,37 @@ RTX 5080, eager + weight offload: relative evidence only. Design: `docs/design/h
 - [model] sweeps: TPOT guard kappa 4.5/6/7.5 x chunk 7616/12288: +-1-3% (`kappa_chunk_sweep.json`); KV pool
   +32K/+64K/+128K tokens: +0-1% / +1-3% / +2-5.5% (`pool_sweep.json`) -> neither schedule nor memory is the lever;
   attention FLOPs (SPA) and FA2 occupancy (packing) are.
+
+## EXP-057..065 — first A100 window (RunPod A100-SXM4-80GB, community, 2026-12-08 21:00-; process mode, 24 GiB cap by gpu_memory_utilization)
+GPU: A100-SXM4-80GB (the evaluator uses an A100 40GB PCIe: same SM80 / 108 SMs, lower clocks and HBM2 1.56 vs 2.0
+TB/s, so absolute times here are optimistic by up to ~20%). Same vLLM v0.34.0 image digest, server as a process.
+| EXP | run | config | QPS | errors | acc | worst acc ratio | worst TTFT x (warm ref) | worst TPOT x | peak device / process GiB |
+|---|---|---|---|---|---|---|---|---|---|
+| 057 | fix-official (official client) | production v1.0.4 + SM80 FP8 fix | 0.1082 | 0 | 0.8486 | 0.900 | 22.2 (4 viol, ttft) | 9.0 | 23.207 / 22.381 |
+| 058 | v102-official | v1.0.2 | 0.1082 | 0 | 0.8480 | 0.866 | 30.1 (15 viol) | **143** | **24.201** / 23.375 |
+| 059 | ref-single (BF16/BF16, uncapped, one at a time, prefix cache ON = "warm") | baseline/ref_bf16_uncapped | - | 0 | 0.8472 | - | - | - | 38.7 |
+| 060 | sample-burst-fix (official books, loadgen seed 777, all 60 at t=0) | production | **0.3038** | 0 | 0.8513 | (no same-workload ref yet) | - | - | **24.180** / 23.354 |
+| 061 | sample-burst-v5spa | v5_spa | 0.2945 | 0 | - | - | - | - | 24.649 (SPA failed to compile on SM80 -> dense) |
+- **Arrival bound (official sample, bench.py @ ef2c45b, verified)**: last request sent at 553.976 s after start;
+  QPS = ok / (max done - start) <= 60 / 553.976 = 0.10831. fix-official: last done 554.66 s -> 0.10817 (tail 0.68 s).
+  This is bound 1 (arrival-limited) only. Bound 2 (FLOPs) for the burst of the same 10 books: cold prefill of
+  1.20 M tokens + suffixes = 96 s at 100% of 312 TFLOP/s, 138 s at 70% -> QPS <= 0.62 / 0.44; measured 0.3038 = 49%
+  of peak FLOPs over the makespan. Bound 3 (MSVT) is being measured (EXP-066.., held-out sweep).
+- **Memory (EXP-060)**: under saturation the torch reservation grew ~0.9 GiB past the plan (budget 22.46 GiB,
+  process 23.35 GiB) and the device-level peak (NVML used, what nvidia-smi shows) was 24.18 GiB > 24. The rate-0.1
+  sample stays at 23.21. Device minus process = 0.83 GiB (context/driver, constant). -> device cap guard + v105_safe.
+- **SLO (EXP-057 vs warm ref)**: the 4 TTFT violations are follow-ups that arrive while their book's cold prefill
+  runs (book 5: 0.7 s after the summary; TTFT = remaining prefill) - infeasible for any system under the warm reading
+  (track C F5). TPOT worst 9.0x is en_sum_blank/5/1: the BF16 single run streams 4-6 token blank answers within ~2 ms
+  of the first text (TPOT 0.4 ms) although a decode step is ~10 ms; ours took 18 ms (one step) -> stream probe queued.
+- v1.0.2 (the version most likely to hold our leaderboard record) has 15 SLO violations incl. TPOT 143x and a 24.2
+  GiB device peak at the official rate on the A100.
+- Pitfall found: the loadgen draws its own questions (seed 777) with the official ids, so burst runs must be gated
+  against a same-workload single run (`ref-burstwl-single`), not ref-single (apparent "answer flips" were different
+  questions).
+- Kernel A/B on the A100 (online, 16 prefill attention calls): SEG-FA2 303.9 ms vs FlashInfer 525.6 ms (x1.73).
+- Startup KV pool (A100, 24 GiB plan): 280K tokens (v1.0.4) -> 330K (scratch double count removed + max_logprobs 0)
+  -> 351K (+ expandable segments). Larger pools need the device cap guard; validated by v105_safe burst (pending).
+- Bug caught by the pod before release: 0190401 renamed the masked FP8 loader without importing it in seg_fa2.py ->
+  Triton NameError at the first prefill (SEG-FA2 would silently fall back to FlashInfer). Fixed in d9d6e4a + static
+  test `tests/unit/test_triton_names.py`.
