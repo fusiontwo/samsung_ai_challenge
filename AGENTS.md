@@ -86,3 +86,7 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   0 viol, 23.797 GiB), W03 0.2473 qps (min 0.916). Cold-start finding: every image so far fails to start from an empty
   Triton cache at 262K (fixed by jit_prewarm). release-check NOT PASSED (validate-image: dev GPU held by another project;
   internal gates: peak 23.797 > 23.0, TPOT 9.25x > 8x); no GHCR push without the user's explicit approval.
+- 2026-12-09 07:25 KST: dev GPU freed -> `make validate-image` (DEV_CONFIG dev_submission) of hermes:v1.2.1 (sha256:a1f703c4…)
+  all PASS incl. offline/cap-drop startup with the JIT prewarm running inside the container (first attempt: prewarm OOM
+  while another process briefly held the dev GPU; the real start still came up). Remaining release-check failure: internal
+  gates only (peak 23.797 > 23.0 GiB, TPOT 9.25x > 8x; official thresholds VALID). Push still needs explicit user approval.
