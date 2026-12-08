@@ -5,15 +5,17 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
 REQ=$1; K=$(tr -d '\r\n ' < ~/.runpod/api_key)
+if [[ "$REQ" == "--attach" ]]; then P=$(cat ~/.runpod/current_pod_id); echo "{\"id\": \"$P\"}" > /tmp/pod_up_create.json; else
 curl -s -m 60 -X POST https://api.runpod.io/v2/pods -H "Authorization: Bearer $K" -H 'Content-Type: application/json' \
-  -d @"$REQ" > /tmp/pod_up_create.json
+  -d @"$REQ" > /tmp/pod_up_create.json; fi
 P=$(python3 -c "import json;print(json.load(open('/tmp/pod_up_create.json')).get('id',''))")
 [[ -n "$P" ]] || { echo "create failed: $(head -c 300 /tmp/pod_up_create.json)"; exit 1; }
 echo "$P" > ~/.runpod/current_pod_id; echo "$(date +%T) pod $P created ($(python3 -c "import json;d=json.load(open('/tmp/pod_up_create.json'));print(d.get('gpu',{}).get('id'), d.get('costPerHr', d.get('cost')))"))"
 for i in $(seq 1 90); do
   read -r IP PORT < <(curl -s -m 30 https://api.runpod.io/v2/pods/$P -H "Authorization: Bearer $K" | python3 -c "
-import json,sys; d=json.load(sys.stdin); pm=d.get('portMappings') or {}
-print(d.get('publicIp') or '-', pm.get('22') or pm.get(22) or '-')")
+import json,sys; d=json.load(sys.stdin)
+pm = [x for x in ((d.get('runtime') or {}).get('ports') or []) if x.get('private') == 22 and x.get('type') == 'tcp']
+print(*((pm[0]['ip'], pm[0]['public']) if pm else ('-', '-')))")
   [[ "$IP" != "-" && "$PORT" != "-" && -n "$IP" ]] && break; sleep 10
 done
 [[ "$IP" != "-" ]] || { echo "no public ip/port after 15 min"; exit 1; }

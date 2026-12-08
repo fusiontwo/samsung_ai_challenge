@@ -19,6 +19,11 @@ run v120-official $OUT/v120-official candidates/v120_i14.yaml official
 gate $OUT/v120-official $OUT/ref-single warm-official; gate $OUT/v120-official $OUT/ref-single-cold cold-official
 run h10-v120 $OUT/h10-v120 candidates/v120_i14.yaml "stress:$H --arrival burst --burst 60"
 gate $OUT/h10-v120 $OUT/h10-ref h10
+# TPOT jitter study on the v1.0.5 release config: official sample with server-side stream trace, keep-alive 75 / 5
+HERMES_STREAM_TRACE=1 run v105st-official $OUT/v105st-official production/submission.yaml official
+gate $OUT/v105st-official $OUT/ref-single-cold cold-official
+HERMES_STREAM_TRACE=1 run v105ka5-official $OUT/v105ka5-official experiments/a100/exp_v105_ka5.yaml official
+gate $OUT/v105ka5-official $OUT/ref-single-cold cold-official
 run w03-v120s16 $OUT/w03-v120s16 experiments/a100/exp_v120_s16.yaml "$W3"
 gate $OUT/w03-v120s16 $OUT/w03-ref w03cold $OUT/ref-single-cold
 .venv/bin/python benchmarks/evaluation/steptrace.py $OUT/w03-v120s16 2>&1 | tail -6

@@ -54,6 +54,8 @@ def register() -> None:
         _patch_mem_trace(float(os.environ["HERMES_MEM_TRACE_S"]))
     if os.environ.get("HERMES_STEP_TRACE", "0") == "1":
         _patch_step_trace()
+    if os.environ.get("HERMES_STREAM_TRACE") == "1":
+        _patch_stream_trace()
     if os.environ.get("HERMES_KV_K_SCALES"):
         _patch_kv_k_scales(os.environ["HERMES_KV_K_SCALES"])
     if os.environ.get("HERMES_KV_FAKEQUANT"):
@@ -242,6 +244,52 @@ def fakequant(x, mode: str):
         s = x.float().abs().amax().clamp_min(1e-8) / 448.0                 # one scale per tensor (per layer, per call)
         return ((x.float() / s).to(torch.float8_e4m3fn).float() * s).to(x.dtype)
     raise ValueError(mode)
+
+
+def _patch_stream_trace() -> None:
+    """Read-only timing of short streamed answers in the API process (TPOT jitter study): for requests with
+    max_tokens <= 128, log at finish the monotonic arrival time and token count of every engine output batch and the
+    wall time of each detokenizer step (the first one primes the DecodeStream with the whole prompt). One line:
+    `[hermes] stream rid=.. prompt=.. arrivals=[(t_ms_since_first, n_tokens, detok_ms), ...]`."""
+    import time
+    try:
+        from vllm.v1.engine import detokenizer as dtk
+        from vllm.v1.engine import output_processor as op
+        D = dtk.FastIncrementalDetokenizer
+        orig_dn = D.decode_next
+
+        def decode_next(self, next_token_id):
+            t = time.monotonic()
+            r = orig_dn(self, next_token_id)
+            self._hermes_dt = getattr(self, "_hermes_dt", 0.0) + (time.monotonic() - t)
+            return r
+        D.decode_next = decode_next
+        P = op.OutputProcessor
+        orig_po = P.process_outputs
+        log: dict = {}
+
+        def process_outputs(self, engine_core_outputs, *a, **kw):
+            now = time.monotonic()
+            pre = []
+            for eco in engine_core_outputs:
+                st = self.request_states.get(eco.request_id)
+                mt = getattr(st, "max_tokens_param", None) if st is not None else None
+                if mt is not None and mt <= 128 and eco.new_token_ids:
+                    det = getattr(st, "detokenizer", None)
+                    pre.append((eco, st, det, getattr(det, "_hermes_dt", 0.0)))
+            res = orig_po(self, engine_core_outputs, *a, **kw)
+            for eco, st, det, d0 in pre:
+                rec = log.setdefault(eco.request_id, {"t0": now, "a": [], "prompt": len(st.prompt_token_ids or [])})
+                rec["a"].append((round(1000 * (now - rec["t0"]), 2), len(eco.new_token_ids),
+                                 round(1000 * (getattr(det, "_hermes_dt", 0.0) - d0), 2)))
+                if eco.finish_reason is not None:
+                    rec = log.pop(eco.request_id)
+                    _log("stream rid=%s prompt=%d arrivals=%s", eco.request_id[-12:], rec["prompt"], rec["a"])
+            return res
+        P.process_outputs = process_outputs
+        _log("plugin: stream trace installed (short answers, API process)")
+    except Exception as e:  # noqa: BLE001
+        _log("plugin: stream trace NOT installed (%s: %s)", type(e).__name__, e)
 
 
 def parse_k_scales(spec: str) -> dict[int, float]:
