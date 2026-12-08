@@ -60,6 +60,14 @@ run w03-oc $OUT/w03-oc experiments/a100/exp_oc.yaml "$W3"
 gate $OUT/w03-oc $OUT/w03-ref w03; gate $OUT/w03-oc $OUT/w03-ref w03cold $OUT/ref-single-cold
 run w03-v107 $OUT/w03-v107 candidates/v107_oc.yaml "$W3"
 gate $OUT/w03-v107 $OUT/w03-ref w03; gate $OUT/w03-v107 $OUT/w03-ref w03cold $OUT/ref-single-cold
+# release candidates on the S6 fit fix (trimmed refit + 40 ms decode cap; pod reinstalled 15:00Z): v1.0.6 again (no
+# overcommit) and both on the official sample -> the 2026-12-09 submission choice
+run w03-v106b $OUT/w03-v106b candidates/v106_sprint.yaml "$W3"
+gate $OUT/w03-v106b $OUT/w03-ref w03; gate $OUT/w03-v106b $OUT/w03-ref w03cold $OUT/ref-single-cold
+run v106b-official $OUT/v106b-official candidates/v106_sprint.yaml official
+gate $OUT/v106b-official $OUT/ref-single warm-official; gate $OUT/v106b-official $OUT/ref-single-cold cold-official
+run v107-official $OUT/v107-official candidates/v107_oc.yaml official
+gate $OUT/v107-official $OUT/ref-single warm-official; gate $OUT/v107-official $OUT/ref-single-cold cold-official
 .venv/bin/python benchmarks/evaluation/steptrace.py $OUT/w03-k8 $OUT/w03-sprint $OUT/w03-oc $OUT/w03-v106 $OUT/w03-v107 2>&1
 # P0 accuracy: FP8 KV flips en_sum_next/134/1 (W03) in every FP8 system, BF16 KV does not -> per-token-head scaled
 # 8-bit KV formats (vLLM v0.34 built-ins) on W03: accuracy, throughput, memory in one run each
