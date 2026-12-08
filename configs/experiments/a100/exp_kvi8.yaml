@@ -1,0 +1,12 @@
+# P0 accuracy (FP8 KV flips en_sum_next/134/1 on W03 in every FP8 system; BF16 KV does not): vLLM's
+# int8_per_token_head KV (int8 + per-token per-head scales, ~same bytes as FP8) on the Triton attention backend.
+# SEG-FA2/K3/LL-DCE hook FlashInfer only -> off here (accuracy + baseline speed of the format).
+extends: ../../production/submission.yaml
+name: exp-kvi8
+vllm_args:
+  kv_cache_dtype: int8_per_token_head
+  attention_backend: TRITON_ATTN
+hermes:
+  seg_fa2: false
+  kv_compress: false
+  lldce: false

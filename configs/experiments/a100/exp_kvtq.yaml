@@ -1,0 +1,10 @@
+# P0 accuracy / capacity: TurboQuant K8V4 KV (keys int8, values 4-bit; ~12 KiB/token instead of 16) on vLLM's
+# TurboQuant backend. SEG-FA2/K3/LL-DCE off (FlashInfer-only hooks).
+extends: ../../production/submission.yaml
+name: exp-kvtq
+vllm_args:
+  kv_cache_dtype: turboquant_k8v4
+hermes:
+  seg_fa2: false
+  kv_compress: false
+  lldce: false

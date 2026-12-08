@@ -43,6 +43,12 @@ for c in w03-k8 w03-uni8; do gate $OUT/$c $OUT/w03-ref w03; gate $OUT/$c $OUT/w0
 .venv/bin/python benchmarks/evaluation/steptrace.py $OUT/w03-prod $OUT/w03-k8 $OUT/w03-uni8 $OUT/w03-v105guard $OUT/w03-b1
 run k8-official $OUT/k8-official experiments/a100/exp_k8.yaml official
 gate $OUT/k8-official $OUT/ref-single warm-official; gate $OUT/k8-official $OUT/ref-single-cold cold-official
+# P0 accuracy: FP8 KV flips en_sum_next/134/1 (W03) in every FP8 system, BF16 KV does not -> per-token-head scaled
+# 8-bit KV formats (vLLM v0.34 built-ins) on W03: accuracy, throughput, memory in one run each
+run w03-kvi8 $OUT/w03-kvi8 experiments/a100/exp_kvi8.yaml "$W3"
+run w03-kvtq $OUT/w03-kvtq experiments/a100/exp_kvtq.yaml "$W3"
+for c in w03-kvi8 w03-kvtq; do gate $OUT/$c $OUT/w03-ref w03; gate $OUT/$c $OUT/w03-ref w03cold $OUT/ref-single-cold; done
+.venv/bin/python benchmarks/evaluation/flips.py $OUT/w03-ref $OUT/w03-prod $OUT/w03-kvi8 $OUT/w03-kvtq $OUT/w03-b1 2>&1 | tail -20
 # 1b. A100 kernel profile of production: one held-out book (~130K tokens) prefill + short answer
 run prof-prod $OUT/prof-prod experiments/a100/prof_prod.yaml "profile:--books heldout:1 --seed 5 --kinds en_sum_next --next-per-book 1 --blank-per-book 0 --arrival closed --concurrency 1"
 if .venv/bin/python benchmarks/evaluation/bubble_trace.py $OUT/prof-prod/prof --json $OUT/prof-prod/bubble.json > $OUT/prof-prod/bubble.txt 2>&1
