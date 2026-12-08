@@ -1,0 +1,7 @@
+# v1.0.5 with memory margin 0.8 (was 0.6). A100 held-out burst (h10-v108): NVML device peak 23.984 GiB = 16 MiB under
+# the 24 GiB cap (torch reservation grew 0.18 GiB past warmup; W03 23.83, official 23.91). +0.2 GiB headroom costs
+# ~12 of 321 KV blocks (4 %); 262K max_model_len still fits.
+extends: release_v105.yaml
+name: v1.0.5-m8
+hermes:
+  memory_margin_gib: 0.8
