@@ -233,13 +233,20 @@ def _patch_kv_fakequant(spec: str) -> None:
     """RESEARCH ONLY (never in a submission config): KV-precision sensitivity on a BF16 KV cache (FLASH_ATTN backend).
     spec = "<target>:<format>", target k | v | kv, format fp8 | int8tok | fp8tok: the written K and/or V values are
     replaced by their quantize-dequantize image before the cache write, so every later read (prefill chunks and
-    decode) sees the emulated storage precision while the rest of the computation stays BF16."""
+    decode) sees the emulated storage precision while the rest of the computation stays BF16.
+    HERMES_KV_FAKEQUANT_LAYERS = comma-separated decoder layer indices to emulate (default: every attention layer)."""
+    import re
     try:
         target, fmt = spec.split(":")
-        from vllm.v1.attention.backends import flash_attn as fa
-        orig = fa.reshape_and_cache_flash
+        layers = {int(x) for x in os.environ.get("HERMES_KV_FAKEQUANT_LAYERS", "").split(",") if x.strip()}
+        from vllm.v1.attention.backends.flash_attn import FlashAttentionImpl
+        orig = FlashAttentionImpl.do_kv_cache_update
 
-        def wrapped(key, value, key_cache, value_cache, slot_mapping, *a, **kw):
+        def do_kv_cache_update(self, layer, key, value, kv_cache, slot_mapping):
+            if layers:
+                m = re.search(r"layers\.(\d+)\.", getattr(layer, "layer_name", "") or "")
+                if not m or int(m.group(1)) not in layers:
+                    return orig(self, layer, key, value, kv_cache, slot_mapping)
             n = slot_mapping.shape[0]
             if "k" in target:
                 key = key.clone()
@@ -247,9 +254,9 @@ def _patch_kv_fakequant(spec: str) -> None:
             if "v" in target:
                 value = value.clone()
                 value[:n] = fakequant(value[:n], fmt)
-            return orig(key, value, key_cache, value_cache, slot_mapping, *a, **kw)
-        fa.reshape_and_cache_flash = wrapped
-        _log("plugin: KV fake-quant %s (research emulation on the BF16 cache)", spec)
+            return orig(self, layer, key, value, kv_cache, slot_mapping)
+        FlashAttentionImpl.do_kv_cache_update = do_kv_cache_update
+        _log("plugin: KV fake-quant %s layers=%s (research emulation on the BF16 cache)", spec, sorted(layers) or "all")
     except Exception as e:  # noqa: BLE001
         _log("plugin: KV fake-quant NOT installed (%s: %s)", type(e).__name__, e)
         raise

@@ -1,0 +1,8 @@
+# RESEARCH (dev_only): BF16 KV reference + emulated FP8 (scale 1) KV storage on decoder layers 31 only.
+extends: ../../baseline/ref_bf16_uncapped.yaml
+name: fq-kv_fp8-L31
+hermes:
+  dev_only: true
+  env:
+    HERMES_KV_FAKEQUANT: "kv:fp8"
+    HERMES_KV_FAKEQUANT_LAYERS: "31"
