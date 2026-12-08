@@ -52,6 +52,8 @@ def register() -> None:
         _patch_mem_trace(float(os.environ["HERMES_MEM_TRACE_S"]))
     if os.environ.get("HERMES_STEP_TRACE", "0") == "1":
         _patch_step_trace()
+    if os.environ.get("HERMES_KV_FAKEQUANT"):
+        _patch_kv_fakequant(os.environ["HERMES_KV_FAKEQUANT"])
     mode = os.environ.get("HERMES_EMBED_ON_CPU", "0").lower()
     if mode in ("1", "copy"):
         _patch_embed_on_cpu("copy")
@@ -211,6 +213,46 @@ def _patch_mem_trace(every_s: float) -> None:
         _log("plugin: memory trace every %.2f s", every_s)
     except Exception as e:  # noqa: BLE001
         _log("plugin: memory trace not installed (%s: %s)", type(e).__name__, e)
+
+
+def fakequant(x, mode: str):
+    """Quantize-dequantize a [tokens, heads, dim] tensor in place of a KV format (research emulation only)."""
+    import torch
+    if mode == "fp8":
+        return x.to(torch.float8_e4m3fn).to(x.dtype)            # vLLM fp8_e4m3 KV with k/v scale 1.0
+    if mode == "int8tok":
+        s = x.float().abs().amax(dim=-1, keepdim=True).clamp_min(1e-8) / 127.0    # per token, per head
+        return (torch.round(x.float() / s).clamp(-127, 127) * s).to(x.dtype)
+    if mode == "fp8tok":
+        s = x.float().abs().amax(dim=-1, keepdim=True).clamp_min(1e-8) / 448.0
+        return ((x.float() / s).to(torch.float8_e4m3fn).float() * s).to(x.dtype)
+    raise ValueError(mode)
+
+
+def _patch_kv_fakequant(spec: str) -> None:
+    """RESEARCH ONLY (never in a submission config): KV-precision sensitivity on a BF16 KV cache (FLASH_ATTN backend).
+    spec = "<target>:<format>", target k | v | kv, format fp8 | int8tok | fp8tok: the written K and/or V values are
+    replaced by their quantize-dequantize image before the cache write, so every later read (prefill chunks and
+    decode) sees the emulated storage precision while the rest of the computation stays BF16."""
+    try:
+        target, fmt = spec.split(":")
+        from vllm.v1.attention.backends import flash_attn as fa
+        orig = fa.reshape_and_cache_flash
+
+        def wrapped(key, value, key_cache, value_cache, slot_mapping, *a, **kw):
+            n = slot_mapping.shape[0]
+            if "k" in target:
+                key = key.clone()
+                key[:n] = fakequant(key[:n], fmt)
+            if "v" in target:
+                value = value.clone()
+                value[:n] = fakequant(value[:n], fmt)
+            return orig(key, value, key_cache, value_cache, slot_mapping, *a, **kw)
+        fa.reshape_and_cache_flash = wrapped
+        _log("plugin: KV fake-quant %s (research emulation on the BF16 cache)", spec)
+    except Exception as e:  # noqa: BLE001
+        _log("plugin: KV fake-quant NOT installed (%s: %s)", type(e).__name__, e)
+        raise
 
 
 def _patch_step_trace() -> None:

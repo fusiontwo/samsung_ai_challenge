@@ -54,6 +54,10 @@ run w03-kvi8 $OUT/w03-kvi8 experiments/a100/exp_kvi8.yaml "$W3"
 run w03-kvtq $OUT/w03-kvtq experiments/a100/exp_kvtq.yaml "$W3"
 for c in w03-kvi8 w03-kvtq; do gate $OUT/$c $OUT/w03-ref w03; gate $OUT/$c $OUT/w03-ref w03cold $OUT/ref-single-cold; done
 .venv/bin/python benchmarks/evaluation/flips.py $OUT/w03-ref $OUT/w03-prod $OUT/w03-kvi8 $OUT/w03-kvtq $OUT/w03-b1 2>&1 | tail -20
+# KV-precision sensitivity (research emulation on the BF16 cache, book 134 of W03, same questions): which part flips
+FQ="stress:--books official --arrival closed --concurrency 1 --id-prefix /134/"
+for m in kv_fp8 k_fp8 v_fp8 kv_int8tok kv_fp8tok; do run fq-$m $OUT/fq-$m experiments/a100/fq_$m.yaml "$FQ"; done
+.venv/bin/python benchmarks/evaluation/flips.py --common $OUT/w03-ref $OUT/fq-kv_fp8 $OUT/fq-k_fp8 $OUT/fq-v_fp8 $OUT/fq-kv_int8tok $OUT/fq-kv_fp8tok 2>&1
 # 1b. A100 kernel profile of production: one held-out book (~130K tokens) prefill + short answer
 run prof-prod $OUT/prof-prod experiments/a100/prof_prod.yaml "profile:--books heldout:1 --seed 5 --kinds en_sum_next --next-per-book 1 --blank-per-book 0 --arrival closed --concurrency 1"
 if .venv/bin/python benchmarks/evaluation/bubble_trace.py $OUT/prof-prod/prof --json $OUT/prof-prod/bubble.json > $OUT/prof-prod/bubble.txt 2>&1

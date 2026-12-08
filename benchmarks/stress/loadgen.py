@@ -143,11 +143,19 @@ def main():
     ap.add_argument("--kinds", help="keep only these task kinds: en_sum, en_sum_next, en_sum_blank (comma-separated)")
     ap.add_argument("--max-input-tokens", type=int, default=262144)
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--ids", help="keep only these request ids (comma-separated), after the seeded build")
+    ap.add_argument("--id-prefix", help="keep only ids containing this substring per comma item, e.g. /134/")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     a.base_url = a.base_url.rstrip("/")
     tok = AutoTokenizer.from_pretrained(a.tokenizer)
     books, reqs = build(tok, a)
+    if a.ids:
+        keep = set(a.ids.split(","))
+        reqs = [r for r in reqs if r["id"] in keep]
+    if a.id_prefix:
+        keys = a.id_prefix.split(",")
+        reqs = [r for r in reqs if any(k in r["id"] for k in keys)]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     trace = {"config": {k: v for k, v in vars(a).items() if k != "base_url"}, "books": books,

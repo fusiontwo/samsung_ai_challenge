@@ -69,3 +69,11 @@ def test_spa_gray_guard():
     assert feature_env({"hermes": {"spa": True}})["HERMES_SPA"] == "0"
     for path in sorted((ROOT / "configs/production").glob("*.yaml")):
         assert not load_config(path).get("hermes", {}).get("spa"), f"{path.name}: SPA in production needs approval"
+
+
+def test_kv_fakequant_is_dev_only():
+    from hermes.server.launch import check_compliance
+    cfg = {"vllm_args": {"dtype": "bfloat16"}, "hermes": {"env": {"HERMES_KV_FAKEQUANT": "kv:fp8"}}}
+    assert any("FAKEQUANT" in e for e in check_compliance(cfg))
+    cfg["hermes"]["dev_only"] = True
+    assert not check_compliance(cfg)

@@ -70,6 +70,8 @@ def check_compliance(cfg: dict) -> list[str]:
     if h.get("spa") and not (h.get("dev_only") or h.get("gray_ack")):
         errs.append("spa: sparse prefill attention is GRAY (compliance matrix row 13b); dev configs only, or a "
                     "candidate with hermes.gray_ack naming the user's approval")
+    if (h.get("env") or {}).get("HERMES_KV_FAKEQUANT") and not h.get("dev_only"):
+        errs.append("HERMES_KV_FAKEQUANT: KV-precision emulation is a research tool (dev_only configs only)")
     if h.get("spa") and not h.get("seg_fa2"):
         errs.append("spa needs seg_fa2 (it runs on the SEG-FA2 prefill path)")
     if not h.get("dev_only", False):

@@ -1,0 +1,8 @@
+# RESEARCH (dev_only): BF16 KV reference + emulated KV storage precision "k:fp8" (HERMES_KV_FAKEQUANT) -> which part of
+# FP8 KV flips answers (W03 en_sum_next/134/1: BF16 'D', every FP8 system 'A').
+extends: ../../baseline/ref_bf16_uncapped.yaml
+name: fq-k_fp8
+hermes:
+  dev_only: true
+  env:
+    HERMES_KV_FAKEQUANT: "k:fp8"
