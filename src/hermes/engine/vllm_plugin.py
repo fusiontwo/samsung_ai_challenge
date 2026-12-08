@@ -314,8 +314,9 @@ _FQ_MAX: dict = {}
 def _fq_maxstats(name, key, value):
     """Running per-layer max |K|, |V| over every cache write (dev only; syncs). Logs when a max grows by > 2 %, plus
     the running count of K values above the e4m3 range of the candidate static scales (448 * s)."""
-    if key.shape[0] == 0:
-        return
+    import torch
+    if key.shape[0] == 0 or torch.cuda.is_current_stream_capturing():
+        return  # no host sync inside CUDA-graph capture (fq-kmax failed there on A100)
     k = key.float().abs()
     km, vm = k.max().item(), value.float().abs().max().item()
     over = [(k > 448 * s).sum().item() for s in (0.03, 0.045, 0.0625)]
