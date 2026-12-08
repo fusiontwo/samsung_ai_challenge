@@ -286,6 +286,12 @@ def main(argv=None):
         print("[hermes] config rejected by compliance guard:\n  " + "\n  ".join(errs), file=sys.stderr)
         sys.exit(2)
 
+    h0 = cfg.get("hermes", {}) or {}
+    if (not args.dry_run and h0.get("jit_prewarm") and os.environ.get("HERMES_JIT_PREWARM") != "1"
+            and _jit_caches_empty(os.environ)):
+        # before this process touches CUDA (memory_plan creates a context that would stay alive during the prewarm)
+        _jit_prewarm([sys.executable, "-m", "hermes.server.launch", "--config", str(args.config)], dict(os.environ),
+                     float(h0.get("jit_prewarm_timeout_s", 900)))
     pre = None if args.dry_run else device_used_before_us()
     plan = None if args.dry_run else memory_plan(cfg)
     if plan is not None:
@@ -318,8 +324,6 @@ def main(argv=None):
     print("[hermes] features " + json.dumps(feature_env(cfg)), flush=True)
     if args.dry_run:
         return
-    if h.get("jit_prewarm") and _jit_caches_empty(env):
-        _jit_prewarm(cmd, env, float(h.get("jit_prewarm_timeout_s", 900)))
     os.execvpe(cmd[0], cmd, env)
 
 
@@ -337,9 +341,10 @@ def _jit_prewarm(cmd, env, timeout_s: float) -> None:
     """Fresh container (empty Triton cache): the first vLLM start compiles its kernels inside the memory profiling
     pass and then reports ~2.2 GiB more consumed memory (A100 2026-12-09, v1.0.5 and v1.2.0: 17.2-17.5 vs 15.0-15.3
     GiB), which leaves less KV than one 262144-token request needs, and the start fails. So a fresh container runs
-    the identical command once up to the end of that pass (the engine exits there, HERMES_JIT_PREWARM=1, nothing is
-    served; the API port is never opened because the engine never becomes ready), then starts for real with the
-    filled caches. Costs one model load + profiling pass (~1.5 min); no request is affected."""
+    the identical launcher once (HERMES_JIT_PREWARM=1: same plan and argv, the engine exits right after that pass and
+    takes its process group with it; nothing is served, the API port is never opened because the engine never
+    becomes ready), then starts for real with the filled caches. Costs one model load + profiling pass (~1.7 min on
+    the A100 pod); no request is affected."""
     import signal
     import subprocess
     import time
@@ -355,8 +360,8 @@ def _jit_prewarm(cmd, env, timeout_s: float) -> None:
     except (ProcessLookupError, PermissionError):
         pass
     # the engine's CUDA context must be gone before the real start measures free memory
-    for _ in range(60):
-        if device_used_before_us() in (None, 0) or time.time() - t0 > timeout_s + 60:
+    for _ in range(30):
+        if device_used_before_us() in (None, 0):
             break
         time.sleep(1)
     print("[hermes] jit prewarm: done in %.0f s (rc %s)" % (time.time() - t0, rc), flush=True)
