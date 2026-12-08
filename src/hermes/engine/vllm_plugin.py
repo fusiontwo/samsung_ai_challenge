@@ -52,6 +52,8 @@ def register() -> None:
         _patch_mem_trace(float(os.environ["HERMES_MEM_TRACE_S"]))
     if os.environ.get("HERMES_STEP_TRACE", "0") == "1":
         _patch_step_trace()
+    if os.environ.get("HERMES_KV_K_SCALES"):
+        _patch_kv_k_scales(os.environ["HERMES_KV_K_SCALES"])
     if os.environ.get("HERMES_KV_FAKEQUANT"):
         _patch_kv_fakequant(os.environ["HERMES_KV_FAKEQUANT"])
     mode = os.environ.get("HERMES_EMBED_ON_CPU", "0").lower()
@@ -230,6 +232,60 @@ def fakequant(x, mode: str):
         s = x.float().abs().amax().clamp_min(1e-8) / 448.0                 # one scale per tensor (per layer, per call)
         return ((x.float() / s).to(torch.float8_e4m3fn).float() * s).to(x.dtype)
     raise ValueError(mode)
+
+
+def parse_k_scales(spec: str) -> dict[int, float]:
+    """"3:0.0625,7:0.125" -> {3: 0.0625, 7: 0.125}"""
+    out = {}
+    for item in spec.split(","):
+        if item.strip():
+            k, v = item.split(":")
+            out[int(k)] = float(v)
+            if not (0 < out[int(k)] <= 1e3):
+                raise ValueError(item)
+    return out
+
+
+def apply_k_scales(model, scales: dict[int, float]) -> list[str]:
+    """Per-layer static FP8 K-cache scale (stored = K / s): layers whose keys are small lose precision in e4m3 with
+    vLLM's default scale 1.0 (values below 2^-6 are subnormal). Sets the device tensor used by the cache write and the
+    host copies used by FlashInfer / SEG-FA2, before any forward / CUDA-graph capture."""
+    import re
+    import torch
+    done = []
+    for name, mod in model.named_modules():
+        if not hasattr(mod, "_k_scale") or not hasattr(mod, "_k_scale_float"):
+            continue
+        m = re.search(r"layers\.(\d+)\.", name + ".")
+        if not m or int(m.group(1)) not in scales:
+            continue
+        sc = scales[int(m.group(1))]
+        mod._k_scale.fill_(sc)
+        mod._k_scale_float = sc
+        if hasattr(mod, "_k_scale_cpu"):
+            mod._k_scale_cpu = torch.tensor(sc, dtype=torch.float32)
+        done.append(f"{name}={sc}")
+    return done
+
+
+def _patch_kv_k_scales(spec: str) -> None:
+    try:
+        scales = parse_k_scales(spec)
+        from vllm.v1.worker.gpu.model_runner import GPUModelRunner
+        orig = GPUModelRunner.load_model
+
+        def load_model(self, *args, **kwargs):
+            res = orig(self, *args, **kwargs)
+            done = apply_k_scales(self.model, scales)
+            _log("plugin: FP8 K-cache scales %s", ", ".join(done) or "NONE MATCHED")
+            if not done:
+                raise RuntimeError("HERMES_KV_K_SCALES matched no attention layer")
+            return res
+        GPUModelRunner.load_model = load_model
+        _log("plugin: FP8 K-cache scale hook installed (%s)", spec)
+    except Exception as e:  # noqa: BLE001
+        _log("plugin: FP8 K-cache scale hook NOT installed (%s: %s)", type(e).__name__, e)
+        raise
 
 
 _FQ_STATS: dict = {}
