@@ -426,3 +426,16 @@ def test_overcommit_admits_against_finishing_decodes_and_paces_prefill():
     b = slo.pace_prefill(sched2, 1 + 60_000, [dec], [pf])
     assert b == 1 + 28_000
     assert slo.pace_prefill(sched2, 1 + 5_000, [dec], [pf]) == 1 + 5_000                # fits: unchanged
+
+
+def test_unrecorded_first_token_is_charged_from_first_sighting():
+    st = slo._State()
+    a = FakeReq("a", 100_000, 10, 0.0)
+    a.num_computed_tokens = 50_000
+    b = FakeReq("b", 50_000, 128, 0.0)
+    b.num_computed_tokens, b._produced = 50_000, 6                  # tokens observed, first time never recorded
+    sched = types.SimpleNamespace(running=[a, b], waiting=[], max_num_scheduled_tokens=8192, kv_cache_manager=None)
+    slo.plan_step(st, sched, 10.0, 0.0)
+    assert st.first["b"] == 10.0
+    budget, _ = slo.plan_step(st, sched, 10.0 + 6 * slo.KAPPA * st.model.predict_decode(1, 0.05), 0.0)
+    assert budget == 1                                               # slack spent -> decode-only

@@ -539,7 +539,15 @@ def plan_step(st: _State, sched, now, wall_now):
             continue
         # first token not observed yet (async scheduling: it is produced by an in-flight step) -> it arrives at
         # t_start at the latest; using t_start is exact for that worst case.
-        f = st.first.get(r.request_id, t_start)
+        f = st.first.get(r.request_id)
+        if f is None:
+            if r.num_output_tokens > 0:
+                # an observed token without a recorded first-token time (k8-official 2026-12-08: short answers got
+                # 0.4-0.9 s steps, the allowance growing as tau*(n-1) with no elapsed time charged): record it now
+                f = st.first[r.request_id] = now
+                STATS["first_fallback"] += 1
+            else:
+                f = t_start
         tau = st.kappa * model.predict_decode(1, r.num_computed_tokens / 1e6)
         # The client divides by (text tokens - 1) and the final EOS step carries no text, so the token this step
         # produces may be EOS: worst case is n-1 counted intervals spanning n steps (n >= 2); for n == 1 the
