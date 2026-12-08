@@ -1,0 +1,7 @@
+# v1.2.1 candidate: v1.2.0 (I-14: int8 per-token-head KV + SEG-FA2 prefill) + split-KV int8 decode kernel
+# (hermes.kernels.pth_decode) for every decode row, pure-decode CUDA graphs included
+extends: v120_i14.yaml
+name: v1.2.1-cand-i14dec
+hermes:
+  env:
+    HERMES_PTH_DEC: "1"

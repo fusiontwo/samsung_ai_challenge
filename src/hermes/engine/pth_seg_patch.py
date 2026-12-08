@@ -12,7 +12,9 @@ What: the Triton backend stays (KV write, decode, CUDA graphs). For mixed / pref
     dequantized per segment from the int8 cache with their per-token-head scales into a BF16 scratch buffer and
     attended with FlashAttention-2's non-paged kernel, exact LSE merge.
 Every K/V value is the value the unified kernel would dequantize (int8 x fp32 scale); only the summation order
-differs. Pure decode batches (FULL CUDA graphs) take the stock path unchanged. Any failure disables the split for the
+differs. Pure decode batches (FULL CUDA graphs) take the stock path unchanged, or with HERMES_PTH_DEC=1 the split-KV
+decode kernel of hermes.kernels.pth_decode (int8 tiles converted, per-token scales folded into scores and
+probabilities; graph-safe: device seq_lens, launch shape fixed per batch size), also for the decode rows of mixed steps. Any failure disables the split for the
 process and serves the call with the stock kernel (zero-error rule).
 """
 from __future__ import annotations
@@ -24,6 +26,12 @@ _STATS = collections.Counter()
 HQ, HKV, HEAD = 16, 4, 256   # Qwen3.5-9B full-attention layers (checked per call)
 CHECK_CALLS = int(os.environ.get("HERMES_PTH_SEG_CHECKS", "16"))
 MAX_REL = float(os.environ.get("HERMES_PTH_SEG_MAX_REL", "0.02"))
+# split-KV decode kernel (hermes.kernels.pth_decode) for decode rows, pure-decode batches included (CUDA-graph safe)
+DEC = os.environ.get("HERMES_PTH_DEC", "0") == "1"
+DEC_TILE = int(os.environ.get("HERMES_PTH_DEC_TILE", "64"))
+DEC_WARPS = int(os.environ.get("HERMES_PTH_DEC_WARPS", "2"))
+DEC_STAGES = int(os.environ.get("HERMES_PTH_DEC_STAGES", "1"))
+DEC_MAX_SEQS = int(os.environ.get("HERMES_PTH_DEC_MAX_SEQS", "64"))   # = max_num_seqs of the configs
 
 
 def install(log=print) -> None:
@@ -90,6 +98,12 @@ def install(log=print) -> None:
         shared["acc"] = torch.empty(qc, HQ, HEAD, device=dev, dtype=torch.float32)
         shared["lse"] = torch.empty(HQ, qc, device=dev, dtype=torch.float32)
         shared["seg_out"] = torch.empty(qc, HQ, HEAD, device=dev, dtype=torch.bfloat16)
+        if DEC:
+            from hermes.kernels.pth_decode import PthDecode
+            shared["dec"] = PthDecode(DEC_MAX_SEQS, HQ, HKV, HEAD, device=dev, tile=DEC_TILE, warps=DEC_WARPS,
+                                      stages=DEC_STAGES)
+            log("pth_seg: split-KV decode kernel on (tile %d, warps %d, stages %d, max seqs %d)" % (
+                DEC_TILE, DEC_WARPS, DEC_STAGES, DEC_MAX_SEQS))
         log("pth_seg: SEG-FA2 scratch allocated for per-token-head KV (segment %d, max chunk %d)" % (SEG_TOKENS,
                                                                                                   MAX_CHUNK))
 
@@ -111,6 +125,18 @@ def install(log=print) -> None:
     def forward(self, layer, query, key, value, kv_cache, attn_metadata, output=None, output_scale=None,
                 output_block_scale=None):
         md = attn_metadata
+        if ("dec" in shared and not shared["broken"] and md is not None and md.max_query_len == 1
+                and getattr(self, "_is_per_token_head_quant", False) and output_scale is None
+                and output_block_scale is None and _dec_supported(self, md)):
+            try:
+                n = min(md.seq_lens.shape[0], query.shape[0])
+                shared["dec"](query.view(-1, HQ, HEAD)[:n], *_caches(self, kv_cache), md.block_table, md.seq_lens,
+                              output.view(-1, HQ, HEAD)[:n], self.scale, n)
+                return output
+            except Exception as e:  # noqa: BLE001
+                shared.pop("dec", None)
+                _STATS["errors"] += 1
+                log("pth_seg: split-KV decode DISABLED, stock decode from now on: %s: %s" % (type(e).__name__, e))
         if (shared["broken"] or md is None or not getattr(self, "_is_per_token_head_quant", False)
                 or getattr(md, "hermes_qsl", None) is None or md.max_query_len <= 1 or output_scale is not None
                 or output_block_scale is not None or "seg" not in shared):
@@ -142,6 +168,17 @@ def install(log=print) -> None:
                                 output_block_scale)
     Impl.forward = forward
 
+    def _caches(self, kv_cache):
+        key_cache, value_cache = self._pth_key_value_caches(kv_cache)       # [B, N, H, padded]
+        return key_cache, value_cache, self._k_scale_cache, self._v_scale_cache
+
+    def _dec_supported(self, md):
+        return (self.num_heads == HQ and self.num_kv_heads == HKV and self.head_size == HEAD
+                and self.sliding_window in (None, (-1, -1)) and not self.logits_soft_cap
+                and self.alibi_slopes is None and self.sinks is None
+                and getattr(md, "mm_prefix_range_tensor", None) is None and getattr(md, "rswa_window", None) is None
+                and md.seq_lens.shape[0] <= DEC_MAX_SEQS)
+
     def _long_prefill(md):
         """Only real long-context prefill calls count as agreement checks (warmup dummies are 2-token rows)."""
         try:
@@ -170,7 +207,11 @@ def install(log=print) -> None:
         kc = key_cache.permute(0, 2, 1, 3)[..., :HEAD]                         # [B, H, N, D]
         vc = value_cache.permute(0, 2, 1, 3)[..., :HEAD]
         nt = md.num_actual_tokens
-        if nd:
+        if nd and "dec" in shared:
+            shared["dec"](query[:nd].view(nd, HQ, HEAD), key_cache, value_cache, ksc, vsc, md.block_table[:nd],
+                          md.seq_lens[:nd], output[:nd].view(nd, HQ, HEAD), self.scale, nd)
+            _STATS["decode_rows"] += nd
+        elif nd:
             dt = qsl[nd]
             ta.unified_attention(
                 q=query[:dt], k=key_cache, v=value_cache, out=output[:dt],

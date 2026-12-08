@@ -1,0 +1,146 @@
+"""Split-KV decode attention over vLLM's per-token-head quantized KV cache (int8 / fp8 values + one fp32 scale per
+token and KV head), for the GQA shape of Qwen3.5-9B's full-attention layers (16 query heads, 4 KV heads, head 256).
+
+Why: vLLM's Triton unified kernel decodes with 16-token KV tiles and 16-row query blocks of which 4 rows are used
+(GQA group 4): at 100K+ cached tokens the decode-only step of the int8 build costs 24 ms vs 16 ms for FlashInfer FP8
+(A100, W03). This kernel is FlashDecoding: grid (sequence, KV head, split); each program streams its key range in
+64-token tiles, dequantizes int8 x scale in registers, keeps an online softmax for the 4 query heads of its group,
+and writes a partial (output, max, sum); a second kernel merges the splits exactly (LSE). No host reads: the
+number of splits is a launch constant and the per-sequence ranges come from device seq_lens -> CUDA-graph safe.
+"""
+from __future__ import annotations
+
+import torch
+import triton
+import triton.language as tl
+
+from hermes.kernels.fp8util import as_bits, e4m3_to_f32
+
+
+@triton.jit
+def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, po_ptr, pm_ptr, pl_ptr, sm_scale,
+                      s_q_t, s_q_h,
+                      s_k_b, s_k_n, s_k_h, s_v_b, s_v_n, s_v_h,
+                      s_s_b, s_s_n, s_s_h,
+                      s_bt,
+                      PAGE: tl.constexpr, G: tl.constexpr, GP: tl.constexpr, D: tl.constexpr,
+                      SPLITS: tl.constexpr, TILE: tl.constexpr, FP8_BITS: tl.constexpr):
+    seq = tl.program_id(0)
+    kvh = tl.program_id(1)
+    sp = tl.program_id(2)
+    L = tl.load(seqlen_ptr + seq)
+    per = tl.cdiv(tl.cdiv(L, SPLITS), TILE) * TILE
+    start = sp * per
+    end = tl.minimum(start + per, L)
+    g = tl.arange(0, GP)
+    d = tl.arange(0, D)
+    gmask = g < G
+    q = tl.load(q_ptr + seq * s_q_t + (kvh * G + g)[:, None] * s_q_h + d[None, :], mask=gmask[:, None], other=0.0)
+    q = (q.to(tl.float32) * sm_scale).to(tl.bfloat16)
+    m = tl.full([GP], float("-inf"), tl.float32)
+    lsum = tl.zeros([GP], tl.float32)
+    acc = tl.zeros([GP, D], tl.float32)
+    t = tl.arange(0, TILE)
+    for a in range(start, end, TILE):
+        tok = a + t
+        tm = tok < end
+        page = tl.load(bt_ptr + seq * s_bt + tok // PAGE, mask=tm, other=0).to(tl.int64)
+        slot = (tok % PAGE).to(tl.int64)
+        ksc = tl.load(ks_ptr + page * s_s_b + slot * s_s_n + kvh * s_s_h, mask=tm, other=0.0)
+        vsc = tl.load(vs_ptr + page * s_s_b + slot * s_s_n + kvh * s_s_h, mask=tm, other=0.0)
+        # the per-token scales are folded into the score columns (K) and the probabilities (V): the [TILE, D]
+        # tiles are only converted (int8 -> bf16 is exact), never multiplied
+        kx = tl.load(k_ptr + page[:, None] * s_k_b + slot[:, None] * s_k_n + kvh * s_k_h + d[None, :],
+                     mask=tm[:, None], other=0)
+        if FP8_BITS:
+            kb = e4m3_to_f32(kx).to(tl.bfloat16)
+        else:
+            kb = kx.to(tl.bfloat16)
+        s = tl.dot(q, tl.trans(kb)) * ksc[None, :]                     # [GP, TILE] fp32
+        s = tl.where(tm[None, :], s, float("-inf"))
+        m_new = tl.maximum(m, tl.max(s, 1))
+        alpha = tl.exp(m - m_new)
+        p = tl.exp(s - m_new[:, None])
+        lsum = lsum * alpha + tl.sum(p, 1)
+        vx = tl.load(v_ptr + page[:, None] * s_v_b + slot[:, None] * s_v_n + kvh * s_v_h + d[None, :],
+                     mask=tm[:, None], other=0)
+        if FP8_BITS:
+            vb = e4m3_to_f32(vx).to(tl.bfloat16)
+        else:
+            vb = vx.to(tl.bfloat16)
+        acc = acc * alpha[:, None] + tl.dot((p * vsc[None, :]).to(tl.bfloat16), vb)
+        m = m_new
+    # partials: [seq, qhead, split, D], [seq, qhead, split]
+    qh = kvh * G + g
+    base = (seq * (G * 4) + qh) * SPLITS + sp          # 4 KV heads x G = 16 query heads
+    tl.store(po_ptr + base[:, None] * D + d[None, :], acc, mask=gmask[:, None])
+    tl.store(pm_ptr + base, m, mask=gmask)
+    tl.store(pl_ptr + base, lsum, mask=gmask)
+
+
+@triton.jit
+def _pth_decode_merge(po_ptr, pm_ptr, pl_ptr, out_ptr, s_o_t, s_o_h,
+                      HQ: tl.constexpr, D: tl.constexpr, SPLITS: tl.constexpr):
+    seq = tl.program_id(0)
+    h = tl.program_id(1)
+    sp = tl.arange(0, SPLITS)
+    d = tl.arange(0, D)
+    base = (seq * HQ + h) * SPLITS + sp
+    m = tl.load(pm_ptr + base)
+    lsum = tl.load(pl_ptr + base)
+    mx = tl.max(m, 0)
+    w = tl.where(m > float("-inf"), tl.exp(m - mx), 0.0)
+    den = tl.sum(lsum * w, 0)
+    o = tl.load(po_ptr + base[:, None] * D + d[None, :])
+    # a padded CUDA-graph row (seq_len 0) has no keys: write zeros, not 0/0
+    o = tl.sum(o * w[:, None], 0) / tl.where(den > 0, den, 1.0)
+    tl.store(out_ptr + seq * s_o_t + h * s_o_h + d, o.to(out_ptr.dtype.element_ty))
+
+
+class PthDecode:
+    """Partial buffers sized once for max_seqs; call() is graph-capturable (fixed launch shapes per batch size)."""
+
+    def __init__(self, max_seqs: int, hq: int = 16, hkv: int = 4, d: int = 256, max_splits: int = 64,
+                 device="cuda", tile: int = 64, warps: int = 2, stages: int = 1):
+        self.HQ, self.HKV, self.D, self.max_splits = hq, hkv, d, max_splits
+        self.tile, self.warps, self.stages = tile, warps, stages
+        try:
+            self.sms = torch.cuda.get_device_properties(device).multi_processor_count
+        except Exception:  # noqa: BLE001
+            self.sms = 108
+        rows = max(n * self.splits(n) for n in range(1, max_seqs + 1))
+        self.max_seqs = max_seqs
+        self.po = torch.empty(rows * hq * d, device=device, dtype=torch.float32)
+        self.pm = torch.empty(rows * hq, device=device, dtype=torch.float32)
+        self.pl = torch.empty_like(self.pm)
+
+    def splits(self, nseq: int) -> int:
+        """Enough CTAs for ~4 waves, a power of two in [8, max_splits] (the A100 has 108 SMs: 1-3 long decodes get
+        64 splits x 4 KV heads)."""
+        want = max(1, (4 * self.sms) // max(1, nseq * self.HKV))
+        s = 8
+        while s < want and s < self.max_splits:
+            s *= 2
+        return s
+
+    def __call__(self, q, k_cache, v_cache, k_scale, v_scale, block_table, seq_lens, out, sm_scale, nseq: int):
+        """q, out: [nseq, HQ, D] (any token/head strides, last dim contiguous); caches [B, N, H, >=D] (int8 or fp8,
+        last dim contiguous), scales [B', N, H] fp32; block_table [>=nseq, pages] int32; seq_lens [>=nseq] int32."""
+        HQ, HKV, D = self.HQ, self.HKV, self.D
+        G = HQ // HKV
+        assert nseq <= self.max_seqs, (nseq, self.max_seqs)
+        S = self.splits(nseq)
+        kb, bits = as_bits(k_cache)
+        vb, _ = as_bits(v_cache)
+        PAGE = k_cache.shape[1]
+        _pth_decode_split[(nseq, HKV, S)](
+            q, kb, vb, k_scale, v_scale, block_table, seq_lens, self.po, self.pm, self.pl, float(sm_scale),
+            q.stride(0), q.stride(1),
+            kb.stride(0), kb.stride(1), kb.stride(2), vb.stride(0), vb.stride(1), vb.stride(2),
+            k_scale.stride(0), k_scale.stride(1), k_scale.stride(2),
+            block_table.stride(0),
+            PAGE=PAGE, G=G, GP=16, D=D, SPLITS=S, TILE=self.tile, FP8_BITS=bits, num_warps=self.warps,
+            num_stages=self.stages)
+        _pth_decode_merge[(nseq, HQ)](self.po, self.pm, self.pl, out, out.stride(0), out.stride(1),
+                                      HQ=HQ, D=D, SPLITS=S, num_warps=4)
+        return out
