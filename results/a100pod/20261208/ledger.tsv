@@ -1,0 +1,8 @@
+2026-12-08T13:43:23Z	setup	pip-install	-	-	OK	True
+2026-12-08T13:49:53Z	run	w03-ref	baseline/ref_bf16_uncapped.yaml	stress:--books official --arrival closed --concurrency 1	OK	requests=60 lines=60 errors=0 qps=0.1927
+2026-12-08T13:50:09Z	setup	pip-install	-	-	OK	True
+2026-12-08T13:50:10Z	run	w03-ref	baseline/ref_bf16_uncapped.yaml	stress:--books official --arrival closed --concurrency 1	REUSED	results/a100pod/20261208/w03-ref
+2026-12-08T13:54:50Z	run	w03-b1	baseline/b1_vllm_bf16.yaml	stress:--books official --arrival burst --burst 60	OK	requests=60 lines=60 errors=18 qps=0.225
+2026-12-08T14:00:58Z	run	w03-v102	archive/v1.0.2_submission.yaml	stress:--books official --arrival burst --burst 60	OK	requests=60 lines=60 errors=0 qps=0.2508
+2026-12-08T14:07:06Z	run	w03-prod	production/submission.yaml	stress:--books official --arrival burst --burst 60	OK	requests=60 lines=60 errors=0 qps=0.2538
+2026-12-08T14:12:23Z	run	w03-v105guard	candidates/v105_guard.yaml	stress:--books official --arrival burst --burst 60	OK	requests=60 lines=60 errors=0 qps=0.3179

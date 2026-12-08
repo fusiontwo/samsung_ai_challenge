@@ -1,0 +1,183 @@
+{
+ "candidate": "results/a100pod/20261208/w03-oc",
+ "reference": "results/a100pod/20261208/w03-ref",
+ "single_run": "results/a100pod/20261208/ref-single-cold",
+ "thresholds": {
+  "mean_ratio": 0.95,
+  "min_ratio": 0.6,
+  "slo_factor": 10.0,
+  "mem_cap_gib": 24.0
+ },
+ "req_throughput": 0.2953,
+ "output_tok_throughput": 49.8,
+ "num_errors": 0,
+ "mean_ratio": 0.9843,
+ "min_ratio": 0.0909,
+ "min_ratio_id": "en_sum_next/134/1",
+ "peak_gpu_GiB": 24.949,
+ "slo": {
+  "status": "FAIL",
+  "violations": [
+   {
+    "id": "en_sum_blank/114/0",
+    "metric": "tpot",
+    "value": 32.0,
+    "limit": 8.0
+   },
+   {
+    "id": "en_sum_blank/147/1",
+    "metric": "tpot",
+    "value": 29.6,
+    "limit": 5.0
+   },
+   {
+    "id": "en_sum_blank/32/0",
+    "metric": "tpot",
+    "value": 324.6,
+    "limit": 6.0
+   },
+   {
+    "id": "en_sum_blank/32/1",
+    "metric": "tpot",
+    "value": 314.9,
+    "limit": 11.0
+   },
+   {
+    "id": "en_sum_blank/39/0",
+    "metric": "tpot",
+    "value": 102.1,
+    "limit": 9.0
+   },
+   {
+    "id": "en_sum_blank/39/1",
+    "metric": "tpot",
+    "value": 115.8,
+    "limit": 86.0
+   },
+   {
+    "id": "en_sum_blank/48/0",
+    "metric": "tpot",
+    "value": 85.8,
+    "limit": 43.0
+   },
+   {
+    "id": "en_sum_blank/48/1",
+    "metric": "tpot",
+    "value": 91.6,
+    "limit": 4.0
+   },
+   {
+    "id": "en_sum_blank/5/0",
+    "metric": "tpot",
+    "value": 7.4,
+    "limit": 6.0
+   },
+   {
+    "id": "en_sum_blank/5/1",
+    "metric": "tpot",
+    "value": 96.9,
+    "limit": 51.0
+   },
+   {
+    "id": "en_sum_next/114/0",
+    "metric": "tpot",
+    "value": 254.6,
+    "limit": 121.0
+   },
+   {
+    "id": "en_sum_next/114/1",
+    "metric": "tpot",
+    "value": 206.9,
+    "limit": 93.0
+   },
+   {
+    "id": "en_sum_next/114/2",
+    "metric": "tpot",
+    "value": 254.1,
+    "limit": 117.0
+   },
+   {
+    "id": "en_sum_next/147/0",
+    "metric": "tpot",
+    "value": 112.4,
+    "limit": 96.0
+   },
+   {
+    "id": "en_sum_next/32/0",
+    "metric": "tpot",
+    "value": 252.3,
+    "limit": 75.0
+   },
+   {
+    "id": "en_sum_next/32/1",
+    "metric": "tpot",
+    "value": 216.1,
+    "limit": 120.0
+   },
+   {
+    "id": "en_sum_next/32/2",
+    "metric": "tpot",
+    "value": 239.0,
+    "limit": 104.0
+   },
+   {
+    "id": "en_sum_next/39/0",
+    "metric": "tpot",
+    "value": 129.7,
+    "limit": 125.0
+   },
+   {
+    "id": "en_sum_next/39/1",
+    "metric": "tpot",
+    "value": 139.0,
+    "limit": 118.0
+   },
+   {
+    "id": "en_sum_next/39/2",
+    "metric": "tpot",
+    "value": 133.4,
+    "limit": 120.0
+   },
+   {
+    "id": "en_sum_next/48/1",
+    "metric": "tpot",
+    "value": 218.5,
+    "limit": 121.0
+   },
+   {
+    "id": "en_sum_next/5/0",
+    "metric": "tpot",
+    "value": 275.9,
+    "limit": 115.0
+   },
+   {
+    "id": "en_sum_next/5/1",
+    "metric": "tpot",
+    "value": 330.0,
+    "limit": 119.0
+   },
+   {
+    "id": "en_sum_next/5/2",
+    "metric": "tpot",
+    "value": 322.1,
+    "limit": 133.0
+   }
+  ]
+ },
+ "worst_ttft_ratio": [
+  8.165,
+  "en_sum_blank/147/0"
+ ],
+ "worst_tpot_ratio": [
+  541.0,
+  "en_sum_blank/32/0"
+ ],
+ "checks": {
+  "errors": true,
+  "mean_accuracy": true,
+  "min_accuracy": false,
+  "slo": false,
+  "memory": false
+ },
+ "verdict": "INVALID"
+}

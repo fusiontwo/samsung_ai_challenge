@@ -1,0 +1,9 @@
+===== stage 'sample' (6 requests, 0 errors)  req/s 0.2442 =====
+ seq id                        in_tok  out_tok    TTFT s     E2E s  TPOT ms Accuracy
+  48 en_sum/134/0               71051     1072      7.70     21.82     13.2    0.444
+  49 en_sum_next/134/0          71248       22      0.35      0.59     11.2    1.000
+  50 en_sum_next/134/1          71291       39      0.32      0.78     12.1    1.000
+  51 en_sum_next/134/2          71317       32      0.35      0.72     11.9    1.000
+  52 en_sum_blank/134/0         71155        5      0.31      0.32      2.8    1.000
+  53 en_sum_blank/134/1         71155        5      0.33      0.35      3.2    1.000
+

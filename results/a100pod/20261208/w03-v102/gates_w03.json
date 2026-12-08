@@ -1,0 +1,453 @@
+{
+ "candidate": "results/a100pod/20261208/w03-v102",
+ "reference": "results/a100pod/20261208/w03-ref",
+ "single_run": "results/a100pod/20261208/w03-ref",
+ "thresholds": {
+  "mean_ratio": 0.95,
+  "min_ratio": 0.6,
+  "slo_factor": 10.0,
+  "mem_cap_gib": 24.0
+ },
+ "req_throughput": 0.2508,
+ "output_tok_throughput": 41.8,
+ "num_errors": 0,
+ "mean_ratio": 0.9824,
+ "min_ratio": 0.0909,
+ "min_ratio_id": "en_sum_next/134/1",
+ "peak_gpu_GiB": 23.518,
+ "slo": {
+  "status": "FAIL",
+  "violations": [
+   {
+    "id": "en_sum_blank/114/0",
+    "metric": "ttft",
+    "value": 73539.8,
+    "limit": 4671.0
+   },
+   {
+    "id": "en_sum_blank/114/0",
+    "metric": "tpot",
+    "value": 15.5,
+    "limit": 8.0
+   },
+   {
+    "id": "en_sum_blank/114/1",
+    "metric": "ttft",
+    "value": 73538.4,
+    "limit": 4577.0
+   },
+   {
+    "id": "en_sum_blank/114/1",
+    "metric": "tpot",
+    "value": 15.1,
+    "limit": 8.0
+   },
+   {
+    "id": "en_sum_blank/134/0",
+    "metric": "ttft",
+    "value": 31350.3,
+    "limit": 3150.0
+   },
+   {
+    "id": "en_sum_blank/134/0",
+    "metric": "tpot",
+    "value": 153.7,
+    "limit": 68.0
+   },
+   {
+    "id": "en_sum_blank/134/1",
+    "metric": "ttft",
+    "value": 31349.4,
+    "limit": 2859.0
+   },
+   {
+    "id": "en_sum_blank/134/1",
+    "metric": "tpot",
+    "value": 154.2,
+    "limit": 91.0
+   },
+   {
+    "id": "en_sum_blank/14/0",
+    "metric": "ttft",
+    "value": 225359.9,
+    "limit": 10911.0
+   },
+   {
+    "id": "en_sum_blank/14/1",
+    "metric": "ttft",
+    "value": 225356.5,
+    "limit": 11976.0
+   },
+   {
+    "id": "en_sum_blank/147/0",
+    "metric": "ttft",
+    "value": 138896.6,
+    "limit": 4965.0
+   },
+   {
+    "id": "en_sum_blank/147/0",
+    "metric": "tpot",
+    "value": 39.2,
+    "limit": 5.0
+   },
+   {
+    "id": "en_sum_blank/147/1",
+    "metric": "ttft",
+    "value": 138894.5,
+    "limit": 4877.0
+   },
+   {
+    "id": "en_sum_blank/147/1",
+    "metric": "tpot",
+    "value": 38.7,
+    "limit": 4.0
+   },
+   {
+    "id": "en_sum_blank/32/0",
+    "metric": "ttft",
+    "value": 40349.0,
+    "limit": 3735.0
+   },
+   {
+    "id": "en_sum_blank/32/1",
+    "metric": "ttft",
+    "value": 40348.0,
+    "limit": 3378.0
+   },
+   {
+    "id": "en_sum_blank/32/1",
+    "metric": "tpot",
+    "value": 96.2,
+    "limit": 67.0
+   },
+   {
+    "id": "en_sum_blank/39/0",
+    "metric": "ttft",
+    "value": 59258.3,
+    "limit": 3751.0
+   },
+   {
+    "id": "en_sum_blank/39/1",
+    "metric": "ttft",
+    "value": 59257.2,
+    "limit": 4407.0
+   },
+   {
+    "id": "en_sum_blank/43/0",
+    "metric": "ttft",
+    "value": 175471.5,
+    "limit": 6969.0
+   },
+   {
+    "id": "en_sum_blank/43/0",
+    "metric": "tpot",
+    "value": 34.6,
+    "limit": 7.0
+   },
+   {
+    "id": "en_sum_blank/43/1",
+    "metric": "ttft",
+    "value": 175469.4,
+    "limit": 6949.0
+   },
+   {
+    "id": "en_sum_blank/43/1",
+    "metric": "tpot",
+    "value": 21.5,
+    "limit": 5.0
+   },
+   {
+    "id": "en_sum_blank/48/0",
+    "metric": "ttft",
+    "value": 89511.7,
+    "limit": 4360.0
+   },
+   {
+    "id": "en_sum_blank/48/0",
+    "metric": "tpot",
+    "value": 76.9,
+    "limit": 10.0
+   },
+   {
+    "id": "en_sum_blank/48/1",
+    "metric": "ttft",
+    "value": 89647.3,
+    "limit": 4194.0
+   },
+   {
+    "id": "en_sum_blank/48/1",
+    "metric": "tpot",
+    "value": 62.9,
+    "limit": 6.0
+   },
+   {
+    "id": "en_sum_blank/5/0",
+    "metric": "ttft",
+    "value": 22068.8,
+    "limit": 5608.0
+   },
+   {
+    "id": "en_sum_blank/5/0",
+    "metric": "tpot",
+    "value": 234.3,
+    "limit": 5.0
+   },
+   {
+    "id": "en_sum_blank/5/1",
+    "metric": "ttft",
+    "value": 22312.5,
+    "limit": 5750.0
+   },
+   {
+    "id": "en_sum_blank/5/1",
+    "metric": "tpot",
+    "value": 190.3,
+    "limit": 39.0
+   },
+   {
+    "id": "en_sum_blank/86/0",
+    "metric": "ttft",
+    "value": 118491.2,
+    "limit": 4809.0
+   },
+   {
+    "id": "en_sum_blank/86/1",
+    "metric": "ttft",
+    "value": 118489.8,
+    "limit": 4801.0
+   },
+   {
+    "id": "en_sum_next/114/0",
+    "metric": "ttft",
+    "value": 74392.6,
+    "limit": 4706.0
+   },
+   {
+    "id": "en_sum_next/114/1",
+    "metric": "ttft",
+    "value": 73587.6,
+    "limit": 4598.0
+   },
+   {
+    "id": "en_sum_next/114/2",
+    "metric": "ttft",
+    "value": 74450.4,
+    "limit": 5104.0
+   },
+   {
+    "id": "en_sum_next/134/0",
+    "metric": "ttft",
+    "value": 31353.7,
+    "limit": 3091.0
+   },
+   {
+    "id": "en_sum_next/134/0",
+    "metric": "tpot",
+    "value": 241.7,
+    "limit": 121.0
+   },
+   {
+    "id": "en_sum_next/134/1",
+    "metric": "ttft",
+    "value": 31352.7,
+    "limit": 3063.0
+   },
+   {
+    "id": "en_sum_next/134/1",
+    "metric": "tpot",
+    "value": 231.1,
+    "limit": 124.0
+   },
+   {
+    "id": "en_sum_next/134/2",
+    "metric": "ttft",
+    "value": 31379.4,
+    "limit": 3069.0
+   },
+   {
+    "id": "en_sum_next/134/2",
+    "metric": "tpot",
+    "value": 259.5,
+    "limit": 122.0
+   },
+   {
+    "id": "en_sum_next/14/0",
+    "metric": "ttft",
+    "value": 225371.7,
+    "limit": 10082.0
+   },
+   {
+    "id": "en_sum_next/14/1",
+    "metric": "ttft",
+    "value": 225367.0,
+    "limit": 9975.0
+   },
+   {
+    "id": "en_sum_next/14/2",
+    "metric": "ttft",
+    "value": 225363.8,
+    "limit": 9730.0
+   },
+   {
+    "id": "en_sum_next/147/0",
+    "metric": "ttft",
+    "value": 139061.7,
+    "limit": 5538.0
+   },
+   {
+    "id": "en_sum_next/147/1",
+    "metric": "ttft",
+    "value": 139058.9,
+    "limit": 5435.0
+   },
+   {
+    "id": "en_sum_next/147/2",
+    "metric": "ttft",
+    "value": 139056.1,
+    "limit": 5469.0
+   },
+   {
+    "id": "en_sum_next/32/0",
+    "metric": "ttft",
+    "value": 40352.7,
+    "limit": 4062.0
+   },
+   {
+    "id": "en_sum_next/32/1",
+    "metric": "ttft",
+    "value": 40640.2,
+    "limit": 2837.0
+   },
+   {
+    "id": "en_sum_next/32/2",
+    "metric": "ttft",
+    "value": 40451.3,
+    "limit": 2819.0
+   },
+   {
+    "id": "en_sum_next/39/0",
+    "metric": "ttft",
+    "value": 59261.7,
+    "limit": 3359.0
+   },
+   {
+    "id": "en_sum_next/39/1",
+    "metric": "ttft",
+    "value": 59260.6,
+    "limit": 3529.0
+   },
+   {
+    "id": "en_sum_next/39/2",
+    "metric": "ttft",
+    "value": 59259.5,
+    "limit": 3468.0
+   },
+   {
+    "id": "en_sum_next/43/0",
+    "metric": "ttft",
+    "value": 176199.8,
+    "limit": 7954.0
+   },
+   {
+    "id": "en_sum_next/43/1",
+    "metric": "ttft",
+    "value": 175577.1,
+    "limit": 7803.0
+   },
+   {
+    "id": "en_sum_next/43/2",
+    "metric": "ttft",
+    "value": 175836.4,
+    "limit": 8091.0
+   },
+   {
+    "id": "en_sum_next/48/0",
+    "metric": "ttft",
+    "value": 90448.4,
+    "limit": 4834.0
+   },
+   {
+    "id": "en_sum_next/48/1",
+    "metric": "ttft",
+    "value": 89899.2,
+    "limit": 4658.0
+   },
+   {
+    "id": "en_sum_next/48/2",
+    "metric": "ttft",
+    "value": 90445.2,
+    "limit": 4798.0
+   },
+   {
+    "id": "en_sum_next/5/0",
+    "metric": "ttft",
+    "value": 22587.5,
+    "limit": 6942.0
+   },
+   {
+    "id": "en_sum_next/5/0",
+    "metric": "tpot",
+    "value": 258.6,
+    "limit": 131.0
+   },
+   {
+    "id": "en_sum_next/5/1",
+    "metric": "ttft",
+    "value": 23415.7,
+    "limit": 6401.0
+   },
+   {
+    "id": "en_sum_next/5/1",
+    "metric": "tpot",
+    "value": 278.7,
+    "limit": 122.0
+   },
+   {
+    "id": "en_sum_next/5/2",
+    "metric": "ttft",
+    "value": 23135.1,
+    "limit": 6290.0
+   },
+   {
+    "id": "en_sum_next/5/2",
+    "metric": "tpot",
+    "value": 286.6,
+    "limit": 125.0
+   },
+   {
+    "id": "en_sum_next/86/0",
+    "metric": "ttft",
+    "value": 118497.4,
+    "limit": 5086.0
+   },
+   {
+    "id": "en_sum_next/86/1",
+    "metric": "ttft",
+    "value": 118495.5,
+    "limit": 4490.0
+   },
+   {
+    "id": "en_sum_next/86/2",
+    "metric": "ttft",
+    "value": 118493.2,
+    "limit": 4788.0
+   }
+  ]
+ },
+ "worst_ttft_ratio": [
+  284.795,
+  "en_sum_blank/147/1"
+ ],
+ "worst_tpot_ratio": [
+  468.6,
+  "en_sum_blank/5/0"
+ ],
+ "checks": {
+  "errors": true,
+  "mean_accuracy": true,
+  "min_accuracy": false,
+  "slo": false,
+  "memory": true
+ },
+ "verdict": "INVALID"
+}

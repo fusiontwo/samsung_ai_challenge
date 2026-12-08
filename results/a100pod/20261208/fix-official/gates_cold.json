@@ -1,0 +1,38 @@
+{
+ "candidate": "results/a100pod/20261208/fix-official",
+ "reference": "results/a100pod/20261208/ref-single-cold",
+ "single_run": "results/a100pod/20261208/ref-single-cold",
+ "thresholds": {
+  "mean_ratio": 0.95,
+  "min_ratio": 0.6,
+  "slo_factor": 10.0,
+  "mem_cap_gib": 24.0
+ },
+ "req_throughput": 0.1082,
+ "output_tok_throughput": 17.7,
+ "num_errors": 0,
+ "mean_ratio": 1.0036,
+ "min_ratio": 0.9477,
+ "min_ratio_id": "en_sum/39/0",
+ "peak_gpu_GiB": 23.207,
+ "slo": {
+  "status": "PASS",
+  "violations": []
+ },
+ "worst_ttft_ratio": [
+  1.306,
+  "en_sum/32/0"
+ ],
+ "worst_tpot_ratio": [
+  6.167,
+  "en_sum_blank/32/0"
+ ],
+ "checks": {
+  "errors": true,
+  "mean_accuracy": true,
+  "min_accuracy": true,
+  "slo": true,
+  "memory": true
+ },
+ "verdict": "VALID"
+}

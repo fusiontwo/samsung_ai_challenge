@@ -1,0 +1,141 @@
+{
+ "candidate": "results/a100pod/20261208/w03-b1",
+ "reference": "results/a100pod/20261208/w03-ref",
+ "single_run": "results/a100pod/20261208/ref-single-cold",
+ "thresholds": {
+  "mean_ratio": 0.95,
+  "min_ratio": 0.6,
+  "slo_factor": 10.0,
+  "mem_cap_gib": 24.0
+ },
+ "req_throughput": 0.225,
+ "output_tok_throughput": 36.1,
+ "num_errors": 18,
+ "mean_ratio": 0.6901,
+ "min_ratio": 0.0,
+ "min_ratio_id": "en_sum/14/0",
+ "peak_gpu_GiB": 23.875,
+ "slo": {
+  "status": "FAIL",
+  "violations": [
+   {
+    "id": "en_sum/134/0",
+    "metric": "ttft",
+    "value": 149506.2,
+    "limit": 70101.0
+   },
+   {
+    "id": "en_sum/147/0",
+    "metric": "ttft",
+    "value": 175137.5,
+    "limit": 145812.0
+   },
+   {
+    "id": "en_sum_blank/114/0",
+    "metric": "ttft",
+    "value": 141877.5,
+    "limit": 112682.0
+   },
+   {
+    "id": "en_sum_blank/114/0",
+    "metric": "tpot",
+    "value": 14.7,
+    "limit": 8.0
+   },
+   {
+    "id": "en_sum_blank/114/1",
+    "metric": "ttft",
+    "value": 141876.3,
+    "limit": 111867.0
+   },
+   {
+    "id": "en_sum_blank/134/0",
+    "metric": "ttft",
+    "value": 149502.4,
+    "limit": 70014.0
+   },
+   {
+    "id": "en_sum_blank/134/1",
+    "metric": "ttft",
+    "value": 149532.3,
+    "limit": 70092.0
+   },
+   {
+    "id": "en_sum_blank/147/0",
+    "metric": "ttft",
+    "value": 175128.9,
+    "limit": 145579.0
+   },
+   {
+    "id": "en_sum_blank/147/1",
+    "metric": "ttft",
+    "value": 175177.0,
+    "limit": 145688.0
+   },
+   {
+    "id": "en_sum_next/114/1",
+    "metric": "ttft",
+    "value": 141881.4,
+    "limit": 112547.0
+   },
+   {
+    "id": "en_sum_next/114/2",
+    "metric": "ttft",
+    "value": 141921.8,
+    "limit": 112230.0
+   },
+   {
+    "id": "en_sum_next/134/0",
+    "metric": "ttft",
+    "value": 149505.3,
+    "limit": 70653.0
+   },
+   {
+    "id": "en_sum_next/134/1",
+    "metric": "ttft",
+    "value": 149504.3,
+    "limit": 70549.0
+   },
+   {
+    "id": "en_sum_next/134/2",
+    "metric": "ttft",
+    "value": 149503.5,
+    "limit": 70289.0
+   },
+   {
+    "id": "en_sum_next/147/0",
+    "metric": "ttft",
+    "value": 175135.5,
+    "limit": 146830.0
+   },
+   {
+    "id": "en_sum_next/147/1",
+    "metric": "ttft",
+    "value": 175132.8,
+    "limit": 146435.0
+   },
+   {
+    "id": "en_sum_next/147/2",
+    "metric": "ttft",
+    "value": 175130.7,
+    "limit": 146814.0
+   }
+  ]
+ },
+ "worst_ttft_ratio": [
+  21.353,
+  "en_sum_blank/134/0"
+ ],
+ "worst_tpot_ratio": [
+  18.375,
+  "en_sum_blank/114/0"
+ ],
+ "checks": {
+  "errors": false,
+  "mean_accuracy": false,
+  "min_accuracy": false,
+  "slo": false,
+  "memory": true
+ },
+ "verdict": "INVALID"
+}

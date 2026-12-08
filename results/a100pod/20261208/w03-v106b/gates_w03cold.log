@@ -1,0 +1,99 @@
+{
+ "candidate": "results/a100pod/20261208/w03-v106b",
+ "reference": "results/a100pod/20261208/w03-ref",
+ "single_run": "results/a100pod/20261208/ref-single-cold",
+ "thresholds": {
+  "mean_ratio": 0.95,
+  "min_ratio": 0.6,
+  "slo_factor": 10.0,
+  "mem_cap_gib": 24.0
+ },
+ "req_throughput": 0.2579,
+ "output_tok_throughput": 41.6,
+ "num_errors": 0,
+ "mean_ratio": 0.9835,
+ "min_ratio": 0.0909,
+ "min_ratio_id": "en_sum_next/134/1",
+ "peak_gpu_GiB": 23.906,
+ "slo": {
+  "status": "FAIL",
+  "violations": [
+   {
+    "id": "en_sum_blank/147/1",
+    "metric": "tpot",
+    "value": 25.0,
+    "limit": 5.0
+   },
+   {
+    "id": "en_sum_next/134/0",
+    "metric": "tpot",
+    "value": 128.3,
+    "limit": 109.0
+   },
+   {
+    "id": "en_sum_next/134/2",
+    "metric": "tpot",
+    "value": 223.7,
+    "limit": 124.0
+   },
+   {
+    "id": "en_sum_next/32/0",
+    "metric": "tpot",
+    "value": 193.1,
+    "limit": 75.0
+   },
+   {
+    "id": "en_sum_next/32/1",
+    "metric": "tpot",
+    "value": 212.3,
+    "limit": 120.0
+   },
+   {
+    "id": "en_sum_next/32/2",
+    "metric": "tpot",
+    "value": 180.2,
+    "limit": 104.0
+   },
+   {
+    "id": "en_sum_next/48/0",
+    "metric": "tpot",
+    "value": 97.4,
+    "limit": 95.0
+   },
+   {
+    "id": "en_sum_next/5/0",
+    "metric": "tpot",
+    "value": 239.4,
+    "limit": 115.0
+   },
+   {
+    "id": "en_sum_next/5/1",
+    "metric": "tpot",
+    "value": 264.9,
+    "limit": 119.0
+   },
+   {
+    "id": "en_sum_next/5/2",
+    "metric": "tpot",
+    "value": 220.5,
+    "limit": 133.0
+   }
+  ]
+ },
+ "worst_ttft_ratio": [
+  9.912,
+  "en_sum_next/147/0"
+ ],
+ "worst_tpot_ratio": [
+  50.0,
+  "en_sum_blank/147/1"
+ ],
+ "checks": {
+  "errors": true,
+  "mean_accuracy": true,
+  "min_accuracy": false,
+  "slo": false,
+  "memory": true
+ },
+ "verdict": "INVALID"
+}

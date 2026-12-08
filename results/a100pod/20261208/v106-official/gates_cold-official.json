@@ -1,0 +1,51 @@
+{
+ "candidate": "results/a100pod/20261208/v106-official",
+ "reference": "results/a100pod/20261208/ref-single-cold",
+ "single_run": "results/a100pod/20261208/ref-single-cold",
+ "thresholds": {
+  "mean_ratio": 0.95,
+  "min_ratio": 0.6,
+  "slo_factor": 10.0,
+  "mem_cap_gib": 24.0
+ },
+ "req_throughput": 0.1082,
+ "output_tok_throughput": 18.6,
+ "num_errors": 0,
+ "mean_ratio": 1.0062,
+ "min_ratio": 0.9531,
+ "min_ratio_id": "en_sum/39/0",
+ "peak_gpu_GiB": 23.904,
+ "slo": {
+  "status": "FAIL",
+  "violations": [
+   {
+    "id": "en_sum_next/14/1",
+    "metric": "tpot",
+    "value": 167.2,
+    "limit": 135.0
+   },
+   {
+    "id": "en_sum_next/14/2",
+    "metric": "tpot",
+    "value": 196.6,
+    "limit": 135.0
+   }
+  ]
+ },
+ "worst_ttft_ratio": [
+  2.497,
+  "en_sum/32/0"
+ ],
+ "worst_tpot_ratio": [
+  14.563,
+  "en_sum_next/14/2"
+ ],
+ "checks": {
+  "errors": true,
+  "mean_accuracy": true,
+  "min_accuracy": true,
+  "slo": false,
+  "memory": true
+ },
+ "verdict": "INVALID"
+}
