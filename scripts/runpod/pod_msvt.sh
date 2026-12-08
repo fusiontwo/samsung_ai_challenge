@@ -3,7 +3,7 @@
 # Usage: LEDGER=... scripts/runpod/pod_msvt.sh CONFIG TAG DIR
 #   workload: $SWEEP_WORKLOAD (loadgen args, default 12 held-out books). References (same workload, BF16/BF16,
 #   uncapped, one request at a time): ref-warm (prefix cache on) and ref-cold (off), once per DIR.
-#   Offered rates double from 0.1 to 6.4 rps (open-loop Poisson). A rate counts only if SUSTAINED
+#   Offered rates double from 0.2 to 6.4 rps (0.1 = official sample rate, arrival-bound, measured by the official client) (open-loop Poisson). A rate counts only if SUSTAINED
 #   (benchmarks/evaluation/sustain.py: gates VALID under the cold reading, achieved >= 0.95 x offered, no backlog growth
 #   of the sojourn time, stable sojourn); the search stops at the first rate that is not, then bisects once.
 #   Result line: MSVT <tag> = highest offered rate that is VALID (cold), with its achieved QPS; NOT FOUND if none.
@@ -23,7 +23,7 @@ verdict() {   # -> "VALID|INVALID achieved SUSTAINED|..." using benchmarks/evalu
   _l sustain "$(basename "$1")" "$2" "$st" CHECKED "$out"
 }
 best_rate=""; best_q=""; prev=""; sat=""
-for r in 0.1 0.2 0.4 0.8 1.6 3.2 6.4; do
+for r in ${MSVT_RATES:-0.2 0.4 0.8 1.6 3.2 6.4}; do
   n="$TAG-r$r"
   run "$B/$n" "$DIR/$n" "$CFG" "stress:$W --arrival poisson --rate $r"
   gate "$DIR/$n" "$DIR/ref-cold" cold; gate "$DIR/$n" "$DIR/ref-warm" warm
