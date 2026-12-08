@@ -50,6 +50,12 @@ then _l analyse prof-prod - - OK bubble.txt; else _l analyse prof-prod - - FAIL 
 echo "$(date +%T) == kernel bubble bench (A100)"
 if PYTHONPATH=src timeout 900 python3 benchmarks/kernels/bubble_bench.py --out "$OUT/bubble_bench_a100.json" > $OUT/bubble_bench.log 2>&1
 then _l bench bubble - - OK "$OUT/bubble_bench_a100.json"; else _l bench bubble - - FAIL "rc=$?"; fi
+# Idea I-05 feasibility: decode step on a second stream concurrent with a prefill chunk (same weights)
+for b in 4 16; do
+  if timeout 600 python3 benchmarks/kernels/overlap_bench.py --batch $b --out "$OUT/overlap_bench_b$b.json" > $OUT/overlap_bench_b$b.log 2>&1
+  then _l bench overlap-b$b - - OK "$(python3 -c "import json;d=json.load(open('$OUT/overlap_bench_b$b.json'));c=d['concurrent'][0];print('Tp',round(d['prefill_alone_ms'],1),'Td',round(d['decode_graph_ms'],2),'slowdown',round(c['prefill_slowdown'],3),'steps',c['decode_steps_during_prefill'],'saved',round(c['time_saved_frac'],3))")"
+  else _l bench overlap-b$b - - FAIL "rc=$?"; fi
+done
 # 1c. clean prefill decomposition: the 10 cold book summaries one at a time (benchmarks/evaluation/prefill_fit.py)
 B10="single:--ids en_sum/5/0,en_sum/14/0,en_sum/32/0,en_sum/39/0,en_sum/43/0,en_sum/48/0,en_sum/86/0,en_sum/114/0,en_sum/134/0,en_sum/147/0"
 run pf-prod $OUT/pf-prod production/submission.yaml "$B10"
