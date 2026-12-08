@@ -10,6 +10,8 @@ number of splits is a launch constant and the per-sequence ranges come from devi
 """
 from __future__ import annotations
 
+import math
+
 import torch
 import triton
 import triton.language as tl
@@ -24,7 +26,8 @@ def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, p
                       s_s_b, s_s_n, s_s_h,
                       s_bt,
                       PAGE: tl.constexpr, G: tl.constexpr, GP: tl.constexpr, D: tl.constexpr,
-                      SPLITS: tl.constexpr, TILE: tl.constexpr, FP8_BITS: tl.constexpr):
+                      SPLITS: tl.constexpr, TILE: tl.constexpr, FP8_BITS: tl.constexpr,
+                      K_ALIGN: tl.constexpr, V_ALIGN: tl.constexpr):
     seq = tl.program_id(0)
     kvh = tl.program_id(1)
     sp = tl.program_id(2)
@@ -50,8 +53,11 @@ def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, p
         vsc = tl.load(vs_ptr + page * s_s_b + slot * s_s_n + kvh * s_s_h, mask=tm, other=0.0)
         # the per-token scales are folded into the score columns (K) and the probabilities (V): the [TILE, D]
         # tiles are only converted (int8 -> bf16 is exact), never multiplied
-        kx = tl.load(k_ptr + page[:, None] * s_k_b + slot[:, None] * s_k_n + kvh * s_k_h + d[None, :],
-                     mask=tm[:, None], other=0)
+        # row starts are only 8 (K) / 4 (V) byte aligned (520-byte (head, slot) records): without the hint Triton
+        # loads int8 rows byte by byte
+        kp = tl.multiple_of(k_ptr + page[:, None] * s_k_b + slot[:, None] * s_k_n + kvh * s_k_h + d[None, :],
+                            [K_ALIGN, 1])
+        kx = tl.load(kp, mask=tm[:, None], other=0)
         if FP8_BITS:
             kb = e4m3_to_f32(kx).to(tl.bfloat16)
         else:
@@ -62,8 +68,9 @@ def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, p
         alpha = tl.exp(m - m_new)
         p = tl.exp(s - m_new[:, None])
         lsum = lsum * alpha + tl.sum(p, 1)
-        vx = tl.load(v_ptr + page[:, None] * s_v_b + slot[:, None] * s_v_n + kvh * s_v_h + d[None, :],
-                     mask=tm[:, None], other=0)
+        vp = tl.multiple_of(v_ptr + page[:, None] * s_v_b + slot[:, None] * s_v_n + kvh * s_v_h + d[None, :],
+                            [V_ALIGN, 1])
+        vx = tl.load(vp, mask=tm[:, None], other=0)
         if FP8_BITS:
             vb = e4m3_to_f32(vx).to(tl.bfloat16)
         else:
@@ -95,6 +102,17 @@ def _pth_decode_merge(po_ptr, pm_ptr, pl_ptr, out_ptr, s_o_t, s_o_h,
     # a padded CUDA-graph row (seq_len 0) has no keys: write zeros, not 0/0
     o = tl.sum(o * w[:, None], 0) / tl.where(den > 0, den, 1.0)
     tl.store(out_ptr + seq * s_o_t + h * s_o_h + d, o.to(out_ptr.dtype.element_ty))
+
+
+def row_align(t: torch.Tensor, dims=(0, 1, 2), cap: int = 16) -> int:
+    """Largest power of two <= cap dividing the byte address of every row start of `t` (1-byte elements)."""
+    g = t.data_ptr()
+    for i in dims:
+        g = math.gcd(g, t.stride(i) * t.element_size())
+    a = 1
+    while a < cap and g % (a * 2) == 0:
+        a *= 2
+    return a
 
 
 class PthDecode:
@@ -139,7 +157,8 @@ class PthDecode:
             kb.stride(0), kb.stride(1), kb.stride(2), vb.stride(0), vb.stride(1), vb.stride(2),
             k_scale.stride(0), k_scale.stride(1), k_scale.stride(2),
             block_table.stride(0),
-            PAGE=PAGE, G=G, GP=16, D=D, SPLITS=S, TILE=self.tile, FP8_BITS=bits, num_warps=self.warps,
+            PAGE=PAGE, G=G, GP=16, D=D, SPLITS=S, TILE=self.tile, FP8_BITS=bits,
+            K_ALIGN=row_align(kb), V_ALIGN=row_align(vb), num_warps=self.warps,
             num_stages=self.stages)
         _pth_decode_merge[(nseq, HQ)](self.po, self.pm, self.pl, out, out.stride(0), out.stride(1),
                                       HQ=HQ, D=D, SPLITS=S, num_warps=4)

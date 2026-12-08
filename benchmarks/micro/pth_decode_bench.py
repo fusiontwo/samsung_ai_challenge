@@ -33,7 +33,7 @@ def main():
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     shapes = ([120000], [100000] * 4, [60000] * 8, [30000] * 16, [150000, 80000, 20000])
-    cfgs = list(itertools.product((32, 64), (2, 4), (1, 2), (4, 8, 16)))
+    cfgs = list(itertools.product((32, 64), (2, 4), (1, 2), (8, 16, 32)))
     tot = {c: 0.0 for c in cfgs}
     stock = {16: 0.0, 64: 0.0}
     print("%-28s %10s %10s %10s %s" % ("shape", "unified16", "unified64", "hermes", "best cfg (tile,warps,stages,waves)"))
