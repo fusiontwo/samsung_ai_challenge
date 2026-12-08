@@ -26,10 +26,11 @@ gate $OUT/v105safe-official $OUT/ref-single warm-official
 run w03-ref $OUT/w03-ref baseline/ref_bf16_uncapped.yaml "stress:--books official --arrival closed --concurrency 1"
 run w03-prod $OUT/w03-prod production/submission.yaml "$W3"
 run w03-b1 $OUT/w03-b1 baseline/b1_vllm_bf16.yaml "$W3"
+run w03-v102 $OUT/w03-v102 archive/v1.0.2_submission.yaml "$W3"
 run w03-noseg $OUT/w03-noseg experiments/a100/abl_noseg.yaml "$W3"
 run w03-segonly $OUT/w03-segonly experiments/a100/abl_seg_only.yaml "$W3"
 run w03-nokvc $OUT/w03-nokvc experiments/a100/abl_nokvc.yaml "$W3"
-for c in w03-v105safe w03-prod w03-b1 w03-noseg w03-segonly w03-nokvc sample-burst-v105all sample-burst-fix; do
+for c in w03-v105safe w03-prod w03-b1 w03-v102 w03-noseg w03-segonly w03-nokvc sample-burst-v105all sample-burst-fix; do
   [[ -d $OUT/$c ]] && gate $OUT/$c $OUT/w03-ref w03
 done
 .venv/bin/python benchmarks/evaluation/flips.py $OUT/w03-ref $OUT/w03-prod $OUT/w03-v105safe $OUT/w03-nokvc $OUT/w03-b1 2>&1
@@ -45,6 +46,7 @@ S=$OUT/msvt_heldout12
 scripts/runpod/pod_msvt.sh production/submission.yaml prod "$S"
 scripts/runpod/pod_msvt.sh candidates/v105_safe.yaml v105safe "$S"
 scripts/runpod/pod_msvt.sh baseline/b1_vllm_bf16.yaml b1 "$S"
+scripts/runpod/pod_msvt.sh archive/v1.0.2_submission.yaml v102 "$S"
 
 C=$OUT/msvt_cold20
 SWEEP_WORKLOAD="--books heldout:20 --seed 202 --kinds en_sum_next --next-per-book 1 --blank-per-book 0" \
