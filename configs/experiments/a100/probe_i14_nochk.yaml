@@ -1,0 +1,6 @@
+# startup memory probe of v1.2.0 (I-14): consumed memory 17.47 GiB vs 15.01 (FP8)
+extends: ../../candidates/v120_i14.yaml
+name: probe-i14-nochk
+hermes:
+  env:
+    HERMES_PTH_SEG_CHECKS: "0"
