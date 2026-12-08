@@ -1,3 +1,6 @@
+# v1.0.4: v1.0.3 (configs/archive/v1.0.3_submission.yaml) + SEG-FA2 KV packing (exact; short prefill chunks on long
+#   cached contexts fill the GPU: FA2 runs p key sub-segments per call, LSE merge; docs/design/hermes_v5_bubbles.md,
+#   EXP-052/053). No GRAY feature (SPA stays off).
 # v1.0.3: v1.0.2 (S6 SLO controller + S3 + host KV tier, configs/archive/v1.0.2_submission.yaml)
 #   + SEG-FA2 prefill attention (FP8 KV storage, BF16 FA2 compute, online A/B vs FlashInfer on the serving GPU)
 #   + EDF admission of cold documents (inside the S6 controller)
@@ -5,7 +8,7 @@
 #   + LL-DCE exact last-layer dead-compute elimination (layer 31 prefill attention only for sampled rows).
 # Designs: docs/design/hermes_v3_design.md, docs/research/qps_deepdive2/README.md. KVX (CPU exact attention) stays off.
 # Every knob is explicit so a run is reproducible from this file.
-name: v1.0.3-segfa2-k3p-lldce
+name: v1.0.4-segfa2pack-k3p-lldce
 vllm_args:
   dtype: bfloat16                 # weights stay BF16 (rule)
   language_model_only: true       # vision tower not built/loaded (text-only API)
@@ -33,3 +36,4 @@ hermes:
     HERMES_KVC_MIX: "0.5"         # half of the kept budget spread uniformly over the document (EXP-025)
     HERMES_KVC_FREE: "1"          # release the dropped blocks to the KV pool (the QPS gain, EXP-024/026/032)
     HERMES_KVC_TRIGGER: "pressure"
+    HERMES_SEG_FA2_PACK_ROWS: "2048"   # SEG-FA2 KV packing (v1.0.4; 0 = off = v1.0.3 behaviour)
