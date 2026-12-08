@@ -168,6 +168,26 @@ def host_kv_plan(cfg: dict, mem: dict | None = None) -> dict:
     return {"enabled": True, "size_GiB": size, "allowed_GiB": round(allowed, 1), **mem}
 
 
+def device_used_before_us() -> int | None:
+    """NVML device-used bytes, read BEFORE this process creates a CUDA context: memory that is not ours (other
+    processes, if any). torch.cuda.mem_get_info() would include our own launcher context (~0.4 GiB on an A100) and
+    loosen the device cap guard by that much; NVML process lists do not help inside a container (host PIDs)."""
+    try:
+        import pynvml
+        pynvml.nvmlInit()
+        try:
+            h = pynvml.nvmlDeviceGetHandleByIndex(int(os.environ.get("HERMES_NVML_INDEX", "0")))
+            # No other compute process -> nothing is foreign (an idle driver reservation, if NVML shows one, would
+            # count against us in an nvidia-smi reading, so it stays inside our cap).
+            if not pynvml.nvmlDeviceGetComputeRunningProcesses(h):
+                return 0
+            return int(pynvml.nvmlDeviceGetMemoryInfo(h).used)
+        finally:
+            pynvml.nvmlShutdown()
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def build_argv(cfg: dict, plan: dict | None, host_kv: dict | None = None) -> list[str]:
     va = dict(cfg.get("vllm_args", {}) or {})
     if host_kv and host_kv.get("enabled"):
@@ -232,7 +252,10 @@ def main(argv=None):
         print("[hermes] config rejected by compliance guard:\n  " + "\n  ".join(errs), file=sys.stderr)
         sys.exit(2)
 
+    pre = None if args.dry_run else device_used_before_us()
     plan = None if args.dry_run else memory_plan(cfg)
+    if plan is not None:
+        plan["preexisting_used_bytes"] = pre
     host_kv = host_kv_plan(cfg)
     cmd = build_argv(cfg, plan, host_kv)
     env = {**os.environ, **feature_env(cfg)}
@@ -241,7 +264,10 @@ def main(argv=None):
         # torch allocator cap derived from the device-level rule (vllm_plugin._patch_device_cap_torch_limit)
         env["HERMES_DEVICE_CAP_GIB"] = str(float(h.get("memory_cap_gib", 24)) - float(h.get("device_cap_slack_gib", 0.1)))
         env["HERMES_NONTORCH_RESERVE_GIB"] = str(h.get("nontorch_reserve_gib", 0.5))
-        env["HERMES_PREEXISTING_USED_BYTES"] = str(int((plan["total_GiB"] - plan["free_GiB"]) * GiB))
+        pre = plan.get("preexisting_used_bytes")
+        if pre is None:
+            pre = max(int((plan["total_GiB"] - plan["free_GiB"] - 0.4) * GiB), 0)
+        env["HERMES_PREEXISTING_USED_BYTES"] = str(pre)
     # Offline by construction: the evaluation server has no internet.
     env.setdefault("HF_HUB_OFFLINE", "1")
     env.setdefault("TRANSFORMERS_OFFLINE", "1")
