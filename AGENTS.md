@@ -81,3 +81,8 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   v1.0.4 (20:39), so the first slot under this rule is 2026-12-09 ~23:00. RunPod A100 pod: ON only for measurement,
   terminated right after (budget). First A100 finding: SM80 Triton has no e4m3 -> SEG-FA2 off -> v1.0.3/v1.0.4 fail to
   start under the cap (fixed in a0c6928); v1.0.2 starts.
+- 2026-12-09 07:15 KST: production config promoted to **v1.2.1** (I-14: int8_per_token_head KV + pth_seg + aligned split-KV
+  decode + JIT prewarm; v1.0.5 archived in configs/archive). A100 pod: official sample cold-gate VALID (0.1082 qps, min 0.925,
+  0 viol, 23.797 GiB), W03 0.2473 qps (min 0.916). Cold-start finding: every image so far fails to start from an empty
+  Triton cache at 262K (fixed by jit_prewarm). release-check NOT PASSED (validate-image: dev GPU held by another project;
+  internal gates: peak 23.797 > 23.0, TPOT 9.25x > 8x); no GHCR push without the user's explicit approval.
