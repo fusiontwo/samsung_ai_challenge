@@ -228,6 +228,8 @@ def fakequant(x, mode: str):
     if mode == "fp8tok":
         s = x.float().abs().amax(dim=-1, keepdim=True).clamp_min(1e-8) / 448.0
         return ((x.float() / s).to(torch.float8_e4m3fn).float() * s).to(x.dtype)
+    if mode == "none":
+        return x
     if mode == "fp8pt":
         s = x.float().abs().amax().clamp_min(1e-8) / 448.0                 # one scale per tensor (per layer, per call)
         return ((x.float() / s).to(torch.float8_e4m3fn).float() * s).to(x.dtype)
@@ -306,6 +308,26 @@ def _fq_stats(name, key, value):
     _log("fq stats %s tokens=%d %s", name, key.shape[0], " | ".join(out))
 
 
+_FQ_MAX: dict = {}
+
+
+def _fq_maxstats(name, key, value):
+    """Running per-layer max |K|, |V| over every cache write (dev only; syncs). Logs when a max grows by > 2 %, plus
+    the running count of K values above the e4m3 range of the candidate static scales (448 * s)."""
+    if key.shape[0] == 0:
+        return
+    k = key.float().abs()
+    km, vm = k.max().item(), value.float().abs().max().item()
+    over = [(k > 448 * s).sum().item() for s in (0.03, 0.045, 0.0625)]
+    d = _FQ_MAX.setdefault(name, {"k": 0.0, "v": 0.0, "n": 0, "over": [0, 0, 0]})
+    d["n"] += key.shape[0]
+    d["over"] = [a + b for a, b in zip(d["over"], over)]
+    if km > 1.02 * d["k"] or vm > 1.02 * d["v"] or any(over):
+        d["k"], d["v"] = max(d["k"], km), max(d["v"], vm)
+        _log("fq max %s tokens=%d kmax %.4g vmax %.4g k>448s(0.03,0.045,0.0625) %s", name, d["n"], d["k"], d["v"],
+             d["over"])
+
+
 def _patch_kv_fakequant(spec: str) -> None:
     """RESEARCH ONLY (never in a submission config): KV-precision sensitivity on a BF16 KV cache (FLASH_ATTN backend).
     spec = "<target>:<format>", target k | v | kv, format fp8 | int8tok | fp8tok: the written K and/or V values are
@@ -325,8 +347,11 @@ def _patch_kv_fakequant(spec: str) -> None:
                 if not m or int(m.group(1)) not in layers:
                     return orig(self, layer, key, value, kv_cache, slot_mapping)
             n = slot_mapping.shape[0]
-            if os.environ.get("HERMES_KV_FAKEQUANT_STATS") == "1":
+            st = os.environ.get("HERMES_KV_FAKEQUANT_STATS")
+            if st == "1":
                 _fq_stats(getattr(layer, "layer_name", "?"), key[:n], value[:n])
+            elif st == "max":
+                _fq_maxstats(getattr(layer, "layer_name", "?"), key[:n], value[:n])
             if "k" in target:
                 key = key.clone()
                 key[:n] = fakequant(key[:n], fmt)

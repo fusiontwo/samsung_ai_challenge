@@ -1,0 +1,9 @@
+# RESEARCH (dev_only): BF16 KV reference, no emulation; running per-layer max |K|/|V| over every cache write
+# (sizing the static FP8 K-cache scale of v1.1.0b: 0.045 -> e4m3 range 20.2).
+extends: ../../baseline/ref_bf16_uncapped.yaml
+name: fq-kmax
+hermes:
+  dev_only: true
+  env:
+    HERMES_KV_FAKEQUANT: "k:none"
+    HERMES_KV_FAKEQUANT_STATS: "max"
