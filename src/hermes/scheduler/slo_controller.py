@@ -77,6 +77,9 @@ SHORT_MAX = int(os.environ.get("HERMES_SLO_SHORT_MAX", "128"))         # max_tok
 # is paced to the blocks actually free (it pauses instead of preempting while decodes drain). Progress invariant:
 # outstanding prefill need never exceeds what free + finishing decodes return; with no decode running, vLLM's own
 # behaviour applies unchanged.
+# Upper bound on the predicted single-request decode step used for the TPOT target (A100: 12-15 ms at 0-262K
+# context; a fit polluted by stalls must not loosen the per-token allowance beyond kappa x this).
+DEC_CAP_S = float(os.environ.get("HERMES_SLO_DEC_CAP_S", "0.04"))
 OVERCOMMIT = os.environ.get("HERMES_SLO_OVERCOMMIT", "0") == "1"
 OC_RESERVE = int(os.environ.get("HERMES_SLO_OC_RESERVE", "2"))         # blocks kept per running request
 
@@ -176,7 +179,18 @@ class StepModel:
             for p in prior_pts:
                 X.append([w * v for v in p])
                 y.append(w * sum(a * b for a, b in zip(p, prior)))
-            sol, *_ = np.linalg.lstsq(np.asarray(X), np.asarray(y), rcond=None)
+            Xa, ya = np.asarray(X), np.asarray(y)
+            sol, *_ = np.linalg.lstsq(Xa, ya, rcond=None)
+            # Trimmed refit: stalls that are not the step's own cost (host-tier transfers, GC, the first step after
+            # an idle period) show up as steps 3-60x slower than their shape predicts (A100 w03-v106: decode-only
+            # steps of 0.24-1.2 s early in the run pushed the single-decode prediction to 0.2 s, kappa x that = 1.9 s
+            # per-token allowance, so next-sentence answers got 0.6 s mixed steps). Drop points > 2x the fit, refit.
+            for _ in range(2):
+                pred = Xa @ sol
+                keep = ya <= 2.0 * np.maximum(pred, 1e-3) + 0.01
+                if keep.all() or keep.sum() < Xa.shape[1] + 2:
+                    break
+                sol, *_ = np.linalg.lstsq(Xa[keep], ya[keep], rcond=None)
             new = [max(float(v), 0.0) for v in sol]
             if new[0] <= 0:
                 new[0] = coef[0]
@@ -548,7 +562,7 @@ def plan_step(st: _State, sched, now, wall_now):
                 STATS["first_fallback"] += 1
             else:
                 f = t_start
-        tau = st.kappa * model.predict_decode(1, r.num_computed_tokens / 1e6)
+        tau = st.kappa * min(model.predict_decode(1, r.num_computed_tokens / 1e6), DEC_CAP_S)
         # The client divides by (text tokens - 1) and the final EOS step carries no text, so the token this step
         # produces may be EOS: worst case is n-1 counted intervals spanning n steps (n >= 2); for n == 1 the
         # client's TPOT exists only if this token is text (1 interval).

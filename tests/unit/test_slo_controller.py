@@ -439,3 +439,26 @@ def test_unrecorded_first_token_is_charged_from_first_sighting():
     assert st.first["b"] == 10.0
     budget, _ = slo.plan_step(st, sched, 10.0 + 6 * slo.KAPPA * st.model.predict_decode(1, 0.05), 0.0)
     assert budget == 1                                               # slack spent -> decode-only
+
+
+def test_decode_fit_ignores_stalls_and_tau_is_capped():
+    m = slo.StepModel()
+    for i in range(200):
+        m.observe(0, 0.0, 1 + i % 8, 0.1 * (i % 5), 0.0115 + 0.0006 * (1 + i % 8) + 0.008 * 0.1 * (i % 5))
+    for dt in (0.24, 1.2, 0.5, 0.9):                       # stalls
+        for _ in range(3):
+            m.observe(0, 0.0, 1, 0.0, dt)
+    m._refit()
+    assert m.predict_decode(1, 0.2) < 0.02
+    st = slo._State()
+    st.model.dec = [0.2, 0.0, 0.0]                          # polluted fit -> capped tau
+    a = FakeReq("a", 100_000, 10, 0.0)
+    a.num_computed_tokens = 50_000
+    b = FakeReq("b", 50_000, 128, 0.0)
+    b.num_computed_tokens, b._produced = 50_000, 3
+    st.first["b"] = 10.0
+    sched = types.SimpleNamespace(running=[a, b], waiting=[], max_num_scheduled_tokens=8192, kv_cache_manager=None)
+    budget, _ = slo.plan_step(st, sched, 10.0, 0.0)
+    allow = (slo.KAPPA * slo.DEC_CAP_S * 2) * slo.SAFETY
+    k = budget - 1
+    assert st.model.predict(k, k * (0 + k / 2) / 1e9, 1, 0.05) <= allow + 1e-6
