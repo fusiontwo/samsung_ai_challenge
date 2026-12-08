@@ -75,3 +75,9 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   (commit a44f75e, image/digest sha256:4c56c721…, submission workflow success, release v1.0.4). release-check: tests,
   git, image, hygiene PASS; GPU startup check FAILED only by OOM because another project's process held 12.5 GB of the
   dev GPU; user chose to submit without it. A100 gates BLOCKED (no A100; same exception as before).
+- 2026-12-08 21:35 KST: user standing directive: iterate (A100 results -> troubleshoot -> study >= 40 SOTA papers/code ->
+  implement -> A100 pod test -> repeat) and **submit officially every day at ~23:00 KST** (GHCR new tag = the day's
+  best release-checked build; this is the user's standing approval for one tag per day). 12-08's slot was used by
+  v1.0.4 (20:39), so the first slot under this rule is 2026-12-09 ~23:00. RunPod A100 pod: ON only for measurement,
+  terminated right after (budget). First A100 finding: SM80 Triton has no e4m3 -> SEG-FA2 off -> v1.0.3/v1.0.4 fail to
+  start under the cap (fixed in a0c6928); v1.0.2 starts.
