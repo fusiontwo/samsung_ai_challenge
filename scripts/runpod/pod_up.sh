@@ -30,7 +30,14 @@ Host a100
   UserKnownHostsFile ~/.runpod/known_hosts
   ServerAliveInterval 30
 CFG
-for i in $(seq 1 60); do ssh -F ~/.runpod/ssh_config -o ConnectTimeout=10 a100 true 2>/dev/null && break; sleep 10; done
+ok=0
+for i in $(seq 1 36); do ssh -F ~/.runpod/ssh_config -o ConnectTimeout=10 a100 true 2>/dev/null && { ok=1; break; }; sleep 10; done
+if [[ $ok != 1 ]]; then
+  # public port unreachable from here (seen 2026-12-09 on a SECURE pod): do not pay for a pod we cannot use
+  curl -s -m 60 -X POST "https://api.runpod.io/v2/pods/$P/action" -H "Authorization: Bearer $K" \
+    -H 'Content-Type: application/json' -d '{"action":"terminate"}' > /dev/null
+  echo "$(date +%T) ssh unreachable at $IP:$PORT after 6 min: pod $P terminated"; exit 2
+fi
 echo "$(date +%T) ssh ok ($IP:$PORT)"
 rsync -az -e "ssh -F $HOME/.runpod/ssh_config" --exclude .venv --exclude 'results/' --exclude 'artifacts/' \
   --exclude '__pycache__' --exclude .git ./ a100:/root/hermes/ || exit 1
