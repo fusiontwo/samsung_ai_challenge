@@ -1,0 +1,12 @@
+# A100 observation only: production + torch profiler of the engine worker (kernel time by category per prefill step).
+# The pod has no container: the trace dir is the run dir's prof/ (HERMES_PROF_DIR set by pod_bench.sh profile client).
+extends: ../../production/submission.yaml
+name: prof-prod
+vllm_args:
+  profiler_config:
+    profiler: torch
+    torch_profiler_dir: /root/hermes/results/a100pod/prof_trace
+    torch_profiler_with_stack: false
+    ignore_frontend: true
+    torch_profiler_record_shapes: true
+    max_iterations: 120

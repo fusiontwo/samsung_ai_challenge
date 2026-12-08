@@ -53,6 +53,14 @@ case "$CLIENT" in
     # shellcheck disable=SC2086
     "$PY" "$ROOT/benchmarks/stress/loadgen.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
       --tokenizer "$MODEL_DIR" --out "$OUT" ${CLIENT#stress:} 2>&1 | tee "$OUT/client.log" ;;
+  profile:*)
+    # torch profiler window around one loadgen run (config sets profiler_config); trace copied into $OUT/prof
+    curl -sf -X POST "http://127.0.0.1:${PORT_HOST}/start_profile" > /dev/null || { echo "start_profile failed"; exit 5; }
+    # shellcheck disable=SC2086
+    "$PY" "$ROOT/benchmarks/stress/loadgen.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
+      --tokenizer "$MODEL_DIR" --out "$OUT" ${CLIENT#profile:} 2>&1 | tee "$OUT/client.log"
+    curl -sf -X POST "http://127.0.0.1:${PORT_HOST}/stop_profile" > /dev/null || { echo "stop_profile failed"; exit 5; }
+    sleep 20; mkdir -p "$OUT/prof"; mv /root/hermes/results/a100pod/prof_trace/* "$OUT/prof/" || exit 5 ;;
   streamprobe:*)
     "$PY" "$ROOT/benchmarks/official/stream_probe.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
       --tokenizer "$MODEL_DIR" --out "$OUT" --ids "${CLIENT#streamprobe:}" 2>&1 | tee "$OUT/client.log"

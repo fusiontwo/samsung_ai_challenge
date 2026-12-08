@@ -27,6 +27,13 @@ for c in w03-b1 w03-v102 w03-prod w03-v105guard w03-v105safe sample-burst-v105al
   [[ -d $OUT/$c ]] && gate $OUT/$c $OUT/w03-ref w03
 done
 .venv/bin/python benchmarks/evaluation/headline.py $OUT
+# 1b. A100 kernel profile of production: one held-out book (~130K tokens) prefill + short answer
+run prof-prod $OUT/prof-prod experiments/a100/prof_prod.yaml "profile:--books heldout:1 --seed 5 --kinds en_sum_next --next-per-book 1 --blank-per-book 0 --arrival closed --concurrency 1"
+if .venv/bin/python benchmarks/evaluation/bubble_trace.py $OUT/prof-prod/prof --json $OUT/prof-prod/bubble.json > $OUT/prof-prod/bubble.txt 2>&1
+then _l analyse prof-prod - - OK bubble.txt; else _l analyse prof-prod - - FAIL "$(tail -1 $OUT/prof-prod/bubble.txt)"; fi
+echo "$(date +%T) == kernel bubble bench (A100)"
+if PYTHONPATH=src timeout 900 python3 benchmarks/kernels/bubble_bench.py --out "$OUT/bubble_bench_a100.json" > $OUT/bubble_bench.log 2>&1
+then _l bench bubble - - OK "$OUT/bubble_bench_a100.json"; else _l bench bubble - - FAIL "rc=$?"; fi
 # 2. ablations on the same workload
 run w03-noseg $OUT/w03-noseg experiments/a100/abl_noseg.yaml "$W3"
 run w03-segonly $OUT/w03-segonly experiments/a100/abl_seg_only.yaml "$W3"
@@ -46,9 +53,6 @@ done
 P=en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2
 run streamprobe-ref $OUT/streamprobe-ref baseline/ref_bf16_uncapped.yaml "streamprobe:$P"
 run streamprobe-prod $OUT/streamprobe-prod production/submission.yaml "streamprobe:$P"
-echo "$(date +%T) == kernel bubble bench (A100)"
-if PYTHONPATH=src timeout 900 python3 benchmarks/kernels/bubble_bench.py --out "$OUT/bubble_bench_a100.json" > $OUT/bubble_bench.log 2>&1
-then _l bench bubble - - OK "$OUT/bubble_bench_a100.json"; else _l bench bubble - - FAIL "rc=$?"; fi
 
 S=$OUT/msvt_heldout12
 scripts/runpod/pod_msvt.sh production/submission.yaml prod "$S"
