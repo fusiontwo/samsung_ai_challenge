@@ -228,6 +228,8 @@ def _patch_step_trace() -> None:
 
         def update_from_output(self, scheduler_output, model_runner_output):
             res = orig(self, scheduler_output, model_runner_output)
+            if st.get("off"):
+                return res
             try:
                 now = time.monotonic()
                 pf_t = pf_r = dc_t = dc_r = 0
@@ -244,7 +246,8 @@ def _patch_step_trace() -> None:
                 print("[hermes] step %.4f,%.4f,%d,%d,%d,%d,%d,%d" % (now, dt, pf_t, pf_r, dc_t, dc_r, len(self.running),
                                                                     len(self.waiting)), file=sys.stderr)
             except Exception as e:  # noqa: BLE001
-                _log("plugin: step trace error (%s)", e)
+                st["off"] = True
+                _log("plugin: step trace error, trace stopped (%s: %s)", type(e).__name__, e)
             return res
         update_from_output._hermes_step = True
         update_from_output._hermes_mem = getattr(orig, "_hermes_mem", False)
