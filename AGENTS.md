@@ -71,3 +71,7 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
 - 2026-12-08 evening: SEG-FA2 KV packing (`HERMES_SEG_FA2_PACK_ROWS`, default 2048) is ON by default in the SEG-FA2
   kernel: exact (LSE merge), bit identity kept for LL-DCE rows, EXP-052/053 clean; [model] +2-11% saturated. SPA stays
   dev/candidate only: rare catastrophic summary drift at r20 (EXP-047, ratio 0.26). Still no GHCR tag without approval.
+- 2026-12-08 20:30 KST: user approved submitting **v1.0.4** = v1.0.3 + SEG-FA2 KV packing (exact). Pushed 20:39:45 KST
+  (commit a44f75e, image/digest sha256:4c56c721…, submission workflow success, release v1.0.4). release-check: tests,
+  git, image, hygiene PASS; GPU startup check FAILED only by OOM because another project's process held 12.5 GB of the
+  dev GPU; user chose to submit without it. A100 gates BLOCKED (no A100; same exception as before).
