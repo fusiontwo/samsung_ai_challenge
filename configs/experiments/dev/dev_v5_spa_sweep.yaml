@@ -1,0 +1,11 @@
+# DEV ONLY: SPA shadow sweep: output = exact dense; every eligible chunk-layer call is also computed with SPA at each
+# TAU in HERMES_SPA_SHADOW_TAUS and the relative error of the sparse rows + kept key fraction are logged per layer and
+# per context depth. Diagnostics only (several extra attention passes per call).
+extends: dev_v5_spa_shadow.yaml
+name: dev-v5-spa-sweep
+hermes:
+  env:
+    HERMES_SPA_SHADOW_TAUS: "0.9,0.95,0.98,0.995"
+    HERMES_SPA_RHO_MAX: "1.0"
+    HERMES_SPA_RHO_MIN: "0.0"
+    HERMES_SPA_LOG_EVERY: "100"

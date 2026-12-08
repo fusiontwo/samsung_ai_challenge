@@ -1,0 +1,8 @@
+# DEV ONLY: v1.0.3 on the dev GPU + SPA in shadow mode (output = exact dense; SPA runs beside it on the same inputs and
+# the per-layer relative error of the sparse rows is logged). Diagnostics for the GRAY sparse prefill (row 13b).
+extends: dev_v5_base.yaml
+name: dev-v5-spa-shadow
+hermes:
+  spa: shadow
+  env:
+    HERMES_SPA_LOG_EVERY: "100"

@@ -42,13 +42,83 @@ class CostX(Cost):
     # too (layer 31 q/o/MLP: 0.029 of p_lin; NOT implemented, 0 by default)
     attn_layers: float = 8.0
     p_lin_dead_frac: float = 0.0
+    # SPA (sparse prefill attention), default off. For a prefill piece (s = context before the chunk, n = chunk tokens)
+    # with s >= spa_min_ctx, in each of the attn_layers full-row layers: the last r_d = min(n, spa_tail) rows are dense
+    # (s + their causal chunk part); the other r_s = n - r_d rows attend sink + window + spa_rho * (s - sink - window)
+    # context keys + their causal chunk part (avg r_s/2), at spa_eta of the dense kernel's efficiency. Selector:
+    # spa_sel_rows sampled rows x s keys, QK only (half the attention FLOPs), at spa_sel_eff * f_attn, plus spa_sync_s
+    # host sync per (piece, layer). Pieces below spa_min_ctx (or with r_s == 0) take the old dense formula unchanged.
+    # spa_tail_mid (HERMES_SPA_TAIL_MID): dense tail rows on a chunk that is NOT the final chunk of its prompt (only
+    # the final chunk's last rows produce the first token); None = spa_tail. Pieces are (s, n) or (s, n, final);
+    # a 2-tuple counts as final (conservative).
+    spa: bool = False
+    spa_rho: float = 0.10
+    spa_min_ctx: int = 32_768
+    spa_tail: int = 1024
+    spa_tail_mid: int | None = None
+    spa_sink: int = 1024
+    spa_window: int = 4096
+    spa_eta: float = 0.92
+    spa_sel_rows: int = 64
+    spa_sel_eff: float = 0.3
+    spa_sync_s: float = 60e-6
+
+    @staticmethod
+    def _pieces(prefill):
+        for pc in prefill:
+            yield (pc[0], pc[1], pc[2] if len(pc) > 2 else True)
+
+    def tail_rows(self, final=True):
+        return self.spa_tail if final or self.spa_tail_mid is None else self.spa_tail_mid
+
+    def spa_applies(self, s, n, final=True):
+        return self.spa and s >= self.spa_min_ctx and n > self.tail_rows(final)
+
+    def spa_piece(self, s, n, final=True):
+        """SPA attention time of one piece (seconds, all full-row layers) split into (dense_tail, sparse_rows,
+        selector, sync). Only meaningful when spa_applies(s, n, final)."""
+        L, pen = self.attn_layers, self.fp8_attn_penalty
+        r_d = min(n, self.tail_rows(final))
+        r_s = n - r_d
+        sw = self.spa_sink + self.spa_window
+        ctx = min(s, sw + self.spa_rho * max(0, s - sw))
+        tail = 16384.0 * L * r_d * (s + (n + r_s) / 2) / self.f_attn * pen
+        sparse = 16384.0 * L * r_s * (ctx + r_s / 2) / (self.f_attn * self.spa_eta) * pen
+        sel = 8192.0 * L * self.spa_sel_rows * s / (self.spa_sel_eff * self.f_attn) * pen
+        return tail, sparse, sel, self.spa_sync_s * L
 
     def attn_time(self, prefill):
-        return sum(16384.0 * self.attn_layers * n * (s + n / 2) for s, n in prefill) / self.f_attn \
-            * self.fp8_attn_penalty
+        t = sum(16384.0 * self.attn_layers * n * (s + n / 2) for s, n, f in self._pieces(prefill)
+                if not self.spa_applies(s, n, f)) / self.f_attn * self.fp8_attn_penalty
+        return t + sum(sum(self.spa_piece(s, n, f)) for s, n, f in self._pieces(prefill) if self.spa_applies(s, n, f))
+
+    def components(self, prefill, decode_ctx):
+        """Step time split by component (sums to step()). Keys: overhead, linear, attn_dense, spa_tail, spa_sparse,
+        spa_selector, spa_sync, gdn, decode_kv."""
+        n_pf = sum(pc[1] for pc in prefill)
+        n_tok = n_pf + len(decode_ctx)
+        c = dict.fromkeys(("overhead", "linear", "attn_dense", "spa_tail", "spa_sparse", "spa_selector", "spa_sync",
+                           "gdn", "decode_kv"), 0.0)
+        if n_tok == 0:
+            return c
+        c["overhead"] = self.t0_prefill if n_pf else self.t0_decode
+        lin_tok = n_tok - n_pf * self.p_lin_dead_frac
+        c["linear"] = max(self.weight_bytes / self.bw, 2 * self.p_lin * lin_tok / self.f_gemm)
+        attn = 0.0
+        for s, n, f in self._pieces(prefill):
+            if self.spa_applies(s, n, f):
+                for k, v in zip(("spa_tail", "spa_sparse", "spa_selector", "spa_sync"), self.spa_piece(s, n, f)):
+                    c[k] += v
+                continue
+            a = 16384.0 * self.attn_layers * n * (s + n / 2)
+            attn += a * (self.attn_keep if s + n > self.attn_keep_min_ctx else 1.0)
+        c["attn_dense"] = attn / self.f_attn * self.fp8_attn_penalty
+        c["gdn"] = n_pf * self.gdn_us_per_token * 1e-6
+        c["decode_kv"] = sum(decode_ctx) * self.kv_bytes_per_token / self.bw
+        return c
 
     def step(self, prefill, decode_ctx):
-        n_pf = sum(n for _, n in prefill)
+        n_pf = sum(pc[1] for pc in prefill)
         n_tok = n_pf + len(decode_ctx)
         if n_tok == 0:
             return 0.0
@@ -56,10 +126,16 @@ class CostX(Cost):
         lin_tok = n_tok - n_pf * self.p_lin_dead_frac
         t += max(self.weight_bytes / self.bw, 2 * self.p_lin * lin_tok / self.f_gemm)
         attn = 0.0
-        for s, n in prefill:
+        spa_t = 0.0
+        for s, n, f in self._pieces(prefill):
+            if self.spa_applies(s, n, f):
+                spa_t += sum(self.spa_piece(s, n, f))
+                continue
             a = 16384.0 * self.attn_layers * n * (s + n / 2)
             attn += a * (self.attn_keep if s + n > self.attn_keep_min_ctx else 1.0)
         t += attn / self.f_attn * self.fp8_attn_penalty
+        if spa_t:
+            t += spa_t
         t += n_pf * self.gdn_us_per_token * 1e-6
         t += sum(decode_ctx) * self.kv_bytes_per_token / self.bw
         return t
@@ -110,29 +186,53 @@ def official_sample(rate_scale=1.0, summary_out=900, short_out=22):
 
 
 def synthetic(n_books, rate, arrival="poisson", order="book", seed=0, summary_out=900, short_out=22,
-              min_len=0, books=None):
+              min_len=0, books=None, n_summary=1, n_short=5, one_per_book=False):
     """6 requests per book (1 summary@1200 + 5 short@128) like the official generator, lengths from the real
-    longbook_sum_eng distribution. arrival: poisson (rate req/s) or burst (all at t=0)."""
+    longbook_sum_eng distribution. arrival: poisson (rate req/s) or burst (all at t=0).
+    Hard-suite extensions (defaults reproduce the original sequences exactly): n_summary / n_short requests per book
+    (extra summaries get a different instruction length); one_per_book: a single request per book, every 6th book a
+    summary and the others a short question (official 1:5 kind ratio, no prefix reuse)."""
     rng = random.Random(seed)
     lens = book_lengths()
     pool = sorted(b for b, n in lens.items() if n >= min_len)
     chosen = books or rng.sample(pool, n_books)
     per_book = []
-    for b in chosen:
+    for i, b in enumerate(chosen):
         shared = lens[b] + SYS_TOKENS
-        items = [(b, shared + 40, shared, summary_out, 1200)]
-        items += [(b, shared + rng.randint(60, 400), shared, short_out, 128) for _ in range(5)]
+        if one_per_book:
+            if i % 6 == 0:
+                per_book.append([(b, shared + 40, shared, summary_out, 1200)])
+            else:
+                per_book.append([(b, shared + rng.randint(60, 400), shared, short_out, 128)])
+            continue
+        items = [(b, shared + 40, shared, summary_out, 1200)] if n_summary >= 1 else []
+        items += [(b, shared + rng.randint(20, 120), shared, summary_out, 1200) for _ in range(n_summary - 1)]
+        items += [(b, shared + rng.randint(60, 400), shared, short_out, 128) for _ in range(n_short)]
         per_book.append(items)
     if order == "book":
         seq = [x for items in per_book for x in items]
     else:  # round-robin across books
-        seq = [items[i] for i in range(6) for items in per_book]
+        seq = [items[i] for i in range(max(map(len, per_book))) for items in per_book if i < len(items)]
     t, reqs = 0.0, []
     for i, (b, p, s, o, m) in enumerate(seq):
         if arrival == "poisson":
             t += rng.expovariate(rate)
         reqs.append(Req(i, b, t, p, s, min(o, m), m))
     return reqs
+
+
+def _longest_books(k):
+    lens = book_lengths()
+    return sorted(lens, key=lambda b: (-lens[b], b))[:k]
+
+
+def _mixed_books(k, seed, short_max=80_000, long_min=180_000):
+    """k short (< short_max) and k long (> long_min) books, alternating short/long."""
+    rng = random.Random(seed)
+    lens = book_lengths()
+    short = rng.sample(sorted(b for b, n in lens.items() if n < short_max), k)
+    long_ = rng.sample(sorted(b for b, n in lens.items() if n > long_min), k)
+    return [b for pair in zip(short, long_) for b in pair]
 
 
 # ----------------------------------------------------------------------------------------------- single run
@@ -218,6 +318,11 @@ class Engine:
         self.steps = 0
         self.busy = 0.0
         self._kappa0 = pol.dsp_kappa
+
+    @staticmethod
+    def _pc(r, n):
+        """Prefill piece (context, tokens, final chunk of the prompt?)."""
+        return (r.computed, n, r.computed + n >= r.prompt)
 
     @staticmethod
     def dctx(r):
@@ -447,7 +552,7 @@ class Engine:
                 lo, hi = 0, n
                 while lo < hi:
                     mid = (lo + hi + 1) // 2
-                    if self.c.step([(q.computed, k) for q, k in plan] + [(r.computed, mid)], dec_ctx) <= max(allow, base):
+                    if self.c.step([self._pc(q, k) for q, k in plan] + [self._pc(r, mid)], dec_ctx) <= max(allow, base):
                         lo = mid
                     else:
                         hi = mid - 1
@@ -519,7 +624,7 @@ class Engine:
                 continue
             t0 = self.t
             if self.p.spatial and plan:
-                dt = self.c.step([(r.computed, n) for r, n in plan], []) * (1 + (self.p.sp_prefill_slow if decs else 0))
+                dt = self.c.step([self._pc(r, n) for r, n in plan], []) * (1 + (self.p.sp_prefill_slow if decs else 0))
                 if decs:
                     td = self.c.step([], [self.dctx(r) for r in decs]) * self.p.sp_decode_slow
                     for r in decs:
@@ -530,13 +635,18 @@ class Engine:
                             r.produced += dt / td
                 decs = []
             else:
-                dt = self.c.step([(r.computed, n) for r, n in plan], [self.dctx(r) for r in decs])
+                pf_ = [self._pc(r, n) for r, n in plan]
+                dc_ = [self.dctx(r) for r in decs]
+                dt = self.c.step(pf_, dc_)
+                comp = self.__dict__.setdefault("comp", {})
+                for k, v in self.c.components(pf_, dc_).items():
+                    comp[k] = comp.get(k, 0.0) + v
                 if self.p.kvx:
                     cpu_tok = sum(r.prompt - r.kept for r in decs if r.kept is not None and r.kvc_release_at
                                   is not None)
                     if cpu_tok > 0:
                         cpu = cpu_tok * self.c.kv_bytes_per_token / (self.p.kvx_gbps * 1e9)
-                        win = self.c.attn_time([(r.computed, n) for r, n in plan])
+                        win = self.c.attn_time([self._pc(r, n) for r, n in plan])
                         exp_ = max(0.0, cpu - win) + self.p.kvx_sync_s
                         dt += exp_
                         self.kvx_exposed = getattr(self, "kvx_exposed", 0.0) + exp_
@@ -611,6 +721,7 @@ class Engine:
             "steps": self.steps, "dsp_swaps": getattr(self, "dsp_swaps", 0),
             "kvc_released_M": getattr(self, "kvc_released_tokens", 0) / 1e6,
             "kvc_compressed": sum(1 for r in self.reqs if r.kept is not None),
+            "components_s": {**getattr(self, "comp", {}), "kvx_exposed": getattr(self, "kvx_exposed", 0.0)},
             "breakdown": {**getattr(self, "bd", {}), "idle_s": last - self.busy,
                           "ideal_prefill_s": self.c.step([(0, 8192)], []) * 0 + sum(
                               self.c.step([(s0, min(8192, L - s0))], []) for L in
@@ -667,6 +778,16 @@ COSTS = {
     "v3-segfa2-gdn": (dict(fp8_attn_penalty=1.0, gdn_us_per_token=7.5), 454_000),
     "v4-lldce": (dict(fp8_attn_penalty=1.0, attn_layers=7.0), 454_000),           # v3 + LL-DCE (attention only)
     "v4-lldce-tail": (dict(fp8_attn_penalty=1.0, attn_layers=7.0, p_lin_dead_frac=0.029), 454_000),
+    # v4-lldce + SPA (sparse prefill attention, CostX.spa_*); ~4K tokens of pool go to SPA scratch
+    **{f"v5-spa-r{int(round(r * 100)):02d}": (dict(fp8_attn_penalty=1.0, attn_layers=7.0, spa=True, spa_rho=r), 450_000)
+       for r in (0.05, 0.10, 0.20, 0.30)},
+    "v5-spa-r10-min64k": (dict(fp8_attn_penalty=1.0, attn_layers=7.0, spa=True, spa_rho=0.10, spa_min_ctx=65_536),
+                          450_000),
+    # higher keep fractions (dev: attention looks diffuse) and a smaller dense tail on non-final chunks
+    **{f"v5-spa-r{int(round(r * 100)):02d}": (dict(fp8_attn_penalty=1.0, attn_layers=7.0, spa=True, spa_rho=r), 450_000)
+       for r in (0.35, 0.50)},
+    **{f"v5-spa-r20-tm{tm}": (dict(fp8_attn_penalty=1.0, attn_layers=7.0, spa=True, spa_rho=0.20, spa_tail_mid=tm),
+                              450_000) for tm in (0, 128)},
     # name: (CostX kwargs, pool tokens)
     "fp8-fi": (dict(), 474_000),                                      # v1.0.2: FP8 KV via FlashInfer, embed on host
     "fp8-fi-pen1.25": (dict(fp8_attn_penalty=1.25), 474_000),
@@ -683,7 +804,43 @@ SCENARIOS = {
     "dist20-burst": lambda: synthetic(20, 0, "burst", seed=3),
     "dist20-burst-interleave": lambda: synthetic(20, 0, "burst", order="interleave", seed=4),
     "long10-burst": lambda: synthetic(10, 0, "burst", seed=5, min_len=180_000),
+    # hard suite (2026-12-08): built to break v1.0.3 / stay saturated. 86 books fit MAX_LEN (21 >= 180K, 12 < 80K).
+    # Seeds 101-108, one per scenario; burst = all requests at t=0.
+    "hard-long20-burst": lambda: synthetic(20, 0, "burst", seed=101, min_len=180_000),
+    "hard-dist40-r0.3": lambda: synthetic(40, 0.3, seed=102),
+    "hard-dist40-r1.0": lambda: synthetic(40, 1.0, seed=103),
+    "hard-sumheavy-burst": lambda: synthetic(15, 0, "burst", seed=104, n_summary=3, n_short=3),
+    "hard-cold60-burst": lambda: synthetic(60, 0, "burst", seed=105, one_per_book=True),
+    "hard-maxlen-burst": lambda: synthetic(12, 0, "burst", seed=106, books=_longest_books(12)),
+    "hard-interleave40-burst": lambda: synthetic(40, 0, "burst", order="interleave", seed=107),
+    "hard-mixed-r0.5": lambda: synthetic(0, 0.5, order="interleave", seed=108, books=_mixed_books(12, seed=108)),
 }
+
+
+A100_PEAK_FLOPS = 312e12
+A100_PEAK_BW = 1.555e12
+
+
+def hw_lower_bound(reqs, cost: CostX):
+    """Pure-hardware lower bound on the makespan [model]: unique prefill FLOPs (each book prefix once + each request's
+    own suffix; linear 2*p_lin per token + exact dense causal attention in attn_layers layers, no sparsity, GDN scan
+    FLOPs ignored) at the 312 TFLOP/s BF16 peak, and decode KV bytes (every decode step reads the full prompt + produced
+    context, kv_bytes_per_token) at the 1.555 TB/s HBM peak. Roofline: makespan >= max(prefill, decode, last arrival);
+    weight reads, overheads and all inefficiency are ignored."""
+    att = 16384.0 * cost.attn_layers
+    books = {}
+    for r in reqs:
+        books[r.book] = r.shared
+    flops = sum(2 * cost.p_lin * L + att * L * L / 2 for L in books.values())
+    for r in reqs:
+        n = r.prompt - r.shared
+        flops += 2 * cost.p_lin * n + att * n * (r.shared + n / 2)
+    kv = sum(sum(r.prompt + j for j in range(1, r.out)) * cost.kv_bytes_per_token for r in reqs)
+    t_pf, t_dec = flops / A100_PEAK_FLOPS, kv / A100_PEAK_BW
+    t_arr = max(r.arrival for r in reqs)
+    lb = max(t_pf, t_dec, t_arr)
+    return {"prefill_PFLOP": flops / 1e15, "decode_KV_TB": kv / 1e12, "t_prefill_s": t_pf, "t_decode_s": t_dec,
+            "t_last_arrival_s": t_arr, "lb_makespan_s": lb, "lb_qps": len(reqs) / lb}
 
 
 def run_one(scen, cost_name, pol: Policy):
@@ -695,7 +852,11 @@ def run_one(scen, cost_name, pol: Policy):
         return {"infeasible": f"{len(too_long)} requests exceed the KV pool ({pool} tokens)"}
     single = single_run(reqs, reference_cost())
     e = Engine(reqs, cost, pol, pool_tokens=pool, single=single).run()
-    return e.metrics()
+    m = e.metrics()
+    m["n_reqs"] = len(reqs)
+    m["hw_bound"] = hw_lower_bound(SCENARIOS[scen](), CostX(fp8_attn_penalty=1.0, attn_layers=7.0))
+    m["qps_frac_of_bound"] = m["qps"] / m["hw_bound"]["lb_qps"]
+    return m
 
 
 def main():

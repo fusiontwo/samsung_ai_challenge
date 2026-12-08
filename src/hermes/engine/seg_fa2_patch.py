@@ -48,6 +48,7 @@ _STATS = collections.Counter()
 _KVC = None             # hermes.engine.kv_compress when HERMES_KVC=1 (block scoring needs the row LSE)
 _gather_dequant = None
 _LLDCE = None           # hermes.engine.last_layer_dce when HERMES_LLDCE=1 (last layer: only sampled rows)
+_SPA = None             # hermes.engine.spa_patch when HERMES_SPA=1|shadow (GRAY: sparse rows of deep chunks)
 
 
 def install(log=print) -> None:
@@ -114,8 +115,8 @@ def install(log=print) -> None:
                                rope_scale=rope_scale, rope_theta=rope_theta, q_data_type=q_data_type,
                                kv_data_type=kv_data_type, o_data_type=o_data_type, non_blocking=non_blocking,
                                seq_lens=seq_lens, **kw)
-            self._seg_ok = self._trial = False
-            if shared.get("broken") or (shared["mode"] == "fi" and _LLDCE is None):
+            self._seg_ok = self._trial = self._spa_any = False
+            if shared.get("broken") or (shared["mode"] == "fi" and _LLDCE is None and _SPA is None):
                 return res
             try:
                 kvdt = kv_data_type if isinstance(kv_data_type, torch.dtype) else None
@@ -144,6 +145,9 @@ def install(log=print) -> None:
                 if shared["mode"] == "trial":
                     ctx = max(kvlen[i] - (qo[i + 1] - qo[i]) for i in range(len(kvlen)))
                     self._trial = ctx >= TRIAL_MIN_CTX
+                if _SPA is not None and _SPA.STATE["enabled"]:
+                    from hermes.kernels import spa as _spa_k
+                    self._spa_any = any(kvlen[i] - (qo[i + 1] - qo[i]) >= _spa_k.MIN_CTX for i in range(len(kvlen)))
                 self._seg_ok = True
             except Exception as e:  # noqa: BLE001
                 _disable("plan", e)
@@ -158,11 +162,13 @@ def install(log=print) -> None:
                     _disable("lldce run", e)
                     return super().run(q, paged_kv_cache, *args, q_scale=q_scale, k_scale=k_scale, v_scale=v_scale,
                                        out=out, **kw)
-            if not self._seg_ok or shared["mode"] == "fi":
+            spa = (self._seg_ok and self._spa_any and _SPA is not None and shared["mode"] != "trial"
+                   and _SPA.active_for_layer())
+            if not self._seg_ok or (shared["mode"] == "fi" and not spa):
                 return super().run(q, paged_kv_cache, *args, q_scale=q_scale, k_scale=k_scale, v_scale=v_scale,
                                    out=out, **kw)
             try:
-                return self._run_seg(q, paged_kv_cache, args, q_scale, k_scale, v_scale, out, kw)
+                return self._run_seg(q, paged_kv_cache, args, q_scale, k_scale, v_scale, out, kw, spa=spa)
             except Exception as e:  # noqa: BLE001
                 _disable("run", e)
                 return super().run(q, paged_kv_cache, *args, q_scale=q_scale, k_scale=k_scale, v_scale=v_scale,
@@ -209,7 +215,7 @@ def install(log=print) -> None:
                                                                                  _LLDCE.STATS["rows_skipped"]))
             return ret
 
-        def _run_seg(self, q, paged_kv_cache, args, q_scale, k_scale, v_scale, out, kw):
+        def _run_seg(self, q, paged_kv_cache, args, q_scale, k_scale, v_scale, out, kw, spa=False):
             k_cache, v_cache = paged_kv_cache
             if k_cache.shape[2] != self._seg_page or k_cache.shape[1] != HKV or k_cache.stride(-1) != 1:
                 raise ValueError(f"unexpected cache view {tuple(k_cache.shape)} page {self._seg_page}")
@@ -245,12 +251,16 @@ def install(log=print) -> None:
                     continue
                 L = self._seg_kvlen[i]
                 cq = min(c, seg.QC)
-                seg.run_one(q3[a:b], k_cache, v_cache, idx[ip[i]:ip[i + 1]], L - c, c, scale, ks, vs, o3[a:b],
-                            acc=shared["acc"][:cq], lse_acc=shared["lse"][:, :cq], seg_out=shared["seg_out"][:cq])
+                if not (spa and _spa_run(seg, q3, k_cache, v_cache, idx[ip[i]:ip[i + 1]], a, b, L, scale, ks, vs,
+                                         o3, i)):
+                    seg.run_one(q3[a:b], k_cache, v_cache, idx[ip[i]:ip[i + 1]], L - c, c, scale, ks, vs, o3[a:b],
+                                acc=shared["acc"][:cq], lse_acc=shared["lse"][:, :cq], seg_out=shared["seg_out"][:cq])
                 if _KVC is not None and c <= seg.QC and L - c > 0:
                     # K3: block scores of the request's final prompt chunk (row LSE is final here)
                     _KVC.score_final_chunk(i, q3[a:b], k_cache, idx[ip[i]:ip[i + 1]], L, c, scale, ks,
                                            shared["lse"][:, :c], _gather_dequant, seg._k, seg.S)
+                if spa and _SPA.STATE["shadow"]:      # after K3: shadow reuses the accumulators
+                    _spa_shadow(seg, q3, k_cache, v_cache, idx[ip[i]:ip[i + 1]], a, b, L, scale, ks, vs, o3, i)
             _STATS["seg_calls"] += 1
             if trial:
                 e2.record()
@@ -262,6 +272,81 @@ def install(log=print) -> None:
                 e3.record()
                 shared["pending"].append((e0, e1, e2, e3, d))
             return ret
+
+    def _spa_tail(i, L):
+        """Dense tail rows of prefill request i: TAIL on the prompt's final chunk (question + sampled rows) and
+        whenever the request is unknown; TAIL_MID on earlier chunks (needs K3's request map: prompt length)."""
+        from hermes.kernels import spa as spa_k
+        if spa_k.TAIL_MID >= spa_k.TAIL or _KVC is None or not _KVC.STATE.get("enabled"):
+            return spa_k.TAIL
+        try:
+            rows = _KVC.STATE["prefill_rows"]
+            r = _KVC.REQ.get(rows[i]) if i < len(rows) else None
+            if r and r.get("prompt_len") and L < r["prompt_len"]:
+                return spa_k.TAIL_MID
+        except Exception:  # noqa: BLE001 - unknown -> conservative
+            pass
+        return spa_k.TAIL
+
+    def _spa_split(seg, a, b, L, i):
+        """Rows [a, a + cs) of the chunk go sparse, the last c - cs rows dense; None if not eligible."""
+        c = b - a
+        cs = c - min(c, _spa_tail(i, L))
+        if c > seg.QC or not _SPA.STATE["enabled"] or not _SPA.get(seg.device).eligible(L - c, cs):
+            return None
+        return cs
+
+    def _spa_run(seg, q3, k_cache, v_cache, pages, a, b, L, scale, ks, vs, o3, i):
+        """Serve rows [a, b) with SPA (sparse head rows + dense tail rows). False: not eligible or SPA failed
+        (nothing usable written; the caller computes the rows dense)."""
+        if _SPA.STATE["shadow"]:
+            return False
+        try:
+            cs = _spa_split(seg, a, b, L, i)
+            if cs is None:
+                return False
+            c = b - a
+            _SPA.get(seg.device).run_rows(seg, q3[a:a + cs], k_cache, v_cache, pages, L - c, scale, ks, vs,
+                                          o3[a:a + cs], shared["acc"][:cs], shared["lse"][:, :cs],
+                                          shared["seg_out"][:cs])
+            seg.run_one(q3[a + cs:b], k_cache, v_cache, pages, L - c, c, scale, ks, vs, o3[a + cs:b],
+                        acc=shared["acc"][cs:c], lse_acc=shared["lse"][:, cs:c], seg_out=shared["seg_out"][cs:c])
+            _STATS["spa_calls"] += 1
+            _SPA.maybe_log()
+            return True
+        except Exception as e:  # noqa: BLE001
+            _SPA.disable("run", e)
+            return False
+
+    def _spa_shadow(seg, q3, k_cache, v_cache, pages, a, b, L, scale, ks, vs, o3, i):
+        """Diagnostics: SPA on the same inputs into a side buffer, relative L2 error vs the dense rows."""
+        try:
+            cs = _spa_split(seg, a, b, L, i)
+            if cs is None:
+                return
+            buf = shared.get("shadow_out")
+            if buf is None:
+                buf = shared["shadow_out"] = torch.empty(seg.QC, HQ, HEAD, device=q3.device, dtype=torch.bfloat16)
+            sp = _SPA.get(seg.device)
+            P = L - (b - a)
+            ref = o3[a:a + cs].float()
+            for tau in (_SPA.SHADOW_TAUS or [None]):
+                sel, k, p_loc, cov = sp.select(q3[a:a + cs], k_cache, pages, P, scale, ks, tau=tau)
+                sp.attend(seg, q3[a:a + cs], k_cache, v_cache, pages, P, sel, k, p_loc, scale, ks, vs, buf[:cs],
+                          shared["acc"][:cs], shared["lse"][:, :cs], shared["seg_out"][:cs])
+                err = ((buf[:cs].float() - ref).norm() / ref.norm().clamp_min(1e-6)).item()
+                if tau is None:
+                    _SPA.record_shadow(err)
+                else:
+                    _SPA.record_sweep(tau, P, err, (k * 64 + P - p_loc) / P)
+            if _SPA.SHADOW_TAUS:
+                orc = sp.oracle(q3[a:a + cs], k_cache, pages, P, scale, ks, _SPA.SHADOW_TAUS)
+                for j, tau in enumerate(_SPA.SHADOW_TAUS):
+                    _SPA.record_sweep(tau, P, 0.0, orc[2 * j], key="oracle-row")
+                    _SPA.record_sweep(tau, P, 0.0, orc[2 * j + 1], key="oracle-8rows")
+            _SPA.maybe_log()
+        except Exception as e:  # noqa: BLE001
+            _SPA.disable("shadow", e)
 
     def _collect_trials():
         """Fold completed A/B samples (events already done: no host sync) and decide once enough are in."""

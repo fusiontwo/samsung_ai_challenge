@@ -67,6 +67,11 @@ def check_compliance(cfg: dict) -> list[str]:
         errs.append("embed_on_cpu=uva: zero-copy UVA weight access, compliance unclear, dev-only")
     if h.get("embed_on_cpu") and h.get("embed_on_cpu") != "uva" and not (va.get("enable_prompt_embeds") and va.get("language_model_only")):
         errs.append("embed_on_cpu=copy needs enable_prompt_embeds and language_model_only (embeddings outside the graph)")
+    if h.get("spa") and not (h.get("dev_only") or h.get("gray_ack")):
+        errs.append("spa: sparse prefill attention is GRAY (compliance matrix row 13b); dev configs only, or a "
+                    "candidate with hermes.gray_ack naming the user's approval")
+    if h.get("spa") and not h.get("seg_fa2"):
+        errs.append("spa needs seg_fa2 (it runs on the SEG-FA2 prefill path)")
     if not h.get("dev_only", False):
         for k, why in FORBIDDEN_PRODUCTION.items():
             if k in va and not (k == "enforce_eager" and cfg.get("hermes", {}).get("allow_eager")):
@@ -88,6 +93,10 @@ def memory_plan(cfg: dict) -> dict:
         # SEG-FA2 scratch is allocated after vLLM's memory profile: reserve it here
         from hermes.engine.seg_fa2_patch import scratch_bytes
         extra = scratch_bytes()
+        if h.get("spa"):
+            # SPA selection buffers (+ the dense side buffer of shadow mode), also allocated after the profile
+            from hermes.kernels.spa_budget import spa_scratch_bytes
+            extra += spa_scratch_bytes(str(h.get("spa")).lower() == "shadow")
     budget = min(cap - margin, free - margin) - extra
     util = budget / total
     max_util = float(h.get("max_gpu_memory_utilization", 0.95))
@@ -196,6 +205,8 @@ def feature_env(cfg: dict) -> dict:
            "HERMES_KVC": "1" if (h.get("kv_compress") and h.get("seg_fa2")) else "0",
            "HERMES_LLDCE": "1" if (h.get("lldce") and h.get("seg_fa2")) else "0",
            "HERMES_KVX": "1" if (h.get("kv_exact") and h.get("kv_compress") and h.get("seg_fa2")) else "0",
+           "HERMES_SPA": (("shadow" if str(h.get("spa")).lower() == "shadow" else "1")
+                          if (h.get("spa") and h.get("seg_fa2")) else "0"),
            "HERMES_CONFIG_NAME": str(cfg.get("name", "unnamed"))}
     for k, v in (h.get("env", {}) or {}).items():
         env[str(k)] = str(v)

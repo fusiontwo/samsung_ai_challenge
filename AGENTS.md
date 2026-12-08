@@ -63,3 +63,8 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   K3 (pressure trigger) + LL-DCE. release-check as for v1.0.2: tests, git, image, validate-image PASS (DEV_CONFIG),
   A100 gates BLOCKED (no A100; same exception), API tests 5/5 in CUDA-graph mode. KVX built but OFF (model: net negative).
 
+- 2026-12-08 10:30 KST: user directive: target the GRAY zone (sparse prefill attention) and the saturated regime, make
+  the scenarios much harder, implement properly, commit + git push by ~22:00 KST. -> HERMES v5 = SPA (flag `spa`,
+  compliance row 13b, dev/candidate configs only; launcher guard + test keep it out of production) + hard-scenario
+  suite (`benchmarks/sim/hard_sim.py` hard-*, `results/sim/hard_v5/`). "Push" here = git push of `dev/hermes`; no GHCR
+  tag without a separate explicit approval. Dev runs now use max_model_len 224000 (desktop holds ~0.7 GiB of the card).

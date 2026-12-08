@@ -1,0 +1,7 @@
+# DEV ONLY: v1.0.3 on the dev GPU (dev_submission) with max_model_len 224000: since 2026-12-08 the dev desktop holds
+# ~0.7 GiB of GPU memory and a 262144-token context no longer fits the 16 GB card. Baseline arm of the SPA A/B; every
+# workload used with it keeps prompt + max_tokens <= 222000 (official sample max 209910).
+extends: dev_submission.yaml
+name: dev-v5-base
+vllm_args:
+  max_model_len: 224000

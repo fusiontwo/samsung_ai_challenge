@@ -15,6 +15,8 @@ Features
     SnapKV-style block scores from the final prompt chunk (src/hermes/engine/kv_compress.py). Accuracy-gated.
 - HERMES_LLDCE=1            (needs HERMES_SEG_FA2) exact final-layer dead-compute elimination: layer 31's prefill
     attention is computed only for the rows vLLM samples (src/hermes/engine/last_layer_dce.py).
+- HERMES_SPA=1|shadow      (needs HERMES_SEG_FA2) GRAY, dev/candidate only: sparse prefill attention for chunks with a
+    long cached context (block selection per chunk and KV head, dense tail rows), src/hermes/engine/spa_patch.py.
 - HERMES_SEG_FA2=1          FP8 KV storage, BF16 prefill attention: dequantize cached context per segment and run
     FlashAttention-2's non-paged kernel, exact LSE merge (src/hermes/engine/seg_fa2_patch.py). Decode unchanged.
 """
@@ -71,6 +73,11 @@ def register() -> None:
             from hermes.engine import last_layer_dce
             last_layer_dce.install(log=_log)
             seg_fa2_patch._LLDCE = last_layer_dce
+        if os.environ.get("HERMES_SPA", "0").lower() in ("1", "on", "shadow"):
+            # SPA (GRAY, compliance row 13b): sparse prefill attention for deep chunks, on the SEG-FA2 path
+            from hermes.engine import spa_patch
+            spa_patch.install(log=_log)
+            seg_fa2_patch._SPA = spa_patch
     if os.environ.get("HERMES_SLO", "0") == "1":
         # S6 includes S5's reservation (inside the TPOT allowance), so S5 is not installed separately.
         from hermes.scheduler import slo_controller

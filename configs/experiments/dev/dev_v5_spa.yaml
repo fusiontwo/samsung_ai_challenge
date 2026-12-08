@@ -1,0 +1,8 @@
+# DEV ONLY: v1.0.3 on the dev GPU + SPA (GRAY, compliance row 13b): sparse prefill attention for chunks whose cached
+# context is >= 32K tokens; last 1024 rows of each chunk, the local 4K window and the sink stay dense.
+extends: dev_v5_base.yaml
+name: dev-v5-spa
+hermes:
+  spa: true
+  env:
+    HERMES_SPA_LOG_EVERY: "500"

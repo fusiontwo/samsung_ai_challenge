@@ -53,3 +53,19 @@ def test_embed_modes():
 def test_boolean_flag_spelling():
     argv = build_argv({"vllm_args": {"enable_prompt_embeds": False, "enforce_eager": False, "language_model_only": True}}, None)
     assert "--disable-prompt-embeds" in argv and "--no-enforce-eager" in argv and "--language-model-only" in argv
+
+
+def test_spa_gray_guard():
+    """SPA (sparse prefill attention) is GRAY (compliance matrix row 13b): dev configs, or a candidate carrying the
+    user's approval note in hermes.gray_ack; never in production until the user approves a release with it."""
+    base = {"vllm_args": {}, "hermes": {"seg_fa2": True, "spa": True}}
+    assert check_compliance(base)
+    assert not check_compliance({"vllm_args": {}, "hermes": {"seg_fa2": True, "spa": True, "dev_only": True}})
+    assert not check_compliance({"vllm_args": {}, "hermes": {"seg_fa2": True, "spa": True, "gray_ack": "x"}})
+    assert check_compliance({"vllm_args": {}, "hermes": {"spa": True, "dev_only": True}})     # needs SEG-FA2
+    from hermes.server.launch import feature_env
+    assert feature_env({"hermes": {"seg_fa2": True, "spa": "shadow"}})["HERMES_SPA"] == "shadow"
+    assert feature_env({"hermes": {"seg_fa2": True, "spa": True}})["HERMES_SPA"] == "1"
+    assert feature_env({"hermes": {"spa": True}})["HERMES_SPA"] == "0"
+    for path in sorted((ROOT / "configs/production").glob("*.yaml")):
+        assert not load_config(path).get("hermes", {}).get("spa"), f"{path.name}: SPA in production needs approval"
