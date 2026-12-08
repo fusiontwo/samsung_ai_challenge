@@ -1,0 +1,4 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[bench] seed=20261201 requests=60
+[bench] connected: http://127.0.0.1:18000  models=['submission']
+[bench] stage 'sample': 60 requests

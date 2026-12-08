@@ -1,0 +1,1199 @@
+LEDGER setup pip-install - - OK True
+13:43:23 == w03-ref (baseline/ref_bf16_uncapped.yaml, stress:--books official --arrival closed --concurrency 1)
+LEDGER run w03-ref baseline/ref_bf16_uncapped.yaml stress:--books official --arrival closed --concurrency 1 OK requests=60 lines=60 errors=0 qps=0.1927
+13:49:53 == w03-b1 (baseline/b1_vllm_bf16.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER setup pip-install - - OK True
+LEDGER run w03-ref baseline/ref_bf16_uncapped.yaml stress:--books official --arrival closed --concurrency 1 REUSED results/a100pod/20261208/w03-ref
+13:50:10 == w03-b1 (baseline/b1_vllm_bf16.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-b1 baseline/b1_vllm_bf16.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=18 qps=0.225
+13:54:50 == w03-v102 (archive/v1.0.2_submission.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-v102 archive/v1.0.2_submission.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.2508
+14:00:58 == w03-prod (production/submission.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-prod production/submission.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.2538
+14:07:06 == w03-v105guard (candidates/v105_guard.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-v105guard candidates/v105_guard.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.3179
+14:12:23 == w03-v105safe (candidates/v105_safe.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-v105safe candidates/v105_safe.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.2729
+LEDGER gate w03-b1 w03 INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 40 ttft_x [523.023, 'en_sum_blank/134/1'] tpot_x [25.2, 'en_sum_blank/147/0'] peak 23.875
+LEDGER gate w03-b1 w03cold INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 17 ttft_x [21.353, 'en_sum_blank/134/0'] tpot_x [18.375, 'en_sum_blank/114/0'] peak 23.875
+LEDGER gate w03-v102 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 69 ttft_x [284.795, 'en_sum_blank/147/1'] tpot_x [468.6, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-v102 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 19 ttft_x [9.541, 'en_sum_blank/147/0'] tpot_x [390.5, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-prod w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 68 ttft_x [381.317, 'en_sum_next/32/2'] tpot_x [1395.8, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-prod w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 31 ttft_x [15.078, 'en_sum_next/134/2'] tpot_x [1163.167, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-v105guard w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 66 ttft_x [235.822, 'en_sum_blank/147/1'] tpot_x [173.8, 'en_sum_blank/39/0'] peak 24.024
+LEDGER gate w03-v105guard w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 14 ttft_x [9.178, 'en_sum_next/39/1'] tpot_x [247.5, 'en_sum_blank/32/0'] peak 24.024
+LEDGER gate w03-v105safe w03 INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 76 ttft_x [294.736, 'en_sum_blank/147/0'] tpot_x [496.6, 'en_sum_blank/5/0'] peak 23.832
+LEDGER gate w03-v105safe w03cold INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 27 ttft_x [10.052, 'en_sum_blank/147/0'] tpot_x [801.667, 'en_sum_blank/32/0'] peak 23.832
+LEDGER gate sample-burst-v105all w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 65 ttft_x [222.57, 'en_sum_blank/147/1'] tpot_x [366.4, 'en_sum_blank/39/0'] peak 24.055
+LEDGER gate sample-burst-v105all w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 12 ttft_x [8.741, 'en_sum_blank/134/0'] tpot_x [722.333, 'en_sum_blank/32/0'] peak 24.055
+| system | W03 burst QPS | W03 verdict (same-workload ref) | failed checks | mean acc ratio | min acc ratio | SLO viol | worst TTFT x / TPOT x | peak GiB | errors | W03 cold reading: verdict, viol | MSVT held-out (cold reading): rate -> achieved |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| stock vLLM (B1, BF16 KV) | 0.225 | INVALID | errors,mean_accuracy,min_accuracy,slo | 0.6901 | 0.0 | 40 | 523.023 / 25.2 | 23.875 | 18 | INVALID, 17 | NOT MEASURED |
+| v1.0.2 (previous record) | 0.2508 | INVALID | min_accuracy,slo | 0.9824 | 0.0909 | 69 | 284.795 / 468.6 | 23.518 | 0 | INVALID, 19 | NOT MEASURED |
+| production v1.0.4+SM80 fix | 0.2538 | INVALID | min_accuracy,slo,memory | 0.982 | 0.0909 | 68 | 381.317 / 1395.8 | 25.346 | 0 | INVALID, 31 | NOT MEASURED |
+| v1.0.5-safe | 0.2729 | INVALID | slo | 1.0026 | 0.9475 | 76 | 294.736 / 496.6 | 23.832 | 0 | INVALID, 27 | NOT MEASURED |
+| v1.0.5-guard | 0.3179 | INVALID | min_accuracy,slo,memory | 0.9838 | 0.0909 | 66 | 235.822 / 173.8 | 24.024 | 0 | INVALID, 14 | NOT MEASURED |
+| v1.0.5-all | 0.331 | INVALID | min_accuracy,slo,memory | 0.9844 | 0.0909 | 65 | 222.57 / 366.4 | 24.055 | 0 | INVALID, 12 | NOT MEASURED |
+
+ledger problems:
+14:18:13 == w03-k8 (experiments/a100/exp_k8.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-k8 experiments/a100/exp_k8.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.3233
+14:23:26 == w03-uni8 (experiments/a100/exp_uni8.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-uni8 experiments/a100/exp_uni8.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.223
+LEDGER gate w03-k8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 69 ttft_x [227.537, 'en_sum_blank/147/1'] tpot_x [276.0, 'en_sum_blank/5/0'] peak 24.609
+LEDGER gate w03-k8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 18 ttft_x [7.623, 'en_sum_blank/147/0'] tpot_x [1183.5, 'en_sum_blank/32/0'] peak 24.609
+LEDGER gate w03-uni8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 62 ttft_x [406.744, 'en_sum_blank/147/1'] tpot_x [1080.0, 'en_sum_blank/5/0'] peak 24.617
+LEDGER gate w03-uni8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 19 ttft_x [13.812, 'en_sum_blank/147/0'] tpot_x [900.0, 'en_sum_blank/5/0'] peak 24.617
+results/a100pod/20261208/w03-prod: 3415 steps, 260.5 s traced
+  mixed            242 steps    161.7 s (62.1%)  prefill   1285.5K tok (   7948 tok/s)  decode 682.0 tok  mean step 668.3 ms
+  decode-only     3152 steps     53.7 s (20.6%)  prefill      0.0K tok (      0 tok/s)  decode 8815.0 tok  mean step 17.0 ms
+  prefill-only      20 steps     45.0 s (17.3%)  prefill    152.1K tok (   3376 tok/s)  decode 0.0 tok  mean step 2251.8 ms
+  time with requests waiting but no prefill scheduled: 37.9 s
+results/a100pod/20261208/w03-k8: 3677 steps, 210.6 s traced
+  mixed            231 steps    115.8 s (55.0%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (25.3%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     41.5 s (19.7%)  prefill    152.1K tok (   3660 tok/s)  decode 0.0 tok  mean step 2077.3 ms
+  time with requests waiting but no prefill scheduled: 40.1 s
+results/a100pod/20261208/w03-uni8: 7171 steps, 293.7 s traced
+  prefill-only     122 steps    140.7 s (47.9%)  prefill    911.8K tok (   6482 tok/s)  decode 0.0 tok  mean step 1153.0 ms
+  decode-only     6592 steps     92.1 s (31.4%)  prefill      0.0K tok (      0 tok/s)  decode 9056.0 tok  mean step 14.0 ms
+  mixed            456 steps     60.9 s (20.7%)  prefill    333.1K tok (   5466 tok/s)  decode 608.0 tok  mean step 133.6 ms
+  time with requests waiting but no prefill scheduled: 79.7 s
+results/a100pod/20261208/w03-v105guard: 3408 steps, 211.9 s traced
+  mixed            381 steps    123.1 s (58.1%)  prefill   1133.9K tok (   9213 tok/s)  decode 1110.0 tok  mean step 323.0 ms
+  decode-only     3006 steps     49.2 s (23.2%)  prefill      0.0K tok (      0 tok/s)  decode 8822.0 tok  mean step 16.4 ms
+  prefill-only      20 steps     39.7 s (18.7%)  prefill    152.1K tok (   3833 tok/s)  decode 0.0 tok  mean step 1983.3 ms
+  time with requests waiting but no prefill scheduled: 36.4 s
+results/a100pod/20261208/w03-b1: 6666 steps, 211.9 s traced
+  prefill-only     521 steps    128.2 s (60.5%)  prefill    891.9K tok (   6956 tok/s)  decode 0.0 tok  mean step 246.1 ms
+  decode-only     6139 steps     83.1 s (39.2%)  prefill      0.0K tok (      0 tok/s)  decode 6763.0 tok  mean step 13.5 ms
+  mixed              5 steps      0.5 s ( 0.2%)  prefill      2.0K tok (   3821 tok/s)  decode 18.0 tok  mean step 103.7 ms
+  time with requests waiting but no prefill scheduled: 71.6 s
+14:30:02 == k8-official (experiments/a100/exp_k8.yaml, official)
+LEDGER run k8-official experiments/a100/exp_k8.yaml official OK requests=60 lines=60 errors=0 qps=0.1082
+LEDGER gate k8-official warm-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0033 min 0.9487 viol 13 ttft_x [27.869, 'en_sum_next/5/0'] tpot_x [937.667, 'en_sum_blank/14/1'] peak 24.609
+LEDGER gate k8-official cold-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0051 min 0.9155 viol 5 ttft_x [2.387, 'en_sum/32/0'] tpot_x [803.714, 'en_sum_blank/14/1'] peak 24.609
+14:41:20 == prof-prod (experiments/a100/prof_prod.yaml, profile:--books heldout:1 --seed 5 --kinds en_sum_next --next-per-book 1 --blank-per-book 0 --arrival closed --concurrency 1)
+LEDGER setup pip-install - - OK True
+LEDGER run w03-ref baseline/ref_bf16_uncapped.yaml stress:--books official --arrival closed --concurrency 1 REUSED results/a100pod/20261208/w03-ref
+LEDGER run w03-b1 baseline/b1_vllm_bf16.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-b1
+LEDGER run w03-v102 archive/v1.0.2_submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v102
+LEDGER run w03-prod production/submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-prod
+LEDGER run w03-v105guard candidates/v105_guard.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105guard
+LEDGER run w03-v105safe candidates/v105_safe.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105safe
+LEDGER gate w03-b1 w03 INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 40 ttft_x [523.023, 'en_sum_blank/134/1'] tpot_x [25.2, 'en_sum_blank/147/0'] peak 23.875
+LEDGER gate w03-b1 w03cold INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 17 ttft_x [21.353, 'en_sum_blank/134/0'] tpot_x [18.375, 'en_sum_blank/114/0'] peak 23.875
+LEDGER gate w03-v102 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 69 ttft_x [284.795, 'en_sum_blank/147/1'] tpot_x [468.6, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-v102 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 19 ttft_x [9.541, 'en_sum_blank/147/0'] tpot_x [390.5, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-prod w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 68 ttft_x [381.317, 'en_sum_next/32/2'] tpot_x [1395.8, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-prod w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 31 ttft_x [15.078, 'en_sum_next/134/2'] tpot_x [1163.167, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-v105guard w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 66 ttft_x [235.822, 'en_sum_blank/147/1'] tpot_x [173.8, 'en_sum_blank/39/0'] peak 24.024
+LEDGER gate w03-v105guard w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 14 ttft_x [9.178, 'en_sum_next/39/1'] tpot_x [247.5, 'en_sum_blank/32/0'] peak 24.024
+LEDGER gate w03-v105safe w03 INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 76 ttft_x [294.736, 'en_sum_blank/147/0'] tpot_x [496.6, 'en_sum_blank/5/0'] peak 23.832
+LEDGER gate w03-v105safe w03cold INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 27 ttft_x [10.052, 'en_sum_blank/147/0'] tpot_x [801.667, 'en_sum_blank/32/0'] peak 23.832
+LEDGER gate sample-burst-v105all w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 65 ttft_x [222.57, 'en_sum_blank/147/1'] tpot_x [366.4, 'en_sum_blank/39/0'] peak 24.055
+LEDGER gate sample-burst-v105all w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 12 ttft_x [8.741, 'en_sum_blank/134/0'] tpot_x [722.333, 'en_sum_blank/32/0'] peak 24.055
+| system | W03 burst QPS | W03 verdict (same-workload ref) | failed checks | mean acc ratio | min acc ratio | SLO viol | worst TTFT x / TPOT x | peak GiB | errors | W03 cold reading: verdict, viol | MSVT held-out (cold reading): rate -> achieved |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| stock vLLM (B1, BF16 KV) | 0.225 | INVALID | errors,mean_accuracy,min_accuracy,slo | 0.6901 | 0.0 | 40 | 523.023 / 25.2 | 23.875 | 18 | INVALID, 17 | NOT MEASURED |
+| v1.0.2 (previous record) | 0.2508 | INVALID | min_accuracy,slo | 0.9824 | 0.0909 | 69 | 284.795 / 468.6 | 23.518 | 0 | INVALID, 19 | NOT MEASURED |
+| production v1.0.4+SM80 fix | 0.2538 | INVALID | min_accuracy,slo,memory | 0.982 | 0.0909 | 68 | 381.317 / 1395.8 | 25.346 | 0 | INVALID, 31 | NOT MEASURED |
+| v1.0.5-safe | 0.2729 | INVALID | slo | 1.0026 | 0.9475 | 76 | 294.736 / 496.6 | 23.832 | 0 | INVALID, 27 | NOT MEASURED |
+| v1.0.5-guard | 0.3179 | INVALID | min_accuracy,slo,memory | 0.9838 | 0.0909 | 66 | 235.822 / 173.8 | 24.024 | 0 | INVALID, 14 | NOT MEASURED |
+| v1.0.5-all | 0.331 | INVALID | min_accuracy,slo,memory | 0.9844 | 0.0909 | 65 | 222.57 / 366.4 | 24.055 | 0 | INVALID, 12 | NOT MEASURED |
+
+ledger problems:
+LEDGER run w03-k8 experiments/a100/exp_k8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-k8
+LEDGER run w03-uni8 experiments/a100/exp_uni8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-uni8
+LEDGER gate w03-k8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 69 ttft_x [227.537, 'en_sum_blank/147/1'] tpot_x [276.0, 'en_sum_blank/5/0'] peak 24.609
+LEDGER gate w03-k8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 18 ttft_x [7.623, 'en_sum_blank/147/0'] tpot_x [1183.5, 'en_sum_blank/32/0'] peak 24.609
+LEDGER gate w03-uni8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 62 ttft_x [406.744, 'en_sum_blank/147/1'] tpot_x [1080.0, 'en_sum_blank/5/0'] peak 24.617
+LEDGER gate w03-uni8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 19 ttft_x [13.812, 'en_sum_blank/147/0'] tpot_x [900.0, 'en_sum_blank/5/0'] peak 24.617
+results/a100pod/20261208/w03-prod: 3415 steps, 235.8 s traced
+  mixed            242 steps    161.7 s (68.6%)  prefill   1285.5K tok (   7948 tok/s)  decode 682.0 tok  mean step 668.3 ms
+  decode-only     3152 steps     53.7 s (22.8%)  prefill      0.0K tok (      0 tok/s)  decode 8815.0 tok  mean step 17.0 ms
+  prefill-only      20 steps     20.3 s ( 8.6%)  prefill    152.1K tok (   7486 tok/s)  decode 0.0 tok  mean step 1015.5 ms
+  time with requests waiting but no prefill scheduled: 37.9 s; idle gaps excluded: 24.7 s
+results/a100pod/20261208/w03-k8: 3677 steps, 185.1 s traced
+  mixed            231 steps    115.8 s (62.5%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (28.8%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     16.1 s ( 8.7%)  prefill    152.1K tok (   9456 tok/s)  decode 0.0 tok  mean step 804.0 ms
+  time with requests waiting but no prefill scheduled: 40.1 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-uni8: 7171 steps, 261.0 s traced
+  prefill-only     122 steps    108.0 s (41.4%)  prefill    911.8K tok (   8442 tok/s)  decode 0.0 tok  mean step 885.3 ms
+  decode-only     6592 steps     92.1 s (35.3%)  prefill      0.0K tok (      0 tok/s)  decode 9056.0 tok  mean step 14.0 ms
+  mixed            456 steps     60.9 s (23.3%)  prefill    333.1K tok (   5466 tok/s)  decode 608.0 tok  mean step 133.6 ms
+  time with requests waiting but no prefill scheduled: 79.7 s; idle gaps excluded: 32.7 s
+results/a100pod/20261208/w03-v105guard: 3408 steps, 188.3 s traced
+  mixed            381 steps    123.1 s (65.4%)  prefill   1133.9K tok (   9213 tok/s)  decode 1110.0 tok  mean step 323.0 ms
+  decode-only     3006 steps     49.2 s (26.1%)  prefill      0.0K tok (      0 tok/s)  decode 8822.0 tok  mean step 16.4 ms
+  prefill-only      20 steps     16.1 s ( 8.5%)  prefill    152.1K tok (   9461 tok/s)  decode 0.0 tok  mean step 803.6 ms
+  time with requests waiting but no prefill scheduled: 36.4 s; idle gaps excluded: 23.6 s
+results/a100pod/20261208/w03-b1: 6666 steps, 183.8 s traced
+  prefill-only     521 steps    100.1 s (54.5%)  prefill    891.9K tok (   8910 tok/s)  decode 0.0 tok  mean step 192.1 ms
+  decode-only     6139 steps     83.1 s (45.2%)  prefill      0.0K tok (      0 tok/s)  decode 6763.0 tok  mean step 13.5 ms
+  mixed              5 steps      0.5 s ( 0.3%)  prefill      2.0K tok (   3821 tok/s)  decode 18.0 tok  mean step 103.7 ms
+  time with requests waiting but no prefill scheduled: 71.6 s; idle gaps excluded: 28.1 s
+LEDGER run k8-official experiments/a100/exp_k8.yaml official REUSED results/a100pod/20261208/k8-official
+LEDGER gate k8-official warm-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0033 min 0.9487 viol 13 ttft_x [27.869, 'en_sum_next/5/0'] tpot_x [937.667, 'en_sum_blank/14/1'] peak 24.609
+LEDGER gate k8-official cold-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0051 min 0.9155 viol 5 ttft_x [2.387, 'en_sum/32/0'] tpot_x [803.714, 'en_sum_blank/14/1'] peak 24.609
+14:41:39 == streamprobe-ref (baseline/ref_bf16_uncapped.yaml, streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2)
+LEDGER run streamprobe-ref baseline/ref_bf16_uncapped.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 OK summary without requests
+14:43:15 == streamprobe-prod (production/submission.yaml, streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2)
+LEDGER run streamprobe-prod production/submission.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 OK summary without requests
+14:45:53 == w03-sprint (experiments/a100/exp_sprint.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-sprint experiments/a100/exp_sprint.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.3098
+LEDGER gate w03-sprint w03 INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 61 ttft_x [248.677, 'en_sum_blank/147/1'] tpot_x [39.861, 'en_sum_next/5/1'] peak 24.604
+LEDGER gate w03-sprint w03cold INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 11 ttft_x [8.331, 'en_sum_blank/147/0'] tpot_x [40.866, 'en_sum_next/5/1'] peak 24.604
+14:51:15 == streamprobe-sprint (experiments/a100/exp_sprint.yaml, streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2)
+LEDGER run streamprobe-sprint experiments/a100/exp_sprint.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 OK summary without requests
+14:53:38 == w03-v106 (candidates/v106_sprint.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-v106 candidates/v106_sprint.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.3314
+LEDGER gate w03-v106 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 58 ttft_x [228.998, 'en_sum_blank/147/1'] tpot_x [58.25, 'en_sum_blank/147/1'] peak 23.904
+LEDGER gate w03-v106 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 7 ttft_x [7.792, 'en_sum_next/147/0'] tpot_x [46.6, 'en_sum_blank/147/1'] peak 23.904
+14:58:47 == v106-official (candidates/v106_sprint.yaml, official)
+LEDGER run v106-official candidates/v106_sprint.yaml official OK requests=60 lines=60 errors=0 qps=0.1082
+LEDGER gate v106-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0044 min 0.9623 viol 11 ttft_x [27.967, 'en_sum_next/5/0'] tpot_x [16.333, 'en_sum_blank/86/0'] peak 23.904
+LEDGER gate v106-official cold-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0062 min 0.9531 viol 2 ttft_x [2.497, 'en_sum/32/0'] tpot_x [14.563, 'en_sum_next/14/2'] peak 23.904
+15:10:11 == w03-oc (experiments/a100/exp_oc.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-oc experiments/a100/exp_oc.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.2953
+LEDGER gate w03-oc w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 75 ttft_x [243.715, 'en_sum_blank/147/1'] tpot_x [204.2, 'en_sum_blank/39/0'] peak 24.949
+LEDGER gate w03-oc w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 24 ttft_x [8.165, 'en_sum_blank/147/0'] tpot_x [541.0, 'en_sum_blank/32/0'] peak 24.949
+15:15:49 == w03-v107 (candidates/v107_oc.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-v107 candidates/v107_oc.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.247
+LEDGER gate w03-v107 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 58 ttft_x [291.811, 'en_sum_blank/147/1'] tpot_x [59.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v107 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 12 ttft_x [10.237, 'en_sum_next/32/1'] tpot_x [47.6, 'en_sum_blank/147/1'] peak 23.906
+results/a100pod/20261208/w03-k8: 3677 steps, 185.1 s traced
+  mixed            231 steps    115.8 s (62.5%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (28.8%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     16.1 s ( 8.7%)  prefill    152.1K tok (   9456 tok/s)  decode 0.0 tok  mean step 804.0 ms
+  time with requests waiting but no prefill scheduled: 40.1 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-sprint: 3797 steps, 193.2 s traced
+  mixed            246 steps    122.9 s (63.6%)  prefill   1189.6K tok (   9680 tok/s)  decode 687.0 tok  mean step 499.6 ms
+  decode-only     3530 steps     54.3 s (28.1%)  prefill      0.0K tok (      0 tok/s)  decode 8868.0 tok  mean step 15.4 ms
+  prefill-only      20 steps     16.1 s ( 8.3%)  prefill    152.1K tok (   9464 tok/s)  decode 0.0 tok  mean step 803.3 ms
+  time with requests waiting but no prefill scheduled: 40.7 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-oc: 3973 steps, 202.8 s traced
+  mixed            691 steps    133.7 s (65.9%)  prefill   1086.3K tok (   8124 tok/s)  decode 2054.0 tok  mean step 193.5 ms
+  decode-only     3261 steps     53.0 s (26.2%)  prefill      0.0K tok (      0 tok/s)  decode 8136.0 tok  mean step 16.3 ms
+  prefill-only      20 steps     16.0 s ( 7.9%)  prefill    152.1K tok (   9482 tok/s)  decode 0.0 tok  mean step 801.8 ms
+  time with requests waiting but no prefill scheduled: 39.5 s; idle gaps excluded: 23.4 s
+results/a100pod/20261208/w03-v106: 3527 steps, 180.6 s traced
+  mixed            185 steps    112.6 s (62.4%)  prefill   1086.3K tok (   9646 tok/s)  decode 467.0 tok  mean step 608.8 ms
+  decode-only     3321 steps     51.9 s (28.7%)  prefill      0.0K tok (      0 tok/s)  decode 9306.0 tok  mean step 15.6 ms
+  prefill-only      20 steps     16.1 s ( 8.9%)  prefill    152.1K tok (   9464 tok/s)  decode 0.0 tok  mean step 803.3 ms
+  time with requests waiting but no prefill scheduled: 39.3 s; idle gaps excluded: 23.4 s
+results/a100pod/20261208/w03-v107: 4178 steps, 242.4 s traced
+  mixed            831 steps    140.5 s (58.0%)  prefill   1092.9K tok (   7781 tok/s)  decode 1756.0 tok  mean step 169.0 ms
+  decode-only     3326 steps     81.6 s (33.7%)  prefill      0.0K tok (      0 tok/s)  decode 7890.0 tok  mean step 24.5 ms
+  prefill-only      20 steps     20.3 s ( 8.4%)  prefill    152.1K tok (   7501 tok/s)  decode 0.0 tok  mean step 1013.5 ms
+  time with requests waiting but no prefill scheduled: 68.0 s; idle gaps excluded: 24.1 s
+15:22:00 == w03-v105mem (candidates/v105_mem.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER setup pip-install - - OK True
+LEDGER run w03-ref baseline/ref_bf16_uncapped.yaml stress:--books official --arrival closed --concurrency 1 REUSED results/a100pod/20261208/w03-ref
+LEDGER run w03-b1 baseline/b1_vllm_bf16.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-b1
+LEDGER run w03-v102 archive/v1.0.2_submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v102
+LEDGER run w03-prod production/submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-prod
+LEDGER run w03-v105guard candidates/v105_guard.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105guard
+LEDGER run w03-v105safe candidates/v105_safe.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105safe
+LEDGER gate w03-b1 w03 INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 40 ttft_x [523.023, 'en_sum_blank/134/1'] tpot_x [25.2, 'en_sum_blank/147/0'] peak 23.875
+LEDGER gate w03-b1 w03cold INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 17 ttft_x [21.353, 'en_sum_blank/134/0'] tpot_x [18.375, 'en_sum_blank/114/0'] peak 23.875
+LEDGER gate w03-v102 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 69 ttft_x [284.795, 'en_sum_blank/147/1'] tpot_x [468.6, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-v102 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 19 ttft_x [9.541, 'en_sum_blank/147/0'] tpot_x [390.5, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-prod w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 68 ttft_x [381.317, 'en_sum_next/32/2'] tpot_x [1395.8, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-prod w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 31 ttft_x [15.078, 'en_sum_next/134/2'] tpot_x [1163.167, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-v105guard w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 66 ttft_x [235.822, 'en_sum_blank/147/1'] tpot_x [173.8, 'en_sum_blank/39/0'] peak 24.024
+LEDGER gate w03-v105guard w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 14 ttft_x [9.178, 'en_sum_next/39/1'] tpot_x [247.5, 'en_sum_blank/32/0'] peak 24.024
+LEDGER gate w03-v105safe w03 INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 76 ttft_x [294.736, 'en_sum_blank/147/0'] tpot_x [496.6, 'en_sum_blank/5/0'] peak 23.832
+LEDGER gate w03-v105safe w03cold INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 27 ttft_x [10.052, 'en_sum_blank/147/0'] tpot_x [801.667, 'en_sum_blank/32/0'] peak 23.832
+LEDGER gate sample-burst-v105all w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 65 ttft_x [222.57, 'en_sum_blank/147/1'] tpot_x [366.4, 'en_sum_blank/39/0'] peak 24.055
+LEDGER gate sample-burst-v105all w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 12 ttft_x [8.741, 'en_sum_blank/134/0'] tpot_x [722.333, 'en_sum_blank/32/0'] peak 24.055
+| system | W03 burst QPS | W03 verdict (same-workload ref) | failed checks | mean acc ratio | min acc ratio | SLO viol | worst TTFT x / TPOT x | peak GiB | errors | W03 cold reading: verdict, viol | MSVT held-out (cold reading): rate -> achieved |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| stock vLLM (B1, BF16 KV) | 0.225 | INVALID | errors,mean_accuracy,min_accuracy,slo | 0.6901 | 0.0 | 40 | 523.023 / 25.2 | 23.875 | 18 | INVALID, 17 | NOT MEASURED |
+| v1.0.2 (previous record) | 0.2508 | INVALID | min_accuracy,slo | 0.9824 | 0.0909 | 69 | 284.795 / 468.6 | 23.518 | 0 | INVALID, 19 | NOT MEASURED |
+| production v1.0.4+SM80 fix | 0.2538 | INVALID | min_accuracy,slo,memory | 0.982 | 0.0909 | 68 | 381.317 / 1395.8 | 25.346 | 0 | INVALID, 31 | NOT MEASURED |
+| v1.0.5-safe | 0.2729 | INVALID | slo | 1.0026 | 0.9475 | 76 | 294.736 / 496.6 | 23.832 | 0 | INVALID, 27 | NOT MEASURED |
+| v1.0.5-guard | 0.3179 | INVALID | min_accuracy,slo,memory | 0.9838 | 0.0909 | 66 | 235.822 / 173.8 | 24.024 | 0 | INVALID, 14 | NOT MEASURED |
+| v1.0.5-all | 0.331 | INVALID | min_accuracy,slo,memory | 0.9844 | 0.0909 | 65 | 222.57 / 366.4 | 24.055 | 0 | INVALID, 12 | NOT MEASURED |
+
+ledger problems:
+LEDGER run w03-k8 experiments/a100/exp_k8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-k8
+LEDGER run w03-uni8 experiments/a100/exp_uni8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-uni8
+LEDGER gate w03-k8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 69 ttft_x [227.537, 'en_sum_blank/147/1'] tpot_x [276.0, 'en_sum_blank/5/0'] peak 24.609
+LEDGER gate w03-k8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 18 ttft_x [7.623, 'en_sum_blank/147/0'] tpot_x [1183.5, 'en_sum_blank/32/0'] peak 24.609
+LEDGER gate w03-uni8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 62 ttft_x [406.744, 'en_sum_blank/147/1'] tpot_x [1080.0, 'en_sum_blank/5/0'] peak 24.617
+LEDGER gate w03-uni8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 19 ttft_x [13.812, 'en_sum_blank/147/0'] tpot_x [900.0, 'en_sum_blank/5/0'] peak 24.617
+results/a100pod/20261208/w03-prod: 3415 steps, 235.8 s traced
+  mixed            242 steps    161.7 s (68.6%)  prefill   1285.5K tok (   7948 tok/s)  decode 682.0 tok  mean step 668.3 ms
+  decode-only     3152 steps     53.7 s (22.8%)  prefill      0.0K tok (      0 tok/s)  decode 8815.0 tok  mean step 17.0 ms
+  prefill-only      20 steps     20.3 s ( 8.6%)  prefill    152.1K tok (   7486 tok/s)  decode 0.0 tok  mean step 1015.5 ms
+  time with requests waiting but no prefill scheduled: 37.9 s; idle gaps excluded: 24.7 s
+results/a100pod/20261208/w03-k8: 3677 steps, 185.1 s traced
+  mixed            231 steps    115.8 s (62.5%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (28.8%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     16.1 s ( 8.7%)  prefill    152.1K tok (   9456 tok/s)  decode 0.0 tok  mean step 804.0 ms
+  time with requests waiting but no prefill scheduled: 40.1 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-uni8: 7171 steps, 261.0 s traced
+  prefill-only     122 steps    108.0 s (41.4%)  prefill    911.8K tok (   8442 tok/s)  decode 0.0 tok  mean step 885.3 ms
+  decode-only     6592 steps     92.1 s (35.3%)  prefill      0.0K tok (      0 tok/s)  decode 9056.0 tok  mean step 14.0 ms
+  mixed            456 steps     60.9 s (23.3%)  prefill    333.1K tok (   5466 tok/s)  decode 608.0 tok  mean step 133.6 ms
+  time with requests waiting but no prefill scheduled: 79.7 s; idle gaps excluded: 32.7 s
+results/a100pod/20261208/w03-v105guard: 3408 steps, 188.3 s traced
+  mixed            381 steps    123.1 s (65.4%)  prefill   1133.9K tok (   9213 tok/s)  decode 1110.0 tok  mean step 323.0 ms
+  decode-only     3006 steps     49.2 s (26.1%)  prefill      0.0K tok (      0 tok/s)  decode 8822.0 tok  mean step 16.4 ms
+  prefill-only      20 steps     16.1 s ( 8.5%)  prefill    152.1K tok (   9461 tok/s)  decode 0.0 tok  mean step 803.6 ms
+  time with requests waiting but no prefill scheduled: 36.4 s; idle gaps excluded: 23.6 s
+results/a100pod/20261208/w03-b1: 6666 steps, 183.8 s traced
+  prefill-only     521 steps    100.1 s (54.5%)  prefill    891.9K tok (   8910 tok/s)  decode 0.0 tok  mean step 192.1 ms
+  decode-only     6139 steps     83.1 s (45.2%)  prefill      0.0K tok (      0 tok/s)  decode 6763.0 tok  mean step 13.5 ms
+  mixed              5 steps      0.5 s ( 0.3%)  prefill      2.0K tok (   3821 tok/s)  decode 18.0 tok  mean step 103.7 ms
+  time with requests waiting but no prefill scheduled: 71.6 s; idle gaps excluded: 28.1 s
+LEDGER run k8-official experiments/a100/exp_k8.yaml official REUSED results/a100pod/20261208/k8-official
+LEDGER gate k8-official warm-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0033 min 0.9487 viol 13 ttft_x [27.869, 'en_sum_next/5/0'] tpot_x [937.667, 'en_sum_blank/14/1'] peak 24.609
+LEDGER gate k8-official cold-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0051 min 0.9155 viol 5 ttft_x [2.387, 'en_sum/32/0'] tpot_x [803.714, 'en_sum_blank/14/1'] peak 24.609
+LEDGER run streamprobe-ref baseline/ref_bf16_uncapped.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-ref
+LEDGER run streamprobe-prod production/submission.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-prod
+LEDGER run w03-sprint experiments/a100/exp_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-sprint
+LEDGER gate w03-sprint w03 INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 61 ttft_x [248.677, 'en_sum_blank/147/1'] tpot_x [39.861, 'en_sum_next/5/1'] peak 24.604
+LEDGER gate w03-sprint w03cold INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 11 ttft_x [8.331, 'en_sum_blank/147/0'] tpot_x [40.866, 'en_sum_next/5/1'] peak 24.604
+LEDGER run streamprobe-sprint experiments/a100/exp_sprint.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-sprint
+LEDGER run w03-v106 candidates/v106_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v106
+LEDGER gate w03-v106 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 58 ttft_x [228.998, 'en_sum_blank/147/1'] tpot_x [58.25, 'en_sum_blank/147/1'] peak 23.904
+LEDGER gate w03-v106 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 7 ttft_x [7.792, 'en_sum_next/147/0'] tpot_x [46.6, 'en_sum_blank/147/1'] peak 23.904
+LEDGER run v106-official candidates/v106_sprint.yaml official REUSED results/a100pod/20261208/v106-official
+LEDGER gate v106-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0044 min 0.9623 viol 11 ttft_x [27.967, 'en_sum_next/5/0'] tpot_x [16.333, 'en_sum_blank/86/0'] peak 23.904
+LEDGER gate v106-official cold-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0062 min 0.9531 viol 2 ttft_x [2.497, 'en_sum/32/0'] tpot_x [14.563, 'en_sum_next/14/2'] peak 23.904
+LEDGER run w03-oc experiments/a100/exp_oc.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-oc
+LEDGER gate w03-oc w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 75 ttft_x [243.715, 'en_sum_blank/147/1'] tpot_x [204.2, 'en_sum_blank/39/0'] peak 24.949
+LEDGER gate w03-oc w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 24 ttft_x [8.165, 'en_sum_blank/147/0'] tpot_x [541.0, 'en_sum_blank/32/0'] peak 24.949
+LEDGER run w03-v107 candidates/v107_oc.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v107
+LEDGER gate w03-v107 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 58 ttft_x [291.811, 'en_sum_blank/147/1'] tpot_x [59.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v107 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 12 ttft_x [10.237, 'en_sum_next/32/1'] tpot_x [47.6, 'en_sum_blank/147/1'] peak 23.906
+15:22:16 == w03-v106b (candidates/v106_sprint.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-v106b candidates/v106_sprint.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.2579
+LEDGER gate w03-v106b w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2579 mean 0.9835 min 0.0909 viol 60 ttft_x [291.794, 'en_sum_blank/147/1'] tpot_x [62.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v106b w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2579 mean 0.9835 min 0.0909 viol 10 ttft_x [9.912, 'en_sum_next/147/0'] tpot_x [50.0, 'en_sum_blank/147/1'] peak 23.906
+15:28:20 == v106b-official (candidates/v106_sprint.yaml, official)
+LEDGER run v106b-official candidates/v106_sprint.yaml official OK requests=60 lines=60 errors=0 qps=0.1082
+LEDGER gate v106b-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0018 min 0.8719 viol 4 ttft_x [22.333, 'en_sum_next/5/0'] tpot_x [5.801, 'en_sum_next/14/1'] peak 23.846
+LEDGER gate v106b-official cold-official VALID GATED VALID failed=none qps 0.1082 mean 1.0036 min 0.9196 viol 0 ttft_x [1.335, 'en_sum/32/0'] tpot_x [5.844, 'en_sum_next/14/1'] peak 23.846
+15:39:47 == v107-official (candidates/v107_oc.yaml, official)
+LEDGER setup pip-install - - OK True
+LEDGER run w03-ref baseline/ref_bf16_uncapped.yaml stress:--books official --arrival closed --concurrency 1 REUSED results/a100pod/20261208/w03-ref
+LEDGER run w03-b1 baseline/b1_vllm_bf16.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-b1
+LEDGER run w03-v102 archive/v1.0.2_submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v102
+LEDGER run w03-prod production/submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-prod
+LEDGER run w03-v105guard candidates/v105_guard.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105guard
+LEDGER run w03-v105safe candidates/v105_safe.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105safe
+LEDGER gate w03-b1 w03 INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 40 ttft_x [523.023, 'en_sum_blank/134/1'] tpot_x [25.2, 'en_sum_blank/147/0'] peak 23.875
+LEDGER gate w03-b1 w03cold INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 17 ttft_x [21.353, 'en_sum_blank/134/0'] tpot_x [18.375, 'en_sum_blank/114/0'] peak 23.875
+LEDGER gate w03-v102 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 69 ttft_x [284.795, 'en_sum_blank/147/1'] tpot_x [468.6, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-v102 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 19 ttft_x [9.541, 'en_sum_blank/147/0'] tpot_x [390.5, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-prod w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 68 ttft_x [381.317, 'en_sum_next/32/2'] tpot_x [1395.8, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-prod w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 31 ttft_x [15.078, 'en_sum_next/134/2'] tpot_x [1163.167, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-v105guard w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 66 ttft_x [235.822, 'en_sum_blank/147/1'] tpot_x [173.8, 'en_sum_blank/39/0'] peak 24.024
+LEDGER gate w03-v105guard w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 14 ttft_x [9.178, 'en_sum_next/39/1'] tpot_x [247.5, 'en_sum_blank/32/0'] peak 24.024
+LEDGER gate w03-v105safe w03 INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 76 ttft_x [294.736, 'en_sum_blank/147/0'] tpot_x [496.6, 'en_sum_blank/5/0'] peak 23.832
+LEDGER gate w03-v105safe w03cold INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 27 ttft_x [10.052, 'en_sum_blank/147/0'] tpot_x [801.667, 'en_sum_blank/32/0'] peak 23.832
+LEDGER gate sample-burst-v105all w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 65 ttft_x [222.57, 'en_sum_blank/147/1'] tpot_x [366.4, 'en_sum_blank/39/0'] peak 24.055
+LEDGER gate sample-burst-v105all w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 12 ttft_x [8.741, 'en_sum_blank/134/0'] tpot_x [722.333, 'en_sum_blank/32/0'] peak 24.055
+| system | W03 burst QPS | W03 verdict (same-workload ref) | failed checks | mean acc ratio | min acc ratio | SLO viol | worst TTFT x / TPOT x | peak GiB | errors | W03 cold reading: verdict, viol | MSVT held-out (cold reading): rate -> achieved |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| stock vLLM (B1, BF16 KV) | 0.225 | INVALID | errors,mean_accuracy,min_accuracy,slo | 0.6901 | 0.0 | 40 | 523.023 / 25.2 | 23.875 | 18 | INVALID, 17 | NOT MEASURED |
+| v1.0.2 (previous record) | 0.2508 | INVALID | min_accuracy,slo | 0.9824 | 0.0909 | 69 | 284.795 / 468.6 | 23.518 | 0 | INVALID, 19 | NOT MEASURED |
+| production v1.0.4+SM80 fix | 0.2538 | INVALID | min_accuracy,slo,memory | 0.982 | 0.0909 | 68 | 381.317 / 1395.8 | 25.346 | 0 | INVALID, 31 | NOT MEASURED |
+| v1.0.5-safe | 0.2729 | INVALID | slo | 1.0026 | 0.9475 | 76 | 294.736 / 496.6 | 23.832 | 0 | INVALID, 27 | NOT MEASURED |
+| v1.0.5-guard | 0.3179 | INVALID | min_accuracy,slo,memory | 0.9838 | 0.0909 | 66 | 235.822 / 173.8 | 24.024 | 0 | INVALID, 14 | NOT MEASURED |
+| v1.0.5-all | 0.331 | INVALID | min_accuracy,slo,memory | 0.9844 | 0.0909 | 65 | 222.57 / 366.4 | 24.055 | 0 | INVALID, 12 | NOT MEASURED |
+
+ledger problems:
+LEDGER run w03-k8 experiments/a100/exp_k8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-k8
+LEDGER run w03-uni8 experiments/a100/exp_uni8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-uni8
+LEDGER gate w03-k8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 69 ttft_x [227.537, 'en_sum_blank/147/1'] tpot_x [276.0, 'en_sum_blank/5/0'] peak 24.609
+LEDGER gate w03-k8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 18 ttft_x [7.623, 'en_sum_blank/147/0'] tpot_x [1183.5, 'en_sum_blank/32/0'] peak 24.609
+LEDGER gate w03-uni8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 62 ttft_x [406.744, 'en_sum_blank/147/1'] tpot_x [1080.0, 'en_sum_blank/5/0'] peak 24.617
+LEDGER gate w03-uni8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 19 ttft_x [13.812, 'en_sum_blank/147/0'] tpot_x [900.0, 'en_sum_blank/5/0'] peak 24.617
+results/a100pod/20261208/w03-prod: 3415 steps, 235.8 s traced
+  mixed            242 steps    161.7 s (68.6%)  prefill   1285.5K tok (   7948 tok/s)  decode 682.0 tok  mean step 668.3 ms
+  decode-only     3152 steps     53.7 s (22.8%)  prefill      0.0K tok (      0 tok/s)  decode 8815.0 tok  mean step 17.0 ms
+  prefill-only      20 steps     20.3 s ( 8.6%)  prefill    152.1K tok (   7486 tok/s)  decode 0.0 tok  mean step 1015.5 ms
+  time with requests waiting but no prefill scheduled: 37.9 s; idle gaps excluded: 24.7 s
+results/a100pod/20261208/w03-k8: 3677 steps, 185.1 s traced
+  mixed            231 steps    115.8 s (62.5%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (28.8%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     16.1 s ( 8.7%)  prefill    152.1K tok (   9456 tok/s)  decode 0.0 tok  mean step 804.0 ms
+  time with requests waiting but no prefill scheduled: 40.1 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-uni8: 7171 steps, 261.0 s traced
+  prefill-only     122 steps    108.0 s (41.4%)  prefill    911.8K tok (   8442 tok/s)  decode 0.0 tok  mean step 885.3 ms
+  decode-only     6592 steps     92.1 s (35.3%)  prefill      0.0K tok (      0 tok/s)  decode 9056.0 tok  mean step 14.0 ms
+  mixed            456 steps     60.9 s (23.3%)  prefill    333.1K tok (   5466 tok/s)  decode 608.0 tok  mean step 133.6 ms
+  time with requests waiting but no prefill scheduled: 79.7 s; idle gaps excluded: 32.7 s
+results/a100pod/20261208/w03-v105guard: 3408 steps, 188.3 s traced
+  mixed            381 steps    123.1 s (65.4%)  prefill   1133.9K tok (   9213 tok/s)  decode 1110.0 tok  mean step 323.0 ms
+  decode-only     3006 steps     49.2 s (26.1%)  prefill      0.0K tok (      0 tok/s)  decode 8822.0 tok  mean step 16.4 ms
+  prefill-only      20 steps     16.1 s ( 8.5%)  prefill    152.1K tok (   9461 tok/s)  decode 0.0 tok  mean step 803.6 ms
+  time with requests waiting but no prefill scheduled: 36.4 s; idle gaps excluded: 23.6 s
+results/a100pod/20261208/w03-b1: 6666 steps, 183.8 s traced
+  prefill-only     521 steps    100.1 s (54.5%)  prefill    891.9K tok (   8910 tok/s)  decode 0.0 tok  mean step 192.1 ms
+  decode-only     6139 steps     83.1 s (45.2%)  prefill      0.0K tok (      0 tok/s)  decode 6763.0 tok  mean step 13.5 ms
+  mixed              5 steps      0.5 s ( 0.3%)  prefill      2.0K tok (   3821 tok/s)  decode 18.0 tok  mean step 103.7 ms
+  time with requests waiting but no prefill scheduled: 71.6 s; idle gaps excluded: 28.1 s
+LEDGER run k8-official experiments/a100/exp_k8.yaml official REUSED results/a100pod/20261208/k8-official
+LEDGER gate k8-official warm-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0033 min 0.9487 viol 13 ttft_x [27.869, 'en_sum_next/5/0'] tpot_x [937.667, 'en_sum_blank/14/1'] peak 24.609
+LEDGER gate k8-official cold-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0051 min 0.9155 viol 5 ttft_x [2.387, 'en_sum/32/0'] tpot_x [803.714, 'en_sum_blank/14/1'] peak 24.609
+LEDGER run streamprobe-ref baseline/ref_bf16_uncapped.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-ref
+LEDGER run streamprobe-prod production/submission.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-prod
+LEDGER run w03-sprint experiments/a100/exp_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-sprint
+LEDGER gate w03-sprint w03 INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 61 ttft_x [248.677, 'en_sum_blank/147/1'] tpot_x [39.861, 'en_sum_next/5/1'] peak 24.604
+LEDGER gate w03-sprint w03cold INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 11 ttft_x [8.331, 'en_sum_blank/147/0'] tpot_x [40.866, 'en_sum_next/5/1'] peak 24.604
+LEDGER run streamprobe-sprint experiments/a100/exp_sprint.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-sprint
+LEDGER run w03-v106 candidates/v106_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v106
+LEDGER gate w03-v106 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 58 ttft_x [228.998, 'en_sum_blank/147/1'] tpot_x [58.25, 'en_sum_blank/147/1'] peak 23.904
+LEDGER gate w03-v106 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 7 ttft_x [7.792, 'en_sum_next/147/0'] tpot_x [46.6, 'en_sum_blank/147/1'] peak 23.904
+LEDGER run v106-official candidates/v106_sprint.yaml official REUSED results/a100pod/20261208/v106-official
+LEDGER gate v106-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0044 min 0.9623 viol 11 ttft_x [27.967, 'en_sum_next/5/0'] tpot_x [16.333, 'en_sum_blank/86/0'] peak 23.904
+LEDGER gate v106-official cold-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0062 min 0.9531 viol 2 ttft_x [2.497, 'en_sum/32/0'] tpot_x [14.563, 'en_sum_next/14/2'] peak 23.904
+LEDGER run w03-oc experiments/a100/exp_oc.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-oc
+LEDGER gate w03-oc w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 75 ttft_x [243.715, 'en_sum_blank/147/1'] tpot_x [204.2, 'en_sum_blank/39/0'] peak 24.949
+LEDGER gate w03-oc w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 24 ttft_x [8.165, 'en_sum_blank/147/0'] tpot_x [541.0, 'en_sum_blank/32/0'] peak 24.949
+LEDGER run w03-v107 candidates/v107_oc.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v107
+LEDGER gate w03-v107 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 58 ttft_x [291.811, 'en_sum_blank/147/1'] tpot_x [59.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v107 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 12 ttft_x [10.237, 'en_sum_next/32/1'] tpot_x [47.6, 'en_sum_blank/147/1'] peak 23.906
+LEDGER run w03-v106b candidates/v106_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v106b
+LEDGER gate w03-v106b w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2579 mean 0.9835 min 0.0909 viol 60 ttft_x [291.794, 'en_sum_blank/147/1'] tpot_x [62.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v106b w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2579 mean 0.9835 min 0.0909 viol 10 ttft_x [9.912, 'en_sum_next/147/0'] tpot_x [50.0, 'en_sum_blank/147/1'] peak 23.906
+LEDGER run v106b-official candidates/v106_sprint.yaml official REUSED results/a100pod/20261208/v106b-official
+LEDGER gate v106b-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0018 min 0.8719 viol 4 ttft_x [22.333, 'en_sum_next/5/0'] tpot_x [5.801, 'en_sum_next/14/1'] peak 23.846
+LEDGER gate v106b-official cold-official VALID GATED VALID failed=none qps 0.1082 mean 1.0036 min 0.9196 viol 0 ttft_x [1.335, 'en_sum/32/0'] tpot_x [5.844, 'en_sum_next/14/1'] peak 23.846
+15:43:02 == w03-v108 (candidates/v108_sprint32.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-v108 candidates/v108_sprint32.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.3003
+LEDGER gate w03-v108 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.3003 mean 0.9824 min 0.0909 viol 50 ttft_x [262.116, 'en_sum_blank/147/1'] tpot_x [7.2, 'en_sum_blank/48/0'] peak 23.828
+LEDGER gate w03-v108 w03cold INVALID GATED INVALID failed=min_accuracy qps 0.3003 mean 0.9824 min 0.0909 viol 0 ttft_x [8.781, 'en_sum_blank/147/0'] tpot_x [7.0, 'en_sum_blank/43/0'] peak 23.828
+15:48:37 == v108-official (candidates/v108_sprint32.yaml, official)
+LEDGER run v108-official candidates/v108_sprint32.yaml official OK requests=60 lines=60 errors=0 qps=0.1082
+LEDGER gate v108-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0023 min 0.9334 viol 9 ttft_x [27.838, 'en_sum_next/5/0'] tpot_x [5.667, 'en_sum_blank/86/0'] peak 23.906
+LEDGER gate v108-official cold-official VALID GATED VALID failed=none qps 0.1082 mean 1.0042 min 0.969 viol 0 ttft_x [2.828, 'en_sum/32/0'] tpot_x [2.259, 'en_sum_next/14/1'] peak 23.906
+results/a100pod/20261208/w03-k8: 3677 steps, 185.1 s traced
+  mixed            231 steps    115.8 s (62.5%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (28.8%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     16.1 s ( 8.7%)  prefill    152.1K tok (   9456 tok/s)  decode 0.0 tok  mean step 804.0 ms
+  time with requests waiting but no prefill scheduled: 40.1 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-sprint: 3797 steps, 193.2 s traced
+  mixed            246 steps    122.9 s (63.6%)  prefill   1189.6K tok (   9680 tok/s)  decode 687.0 tok  mean step 499.6 ms
+  decode-only     3530 steps     54.3 s (28.1%)  prefill      0.0K tok (      0 tok/s)  decode 8868.0 tok  mean step 15.4 ms
+  prefill-only      20 steps     16.1 s ( 8.3%)  prefill    152.1K tok (   9464 tok/s)  decode 0.0 tok  mean step 803.3 ms
+  time with requests waiting but no prefill scheduled: 40.7 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-oc: 3973 steps, 202.8 s traced
+  mixed            691 steps    133.7 s (65.9%)  prefill   1086.3K tok (   8124 tok/s)  decode 2054.0 tok  mean step 193.5 ms
+  decode-only     3261 steps     53.0 s (26.2%)  prefill      0.0K tok (      0 tok/s)  decode 8136.0 tok  mean step 16.3 ms
+  prefill-only      20 steps     16.0 s ( 7.9%)  prefill    152.1K tok (   9482 tok/s)  decode 0.0 tok  mean step 801.8 ms
+  time with requests waiting but no prefill scheduled: 39.5 s; idle gaps excluded: 23.4 s
+results/a100pod/20261208/w03-v106: 3527 steps, 180.6 s traced
+  mixed            185 steps    112.6 s (62.4%)  prefill   1086.3K tok (   9646 tok/s)  decode 467.0 tok  mean step 608.8 ms
+  decode-only     3321 steps     51.9 s (28.7%)  prefill      0.0K tok (      0 tok/s)  decode 9306.0 tok  mean step 15.6 ms
+  prefill-only      20 steps     16.1 s ( 8.9%)  prefill    152.1K tok (   9464 tok/s)  decode 0.0 tok  mean step 803.3 ms
+  time with requests waiting but no prefill scheduled: 39.3 s; idle gaps excluded: 23.4 s
+results/a100pod/20261208/w03-v107: 4178 steps, 242.4 s traced
+  mixed            831 steps    140.5 s (58.0%)  prefill   1092.9K tok (   7781 tok/s)  decode 1756.0 tok  mean step 169.0 ms
+  decode-only     3326 steps     81.6 s (33.7%)  prefill      0.0K tok (      0 tok/s)  decode 7890.0 tok  mean step 24.5 ms
+  prefill-only      20 steps     20.3 s ( 8.4%)  prefill    152.1K tok (   7501 tok/s)  decode 0.0 tok  mean step 1013.5 ms
+  time with requests waiting but no prefill scheduled: 68.0 s; idle gaps excluded: 24.1 s
+15:59:58 == w03-v105mem (candidates/v105_mem.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER setup pip-install - - OK True
+LEDGER run w03-ref baseline/ref_bf16_uncapped.yaml stress:--books official --arrival closed --concurrency 1 REUSED results/a100pod/20261208/w03-ref
+LEDGER run w03-b1 baseline/b1_vllm_bf16.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-b1
+LEDGER run w03-v102 archive/v1.0.2_submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v102
+LEDGER run w03-prod production/submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-prod
+LEDGER run w03-v105guard candidates/v105_guard.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105guard
+LEDGER run w03-v105safe candidates/v105_safe.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105safe
+LEDGER gate w03-b1 w03 INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 40 ttft_x [523.023, 'en_sum_blank/134/1'] tpot_x [25.2, 'en_sum_blank/147/0'] peak 23.875
+LEDGER gate w03-b1 w03cold INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 17 ttft_x [21.353, 'en_sum_blank/134/0'] tpot_x [18.375, 'en_sum_blank/114/0'] peak 23.875
+LEDGER gate w03-v102 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 69 ttft_x [284.795, 'en_sum_blank/147/1'] tpot_x [468.6, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-v102 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 19 ttft_x [9.541, 'en_sum_blank/147/0'] tpot_x [390.5, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-prod w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 68 ttft_x [381.317, 'en_sum_next/32/2'] tpot_x [1395.8, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-prod w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 31 ttft_x [15.078, 'en_sum_next/134/2'] tpot_x [1163.167, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-v105guard w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 66 ttft_x [235.822, 'en_sum_blank/147/1'] tpot_x [173.8, 'en_sum_blank/39/0'] peak 24.024
+LEDGER gate w03-v105guard w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 14 ttft_x [9.178, 'en_sum_next/39/1'] tpot_x [247.5, 'en_sum_blank/32/0'] peak 24.024
+LEDGER gate w03-v105safe w03 INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 76 ttft_x [294.736, 'en_sum_blank/147/0'] tpot_x [496.6, 'en_sum_blank/5/0'] peak 23.832
+LEDGER gate w03-v105safe w03cold INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 27 ttft_x [10.052, 'en_sum_blank/147/0'] tpot_x [801.667, 'en_sum_blank/32/0'] peak 23.832
+LEDGER gate sample-burst-v105all w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 65 ttft_x [222.57, 'en_sum_blank/147/1'] tpot_x [366.4, 'en_sum_blank/39/0'] peak 24.055
+LEDGER gate sample-burst-v105all w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 12 ttft_x [8.741, 'en_sum_blank/134/0'] tpot_x [722.333, 'en_sum_blank/32/0'] peak 24.055
+| system | W03 burst QPS | W03 verdict (same-workload ref) | failed checks | mean acc ratio | min acc ratio | SLO viol | worst TTFT x / TPOT x | peak GiB | errors | W03 cold reading: verdict, viol | MSVT held-out (cold reading): rate -> achieved |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| stock vLLM (B1, BF16 KV) | 0.225 | INVALID | errors,mean_accuracy,min_accuracy,slo | 0.6901 | 0.0 | 40 | 523.023 / 25.2 | 23.875 | 18 | INVALID, 17 | NOT MEASURED |
+| v1.0.2 (previous record) | 0.2508 | INVALID | min_accuracy,slo | 0.9824 | 0.0909 | 69 | 284.795 / 468.6 | 23.518 | 0 | INVALID, 19 | NOT MEASURED |
+| production v1.0.4+SM80 fix | 0.2538 | INVALID | min_accuracy,slo,memory | 0.982 | 0.0909 | 68 | 381.317 / 1395.8 | 25.346 | 0 | INVALID, 31 | NOT MEASURED |
+| v1.0.5-safe | 0.2729 | INVALID | slo | 1.0026 | 0.9475 | 76 | 294.736 / 496.6 | 23.832 | 0 | INVALID, 27 | NOT MEASURED |
+| v1.0.5-guard | 0.3179 | INVALID | min_accuracy,slo,memory | 0.9838 | 0.0909 | 66 | 235.822 / 173.8 | 24.024 | 0 | INVALID, 14 | NOT MEASURED |
+| v1.0.5-all | 0.331 | INVALID | min_accuracy,slo,memory | 0.9844 | 0.0909 | 65 | 222.57 / 366.4 | 24.055 | 0 | INVALID, 12 | NOT MEASURED |
+
+ledger problems:
+LEDGER run w03-k8 experiments/a100/exp_k8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-k8
+LEDGER run w03-uni8 experiments/a100/exp_uni8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-uni8
+LEDGER gate w03-k8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 69 ttft_x [227.537, 'en_sum_blank/147/1'] tpot_x [276.0, 'en_sum_blank/5/0'] peak 24.609
+LEDGER gate w03-k8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 18 ttft_x [7.623, 'en_sum_blank/147/0'] tpot_x [1183.5, 'en_sum_blank/32/0'] peak 24.609
+LEDGER gate w03-uni8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 62 ttft_x [406.744, 'en_sum_blank/147/1'] tpot_x [1080.0, 'en_sum_blank/5/0'] peak 24.617
+LEDGER gate w03-uni8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 19 ttft_x [13.812, 'en_sum_blank/147/0'] tpot_x [900.0, 'en_sum_blank/5/0'] peak 24.617
+results/a100pod/20261208/w03-prod: 3415 steps, 235.8 s traced
+  mixed            242 steps    161.7 s (68.6%)  prefill   1285.5K tok (   7948 tok/s)  decode 682.0 tok  mean step 668.3 ms
+  decode-only     3152 steps     53.7 s (22.8%)  prefill      0.0K tok (      0 tok/s)  decode 8815.0 tok  mean step 17.0 ms
+  prefill-only      20 steps     20.3 s ( 8.6%)  prefill    152.1K tok (   7486 tok/s)  decode 0.0 tok  mean step 1015.5 ms
+  time with requests waiting but no prefill scheduled: 37.9 s; idle gaps excluded: 24.7 s
+results/a100pod/20261208/w03-k8: 3677 steps, 185.1 s traced
+  mixed            231 steps    115.8 s (62.5%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (28.8%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     16.1 s ( 8.7%)  prefill    152.1K tok (   9456 tok/s)  decode 0.0 tok  mean step 804.0 ms
+  time with requests waiting but no prefill scheduled: 40.1 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-uni8: 7171 steps, 261.0 s traced
+  prefill-only     122 steps    108.0 s (41.4%)  prefill    911.8K tok (   8442 tok/s)  decode 0.0 tok  mean step 885.3 ms
+  decode-only     6592 steps     92.1 s (35.3%)  prefill      0.0K tok (      0 tok/s)  decode 9056.0 tok  mean step 14.0 ms
+  mixed            456 steps     60.9 s (23.3%)  prefill    333.1K tok (   5466 tok/s)  decode 608.0 tok  mean step 133.6 ms
+  time with requests waiting but no prefill scheduled: 79.7 s; idle gaps excluded: 32.7 s
+results/a100pod/20261208/w03-v105guard: 3408 steps, 188.3 s traced
+  mixed            381 steps    123.1 s (65.4%)  prefill   1133.9K tok (   9213 tok/s)  decode 1110.0 tok  mean step 323.0 ms
+  decode-only     3006 steps     49.2 s (26.1%)  prefill      0.0K tok (      0 tok/s)  decode 8822.0 tok  mean step 16.4 ms
+  prefill-only      20 steps     16.1 s ( 8.5%)  prefill    152.1K tok (   9461 tok/s)  decode 0.0 tok  mean step 803.6 ms
+  time with requests waiting but no prefill scheduled: 36.4 s; idle gaps excluded: 23.6 s
+results/a100pod/20261208/w03-b1: 6666 steps, 183.8 s traced
+  prefill-only     521 steps    100.1 s (54.5%)  prefill    891.9K tok (   8910 tok/s)  decode 0.0 tok  mean step 192.1 ms
+  decode-only     6139 steps     83.1 s (45.2%)  prefill      0.0K tok (      0 tok/s)  decode 6763.0 tok  mean step 13.5 ms
+  mixed              5 steps      0.5 s ( 0.3%)  prefill      2.0K tok (   3821 tok/s)  decode 18.0 tok  mean step 103.7 ms
+  time with requests waiting but no prefill scheduled: 71.6 s; idle gaps excluded: 28.1 s
+LEDGER run k8-official experiments/a100/exp_k8.yaml official REUSED results/a100pod/20261208/k8-official
+LEDGER gate k8-official warm-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0033 min 0.9487 viol 13 ttft_x [27.869, 'en_sum_next/5/0'] tpot_x [937.667, 'en_sum_blank/14/1'] peak 24.609
+LEDGER gate k8-official cold-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0051 min 0.9155 viol 5 ttft_x [2.387, 'en_sum/32/0'] tpot_x [803.714, 'en_sum_blank/14/1'] peak 24.609
+LEDGER run streamprobe-ref baseline/ref_bf16_uncapped.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-ref
+LEDGER run streamprobe-prod production/submission.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-prod
+LEDGER run w03-sprint experiments/a100/exp_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-sprint
+LEDGER gate w03-sprint w03 INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 61 ttft_x [248.677, 'en_sum_blank/147/1'] tpot_x [39.861, 'en_sum_next/5/1'] peak 24.604
+LEDGER gate w03-sprint w03cold INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 11 ttft_x [8.331, 'en_sum_blank/147/0'] tpot_x [40.866, 'en_sum_next/5/1'] peak 24.604
+LEDGER run streamprobe-sprint experiments/a100/exp_sprint.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-sprint
+LEDGER run w03-v106 candidates/v106_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v106
+LEDGER gate w03-v106 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 58 ttft_x [228.998, 'en_sum_blank/147/1'] tpot_x [58.25, 'en_sum_blank/147/1'] peak 23.904
+LEDGER gate w03-v106 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 7 ttft_x [7.792, 'en_sum_next/147/0'] tpot_x [46.6, 'en_sum_blank/147/1'] peak 23.904
+LEDGER run v106-official candidates/v106_sprint.yaml official REUSED results/a100pod/20261208/v106-official
+LEDGER gate v106-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0044 min 0.9623 viol 11 ttft_x [27.967, 'en_sum_next/5/0'] tpot_x [16.333, 'en_sum_blank/86/0'] peak 23.904
+LEDGER gate v106-official cold-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0062 min 0.9531 viol 2 ttft_x [2.497, 'en_sum/32/0'] tpot_x [14.563, 'en_sum_next/14/2'] peak 23.904
+LEDGER run w03-oc experiments/a100/exp_oc.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-oc
+LEDGER gate w03-oc w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 75 ttft_x [243.715, 'en_sum_blank/147/1'] tpot_x [204.2, 'en_sum_blank/39/0'] peak 24.949
+LEDGER gate w03-oc w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 24 ttft_x [8.165, 'en_sum_blank/147/0'] tpot_x [541.0, 'en_sum_blank/32/0'] peak 24.949
+LEDGER run w03-v107 candidates/v107_oc.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v107
+LEDGER gate w03-v107 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 58 ttft_x [291.811, 'en_sum_blank/147/1'] tpot_x [59.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v107 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 12 ttft_x [10.237, 'en_sum_next/32/1'] tpot_x [47.6, 'en_sum_blank/147/1'] peak 23.906
+LEDGER run w03-v106b candidates/v106_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v106b
+LEDGER gate w03-v106b w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2579 mean 0.9835 min 0.0909 viol 60 ttft_x [291.794, 'en_sum_blank/147/1'] tpot_x [62.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v106b w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2579 mean 0.9835 min 0.0909 viol 10 ttft_x [9.912, 'en_sum_next/147/0'] tpot_x [50.0, 'en_sum_blank/147/1'] peak 23.906
+LEDGER run v106b-official candidates/v106_sprint.yaml official REUSED results/a100pod/20261208/v106b-official
+LEDGER gate v106b-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0018 min 0.8719 viol 4 ttft_x [22.333, 'en_sum_next/5/0'] tpot_x [5.801, 'en_sum_next/14/1'] peak 23.846
+LEDGER gate v106b-official cold-official VALID GATED VALID failed=none qps 0.1082 mean 1.0036 min 0.9196 viol 0 ttft_x [1.335, 'en_sum/32/0'] tpot_x [5.844, 'en_sum_next/14/1'] peak 23.846
+LEDGER run w03-v108 candidates/v108_sprint32.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v108
+LEDGER gate w03-v108 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.3003 mean 0.9824 min 0.0909 viol 50 ttft_x [262.116, 'en_sum_blank/147/1'] tpot_x [7.2, 'en_sum_blank/48/0'] peak 23.828
+LEDGER gate w03-v108 w03cold INVALID GATED INVALID failed=min_accuracy qps 0.3003 mean 0.9824 min 0.0909 viol 0 ttft_x [8.781, 'en_sum_blank/147/0'] tpot_x [7.0, 'en_sum_blank/43/0'] peak 23.828
+LEDGER run v108-official candidates/v108_sprint32.yaml official REUSED results/a100pod/20261208/v108-official
+LEDGER gate v108-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0023 min 0.9334 viol 9 ttft_x [27.838, 'en_sum_next/5/0'] tpot_x [5.667, 'en_sum_blank/86/0'] peak 23.906
+LEDGER gate v108-official cold-official VALID GATED VALID failed=none qps 0.1082 mean 1.0042 min 0.969 viol 0 ttft_x [2.828, 'en_sum/32/0'] tpot_x [2.259, 'en_sum_next/14/1'] peak 23.906
+results/a100pod/20261208/w03-k8: 3677 steps, 185.1 s traced
+  mixed            231 steps    115.8 s (62.5%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (28.8%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     16.1 s ( 8.7%)  prefill    152.1K tok (   9456 tok/s)  decode 0.0 tok  mean step 804.0 ms
+  time with requests waiting but no prefill scheduled: 40.1 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-sprint: 3797 steps, 193.2 s traced
+  mixed            246 steps    122.9 s (63.6%)  prefill   1189.6K tok (   9680 tok/s)  decode 687.0 tok  mean step 499.6 ms
+  decode-only     3530 steps     54.3 s (28.1%)  prefill      0.0K tok (      0 tok/s)  decode 8868.0 tok  mean step 15.4 ms
+  prefill-only      20 steps     16.1 s ( 8.3%)  prefill    152.1K tok (   9464 tok/s)  decode 0.0 tok  mean step 803.3 ms
+  time with requests waiting but no prefill scheduled: 40.7 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-oc: 3973 steps, 202.8 s traced
+  mixed            691 steps    133.7 s (65.9%)  prefill   1086.3K tok (   8124 tok/s)  decode 2054.0 tok  mean step 193.5 ms
+  decode-only     3261 steps     53.0 s (26.2%)  prefill      0.0K tok (      0 tok/s)  decode 8136.0 tok  mean step 16.3 ms
+  prefill-only      20 steps     16.0 s ( 7.9%)  prefill    152.1K tok (   9482 tok/s)  decode 0.0 tok  mean step 801.8 ms
+  time with requests waiting but no prefill scheduled: 39.5 s; idle gaps excluded: 23.4 s
+results/a100pod/20261208/w03-v106: 3527 steps, 180.6 s traced
+  mixed            185 steps    112.6 s (62.4%)  prefill   1086.3K tok (   9646 tok/s)  decode 467.0 tok  mean step 608.8 ms
+  decode-only     3321 steps     51.9 s (28.7%)  prefill      0.0K tok (      0 tok/s)  decode 9306.0 tok  mean step 15.6 ms
+  prefill-only      20 steps     16.1 s ( 8.9%)  prefill    152.1K tok (   9464 tok/s)  decode 0.0 tok  mean step 803.3 ms
+  time with requests waiting but no prefill scheduled: 39.3 s; idle gaps excluded: 23.4 s
+results/a100pod/20261208/w03-v107: 4178 steps, 242.4 s traced
+  mixed            831 steps    140.5 s (58.0%)  prefill   1092.9K tok (   7781 tok/s)  decode 1756.0 tok  mean step 169.0 ms
+  decode-only     3326 steps     81.6 s (33.7%)  prefill      0.0K tok (      0 tok/s)  decode 7890.0 tok  mean step 24.5 ms
+  prefill-only      20 steps     20.3 s ( 8.4%)  prefill    152.1K tok (   7501 tok/s)  decode 0.0 tok  mean step 1013.5 ms
+  time with requests waiting but no prefill scheduled: 68.0 s; idle gaps excluded: 24.1 s
+16:02:18 == w03-skip31 (experiments/a100/exp_skip31.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-skip31 experiments/a100/exp_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+LEDGER gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+16:03:18 == w03-v109 (candidates/v109_skip31.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-v109 candidates/v109_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+LEDGER gate w03-v109 w03 - GATE_ERROR missing candidate or reference
+LEDGER gate w03-v109 w03cold - GATE_ERROR missing candidate or reference
+16:04:19 == v109-official (candidates/v109_skip31.yaml, official)
+LEDGER run v109-official candidates/v109_skip31.yaml official FAIL rc=3 no summary (FileNotFoundError)
+LEDGER gate v109-official warm-official - GATE_ERROR missing candidate or reference
+LEDGER gate v109-official cold-official - GATE_ERROR missing candidate or reference
+16:05:22 == w03-skip3_31 (experiments/a100/exp_skip3_31.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-skip3_31 experiments/a100/exp_skip3_31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+16:06:23 == w03-kvi8 (experiments/a100/exp_kvi8.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-kvi8 experiments/a100/exp_kvi8.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.0686
+16:23:19 == w03-kvtq (experiments/a100/exp_kvtq.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-kvtq experiments/a100/exp_kvtq.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.1208
+LEDGER gate w03-kvi8 w03 INVALID GATED INVALID failed=slo,memory qps 0.0686 mean 1.002 min 0.9516 viol 99 ttft_x [1052.667, 'en_sum_blank/147/1'] tpot_x [562.2, 'en_sum_blank/43/1'] peak 24.647
+LEDGER gate w03-kvi8 w03cold INVALID GATED INVALID failed=slo,memory qps 0.0686 mean 1.002 min 0.9516 viol 91 ttft_x [38.671, 'en_sum_next/39/0'] tpot_x [622.75, 'en_sum_blank/43/0'] peak 24.647
+LEDGER gate w03-kvtq w03 INVALID GATED INVALID failed=mean_accuracy,min_accuracy,slo,memory qps 0.1208 mean 0.2599 min 0.0299 viol 94 ttft_x [1054.767, 'en_sum_next/39/2'] tpot_x [622.5, 'en_sum_blank/147/1'] peak 30.715
+LEDGER gate w03-kvtq w03cold INVALID GATED INVALID failed=mean_accuracy,min_accuracy,slo,memory qps 0.1208 mean 0.2599 min 0.0299 viol 79 ttft_x [47.416, 'en_sum_next/39/1'] tpot_x [498.0, 'en_sum_blank/147/1'] peak 30.715
+LEDGER gate w03-skip31 w03 - GATE_ERROR missing candidate or reference
+LEDGER gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+LEDGER gate w03-skip3_31 w03 - GATE_ERROR missing candidate or reference
+LEDGER gate w03-skip3_31 w03cold - GATE_ERROR missing candidate or reference
+results/a100pod/20261208/w03-prod: identical 49, different 11, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/w03-kvi8: identical 49, different 11, per-request < 0.6: []
+results/a100pod/20261208/w03-kvtq: identical 3, different 57, per-request < 0.6: [('en_sum/5/0', 0.099), ('en_sum_next/5/1', 0.353), ('en_sum_next/5/2', 0.397), ('en_sum_blank/5/0', 0.061), ('en_sum_blank/5/1', 0.062), ('en_sum/14/0', 0.588), ('en_sum_next/14/0', 0.122), ('en_sum_next/14/1', 0.098), ('en_sum_next/14/2', 0.083), ('en_sum_blank/14/0', 0.039), ('en_sum_blank/14/1', 0.044), ('en_sum_next/32/0', 0.07), ('en_sum_blank/32/0', 0.063), ('en_sum_blank/32/1', 0.069), ('en_sum_next/39/0', 0.185), ('en_sum_next/39/2', 0.198), ('en_sum_blank/39/0', 0.092), ('en_sum_blank/39/1', 0.058), ('en_sum/43/0', 0.192), ('en_sum_next/43/0', 0.09), ('en_sum_next/43/1', 0.244), ('en_sum_next/43/2', 0.055), ('en_sum_blank/43/0', 0.098), ('en_sum_blank/43/1', 0.058), ('en_sum/48/0', 0.087), ('en_sum_next/48/0', 0.127), ('en_sum_next/48/1', 0.05), ('en_sum_next/48/2', 0.118), ('en_sum_blank/48/0', 0.067), ('en_sum_blank/48/1', 0.057), ('en_sum_next/86/0', 0.095), ('en_sum_next/86/1', 0.094), ('en_sum_next/86/2', 0.274), ('en_sum_blank/86/0', 0.067), ('en_sum_blank/86/1', 0.067), ('en_sum_next/114/0', 0.045), ('en_sum_next/114/1', 0.051), ('en_sum/134/0', 0.305), ('en_sum_next/134/0', 0.302), ('en_sum_next/134/1', 0.093), ('en_sum_blank/134/0', 0.121), ('en_sum_blank/134/1', 0.066), ('en_sum/147/0', 0.224), ('en_sum_next/147/0', 0.03), ('en_sum_next/147/1', 0.286), ('en_sum_next/147/2', 0.348), ('en_sum_blank/147/0', 0.088), ('en_sum_blank/147/1', 0.073)]
+results/a100pod/20261208/w03-skip31 missing
+results/a100pod/20261208/w03-skip3_31 missing
+results/a100pod/20261208/w03-b1: identical 35, different 7, per-request < 0.6: [('en_sum/5/0', 'error'), ('en_sum_next/5/0', 'error'), ('en_sum_next/5/1', 'error'), ('en_sum_next/5/2', 'error'), ('en_sum_blank/5/0', 'error'), ('en_sum_blank/5/1', 'error'), ('en_sum/14/0', 'error'), ('en_sum_next/14/0', 'error'), ('en_sum_next/14/1', 'error'), ('en_sum_next/14/2', 'error'), ('en_sum_blank/14/0', 'error'), ('en_sum_blank/14/1', 'error'), ('en_sum/43/0', 'error'), ('en_sum_next/43/0', 'error'), ('en_sum_next/43/1', 'error'), ('en_sum_next/43/2', 'error'), ('en_sum_blank/43/0', 'error'), ('en_sum_blank/43/1', 'error')]
+16:33:50 == fq-kv_fp8 (experiments/a100/fq_kv_fp8.yaml, stress:--books official --arrival closed --concurrency 1 --id-prefix /134/)
+LEDGER run fq-kv_fp8 experiments/a100/fq_kv_fp8.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ OK requests=6 lines=6 errors=0 qps=0.2928
+16:35:27 == fq-k_fp8 (experiments/a100/fq_k_fp8.yaml, stress:--books official --arrival closed --concurrency 1 --id-prefix /134/)
+LEDGER run fq-k_fp8 experiments/a100/fq_k_fp8.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ OK requests=6 lines=6 errors=0 qps=0.3056
+16:37:03 == fq-v_fp8 (experiments/a100/fq_v_fp8.yaml, stress:--books official --arrival closed --concurrency 1 --id-prefix /134/)
+LEDGER run fq-v_fp8 experiments/a100/fq_v_fp8.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ OK requests=6 lines=6 errors=0 qps=0.2822
+16:38:41 == fq-kv_int8tok (experiments/a100/fq_kv_int8tok.yaml, stress:--books official --arrival closed --concurrency 1 --id-prefix /134/)
+LEDGER run fq-kv_int8tok experiments/a100/fq_kv_int8tok.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ OK requests=6 lines=6 errors=0 qps=0.2442
+16:40:21 == fq-kv_fp8tok (experiments/a100/fq_kv_fp8tok.yaml, stress:--books official --arrival closed --concurrency 1 --id-prefix /134/)
+LEDGER run fq-kv_fp8tok experiments/a100/fq_kv_fp8tok.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ OK requests=6 lines=6 errors=0 qps=0.2873
+16:42:01 == fq-kv_fp8_L31 (experiments/a100/fq_kv_fp8_L31.yaml, stress:--books official --arrival closed --concurrency 1 --id-prefix /134/)
+LEDGER run fq-kv_fp8_L31 experiments/a100/fq_kv_fp8_L31.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ OK requests=6 lines=6 errors=0 qps=0.2747
+16:43:42 == fq-kv_fp8_L3 (experiments/a100/fq_kv_fp8_L3.yaml, stress:--books official --arrival closed --concurrency 1 --id-prefix /134/)
+LEDGER run fq-kv_fp8_L3 experiments/a100/fq_kv_fp8_L3.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ OK requests=6 lines=6 errors=0 qps=0.2774
+16:45:20 == fq-kv_fp8_Lmid (experiments/a100/fq_kv_fp8_Lmid.yaml, stress:--books official --arrival closed --concurrency 1 --id-prefix /134/)
+LEDGER run fq-kv_fp8_Lmid experiments/a100/fq_kv_fp8_Lmid.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ OK requests=6 lines=6 errors=0 qps=0.2571
+results/a100pod/20261208/fq-kv_fp8: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/fq-k_fp8: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/fq-v_fp8: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_int8tok: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_fp8tok: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_fp8_L31: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_fp8_L3: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/fq-kv_fp8_Lmid: identical 5, different 1, per-request < 0.6: []
+16:46:59 == prof-prod (experiments/a100/prof_prod.yaml, profile:--books heldout:1 --seed 5 --kinds en_sum_next --next-per-book 1 --blank-per-book 0 --arrival closed --concurrency 1)
+LEDGER run prof-prod experiments/a100/prof_prod.yaml profile:--books heldout:1 --seed 5 --kinds en_sum_next --next-per-book 1 --blank-per-book 0 --arrival closed --concurrency 1 OK requests=1 lines=1 errors=0 qps=0.0278
+LEDGER analyse prof-prod - - OK bubble.txt
+16:50:28 == kernel bubble bench (A100)
+LEDGER setup pip-install - - OK True
+LEDGER run w03-ref baseline/ref_bf16_uncapped.yaml stress:--books official --arrival closed --concurrency 1 REUSED results/a100pod/20261208/w03-ref
+LEDGER run w03-b1 baseline/b1_vllm_bf16.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-b1
+LEDGER run w03-v102 archive/v1.0.2_submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v102
+LEDGER run w03-prod production/submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-prod
+LEDGER run w03-v105guard candidates/v105_guard.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105guard
+LEDGER run w03-v105safe candidates/v105_safe.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105safe
+LEDGER gate w03-b1 w03 INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 40 ttft_x [523.023, 'en_sum_blank/134/1'] tpot_x [25.2, 'en_sum_blank/147/0'] peak 23.875
+LEDGER gate w03-b1 w03cold INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 17 ttft_x [21.353, 'en_sum_blank/134/0'] tpot_x [18.375, 'en_sum_blank/114/0'] peak 23.875
+LEDGER gate w03-v102 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 69 ttft_x [284.795, 'en_sum_blank/147/1'] tpot_x [468.6, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-v102 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 19 ttft_x [9.541, 'en_sum_blank/147/0'] tpot_x [390.5, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-prod w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 68 ttft_x [381.317, 'en_sum_next/32/2'] tpot_x [1395.8, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-prod w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 31 ttft_x [15.078, 'en_sum_next/134/2'] tpot_x [1163.167, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-v105guard w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 66 ttft_x [235.822, 'en_sum_blank/147/1'] tpot_x [173.8, 'en_sum_blank/39/0'] peak 24.024
+LEDGER gate w03-v105guard w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 14 ttft_x [9.178, 'en_sum_next/39/1'] tpot_x [247.5, 'en_sum_blank/32/0'] peak 24.024
+LEDGER gate w03-v105safe w03 INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 76 ttft_x [294.736, 'en_sum_blank/147/0'] tpot_x [496.6, 'en_sum_blank/5/0'] peak 23.832
+LEDGER gate w03-v105safe w03cold INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 27 ttft_x [10.052, 'en_sum_blank/147/0'] tpot_x [801.667, 'en_sum_blank/32/0'] peak 23.832
+LEDGER gate sample-burst-v105all w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 65 ttft_x [222.57, 'en_sum_blank/147/1'] tpot_x [366.4, 'en_sum_blank/39/0'] peak 24.055
+LEDGER gate sample-burst-v105all w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 12 ttft_x [8.741, 'en_sum_blank/134/0'] tpot_x [722.333, 'en_sum_blank/32/0'] peak 24.055
+| system | W03 burst QPS | W03 verdict (same-workload ref) | failed checks | mean acc ratio | min acc ratio | SLO viol | worst TTFT x / TPOT x | peak GiB | errors | W03 cold reading: verdict, viol | MSVT held-out (cold reading): rate -> achieved |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| stock vLLM (B1, BF16 KV) | 0.225 | INVALID | errors,mean_accuracy,min_accuracy,slo | 0.6901 | 0.0 | 40 | 523.023 / 25.2 | 23.875 | 18 | INVALID, 17 | NOT MEASURED |
+| v1.0.2 (previous record) | 0.2508 | INVALID | min_accuracy,slo | 0.9824 | 0.0909 | 69 | 284.795 / 468.6 | 23.518 | 0 | INVALID, 19 | NOT MEASURED |
+| production v1.0.4+SM80 fix | 0.2538 | INVALID | min_accuracy,slo,memory | 0.982 | 0.0909 | 68 | 381.317 / 1395.8 | 25.346 | 0 | INVALID, 31 | NOT MEASURED |
+| v1.0.5-safe | 0.2729 | INVALID | slo | 1.0026 | 0.9475 | 76 | 294.736 / 496.6 | 23.832 | 0 | INVALID, 27 | NOT MEASURED |
+| v1.0.5-guard | 0.3179 | INVALID | min_accuracy,slo,memory | 0.9838 | 0.0909 | 66 | 235.822 / 173.8 | 24.024 | 0 | INVALID, 14 | NOT MEASURED |
+| v1.0.5-all | 0.331 | INVALID | min_accuracy,slo,memory | 0.9844 | 0.0909 | 65 | 222.57 / 366.4 | 24.055 | 0 | INVALID, 12 | NOT MEASURED |
+
+ledger problems:
+  2026-12-08T16:03:18Z run w03-skip31 experiments/a100/exp_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:03:18Z gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:04:19Z run w03-v109 candidates/v109_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:04:19Z gate w03-v109 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:04:19Z gate w03-v109 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:05:22Z run v109-official candidates/v109_skip31.yaml official FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:05:22Z gate v109-official warm-official - GATE_ERROR missing candidate or reference
+  2026-12-08T16:05:22Z gate v109-official cold-official - GATE_ERROR missing candidate or reference
+  2026-12-08T16:06:23Z run w03-skip3_31 experiments/a100/exp_skip3_31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:33:50Z gate w03-skip31 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:33:50Z gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:33:50Z gate w03-skip3_31 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:33:50Z gate w03-skip3_31 w03cold - GATE_ERROR missing candidate or reference
+LEDGER run w03-k8 experiments/a100/exp_k8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-k8
+LEDGER run w03-uni8 experiments/a100/exp_uni8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-uni8
+LEDGER gate w03-k8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 69 ttft_x [227.537, 'en_sum_blank/147/1'] tpot_x [276.0, 'en_sum_blank/5/0'] peak 24.609
+LEDGER gate w03-k8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 18 ttft_x [7.623, 'en_sum_blank/147/0'] tpot_x [1183.5, 'en_sum_blank/32/0'] peak 24.609
+LEDGER gate w03-uni8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 62 ttft_x [406.744, 'en_sum_blank/147/1'] tpot_x [1080.0, 'en_sum_blank/5/0'] peak 24.617
+LEDGER gate w03-uni8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 19 ttft_x [13.812, 'en_sum_blank/147/0'] tpot_x [900.0, 'en_sum_blank/5/0'] peak 24.617
+results/a100pod/20261208/w03-prod: 3415 steps, 235.8 s traced
+  mixed            242 steps    161.7 s (68.6%)  prefill   1285.5K tok (   7948 tok/s)  decode 682.0 tok  mean step 668.3 ms
+  decode-only     3152 steps     53.7 s (22.8%)  prefill      0.0K tok (      0 tok/s)  decode 8815.0 tok  mean step 17.0 ms
+  prefill-only      20 steps     20.3 s ( 8.6%)  prefill    152.1K tok (   7486 tok/s)  decode 0.0 tok  mean step 1015.5 ms
+  time with requests waiting but no prefill scheduled: 37.9 s; idle gaps excluded: 24.7 s
+results/a100pod/20261208/w03-k8: 3677 steps, 185.1 s traced
+  mixed            231 steps    115.8 s (62.5%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (28.8%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     16.1 s ( 8.7%)  prefill    152.1K tok (   9456 tok/s)  decode 0.0 tok  mean step 804.0 ms
+  time with requests waiting but no prefill scheduled: 40.1 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-uni8: 7171 steps, 261.0 s traced
+  prefill-only     122 steps    108.0 s (41.4%)  prefill    911.8K tok (   8442 tok/s)  decode 0.0 tok  mean step 885.3 ms
+  decode-only     6592 steps     92.1 s (35.3%)  prefill      0.0K tok (      0 tok/s)  decode 9056.0 tok  mean step 14.0 ms
+  mixed            456 steps     60.9 s (23.3%)  prefill    333.1K tok (   5466 tok/s)  decode 608.0 tok  mean step 133.6 ms
+  time with requests waiting but no prefill scheduled: 79.7 s; idle gaps excluded: 32.7 s
+results/a100pod/20261208/w03-v105guard: 3408 steps, 188.3 s traced
+  mixed            381 steps    123.1 s (65.4%)  prefill   1133.9K tok (   9213 tok/s)  decode 1110.0 tok  mean step 323.0 ms
+  decode-only     3006 steps     49.2 s (26.1%)  prefill      0.0K tok (      0 tok/s)  decode 8822.0 tok  mean step 16.4 ms
+  prefill-only      20 steps     16.1 s ( 8.5%)  prefill    152.1K tok (   9461 tok/s)  decode 0.0 tok  mean step 803.6 ms
+  time with requests waiting but no prefill scheduled: 36.4 s; idle gaps excluded: 23.6 s
+results/a100pod/20261208/w03-b1: 6666 steps, 183.8 s traced
+  prefill-only     521 steps    100.1 s (54.5%)  prefill    891.9K tok (   8910 tok/s)  decode 0.0 tok  mean step 192.1 ms
+  decode-only     6139 steps     83.1 s (45.2%)  prefill      0.0K tok (      0 tok/s)  decode 6763.0 tok  mean step 13.5 ms
+  mixed              5 steps      0.5 s ( 0.3%)  prefill      2.0K tok (   3821 tok/s)  decode 18.0 tok  mean step 103.7 ms
+  time with requests waiting but no prefill scheduled: 71.6 s; idle gaps excluded: 28.1 s
+LEDGER run k8-official experiments/a100/exp_k8.yaml official REUSED results/a100pod/20261208/k8-official
+LEDGER gate k8-official warm-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0033 min 0.9487 viol 13 ttft_x [27.869, 'en_sum_next/5/0'] tpot_x [937.667, 'en_sum_blank/14/1'] peak 24.609
+LEDGER gate k8-official cold-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0051 min 0.9155 viol 5 ttft_x [2.387, 'en_sum/32/0'] tpot_x [803.714, 'en_sum_blank/14/1'] peak 24.609
+LEDGER run streamprobe-ref baseline/ref_bf16_uncapped.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-ref
+LEDGER run streamprobe-prod production/submission.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-prod
+LEDGER run w03-sprint experiments/a100/exp_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-sprint
+LEDGER gate w03-sprint w03 INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 61 ttft_x [248.677, 'en_sum_blank/147/1'] tpot_x [39.861, 'en_sum_next/5/1'] peak 24.604
+LEDGER gate w03-sprint w03cold INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 11 ttft_x [8.331, 'en_sum_blank/147/0'] tpot_x [40.866, 'en_sum_next/5/1'] peak 24.604
+LEDGER run streamprobe-sprint experiments/a100/exp_sprint.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-sprint
+LEDGER run w03-v106 candidates/v106_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v106
+LEDGER gate w03-v106 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 58 ttft_x [228.998, 'en_sum_blank/147/1'] tpot_x [58.25, 'en_sum_blank/147/1'] peak 23.904
+LEDGER gate w03-v106 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 7 ttft_x [7.792, 'en_sum_next/147/0'] tpot_x [46.6, 'en_sum_blank/147/1'] peak 23.904
+LEDGER run v106-official candidates/v106_sprint.yaml official REUSED results/a100pod/20261208/v106-official
+LEDGER gate v106-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0044 min 0.9623 viol 11 ttft_x [27.967, 'en_sum_next/5/0'] tpot_x [16.333, 'en_sum_blank/86/0'] peak 23.904
+LEDGER gate v106-official cold-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0062 min 0.9531 viol 2 ttft_x [2.497, 'en_sum/32/0'] tpot_x [14.563, 'en_sum_next/14/2'] peak 23.904
+LEDGER run w03-oc experiments/a100/exp_oc.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-oc
+LEDGER gate w03-oc w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 75 ttft_x [243.715, 'en_sum_blank/147/1'] tpot_x [204.2, 'en_sum_blank/39/0'] peak 24.949
+LEDGER gate w03-oc w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 24 ttft_x [8.165, 'en_sum_blank/147/0'] tpot_x [541.0, 'en_sum_blank/32/0'] peak 24.949
+LEDGER run w03-v107 candidates/v107_oc.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v107
+LEDGER gate w03-v107 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 58 ttft_x [291.811, 'en_sum_blank/147/1'] tpot_x [59.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v107 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 12 ttft_x [10.237, 'en_sum_next/32/1'] tpot_x [47.6, 'en_sum_blank/147/1'] peak 23.906
+LEDGER run w03-v106b candidates/v106_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v106b
+LEDGER gate w03-v106b w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2579 mean 0.9835 min 0.0909 viol 60 ttft_x [291.794, 'en_sum_blank/147/1'] tpot_x [62.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v106b w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2579 mean 0.9835 min 0.0909 viol 10 ttft_x [9.912, 'en_sum_next/147/0'] tpot_x [50.0, 'en_sum_blank/147/1'] peak 23.906
+LEDGER run v106b-official candidates/v106_sprint.yaml official REUSED results/a100pod/20261208/v106b-official
+LEDGER gate v106b-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0018 min 0.8719 viol 4 ttft_x [22.333, 'en_sum_next/5/0'] tpot_x [5.801, 'en_sum_next/14/1'] peak 23.846
+LEDGER gate v106b-official cold-official VALID GATED VALID failed=none qps 0.1082 mean 1.0036 min 0.9196 viol 0 ttft_x [1.335, 'en_sum/32/0'] tpot_x [5.844, 'en_sum_next/14/1'] peak 23.846
+LEDGER run w03-v108 candidates/v108_sprint32.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v108
+LEDGER gate w03-v108 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.3003 mean 0.9824 min 0.0909 viol 50 ttft_x [262.116, 'en_sum_blank/147/1'] tpot_x [7.2, 'en_sum_blank/48/0'] peak 23.828
+LEDGER gate w03-v108 w03cold INVALID GATED INVALID failed=min_accuracy qps 0.3003 mean 0.9824 min 0.0909 viol 0 ttft_x [8.781, 'en_sum_blank/147/0'] tpot_x [7.0, 'en_sum_blank/43/0'] peak 23.828
+LEDGER run v108-official candidates/v108_sprint32.yaml official REUSED results/a100pod/20261208/v108-official
+LEDGER gate v108-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0023 min 0.9334 viol 9 ttft_x [27.838, 'en_sum_next/5/0'] tpot_x [5.667, 'en_sum_blank/86/0'] peak 23.906
+LEDGER gate v108-official cold-official VALID GATED VALID failed=none qps 0.1082 mean 1.0042 min 0.969 viol 0 ttft_x [2.828, 'en_sum/32/0'] tpot_x [2.259, 'en_sum_next/14/1'] peak 23.906
+results/a100pod/20261208/w03-k8: 3677 steps, 185.1 s traced
+  mixed            231 steps    115.8 s (62.5%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (28.8%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     16.1 s ( 8.7%)  prefill    152.1K tok (   9456 tok/s)  decode 0.0 tok  mean step 804.0 ms
+  time with requests waiting but no prefill scheduled: 40.1 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-sprint: 3797 steps, 193.2 s traced
+  mixed            246 steps    122.9 s (63.6%)  prefill   1189.6K tok (   9680 tok/s)  decode 687.0 tok  mean step 499.6 ms
+  decode-only     3530 steps     54.3 s (28.1%)  prefill      0.0K tok (      0 tok/s)  decode 8868.0 tok  mean step 15.4 ms
+  prefill-only      20 steps     16.1 s ( 8.3%)  prefill    152.1K tok (   9464 tok/s)  decode 0.0 tok  mean step 803.3 ms
+  time with requests waiting but no prefill scheduled: 40.7 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-oc: 3973 steps, 202.8 s traced
+  mixed            691 steps    133.7 s (65.9%)  prefill   1086.3K tok (   8124 tok/s)  decode 2054.0 tok  mean step 193.5 ms
+  decode-only     3261 steps     53.0 s (26.2%)  prefill      0.0K tok (      0 tok/s)  decode 8136.0 tok  mean step 16.3 ms
+  prefill-only      20 steps     16.0 s ( 7.9%)  prefill    152.1K tok (   9482 tok/s)  decode 0.0 tok  mean step 801.8 ms
+  time with requests waiting but no prefill scheduled: 39.5 s; idle gaps excluded: 23.4 s
+results/a100pod/20261208/w03-v106: 3527 steps, 180.6 s traced
+  mixed            185 steps    112.6 s (62.4%)  prefill   1086.3K tok (   9646 tok/s)  decode 467.0 tok  mean step 608.8 ms
+  decode-only     3321 steps     51.9 s (28.7%)  prefill      0.0K tok (      0 tok/s)  decode 9306.0 tok  mean step 15.6 ms
+  prefill-only      20 steps     16.1 s ( 8.9%)  prefill    152.1K tok (   9464 tok/s)  decode 0.0 tok  mean step 803.3 ms
+  time with requests waiting but no prefill scheduled: 39.3 s; idle gaps excluded: 23.4 s
+results/a100pod/20261208/w03-v107: 4178 steps, 242.4 s traced
+  mixed            831 steps    140.5 s (58.0%)  prefill   1092.9K tok (   7781 tok/s)  decode 1756.0 tok  mean step 169.0 ms
+  decode-only     3326 steps     81.6 s (33.7%)  prefill      0.0K tok (      0 tok/s)  decode 7890.0 tok  mean step 24.5 ms
+  prefill-only      20 steps     20.3 s ( 8.4%)  prefill    152.1K tok (   7501 tok/s)  decode 0.0 tok  mean step 1013.5 ms
+  time with requests waiting but no prefill scheduled: 68.0 s; idle gaps excluded: 24.1 s
+16:50:50 == w03-skip31 (experiments/a100/exp_skip31.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-skip31 experiments/a100/exp_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+LEDGER gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+16:51:53 == w03-v109 (candidates/v109_skip31.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-v109 candidates/v109_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+LEDGER gate w03-v109 w03 - GATE_ERROR missing candidate or reference
+LEDGER gate w03-v109 w03cold - GATE_ERROR missing candidate or reference
+16:52:57 == v109-official (candidates/v109_skip31.yaml, official)
+LEDGER run v109-official candidates/v109_skip31.yaml official FAIL rc=3 no summary (FileNotFoundError)
+LEDGER gate v109-official warm-official - GATE_ERROR missing candidate or reference
+LEDGER gate v109-official cold-official - GATE_ERROR missing candidate or reference
+16:53:57 == w03-skip3_31 (experiments/a100/exp_skip3_31.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-skip3_31 experiments/a100/exp_skip3_31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+LEDGER run w03-kvi8 experiments/a100/exp_kvi8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-kvi8
+LEDGER run w03-kvtq experiments/a100/exp_kvtq.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-kvtq
+LEDGER gate w03-kvi8 w03 INVALID GATED INVALID failed=slo,memory qps 0.0686 mean 1.002 min 0.9516 viol 99 ttft_x [1052.667, 'en_sum_blank/147/1'] tpot_x [562.2, 'en_sum_blank/43/1'] peak 24.647
+LEDGER gate w03-kvi8 w03cold INVALID GATED INVALID failed=slo,memory qps 0.0686 mean 1.002 min 0.9516 viol 91 ttft_x [38.671, 'en_sum_next/39/0'] tpot_x [622.75, 'en_sum_blank/43/0'] peak 24.647
+LEDGER gate w03-kvtq w03 INVALID GATED INVALID failed=mean_accuracy,min_accuracy,slo,memory qps 0.1208 mean 0.2599 min 0.0299 viol 94 ttft_x [1054.767, 'en_sum_next/39/2'] tpot_x [622.5, 'en_sum_blank/147/1'] peak 30.715
+LEDGER gate w03-kvtq w03cold INVALID GATED INVALID failed=mean_accuracy,min_accuracy,slo,memory qps 0.1208 mean 0.2599 min 0.0299 viol 79 ttft_x [47.416, 'en_sum_next/39/1'] tpot_x [498.0, 'en_sum_blank/147/1'] peak 30.715
+LEDGER gate w03-skip31 w03 - GATE_ERROR missing candidate or reference
+LEDGER gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+LEDGER gate w03-skip3_31 w03 - GATE_ERROR missing candidate or reference
+LEDGER gate w03-skip3_31 w03cold - GATE_ERROR missing candidate or reference
+results/a100pod/20261208/w03-prod: identical 49, different 11, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/w03-kvi8: identical 49, different 11, per-request < 0.6: []
+results/a100pod/20261208/w03-kvtq: identical 3, different 57, per-request < 0.6: [('en_sum/5/0', 0.099), ('en_sum_next/5/1', 0.353), ('en_sum_next/5/2', 0.397), ('en_sum_blank/5/0', 0.061), ('en_sum_blank/5/1', 0.062), ('en_sum/14/0', 0.588), ('en_sum_next/14/0', 0.122), ('en_sum_next/14/1', 0.098), ('en_sum_next/14/2', 0.083), ('en_sum_blank/14/0', 0.039), ('en_sum_blank/14/1', 0.044), ('en_sum_next/32/0', 0.07), ('en_sum_blank/32/0', 0.063), ('en_sum_blank/32/1', 0.069), ('en_sum_next/39/0', 0.185), ('en_sum_next/39/2', 0.198), ('en_sum_blank/39/0', 0.092), ('en_sum_blank/39/1', 0.058), ('en_sum/43/0', 0.192), ('en_sum_next/43/0', 0.09), ('en_sum_next/43/1', 0.244), ('en_sum_next/43/2', 0.055), ('en_sum_blank/43/0', 0.098), ('en_sum_blank/43/1', 0.058), ('en_sum/48/0', 0.087), ('en_sum_next/48/0', 0.127), ('en_sum_next/48/1', 0.05), ('en_sum_next/48/2', 0.118), ('en_sum_blank/48/0', 0.067), ('en_sum_blank/48/1', 0.057), ('en_sum_next/86/0', 0.095), ('en_sum_next/86/1', 0.094), ('en_sum_next/86/2', 0.274), ('en_sum_blank/86/0', 0.067), ('en_sum_blank/86/1', 0.067), ('en_sum_next/114/0', 0.045), ('en_sum_next/114/1', 0.051), ('en_sum/134/0', 0.305), ('en_sum_next/134/0', 0.302), ('en_sum_next/134/1', 0.093), ('en_sum_blank/134/0', 0.121), ('en_sum_blank/134/1', 0.066), ('en_sum/147/0', 0.224), ('en_sum_next/147/0', 0.03), ('en_sum_next/147/1', 0.286), ('en_sum_next/147/2', 0.348), ('en_sum_blank/147/0', 0.088), ('en_sum_blank/147/1', 0.073)]
+results/a100pod/20261208/w03-skip31 missing
+results/a100pod/20261208/w03-skip3_31 missing
+results/a100pod/20261208/w03-b1: identical 35, different 7, per-request < 0.6: [('en_sum/5/0', 'error'), ('en_sum_next/5/0', 'error'), ('en_sum_next/5/1', 'error'), ('en_sum_next/5/2', 'error'), ('en_sum_blank/5/0', 'error'), ('en_sum_blank/5/1', 'error'), ('en_sum/14/0', 'error'), ('en_sum_next/14/0', 'error'), ('en_sum_next/14/1', 'error'), ('en_sum_next/14/2', 'error'), ('en_sum_blank/14/0', 'error'), ('en_sum_blank/14/1', 'error'), ('en_sum/43/0', 'error'), ('en_sum_next/43/0', 'error'), ('en_sum_next/43/1', 'error'), ('en_sum_next/43/2', 'error'), ('en_sum_blank/43/0', 'error'), ('en_sum_blank/43/1', 'error')]
+LEDGER run fq-kv_fp8 experiments/a100/fq_kv_fp8.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8
+LEDGER run fq-k_fp8 experiments/a100/fq_k_fp8.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-k_fp8
+LEDGER run fq-v_fp8 experiments/a100/fq_v_fp8.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-v_fp8
+LEDGER run fq-kv_int8tok experiments/a100/fq_kv_int8tok.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_int8tok
+LEDGER run fq-kv_fp8tok experiments/a100/fq_kv_fp8tok.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8tok
+LEDGER run fq-kv_fp8_L31 experiments/a100/fq_kv_fp8_L31.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8_L31
+LEDGER run fq-kv_fp8_L3 experiments/a100/fq_kv_fp8_L3.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8_L3
+LEDGER run fq-kv_fp8_Lmid experiments/a100/fq_kv_fp8_Lmid.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8_Lmid
+results/a100pod/20261208/fq-kv_fp8: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/fq-k_fp8: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/fq-v_fp8: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_int8tok: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_fp8tok: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_fp8_L31: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_fp8_L3: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/fq-kv_fp8_Lmid: identical 5, different 1, per-request < 0.6: []
+LEDGER run prof-prod experiments/a100/prof_prod.yaml profile:--books heldout:1 --seed 5 --kinds en_sum_next --next-per-book 1 --blank-per-book 0 --arrival closed --concurrency 1 REUSED results/a100pod/20261208/prof-prod
+LEDGER analyse prof-prod - - OK bubble.txt
+16:55:06 == fq-k_fp8pt (experiments/a100/fq_k_fp8pt.yaml, stress:--books official --arrival closed --concurrency 1 --id-prefix /134/)
+LEDGER run fq-k_fp8pt experiments/a100/fq_k_fp8pt.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ FAIL rc=3 no summary (FileNotFoundError)
+16:55:10 == fq-k_fp8_L3stats (experiments/a100/fq_k_fp8_L3stats.yaml, stress:--books official --arrival closed --concurrency 1 --id-prefix /134/)
+LEDGER run fq-k_fp8_L3stats experiments/a100/fq_k_fp8_L3stats.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ FAIL rc=3 no summary (FileNotFoundError)
+LEDGER analyse fq-stats - - OK 0 lines
+results/a100pod/20261208/fq-k_fp8pt missing
+results/a100pod/20261208/fq-k_fp8_L3stats missing
+16:55:13 == kernel bubble bench (A100)
+LEDGER bench bubble - - OK results/a100pod/20261208/bubble_bench_a100.json
+LEDGER bench overlap-b4 - - OK Tp 441.5 Td 10.22 slowdown 1.288 steps 22 saved 0.147
+LEDGER setup pip-install - - OK True
+LEDGER run w03-ref baseline/ref_bf16_uncapped.yaml stress:--books official --arrival closed --concurrency 1 REUSED results/a100pod/20261208/w03-ref
+LEDGER run w03-b1 baseline/b1_vllm_bf16.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-b1
+LEDGER run w03-v102 archive/v1.0.2_submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v102
+LEDGER run w03-prod production/submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-prod
+LEDGER run w03-v105guard candidates/v105_guard.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105guard
+LEDGER run w03-v105safe candidates/v105_safe.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105safe
+LEDGER gate w03-b1 w03 INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 40 ttft_x [523.023, 'en_sum_blank/134/1'] tpot_x [25.2, 'en_sum_blank/147/0'] peak 23.875
+LEDGER gate w03-b1 w03cold INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 17 ttft_x [21.353, 'en_sum_blank/134/0'] tpot_x [18.375, 'en_sum_blank/114/0'] peak 23.875
+LEDGER gate w03-v102 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 69 ttft_x [284.795, 'en_sum_blank/147/1'] tpot_x [468.6, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-v102 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 19 ttft_x [9.541, 'en_sum_blank/147/0'] tpot_x [390.5, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-prod w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 68 ttft_x [381.317, 'en_sum_next/32/2'] tpot_x [1395.8, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-prod w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 31 ttft_x [15.078, 'en_sum_next/134/2'] tpot_x [1163.167, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-v105guard w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 66 ttft_x [235.822, 'en_sum_blank/147/1'] tpot_x [173.8, 'en_sum_blank/39/0'] peak 24.024
+LEDGER gate w03-v105guard w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 14 ttft_x [9.178, 'en_sum_next/39/1'] tpot_x [247.5, 'en_sum_blank/32/0'] peak 24.024
+LEDGER gate w03-v105safe w03 INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 76 ttft_x [294.736, 'en_sum_blank/147/0'] tpot_x [496.6, 'en_sum_blank/5/0'] peak 23.832
+LEDGER gate w03-v105safe w03cold INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 27 ttft_x [10.052, 'en_sum_blank/147/0'] tpot_x [801.667, 'en_sum_blank/32/0'] peak 23.832
+LEDGER gate sample-burst-v105all w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 65 ttft_x [222.57, 'en_sum_blank/147/1'] tpot_x [366.4, 'en_sum_blank/39/0'] peak 24.055
+LEDGER gate sample-burst-v105all w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 12 ttft_x [8.741, 'en_sum_blank/134/0'] tpot_x [722.333, 'en_sum_blank/32/0'] peak 24.055
+| system | W03 burst QPS | W03 verdict (same-workload ref) | failed checks | mean acc ratio | min acc ratio | SLO viol | worst TTFT x / TPOT x | peak GiB | errors | W03 cold reading: verdict, viol | MSVT held-out (cold reading): rate -> achieved |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| stock vLLM (B1, BF16 KV) | 0.225 | INVALID | errors,mean_accuracy,min_accuracy,slo | 0.6901 | 0.0 | 40 | 523.023 / 25.2 | 23.875 | 18 | INVALID, 17 | NOT MEASURED |
+| v1.0.2 (previous record) | 0.2508 | INVALID | min_accuracy,slo | 0.9824 | 0.0909 | 69 | 284.795 / 468.6 | 23.518 | 0 | INVALID, 19 | NOT MEASURED |
+| production v1.0.4+SM80 fix | 0.2538 | INVALID | min_accuracy,slo,memory | 0.982 | 0.0909 | 68 | 381.317 / 1395.8 | 25.346 | 0 | INVALID, 31 | NOT MEASURED |
+| v1.0.5-safe | 0.2729 | INVALID | slo | 1.0026 | 0.9475 | 76 | 294.736 / 496.6 | 23.832 | 0 | INVALID, 27 | NOT MEASURED |
+| v1.0.5-guard | 0.3179 | INVALID | min_accuracy,slo,memory | 0.9838 | 0.0909 | 66 | 235.822 / 173.8 | 24.024 | 0 | INVALID, 14 | NOT MEASURED |
+| v1.0.5-all | 0.331 | INVALID | min_accuracy,slo,memory | 0.9844 | 0.0909 | 65 | 222.57 / 366.4 | 24.055 | 0 | INVALID, 12 | NOT MEASURED |
+
+ledger problems:
+  2026-12-08T16:03:18Z run w03-skip31 experiments/a100/exp_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:03:18Z gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:04:19Z run w03-v109 candidates/v109_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:04:19Z gate w03-v109 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:04:19Z gate w03-v109 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:05:22Z run v109-official candidates/v109_skip31.yaml official FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:05:22Z gate v109-official warm-official - GATE_ERROR missing candidate or reference
+  2026-12-08T16:05:22Z gate v109-official cold-official - GATE_ERROR missing candidate or reference
+  2026-12-08T16:06:23Z run w03-skip3_31 experiments/a100/exp_skip3_31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:33:50Z gate w03-skip31 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:33:50Z gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:33:50Z gate w03-skip3_31 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:33:50Z gate w03-skip3_31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:51:53Z run w03-skip31 experiments/a100/exp_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:51:53Z gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:52:57Z run w03-v109 candidates/v109_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:52:57Z gate w03-v109 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:52:57Z gate w03-v109 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:53:57Z run v109-official candidates/v109_skip31.yaml official FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:53:57Z gate v109-official warm-official - GATE_ERROR missing candidate or reference
+  2026-12-08T16:53:57Z gate v109-official cold-official - GATE_ERROR missing candidate or reference
+  2026-12-08T16:54:57Z run w03-skip3_31 experiments/a100/exp_skip3_31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:54:58Z gate w03-skip31 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:54:58Z gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:54:58Z gate w03-skip3_31 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:54:58Z gate w03-skip3_31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:55:10Z run fq-k_fp8pt experiments/a100/fq_k_fp8pt.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:55:13Z run fq-k_fp8_L3stats experiments/a100/fq_k_fp8_L3stats.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ FAIL rc=3 no summary (FileNotFoundError)
+LEDGER run w03-k8 experiments/a100/exp_k8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-k8
+LEDGER run w03-uni8 experiments/a100/exp_uni8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-uni8
+LEDGER gate w03-k8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 69 ttft_x [227.537, 'en_sum_blank/147/1'] tpot_x [276.0, 'en_sum_blank/5/0'] peak 24.609
+LEDGER gate w03-k8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 18 ttft_x [7.623, 'en_sum_blank/147/0'] tpot_x [1183.5, 'en_sum_blank/32/0'] peak 24.609
+LEDGER gate w03-uni8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 62 ttft_x [406.744, 'en_sum_blank/147/1'] tpot_x [1080.0, 'en_sum_blank/5/0'] peak 24.617
+LEDGER gate w03-uni8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 19 ttft_x [13.812, 'en_sum_blank/147/0'] tpot_x [900.0, 'en_sum_blank/5/0'] peak 24.617
+results/a100pod/20261208/w03-prod: 3415 steps, 235.8 s traced
+  mixed            242 steps    161.7 s (68.6%)  prefill   1285.5K tok (   7948 tok/s)  decode 682.0 tok  mean step 668.3 ms
+  decode-only     3152 steps     53.7 s (22.8%)  prefill      0.0K tok (      0 tok/s)  decode 8815.0 tok  mean step 17.0 ms
+  prefill-only      20 steps     20.3 s ( 8.6%)  prefill    152.1K tok (   7486 tok/s)  decode 0.0 tok  mean step 1015.5 ms
+  time with requests waiting but no prefill scheduled: 37.9 s; idle gaps excluded: 24.7 s
+results/a100pod/20261208/w03-k8: 3677 steps, 185.1 s traced
+  mixed            231 steps    115.8 s (62.5%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (28.8%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     16.1 s ( 8.7%)  prefill    152.1K tok (   9456 tok/s)  decode 0.0 tok  mean step 804.0 ms
+  time with requests waiting but no prefill scheduled: 40.1 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-uni8: 7171 steps, 261.0 s traced
+  prefill-only     122 steps    108.0 s (41.4%)  prefill    911.8K tok (   8442 tok/s)  decode 0.0 tok  mean step 885.3 ms
+  decode-only     6592 steps     92.1 s (35.3%)  prefill      0.0K tok (      0 tok/s)  decode 9056.0 tok  mean step 14.0 ms
+  mixed            456 steps     60.9 s (23.3%)  prefill    333.1K tok (   5466 tok/s)  decode 608.0 tok  mean step 133.6 ms
+  time with requests waiting but no prefill scheduled: 79.7 s; idle gaps excluded: 32.7 s
+results/a100pod/20261208/w03-v105guard: 3408 steps, 188.3 s traced
+  mixed            381 steps    123.1 s (65.4%)  prefill   1133.9K tok (   9213 tok/s)  decode 1110.0 tok  mean step 323.0 ms
+  decode-only     3006 steps     49.2 s (26.1%)  prefill      0.0K tok (      0 tok/s)  decode 8822.0 tok  mean step 16.4 ms
+  prefill-only      20 steps     16.1 s ( 8.5%)  prefill    152.1K tok (   9461 tok/s)  decode 0.0 tok  mean step 803.6 ms
+  time with requests waiting but no prefill scheduled: 36.4 s; idle gaps excluded: 23.6 s
+results/a100pod/20261208/w03-b1: 6666 steps, 183.8 s traced
+  prefill-only     521 steps    100.1 s (54.5%)  prefill    891.9K tok (   8910 tok/s)  decode 0.0 tok  mean step 192.1 ms
+  decode-only     6139 steps     83.1 s (45.2%)  prefill      0.0K tok (      0 tok/s)  decode 6763.0 tok  mean step 13.5 ms
+  mixed              5 steps      0.5 s ( 0.3%)  prefill      2.0K tok (   3821 tok/s)  decode 18.0 tok  mean step 103.7 ms
+  time with requests waiting but no prefill scheduled: 71.6 s; idle gaps excluded: 28.1 s
+LEDGER run k8-official experiments/a100/exp_k8.yaml official REUSED results/a100pod/20261208/k8-official
+LEDGER gate k8-official warm-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0033 min 0.9487 viol 13 ttft_x [27.869, 'en_sum_next/5/0'] tpot_x [937.667, 'en_sum_blank/14/1'] peak 24.609
+LEDGER gate k8-official cold-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0051 min 0.9155 viol 5 ttft_x [2.387, 'en_sum/32/0'] tpot_x [803.714, 'en_sum_blank/14/1'] peak 24.609
+LEDGER run streamprobe-ref baseline/ref_bf16_uncapped.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-ref
+LEDGER run streamprobe-prod production/submission.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-prod
+LEDGER run w03-sprint experiments/a100/exp_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-sprint
+LEDGER gate w03-sprint w03 INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 61 ttft_x [248.677, 'en_sum_blank/147/1'] tpot_x [39.861, 'en_sum_next/5/1'] peak 24.604
+LEDGER gate w03-sprint w03cold INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 11 ttft_x [8.331, 'en_sum_blank/147/0'] tpot_x [40.866, 'en_sum_next/5/1'] peak 24.604
+LEDGER run streamprobe-sprint experiments/a100/exp_sprint.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-sprint
+LEDGER run w03-v106 candidates/v106_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v106
+LEDGER gate w03-v106 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 58 ttft_x [228.998, 'en_sum_blank/147/1'] tpot_x [58.25, 'en_sum_blank/147/1'] peak 23.904
+LEDGER gate w03-v106 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 7 ttft_x [7.792, 'en_sum_next/147/0'] tpot_x [46.6, 'en_sum_blank/147/1'] peak 23.904
+LEDGER run v106-official candidates/v106_sprint.yaml official REUSED results/a100pod/20261208/v106-official
+LEDGER gate v106-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0044 min 0.9623 viol 11 ttft_x [27.967, 'en_sum_next/5/0'] tpot_x [16.333, 'en_sum_blank/86/0'] peak 23.904
+LEDGER gate v106-official cold-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0062 min 0.9531 viol 2 ttft_x [2.497, 'en_sum/32/0'] tpot_x [14.563, 'en_sum_next/14/2'] peak 23.904
+LEDGER run w03-oc experiments/a100/exp_oc.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-oc
+LEDGER gate w03-oc w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 75 ttft_x [243.715, 'en_sum_blank/147/1'] tpot_x [204.2, 'en_sum_blank/39/0'] peak 24.949
+LEDGER gate w03-oc w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 24 ttft_x [8.165, 'en_sum_blank/147/0'] tpot_x [541.0, 'en_sum_blank/32/0'] peak 24.949
+LEDGER run w03-v107 candidates/v107_oc.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v107
+LEDGER gate w03-v107 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 58 ttft_x [291.811, 'en_sum_blank/147/1'] tpot_x [59.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v107 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 12 ttft_x [10.237, 'en_sum_next/32/1'] tpot_x [47.6, 'en_sum_blank/147/1'] peak 23.906
+LEDGER run w03-v106b candidates/v106_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v106b
+LEDGER gate w03-v106b w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2579 mean 0.9835 min 0.0909 viol 60 ttft_x [291.794, 'en_sum_blank/147/1'] tpot_x [62.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v106b w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2579 mean 0.9835 min 0.0909 viol 10 ttft_x [9.912, 'en_sum_next/147/0'] tpot_x [50.0, 'en_sum_blank/147/1'] peak 23.906
+LEDGER run v106b-official candidates/v106_sprint.yaml official REUSED results/a100pod/20261208/v106b-official
+LEDGER gate v106b-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0018 min 0.8719 viol 4 ttft_x [22.333, 'en_sum_next/5/0'] tpot_x [5.801, 'en_sum_next/14/1'] peak 23.846
+LEDGER gate v106b-official cold-official VALID GATED VALID failed=none qps 0.1082 mean 1.0036 min 0.9196 viol 0 ttft_x [1.335, 'en_sum/32/0'] tpot_x [5.844, 'en_sum_next/14/1'] peak 23.846
+LEDGER run w03-v108 candidates/v108_sprint32.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v108
+LEDGER gate w03-v108 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.3003 mean 0.9824 min 0.0909 viol 50 ttft_x [262.116, 'en_sum_blank/147/1'] tpot_x [7.2, 'en_sum_blank/48/0'] peak 23.828
+LEDGER gate w03-v108 w03cold INVALID GATED INVALID failed=min_accuracy qps 0.3003 mean 0.9824 min 0.0909 viol 0 ttft_x [8.781, 'en_sum_blank/147/0'] tpot_x [7.0, 'en_sum_blank/43/0'] peak 23.828
+LEDGER run v108-official candidates/v108_sprint32.yaml official REUSED results/a100pod/20261208/v108-official
+LEDGER gate v108-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0023 min 0.9334 viol 9 ttft_x [27.838, 'en_sum_next/5/0'] tpot_x [5.667, 'en_sum_blank/86/0'] peak 23.906
+LEDGER gate v108-official cold-official VALID GATED VALID failed=none qps 0.1082 mean 1.0042 min 0.969 viol 0 ttft_x [2.828, 'en_sum/32/0'] tpot_x [2.259, 'en_sum_next/14/1'] peak 23.906
+results/a100pod/20261208/w03-k8: 3677 steps, 185.1 s traced
+  mixed            231 steps    115.8 s (62.5%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (28.8%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     16.1 s ( 8.7%)  prefill    152.1K tok (   9456 tok/s)  decode 0.0 tok  mean step 804.0 ms
+  time with requests waiting but no prefill scheduled: 40.1 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-sprint: 3797 steps, 193.2 s traced
+  mixed            246 steps    122.9 s (63.6%)  prefill   1189.6K tok (   9680 tok/s)  decode 687.0 tok  mean step 499.6 ms
+  decode-only     3530 steps     54.3 s (28.1%)  prefill      0.0K tok (      0 tok/s)  decode 8868.0 tok  mean step 15.4 ms
+  prefill-only      20 steps     16.1 s ( 8.3%)  prefill    152.1K tok (   9464 tok/s)  decode 0.0 tok  mean step 803.3 ms
+  time with requests waiting but no prefill scheduled: 40.7 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-oc: 3973 steps, 202.8 s traced
+  mixed            691 steps    133.7 s (65.9%)  prefill   1086.3K tok (   8124 tok/s)  decode 2054.0 tok  mean step 193.5 ms
+  decode-only     3261 steps     53.0 s (26.2%)  prefill      0.0K tok (      0 tok/s)  decode 8136.0 tok  mean step 16.3 ms
+  prefill-only      20 steps     16.0 s ( 7.9%)  prefill    152.1K tok (   9482 tok/s)  decode 0.0 tok  mean step 801.8 ms
+  time with requests waiting but no prefill scheduled: 39.5 s; idle gaps excluded: 23.4 s
+results/a100pod/20261208/w03-v106: 3527 steps, 180.6 s traced
+  mixed            185 steps    112.6 s (62.4%)  prefill   1086.3K tok (   9646 tok/s)  decode 467.0 tok  mean step 608.8 ms
+  decode-only     3321 steps     51.9 s (28.7%)  prefill      0.0K tok (      0 tok/s)  decode 9306.0 tok  mean step 15.6 ms
+  prefill-only      20 steps     16.1 s ( 8.9%)  prefill    152.1K tok (   9464 tok/s)  decode 0.0 tok  mean step 803.3 ms
+  time with requests waiting but no prefill scheduled: 39.3 s; idle gaps excluded: 23.4 s
+results/a100pod/20261208/w03-v107: 4178 steps, 242.4 s traced
+  mixed            831 steps    140.5 s (58.0%)  prefill   1092.9K tok (   7781 tok/s)  decode 1756.0 tok  mean step 169.0 ms
+  decode-only     3326 steps     81.6 s (33.7%)  prefill      0.0K tok (      0 tok/s)  decode 7890.0 tok  mean step 24.5 ms
+  prefill-only      20 steps     20.3 s ( 8.4%)  prefill    152.1K tok (   7501 tok/s)  decode 0.0 tok  mean step 1013.5 ms
+  time with requests waiting but no prefill scheduled: 68.0 s; idle gaps excluded: 24.1 s
+16:56:16 == w03-skip31 (experiments/a100/exp_skip31.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-skip31 experiments/a100/exp_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+LEDGER gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+16:57:20 == w03-v109 (candidates/v109_skip31.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-v109 candidates/v109_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+LEDGER gate w03-v109 w03 - GATE_ERROR missing candidate or reference
+LEDGER gate w03-v109 w03cold - GATE_ERROR missing candidate or reference
+16:58:20 == v109-official (candidates/v109_skip31.yaml, official)
+LEDGER run v109-official candidates/v109_skip31.yaml official FAIL rc=3 no summary (FileNotFoundError)
+LEDGER gate v109-official warm-official - GATE_ERROR missing candidate or reference
+LEDGER gate v109-official cold-official - GATE_ERROR missing candidate or reference
+16:59:21 == w03-skip3_31 (experiments/a100/exp_skip3_31.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-skip3_31 experiments/a100/exp_skip3_31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+LEDGER run w03-kvi8 experiments/a100/exp_kvi8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-kvi8
+LEDGER run w03-kvtq experiments/a100/exp_kvtq.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-kvtq
+LEDGER gate w03-kvi8 w03 INVALID GATED INVALID failed=slo,memory qps 0.0686 mean 1.002 min 0.9516 viol 99 ttft_x [1052.667, 'en_sum_blank/147/1'] tpot_x [562.2, 'en_sum_blank/43/1'] peak 24.647
+LEDGER gate w03-kvi8 w03cold INVALID GATED INVALID failed=slo,memory qps 0.0686 mean 1.002 min 0.9516 viol 91 ttft_x [38.671, 'en_sum_next/39/0'] tpot_x [622.75, 'en_sum_blank/43/0'] peak 24.647
+LEDGER gate w03-kvtq w03 INVALID GATED INVALID failed=mean_accuracy,min_accuracy,slo,memory qps 0.1208 mean 0.2599 min 0.0299 viol 94 ttft_x [1054.767, 'en_sum_next/39/2'] tpot_x [622.5, 'en_sum_blank/147/1'] peak 30.715
+LEDGER gate w03-kvtq w03cold INVALID GATED INVALID failed=mean_accuracy,min_accuracy,slo,memory qps 0.1208 mean 0.2599 min 0.0299 viol 79 ttft_x [47.416, 'en_sum_next/39/1'] tpot_x [498.0, 'en_sum_blank/147/1'] peak 30.715
+LEDGER gate w03-skip31 w03 - GATE_ERROR missing candidate or reference
+LEDGER gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+LEDGER gate w03-skip3_31 w03 - GATE_ERROR missing candidate or reference
+LEDGER gate w03-skip3_31 w03cold - GATE_ERROR missing candidate or reference
+results/a100pod/20261208/w03-prod: identical 49, different 11, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/w03-kvi8: identical 49, different 11, per-request < 0.6: []
+results/a100pod/20261208/w03-kvtq: identical 3, different 57, per-request < 0.6: [('en_sum/5/0', 0.099), ('en_sum_next/5/1', 0.353), ('en_sum_next/5/2', 0.397), ('en_sum_blank/5/0', 0.061), ('en_sum_blank/5/1', 0.062), ('en_sum/14/0', 0.588), ('en_sum_next/14/0', 0.122), ('en_sum_next/14/1', 0.098), ('en_sum_next/14/2', 0.083), ('en_sum_blank/14/0', 0.039), ('en_sum_blank/14/1', 0.044), ('en_sum_next/32/0', 0.07), ('en_sum_blank/32/0', 0.063), ('en_sum_blank/32/1', 0.069), ('en_sum_next/39/0', 0.185), ('en_sum_next/39/2', 0.198), ('en_sum_blank/39/0', 0.092), ('en_sum_blank/39/1', 0.058), ('en_sum/43/0', 0.192), ('en_sum_next/43/0', 0.09), ('en_sum_next/43/1', 0.244), ('en_sum_next/43/2', 0.055), ('en_sum_blank/43/0', 0.098), ('en_sum_blank/43/1', 0.058), ('en_sum/48/0', 0.087), ('en_sum_next/48/0', 0.127), ('en_sum_next/48/1', 0.05), ('en_sum_next/48/2', 0.118), ('en_sum_blank/48/0', 0.067), ('en_sum_blank/48/1', 0.057), ('en_sum_next/86/0', 0.095), ('en_sum_next/86/1', 0.094), ('en_sum_next/86/2', 0.274), ('en_sum_blank/86/0', 0.067), ('en_sum_blank/86/1', 0.067), ('en_sum_next/114/0', 0.045), ('en_sum_next/114/1', 0.051), ('en_sum/134/0', 0.305), ('en_sum_next/134/0', 0.302), ('en_sum_next/134/1', 0.093), ('en_sum_blank/134/0', 0.121), ('en_sum_blank/134/1', 0.066), ('en_sum/147/0', 0.224), ('en_sum_next/147/0', 0.03), ('en_sum_next/147/1', 0.286), ('en_sum_next/147/2', 0.348), ('en_sum_blank/147/0', 0.088), ('en_sum_blank/147/1', 0.073)]
+results/a100pod/20261208/w03-skip31 missing
+results/a100pod/20261208/w03-skip3_31 missing
+results/a100pod/20261208/w03-b1: identical 35, different 7, per-request < 0.6: [('en_sum/5/0', 'error'), ('en_sum_next/5/0', 'error'), ('en_sum_next/5/1', 'error'), ('en_sum_next/5/2', 'error'), ('en_sum_blank/5/0', 'error'), ('en_sum_blank/5/1', 'error'), ('en_sum/14/0', 'error'), ('en_sum_next/14/0', 'error'), ('en_sum_next/14/1', 'error'), ('en_sum_next/14/2', 'error'), ('en_sum_blank/14/0', 'error'), ('en_sum_blank/14/1', 'error'), ('en_sum/43/0', 'error'), ('en_sum_next/43/0', 'error'), ('en_sum_next/43/1', 'error'), ('en_sum_next/43/2', 'error'), ('en_sum_blank/43/0', 'error'), ('en_sum_blank/43/1', 'error')]
+LEDGER run fq-kv_fp8 experiments/a100/fq_kv_fp8.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8
+LEDGER run fq-k_fp8 experiments/a100/fq_k_fp8.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-k_fp8
+LEDGER run fq-v_fp8 experiments/a100/fq_v_fp8.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-v_fp8
+LEDGER run fq-kv_int8tok experiments/a100/fq_kv_int8tok.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_int8tok
+LEDGER run fq-kv_fp8tok experiments/a100/fq_kv_fp8tok.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8tok
+LEDGER run fq-kv_fp8_L31 experiments/a100/fq_kv_fp8_L31.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8_L31
+LEDGER run fq-kv_fp8_L3 experiments/a100/fq_kv_fp8_L3.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8_L3
+LEDGER run fq-kv_fp8_Lmid experiments/a100/fq_kv_fp8_Lmid.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8_Lmid
+results/a100pod/20261208/fq-kv_fp8: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/fq-k_fp8: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/fq-v_fp8: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_int8tok: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_fp8tok: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_fp8_L31: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_fp8_L3: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/fq-kv_fp8_Lmid: identical 5, different 1, per-request < 0.6: []
+LEDGER run prof-prod experiments/a100/prof_prod.yaml profile:--books heldout:1 --seed 5 --kinds en_sum_next --next-per-book 1 --blank-per-book 0 --arrival closed --concurrency 1 REUSED results/a100pod/20261208/prof-prod
+LEDGER analyse prof-prod - - OK bubble.txt
+17:00:29 == fq-k_fp8pt (experiments/a100/fq_k_fp8pt.yaml, stress:--books official --arrival closed --concurrency 1 --id-prefix /134/)
+LEDGER run fq-k_fp8pt experiments/a100/fq_k_fp8pt.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ OK requests=6 lines=6 errors=0 qps=0.2496
+17:02:09 == fq-k_fp8_L3stats (experiments/a100/fq_k_fp8_L3stats.yaml, stress:--books official --arrival closed --concurrency 1 --id-prefix /134/)
+LEDGER run fq-k_fp8_L3stats experiments/a100/fq_k_fp8_L3stats.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ OK requests=6 lines=6 errors=0 qps=0.2703
+LEDGER analyse fq-stats - - OK 8 lines
+results/a100pod/20261208/fq-k_fp8pt: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-k_fp8_L3stats: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+17:03:47 == kernel bubble bench (A100)
+LEDGER bench bubble - - OK results/a100pod/20261208/bubble_bench_a100.json
+LEDGER bench overlap-b4 - - OK Tp 441.5 Td 10.21 slowdown 1.288 steps 22 saved 0.146
+LEDGER bench overlap-b16 - - OK Tp 441.9 Td 10.33 slowdown 1.293 steps 22 saved 0.146
+17:04:35 == pf-prod (production/submission.yaml, single:--ids en_sum/5/0,en_sum/14/0,en_sum/32/0,en_sum/39/0,en_sum/43/0,en_sum/48/0,en_sum/86/0,en_sum/114/0,en_sum/134/0,en_sum/147/0)
+LEDGER setup pip-install - - OK True
+LEDGER run w03-ref baseline/ref_bf16_uncapped.yaml stress:--books official --arrival closed --concurrency 1 REUSED results/a100pod/20261208/w03-ref
+LEDGER run w03-b1 baseline/b1_vllm_bf16.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-b1
+LEDGER run w03-v102 archive/v1.0.2_submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v102
+LEDGER run w03-prod production/submission.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-prod
+LEDGER run w03-v105guard candidates/v105_guard.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105guard
+LEDGER run w03-v105safe candidates/v105_safe.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v105safe
+LEDGER gate w03-b1 w03 INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 40 ttft_x [523.023, 'en_sum_blank/134/1'] tpot_x [25.2, 'en_sum_blank/147/0'] peak 23.875
+LEDGER gate w03-b1 w03cold INVALID GATED INVALID failed=errors,mean_accuracy,min_accuracy,slo qps 0.225 mean 0.6901 min 0.0 viol 17 ttft_x [21.353, 'en_sum_blank/134/0'] tpot_x [18.375, 'en_sum_blank/114/0'] peak 23.875
+LEDGER gate w03-v102 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 69 ttft_x [284.795, 'en_sum_blank/147/1'] tpot_x [468.6, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-v102 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2508 mean 0.9824 min 0.0909 viol 19 ttft_x [9.541, 'en_sum_blank/147/0'] tpot_x [390.5, 'en_sum_blank/5/0'] peak 23.518
+LEDGER gate w03-prod w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 68 ttft_x [381.317, 'en_sum_next/32/2'] tpot_x [1395.8, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-prod w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2538 mean 0.982 min 0.0909 viol 31 ttft_x [15.078, 'en_sum_next/134/2'] tpot_x [1163.167, 'en_sum_blank/5/0'] peak 25.346
+LEDGER gate w03-v105guard w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 66 ttft_x [235.822, 'en_sum_blank/147/1'] tpot_x [173.8, 'en_sum_blank/39/0'] peak 24.024
+LEDGER gate w03-v105guard w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3179 mean 0.9838 min 0.0909 viol 14 ttft_x [9.178, 'en_sum_next/39/1'] tpot_x [247.5, 'en_sum_blank/32/0'] peak 24.024
+LEDGER gate w03-v105safe w03 INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 76 ttft_x [294.736, 'en_sum_blank/147/0'] tpot_x [496.6, 'en_sum_blank/5/0'] peak 23.832
+LEDGER gate w03-v105safe w03cold INVALID GATED INVALID failed=slo qps 0.2729 mean 1.0026 min 0.9475 viol 27 ttft_x [10.052, 'en_sum_blank/147/0'] tpot_x [801.667, 'en_sum_blank/32/0'] peak 23.832
+LEDGER gate sample-burst-v105all w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 65 ttft_x [222.57, 'en_sum_blank/147/1'] tpot_x [366.4, 'en_sum_blank/39/0'] peak 24.055
+LEDGER gate sample-burst-v105all w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.331 mean 0.9844 min 0.0909 viol 12 ttft_x [8.741, 'en_sum_blank/134/0'] tpot_x [722.333, 'en_sum_blank/32/0'] peak 24.055
+| system | W03 burst QPS | W03 verdict (same-workload ref) | failed checks | mean acc ratio | min acc ratio | SLO viol | worst TTFT x / TPOT x | peak GiB | errors | W03 cold reading: verdict, viol | MSVT held-out (cold reading): rate -> achieved |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| stock vLLM (B1, BF16 KV) | 0.225 | INVALID | errors,mean_accuracy,min_accuracy,slo | 0.6901 | 0.0 | 40 | 523.023 / 25.2 | 23.875 | 18 | INVALID, 17 | NOT MEASURED |
+| v1.0.2 (previous record) | 0.2508 | INVALID | min_accuracy,slo | 0.9824 | 0.0909 | 69 | 284.795 / 468.6 | 23.518 | 0 | INVALID, 19 | NOT MEASURED |
+| production v1.0.4+SM80 fix | 0.2538 | INVALID | min_accuracy,slo,memory | 0.982 | 0.0909 | 68 | 381.317 / 1395.8 | 25.346 | 0 | INVALID, 31 | NOT MEASURED |
+| v1.0.5-safe | 0.2729 | INVALID | slo | 1.0026 | 0.9475 | 76 | 294.736 / 496.6 | 23.832 | 0 | INVALID, 27 | NOT MEASURED |
+| v1.0.5-guard | 0.3179 | INVALID | min_accuracy,slo,memory | 0.9838 | 0.0909 | 66 | 235.822 / 173.8 | 24.024 | 0 | INVALID, 14 | NOT MEASURED |
+| v1.0.5-all | 0.331 | INVALID | min_accuracy,slo,memory | 0.9844 | 0.0909 | 65 | 222.57 / 366.4 | 24.055 | 0 | INVALID, 12 | NOT MEASURED |
+
+ledger problems:
+  2026-12-08T16:03:18Z run w03-skip31 experiments/a100/exp_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:03:18Z gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:04:19Z run w03-v109 candidates/v109_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:04:19Z gate w03-v109 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:04:19Z gate w03-v109 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:05:22Z run v109-official candidates/v109_skip31.yaml official FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:05:22Z gate v109-official warm-official - GATE_ERROR missing candidate or reference
+  2026-12-08T16:05:22Z gate v109-official cold-official - GATE_ERROR missing candidate or reference
+  2026-12-08T16:06:23Z run w03-skip3_31 experiments/a100/exp_skip3_31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:33:50Z gate w03-skip31 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:33:50Z gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:33:50Z gate w03-skip3_31 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:33:50Z gate w03-skip3_31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:51:53Z run w03-skip31 experiments/a100/exp_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:51:53Z gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:52:57Z run w03-v109 candidates/v109_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:52:57Z gate w03-v109 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:52:57Z gate w03-v109 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:53:57Z run v109-official candidates/v109_skip31.yaml official FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:53:57Z gate v109-official warm-official - GATE_ERROR missing candidate or reference
+  2026-12-08T16:53:57Z gate v109-official cold-official - GATE_ERROR missing candidate or reference
+  2026-12-08T16:54:57Z run w03-skip3_31 experiments/a100/exp_skip3_31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:54:58Z gate w03-skip31 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:54:58Z gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:54:58Z gate w03-skip3_31 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:54:58Z gate w03-skip3_31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:55:10Z run fq-k_fp8pt experiments/a100/fq_k_fp8pt.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:55:13Z run fq-k_fp8_L3stats experiments/a100/fq_k_fp8_L3stats.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:57:20Z run w03-skip31 experiments/a100/exp_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:57:20Z gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:58:20Z run w03-v109 candidates/v109_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:58:20Z gate w03-v109 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T16:58:20Z gate w03-v109 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T16:59:21Z run v109-official candidates/v109_skip31.yaml official FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T16:59:21Z gate v109-official warm-official - GATE_ERROR missing candidate or reference
+  2026-12-08T16:59:21Z gate v109-official cold-official - GATE_ERROR missing candidate or reference
+  2026-12-08T17:00:21Z run w03-skip3_31 experiments/a100/exp_skip3_31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+  2026-12-08T17:00:21Z gate w03-skip31 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T17:00:21Z gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+  2026-12-08T17:00:21Z gate w03-skip3_31 w03 - GATE_ERROR missing candidate or reference
+  2026-12-08T17:00:21Z gate w03-skip3_31 w03cold - GATE_ERROR missing candidate or reference
+LEDGER run w03-k8 experiments/a100/exp_k8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-k8
+LEDGER run w03-uni8 experiments/a100/exp_uni8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-uni8
+LEDGER gate w03-k8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 69 ttft_x [227.537, 'en_sum_blank/147/1'] tpot_x [276.0, 'en_sum_blank/5/0'] peak 24.609
+LEDGER gate w03-k8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.3233 mean 0.9841 min 0.0909 viol 18 ttft_x [7.623, 'en_sum_blank/147/0'] tpot_x [1183.5, 'en_sum_blank/32/0'] peak 24.609
+LEDGER gate w03-uni8 w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 62 ttft_x [406.744, 'en_sum_blank/147/1'] tpot_x [1080.0, 'en_sum_blank/5/0'] peak 24.617
+LEDGER gate w03-uni8 w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.223 mean 0.9831 min 0.0909 viol 19 ttft_x [13.812, 'en_sum_blank/147/0'] tpot_x [900.0, 'en_sum_blank/5/0'] peak 24.617
+results/a100pod/20261208/w03-prod: 3415 steps, 235.8 s traced
+  mixed            242 steps    161.7 s (68.6%)  prefill   1285.5K tok (   7948 tok/s)  decode 682.0 tok  mean step 668.3 ms
+  decode-only     3152 steps     53.7 s (22.8%)  prefill      0.0K tok (      0 tok/s)  decode 8815.0 tok  mean step 17.0 ms
+  prefill-only      20 steps     20.3 s ( 8.6%)  prefill    152.1K tok (   7486 tok/s)  decode 0.0 tok  mean step 1015.5 ms
+  time with requests waiting but no prefill scheduled: 37.9 s; idle gaps excluded: 24.7 s
+results/a100pod/20261208/w03-k8: 3677 steps, 185.1 s traced
+  mixed            231 steps    115.8 s (62.5%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (28.8%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     16.1 s ( 8.7%)  prefill    152.1K tok (   9456 tok/s)  decode 0.0 tok  mean step 804.0 ms
+  time with requests waiting but no prefill scheduled: 40.1 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-uni8: 7171 steps, 261.0 s traced
+  prefill-only     122 steps    108.0 s (41.4%)  prefill    911.8K tok (   8442 tok/s)  decode 0.0 tok  mean step 885.3 ms
+  decode-only     6592 steps     92.1 s (35.3%)  prefill      0.0K tok (      0 tok/s)  decode 9056.0 tok  mean step 14.0 ms
+  mixed            456 steps     60.9 s (23.3%)  prefill    333.1K tok (   5466 tok/s)  decode 608.0 tok  mean step 133.6 ms
+  time with requests waiting but no prefill scheduled: 79.7 s; idle gaps excluded: 32.7 s
+results/a100pod/20261208/w03-v105guard: 3408 steps, 188.3 s traced
+  mixed            381 steps    123.1 s (65.4%)  prefill   1133.9K tok (   9213 tok/s)  decode 1110.0 tok  mean step 323.0 ms
+  decode-only     3006 steps     49.2 s (26.1%)  prefill      0.0K tok (      0 tok/s)  decode 8822.0 tok  mean step 16.4 ms
+  prefill-only      20 steps     16.1 s ( 8.5%)  prefill    152.1K tok (   9461 tok/s)  decode 0.0 tok  mean step 803.6 ms
+  time with requests waiting but no prefill scheduled: 36.4 s; idle gaps excluded: 23.6 s
+results/a100pod/20261208/w03-b1: 6666 steps, 183.8 s traced
+  prefill-only     521 steps    100.1 s (54.5%)  prefill    891.9K tok (   8910 tok/s)  decode 0.0 tok  mean step 192.1 ms
+  decode-only     6139 steps     83.1 s (45.2%)  prefill      0.0K tok (      0 tok/s)  decode 6763.0 tok  mean step 13.5 ms
+  mixed              5 steps      0.5 s ( 0.3%)  prefill      2.0K tok (   3821 tok/s)  decode 18.0 tok  mean step 103.7 ms
+  time with requests waiting but no prefill scheduled: 71.6 s; idle gaps excluded: 28.1 s
+LEDGER run k8-official experiments/a100/exp_k8.yaml official REUSED results/a100pod/20261208/k8-official
+LEDGER gate k8-official warm-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0033 min 0.9487 viol 13 ttft_x [27.869, 'en_sum_next/5/0'] tpot_x [937.667, 'en_sum_blank/14/1'] peak 24.609
+LEDGER gate k8-official cold-official INVALID GATED INVALID failed=slo,memory qps 0.1082 mean 1.0051 min 0.9155 viol 5 ttft_x [2.387, 'en_sum/32/0'] tpot_x [803.714, 'en_sum_blank/14/1'] peak 24.609
+LEDGER run streamprobe-ref baseline/ref_bf16_uncapped.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-ref
+LEDGER run streamprobe-prod production/submission.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-prod
+LEDGER run w03-sprint experiments/a100/exp_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-sprint
+LEDGER gate w03-sprint w03 INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 61 ttft_x [248.677, 'en_sum_blank/147/1'] tpot_x [39.861, 'en_sum_next/5/1'] peak 24.604
+LEDGER gate w03-sprint w03cold INVALID GATED INVALID failed=slo,memory qps 0.3098 mean 1.0006 min 0.8636 viol 11 ttft_x [8.331, 'en_sum_blank/147/0'] tpot_x [40.866, 'en_sum_next/5/1'] peak 24.604
+LEDGER run streamprobe-sprint experiments/a100/exp_sprint.yaml streamprobe:en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2 REUSED results/a100pod/20261208/streamprobe-sprint
+LEDGER run w03-v106 candidates/v106_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v106
+LEDGER gate w03-v106 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 58 ttft_x [228.998, 'en_sum_blank/147/1'] tpot_x [58.25, 'en_sum_blank/147/1'] peak 23.904
+LEDGER gate w03-v106 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.3314 mean 0.9844 min 0.0909 viol 7 ttft_x [7.792, 'en_sum_next/147/0'] tpot_x [46.6, 'en_sum_blank/147/1'] peak 23.904
+LEDGER run v106-official candidates/v106_sprint.yaml official REUSED results/a100pod/20261208/v106-official
+LEDGER gate v106-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0044 min 0.9623 viol 11 ttft_x [27.967, 'en_sum_next/5/0'] tpot_x [16.333, 'en_sum_blank/86/0'] peak 23.904
+LEDGER gate v106-official cold-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0062 min 0.9531 viol 2 ttft_x [2.497, 'en_sum/32/0'] tpot_x [14.563, 'en_sum_next/14/2'] peak 23.904
+LEDGER run w03-oc experiments/a100/exp_oc.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-oc
+LEDGER gate w03-oc w03 INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 75 ttft_x [243.715, 'en_sum_blank/147/1'] tpot_x [204.2, 'en_sum_blank/39/0'] peak 24.949
+LEDGER gate w03-oc w03cold INVALID GATED INVALID failed=min_accuracy,slo,memory qps 0.2953 mean 0.9843 min 0.0909 viol 24 ttft_x [8.165, 'en_sum_blank/147/0'] tpot_x [541.0, 'en_sum_blank/32/0'] peak 24.949
+LEDGER run w03-v107 candidates/v107_oc.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v107
+LEDGER gate w03-v107 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 58 ttft_x [291.811, 'en_sum_blank/147/1'] tpot_x [59.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v107 w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.247 mean 0.9839 min 0.0909 viol 12 ttft_x [10.237, 'en_sum_next/32/1'] tpot_x [47.6, 'en_sum_blank/147/1'] peak 23.906
+LEDGER run w03-v106b candidates/v106_sprint.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v106b
+LEDGER gate w03-v106b w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.2579 mean 0.9835 min 0.0909 viol 60 ttft_x [291.794, 'en_sum_blank/147/1'] tpot_x [62.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v106b w03cold INVALID GATED INVALID failed=min_accuracy,slo qps 0.2579 mean 0.9835 min 0.0909 viol 10 ttft_x [9.912, 'en_sum_next/147/0'] tpot_x [50.0, 'en_sum_blank/147/1'] peak 23.906
+LEDGER run v106b-official candidates/v106_sprint.yaml official REUSED results/a100pod/20261208/v106b-official
+LEDGER gate v106b-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0018 min 0.8719 viol 4 ttft_x [22.333, 'en_sum_next/5/0'] tpot_x [5.801, 'en_sum_next/14/1'] peak 23.846
+LEDGER gate v106b-official cold-official VALID GATED VALID failed=none qps 0.1082 mean 1.0036 min 0.9196 viol 0 ttft_x [1.335, 'en_sum/32/0'] tpot_x [5.844, 'en_sum_next/14/1'] peak 23.846
+LEDGER run w03-v108 candidates/v108_sprint32.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-v108
+LEDGER gate w03-v108 w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.3003 mean 0.9824 min 0.0909 viol 50 ttft_x [262.116, 'en_sum_blank/147/1'] tpot_x [7.2, 'en_sum_blank/48/0'] peak 23.828
+LEDGER gate w03-v108 w03cold INVALID GATED INVALID failed=min_accuracy qps 0.3003 mean 0.9824 min 0.0909 viol 0 ttft_x [8.781, 'en_sum_blank/147/0'] tpot_x [7.0, 'en_sum_blank/43/0'] peak 23.828
+LEDGER run v108-official candidates/v108_sprint32.yaml official REUSED results/a100pod/20261208/v108-official
+LEDGER gate v108-official warm-official INVALID GATED INVALID failed=slo qps 0.1082 mean 1.0023 min 0.9334 viol 9 ttft_x [27.838, 'en_sum_next/5/0'] tpot_x [5.667, 'en_sum_blank/86/0'] peak 23.906
+LEDGER gate v108-official cold-official VALID GATED VALID failed=none qps 0.1082 mean 1.0042 min 0.969 viol 0 ttft_x [2.828, 'en_sum/32/0'] tpot_x [2.259, 'en_sum_next/14/1'] peak 23.906
+results/a100pod/20261208/w03-k8: 3677 steps, 185.1 s traced
+  mixed            231 steps    115.8 s (62.5%)  prefill   1086.3K tok (   9384 tok/s)  decode 555.0 tok  mean step 501.1 ms
+  decode-only     3425 steps     53.3 s (28.8%)  prefill      0.0K tok (      0 tok/s)  decode 9495.0 tok  mean step 15.5 ms
+  prefill-only      20 steps     16.1 s ( 8.7%)  prefill    152.1K tok (   9456 tok/s)  decode 0.0 tok  mean step 804.0 ms
+  time with requests waiting but no prefill scheduled: 40.1 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-sprint: 3797 steps, 193.2 s traced
+  mixed            246 steps    122.9 s (63.6%)  prefill   1189.6K tok (   9680 tok/s)  decode 687.0 tok  mean step 499.6 ms
+  decode-only     3530 steps     54.3 s (28.1%)  prefill      0.0K tok (      0 tok/s)  decode 8868.0 tok  mean step 15.4 ms
+  prefill-only      20 steps     16.1 s ( 8.3%)  prefill    152.1K tok (   9464 tok/s)  decode 0.0 tok  mean step 803.3 ms
+  time with requests waiting but no prefill scheduled: 40.7 s; idle gaps excluded: 25.5 s
+results/a100pod/20261208/w03-oc: 3973 steps, 202.8 s traced
+  mixed            691 steps    133.7 s (65.9%)  prefill   1086.3K tok (   8124 tok/s)  decode 2054.0 tok  mean step 193.5 ms
+  decode-only     3261 steps     53.0 s (26.2%)  prefill      0.0K tok (      0 tok/s)  decode 8136.0 tok  mean step 16.3 ms
+  prefill-only      20 steps     16.0 s ( 7.9%)  prefill    152.1K tok (   9482 tok/s)  decode 0.0 tok  mean step 801.8 ms
+  time with requests waiting but no prefill scheduled: 39.5 s; idle gaps excluded: 23.4 s
+results/a100pod/20261208/w03-v106: 3527 steps, 180.6 s traced
+  mixed            185 steps    112.6 s (62.4%)  prefill   1086.3K tok (   9646 tok/s)  decode 467.0 tok  mean step 608.8 ms
+  decode-only     3321 steps     51.9 s (28.7%)  prefill      0.0K tok (      0 tok/s)  decode 9306.0 tok  mean step 15.6 ms
+  prefill-only      20 steps     16.1 s ( 8.9%)  prefill    152.1K tok (   9464 tok/s)  decode 0.0 tok  mean step 803.3 ms
+  time with requests waiting but no prefill scheduled: 39.3 s; idle gaps excluded: 23.4 s
+results/a100pod/20261208/w03-v107: 4178 steps, 242.4 s traced
+  mixed            831 steps    140.5 s (58.0%)  prefill   1092.9K tok (   7781 tok/s)  decode 1756.0 tok  mean step 169.0 ms
+  decode-only     3326 steps     81.6 s (33.7%)  prefill      0.0K tok (      0 tok/s)  decode 7890.0 tok  mean step 24.5 ms
+  prefill-only      20 steps     20.3 s ( 8.4%)  prefill    152.1K tok (   7501 tok/s)  decode 0.0 tok  mean step 1013.5 ms
+  time with requests waiting but no prefill scheduled: 68.0 s; idle gaps excluded: 24.1 s
+17:05:11 == w03-skip31 (experiments/a100/exp_skip31.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-skip31 experiments/a100/exp_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+LEDGER gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+17:06:14 == w03-v109 (candidates/v109_skip31.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-v109 candidates/v109_skip31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+LEDGER gate w03-v109 w03 - GATE_ERROR missing candidate or reference
+LEDGER gate w03-v109 w03cold - GATE_ERROR missing candidate or reference
+17:07:18 == v109-official (candidates/v109_skip31.yaml, official)
+LEDGER run v109-official candidates/v109_skip31.yaml official FAIL rc=3 no summary (FileNotFoundError)
+LEDGER gate v109-official warm-official - GATE_ERROR missing candidate or reference
+LEDGER gate v109-official cold-official - GATE_ERROR missing candidate or reference
+17:08:21 == w03-skip3_31 (experiments/a100/exp_skip3_31.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-skip3_31 experiments/a100/exp_skip3_31.yaml stress:--books official --arrival burst --burst 60 FAIL rc=3 no summary (FileNotFoundError)
+LEDGER run w03-kvi8 experiments/a100/exp_kvi8.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-kvi8
+LEDGER run w03-kvtq experiments/a100/exp_kvtq.yaml stress:--books official --arrival burst --burst 60 REUSED results/a100pod/20261208/w03-kvtq
+LEDGER gate w03-kvi8 w03 INVALID GATED INVALID failed=slo,memory qps 0.0686 mean 1.002 min 0.9516 viol 99 ttft_x [1052.667, 'en_sum_blank/147/1'] tpot_x [562.2, 'en_sum_blank/43/1'] peak 24.647
+LEDGER gate w03-kvi8 w03cold INVALID GATED INVALID failed=slo,memory qps 0.0686 mean 1.002 min 0.9516 viol 91 ttft_x [38.671, 'en_sum_next/39/0'] tpot_x [622.75, 'en_sum_blank/43/0'] peak 24.647
+LEDGER gate w03-kvtq w03 INVALID GATED INVALID failed=mean_accuracy,min_accuracy,slo,memory qps 0.1208 mean 0.2599 min 0.0299 viol 94 ttft_x [1054.767, 'en_sum_next/39/2'] tpot_x [622.5, 'en_sum_blank/147/1'] peak 30.715
+LEDGER gate w03-kvtq w03cold INVALID GATED INVALID failed=mean_accuracy,min_accuracy,slo,memory qps 0.1208 mean 0.2599 min 0.0299 viol 79 ttft_x [47.416, 'en_sum_next/39/1'] tpot_x [498.0, 'en_sum_blank/147/1'] peak 30.715
+LEDGER gate w03-skip31 w03 - GATE_ERROR missing candidate or reference
+LEDGER gate w03-skip31 w03cold - GATE_ERROR missing candidate or reference
+LEDGER gate w03-skip3_31 w03 - GATE_ERROR missing candidate or reference
+LEDGER gate w03-skip3_31 w03cold - GATE_ERROR missing candidate or reference
+results/a100pod/20261208/w03-prod: identical 49, different 11, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/w03-kvi8: identical 49, different 11, per-request < 0.6: []
+results/a100pod/20261208/w03-kvtq: identical 3, different 57, per-request < 0.6: [('en_sum/5/0', 0.099), ('en_sum_next/5/1', 0.353), ('en_sum_next/5/2', 0.397), ('en_sum_blank/5/0', 0.061), ('en_sum_blank/5/1', 0.062), ('en_sum/14/0', 0.588), ('en_sum_next/14/0', 0.122), ('en_sum_next/14/1', 0.098), ('en_sum_next/14/2', 0.083), ('en_sum_blank/14/0', 0.039), ('en_sum_blank/14/1', 0.044), ('en_sum_next/32/0', 0.07), ('en_sum_blank/32/0', 0.063), ('en_sum_blank/32/1', 0.069), ('en_sum_next/39/0', 0.185), ('en_sum_next/39/2', 0.198), ('en_sum_blank/39/0', 0.092), ('en_sum_blank/39/1', 0.058), ('en_sum/43/0', 0.192), ('en_sum_next/43/0', 0.09), ('en_sum_next/43/1', 0.244), ('en_sum_next/43/2', 0.055), ('en_sum_blank/43/0', 0.098), ('en_sum_blank/43/1', 0.058), ('en_sum/48/0', 0.087), ('en_sum_next/48/0', 0.127), ('en_sum_next/48/1', 0.05), ('en_sum_next/48/2', 0.118), ('en_sum_blank/48/0', 0.067), ('en_sum_blank/48/1', 0.057), ('en_sum_next/86/0', 0.095), ('en_sum_next/86/1', 0.094), ('en_sum_next/86/2', 0.274), ('en_sum_blank/86/0', 0.067), ('en_sum_blank/86/1', 0.067), ('en_sum_next/114/0', 0.045), ('en_sum_next/114/1', 0.051), ('en_sum/134/0', 0.305), ('en_sum_next/134/0', 0.302), ('en_sum_next/134/1', 0.093), ('en_sum_blank/134/0', 0.121), ('en_sum_blank/134/1', 0.066), ('en_sum/147/0', 0.224), ('en_sum_next/147/0', 0.03), ('en_sum_next/147/1', 0.286), ('en_sum_next/147/2', 0.348), ('en_sum_blank/147/0', 0.088), ('en_sum_blank/147/1', 0.073)]
+results/a100pod/20261208/w03-skip31 missing
+results/a100pod/20261208/w03-skip3_31 missing
+results/a100pod/20261208/w03-b1: identical 35, different 7, per-request < 0.6: [('en_sum/5/0', 'error'), ('en_sum_next/5/0', 'error'), ('en_sum_next/5/1', 'error'), ('en_sum_next/5/2', 'error'), ('en_sum_blank/5/0', 'error'), ('en_sum_blank/5/1', 'error'), ('en_sum/14/0', 'error'), ('en_sum_next/14/0', 'error'), ('en_sum_next/14/1', 'error'), ('en_sum_next/14/2', 'error'), ('en_sum_blank/14/0', 'error'), ('en_sum_blank/14/1', 'error'), ('en_sum/43/0', 'error'), ('en_sum_next/43/0', 'error'), ('en_sum_next/43/1', 'error'), ('en_sum_next/43/2', 'error'), ('en_sum_blank/43/0', 'error'), ('en_sum_blank/43/1', 'error')]
+LEDGER run fq-kv_fp8 experiments/a100/fq_kv_fp8.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8
+LEDGER run fq-k_fp8 experiments/a100/fq_k_fp8.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-k_fp8
+LEDGER run fq-v_fp8 experiments/a100/fq_v_fp8.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-v_fp8
+LEDGER run fq-kv_int8tok experiments/a100/fq_kv_int8tok.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_int8tok
+LEDGER run fq-kv_fp8tok experiments/a100/fq_kv_fp8tok.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8tok
+LEDGER run fq-kv_fp8_L31 experiments/a100/fq_kv_fp8_L31.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8_L31
+LEDGER run fq-kv_fp8_L3 experiments/a100/fq_kv_fp8_L3.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8_L3
+LEDGER run fq-kv_fp8_Lmid experiments/a100/fq_kv_fp8_Lmid.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-kv_fp8_Lmid
+results/a100pod/20261208/fq-kv_fp8: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/fq-k_fp8: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/fq-v_fp8: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_int8tok: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_fp8tok: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_fp8_L31: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-kv_fp8_L3: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/fq-kv_fp8_Lmid: identical 5, different 1, per-request < 0.6: []
+LEDGER run prof-prod experiments/a100/prof_prod.yaml profile:--books heldout:1 --seed 5 --kinds en_sum_next --next-per-book 1 --blank-per-book 0 --arrival closed --concurrency 1 REUSED results/a100pod/20261208/prof-prod
+LEDGER analyse prof-prod - - OK bubble.txt
+LEDGER run fq-k_fp8pt experiments/a100/fq_k_fp8pt.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-k_fp8pt
+LEDGER run fq-k_fp8_L3stats experiments/a100/fq_k_fp8_L3stats.yaml stress:--books official --arrival closed --concurrency 1 --id-prefix /134/ REUSED results/a100pod/20261208/fq-k_fp8_L3stats
+LEDGER analyse fq-stats - - OK 8 lines
+results/a100pod/20261208/fq-k_fp8pt: identical 5, different 1, per-request < 0.6: []
+results/a100pod/20261208/fq-k_fp8_L3stats: identical 4, different 2, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+17:09:32 == w03-v110a (candidates/v110a_kscale.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-v110a candidates/v110a_kscale.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.3054
+LEDGER gate w03-v110a w03 INVALID GATED INVALID failed=min_accuracy,slo qps 0.3054 mean 0.9838 min 0.0909 viol 50 ttft_x [250.76, 'en_sum_blank/147/1'] tpot_x [4.567, 'en_sum/48/0'] peak 23.906
+LEDGER gate w03-v110a w03cold INVALID GATED INVALID failed=min_accuracy qps 0.3054 mean 0.9838 min 0.0909 viol 0 ttft_x [8.401, 'en_sum_blank/147/0'] tpot_x [5.0, 'en_sum_blank/43/0'] peak 23.906
+17:15:00 == w03-v110b (candidates/v110b_kscale.yaml, stress:--books official --arrival burst --burst 60)
+LEDGER run w03-v110b candidates/v110b_kscale.yaml stress:--books official --arrival burst --burst 60 OK requests=60 lines=60 errors=0 qps=0.2952
+LEDGER gate w03-v110b w03 INVALID GATED INVALID failed=slo qps 0.2952 mean 1.0007 min 0.9094 viol 52 ttft_x [263.615, 'en_sum_blank/147/1'] tpot_x [29.5, 'en_sum_blank/147/1'] peak 23.906
+LEDGER gate w03-v110b w03cold INVALID GATED INVALID failed=slo qps 0.2952 mean 1.0007 min 0.9094 viol 1 ttft_x [8.978, 'en_sum_next/147/0'] tpot_x [23.6, 'en_sum_blank/147/1'] peak 23.906
+results/a100pod/20261208/w03-v108: identical 49, different 11, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/w03-v110a: identical 49, different 11, per-request < 0.6: [('en_sum_next/134/1', 0.091)]
+results/a100pod/20261208/w03-v110b: identical 50, different 10, per-request < 0.6: []
+17:20:34 == kernel bubble bench (A100)
+LEDGER bench bubble - - OK results/a100pod/20261208/bubble_bench_a100.json
+LEDGER bench overlap-b4 - - OK Tp 442.2 Td 10.21 slowdown 1.282 steps 22 saved 0.15
+LEDGER bench overlap-b16 - - OK Tp 442.9 Td 10.32 slowdown 1.288 steps 22 saved 0.149
+17:21:21 == pf-prod (production/submission.yaml, single:--ids en_sum/5/0,en_sum/14/0,en_sum/32/0,en_sum/39/0,en_sum/43/0,en_sum/48/0,en_sum/86/0,en_sum/114/0,en_sum/134/0,en_sum/147/0)

@@ -1,0 +1,7 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[probe] en_sum/32/0 chunks=878 text_chunks=876 first_text_ms=8004.59 done_ms=18872.67
+[probe] en_sum_next/32/0 chunks=9 text_chunks=7 first_text_ms=451.74 done_ms=523.88
+[probe] en_sum_next/32/1 chunks=35 text_chunks=33 first_text_ms=417.53 done_ms=813.84
+[probe] en_sum_blank/32/0 chunks=3 text_chunks=2 first_text_ms=418.32 done_ms=419.58
+[probe] en_sum_blank/32/1 chunks=3 text_chunks=2 first_text_ms=417.43 done_ms=419.05
+[probe] en_sum_next/32/2 chunks=12 text_chunks=10 first_text_ms=418.64 done_ms=527.52

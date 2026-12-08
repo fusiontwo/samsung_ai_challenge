@@ -1,0 +1,599 @@
+{
+ "gpu": "NVIDIA A100-SXM4-80GB",
+ "sms": 108,
+ "chunk": 7616,
+ "rows": [
+  {
+   "piece": "gemm-mlp c=7616",
+   "wall_ms": 10.112543741861979,
+   "busy_ms": 9.914454,
+   "idle_frac": 0.019588517678491235,
+   "kernels": 4.0,
+   "mean_kernel_us": 2478.6135,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 227.43585053551712,
+   "top": [
+    [
+     "ampere_bf16_s16816gemm_bf16_128x256_ldg8_f2f_stages_64x3_tn",
+     6.028
+    ],
+    [
+     "ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_64x3_tn",
+     2.942
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     0.944
+    ]
+   ]
+  },
+  {
+   "piece": "gemm-mlp c=256",
+   "wall_ms": 0.470304012298584,
+   "busy_ms": 0.3990006666666666,
+   "idle_frac": 0.15161117865745255,
+   "kernels": 5.0,
+   "mean_kernel_us": 79.80013333333332,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 164.38178137191446,
+   "top": [
+    [
+     "ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_64x3_tn",
+     0.362
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     0.036
+    ],
+    [
+     "Memset (Device)",
+     0.001
+    ]
+   ]
+  },
+  {
+   "piece": "gemm-mlp c=8 (decode)",
+   "wall_ms": 0.25433599948883057,
+   "busy_ms": 0.19755500000000015,
+   "idle_frac": 0.22325191716056703,
+   "kernels": 4.0,
+   "mean_kernel_us": 49.38875000000004,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 9.498927044757963,
+   "top": [
+    [
+     "ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_64x3_tn",
+     0.119
+    ],
+    [
+     "ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_",
+     0.069
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     0.01
+    ]
+   ]
+  },
+  {
+   "piece": "gdn T=7616",
+   "wall_ms": 1.8294827143351238,
+   "busy_ms": 1.3407019999999992,
+   "idle_frac": 0.2671688070650937,
+   "kernels": 7.0,
+   "mean_kernel_us": 191.52885714285702,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 26.19086177778601,
+   "top": [
+    [
+     "chunk_gated_delta_rule_fwd_kernel_h_blockdim64",
+     0.401
+    ],
+    [
+     "merge_16x16_to_64x64_inverse_kernel",
+     0.349
+    ],
+    [
+     "chunk_fwd_kernel_o",
+     0.308
+    ],
+    [
+     "recompute_w_u_fwd_kernel",
+     0.174
+    ],
+    [
+     "chunk_scaled_dot_kkt_fwd_kernel",
+     0.078
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.017
+    ]
+   ]
+  },
+  {
+   "piece": "gdn-flashinfer T=7616",
+   "wall_ms": 1.759071985880534,
+   "busy_ms": 1.1490546666666668,
+   "idle_frac": 0.3467836018709105,
+   "kernels": 3.0,
+   "mean_kernel_us": 383.0182222222223,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 27.23920867400714,
+   "top": [
+    [
+     "kernel_cutlass_kernel_flashinfergdn_kernelsdelta_rule_dsldel",
+     1.138
+    ],
+    [
+     "void at::native::unrolled_elementwise_kernel<at::native::dir",
+     0.006
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     0.005
+    ]
+   ]
+  },
+  {
+   "piece": "gdn T=1024",
+   "wall_ms": 0.7946879863739014,
+   "busy_ms": 0.21547400000000025,
+   "idle_frac": 0.7288571065693454,
+   "kernels": 7.0,
+   "mean_kernel_us": 30.782000000000036,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 8.10689359152942,
+   "top": [
+    [
+     "chunk_gated_delta_rule_fwd_kernel_h_blockdim64",
+     0.06
+    ],
+    [
+     "merge_16x16_to_64x64_inverse_kernel",
+     0.055
+    ],
+    [
+     "chunk_fwd_kernel_o",
+     0.052
+    ],
+    [
+     "recompute_w_u_fwd_kernel",
+     0.025
+    ],
+    [
+     "chunk_scaled_dot_kkt_fwd_kernel",
+     0.013
+    ],
+    [
+     "chunk_local_cumsum_scalar_kernel",
+     0.005
+    ]
+   ]
+  },
+  {
+   "piece": "gdn-flashinfer T=1024",
+   "wall_ms": 0.4083520174026489,
+   "busy_ms": 0.18534066666666657,
+   "idle_frac": 0.5461252576991327,
+   "kernels": 3.0,
+   "mean_kernel_us": 61.78022222222219,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 15.776708989899578,
+   "top": [
+    [
+     "kernel_cutlass_kernel_flashinfergdn_kernelsdelta_rule_dsldel",
+     0.175
+    ],
+    [
+     "void at::native::unrolled_elementwise_kernel<at::native::dir",
+     0.006
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     0.005
+    ]
+   ]
+  },
+  {
+   "piece": "attn-dense c=7616 P=65536",
+   "wall_ms": 46.77105204264323,
+   "busy_ms": 46.54542933333334,
+   "idle_frac": 0.004823981917365772,
+   "kernels": 21.0,
+   "mean_kernel_us": 2216.4490158730164,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 185.0029380405401,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     45.266
+    ],
+    [
+     "_merge_kernel",
+     0.832
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.336
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.11
+    ]
+   ]
+  },
+  {
+   "piece": "attn-qtail c=256 P=65536",
+   "wall_ms": 2.8674132029215493,
+   "busy_ms": 2.4969836666666665,
+   "idle_frac": 0.12918596311039499,
+   "kernels": 45.0,
+   "mean_kernel_us": 55.48852592592592,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 96.04990922668051,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     2.014
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.305
+    ],
+    [
+     "_merge_kernel",
+     0.146
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     0.029
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.004
+    ]
+   ]
+  },
+  {
+   "piece": "attn-qtail c=1024 P=65536",
+   "wall_ms": 7.6134293874104815,
+   "busy_ms": 7.3435520000000025,
+   "idle_frac": 0.03544754586635379,
+   "kernels": 27.0,
+   "mean_kernel_us": 271.98340740740747,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 145.54565439332106,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     6.846
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.304
+    ],
+    [
+     "_merge_kernel",
+     0.166
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     0.019
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.009
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G1 c=6592 P=65536",
+   "wall_ms": 16.061631520589195,
+   "busy_ms": 15.805226333333323,
+   "idle_frac": 0.015963832000951306,
+   "kernels": 37.0,
+   "mean_kernel_us": 427.168279279279,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     11.038
+    ],
+    [
+     "_score_kernel",
+     3.993
+    ],
+    [
+     "_merge_kernel",
+     0.412
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.114
+    ],
+    [
+     "_gather_sel_kernel",
+     0.062
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.062
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G1 delta c=6592 P=65536",
+   "wall_ms": 14.154186248779297,
+   "busy_ms": 13.840325666666661,
+   "idle_frac": 0.022174399615499163,
+   "kernels": 67.0,
+   "mean_kernel_us": 206.57202487562182,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     11.077
+    ],
+    [
+     "_far_dense_kernel",
+     1.748
+    ],
+    [
+     "_merge_kernel",
+     0.411
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.147
+    ],
+    [
+     "_add_rows_kernel",
+     0.121
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.06
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G8 delta c=6592 P=65536",
+   "wall_ms": 25.74041493733724,
+   "busy_ms": 25.327708333333355,
+   "idle_frac": 0.016033409135345456,
+   "kernels": 187.0,
+   "mean_kernel_us": 135.44229055258478,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     21.706
+    ],
+    [
+     "_far_dense_kernel",
+     1.744
+    ],
+    [
+     "_gather_sel_kernel",
+     0.5
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.385
+    ],
+    [
+     "_merge_kernel",
+     0.36
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.145
+    ]
+   ]
+  },
+  {
+   "piece": "attn-dense c=7616 P=196608",
+   "wall_ms": 121.2448221842448,
+   "busy_ms": 120.99936700000002,
+   "idle_frac": 0.0020244591053280026,
+   "kernels": 53.0,
+   "mean_kernel_us": 2283.0069245283025,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 206.2604988467184,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     117.735
+    ],
+    [
+     "_merge_kernel",
+     2.253
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.9
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.111
+    ]
+   ]
+  },
+  {
+   "piece": "attn-qtail c=256 P=196608",
+   "wall_ms": 7.14467175801595,
+   "busy_ms": 6.693699333333323,
+   "idle_frac": 0.06312010403790203,
+   "kernels": 109.0,
+   "mean_kernel_us": 61.41008562691122,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 115.49454190365032,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     5.435
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.841
+    ],
+    [
+     "_merge_kernel",
+     0.389
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     0.026
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.004
+    ]
+   ]
+  },
+  {
+   "piece": "attn-qtail c=1024 P=196608",
+   "wall_ms": 21.136266072591145,
+   "busy_ms": 20.802196333333345,
+   "idle_frac": 0.01580552298643756,
+   "kernels": 67.0,
+   "mean_kernel_us": 310.4805422885574,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 156.46684265621434,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     19.455
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.868
+    ],
+    [
+     "_merge_kernel",
+     0.452
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     0.019
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.008
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G1 c=6592 P=196608",
+   "wall_ms": 38.213897705078125,
+   "busy_ms": 37.95646100000003,
+   "idle_frac": 0.006736729842762967,
+   "kernels": 45.0,
+   "mean_kernel_us": 843.4769111111118,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     24.711
+    ],
+    [
+     "_score_kernel",
+     11.974
+    ],
+    [
+     "_merge_kernel",
+     0.719
+    ],
+    [
+     "_gather_sel_kernel",
+     0.189
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.124
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.061
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G1 delta c=6592 P=196608",
+   "wall_ms": 31.706644694010418,
+   "busy_ms": 31.4055066666667,
+   "idle_frac": 0.009497631498062709,
+   "kernels": 75.0,
+   "mean_kernel_us": 418.7400888888893,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     24.711
+    ],
+    [
+     "_far_dense_kernel",
+     5.181
+    ],
+    [
+     "_merge_kernel",
+     0.72
+    ],
+    [
+     "_gather_sel_kernel",
+     0.189
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.156
+    ],
+    [
+     "_add_rows_kernel",
+     0.121
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G8 delta c=6592 P=196608",
+   "wall_ms": 57.91655476888021,
+   "busy_ms": 57.4188723333332,
+   "idle_frac": 0.00859309462610558,
+   "kernels": 251.0,
+   "mean_kernel_us": 228.76044754316013,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     49.062
+    ],
+    [
+     "_far_dense_kernel",
+     5.158
+    ],
+    [
+     "_gather_sel_kernel",
+     1.5
+    ],
+    [
+     "_merge_kernel",
+     0.619
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.388
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.156
+    ]
+   ]
+  }
+ ]
+}

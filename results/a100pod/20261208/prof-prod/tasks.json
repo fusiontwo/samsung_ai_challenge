@@ -1,0 +1,33 @@
+{
+  "seed": 5,
+  "units": {
+    "ttft_ms": "ms",
+    "e2e_ms": "ms",
+    "tpot_ms": "ms"
+  },
+  "stages": [
+    {
+      "name": "sample",
+      "type": "poisson",
+      "num_requests": 1,
+      "num_errors": 0,
+      "req_throughput": 0.0278,
+      "requests": [
+        {
+          "seq": 0,
+          "id": "en_sum_next/8/0",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 8,
+          "input_tokens": 255323,
+          "output_tokens": 13,
+          "ttft_ms": 35952.6,
+          "e2e_ms": 36010.7,
+          "tpot_ms": 4.8,
+          "accuracy": 1.0,
+          "error": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                execute_context_1(7616)_generation_0(0)         0.00%       0.000us         0.00%       0.000us       0.000us       34.255s        98.06%       34.255s     527.008ms            65  
+                                _vllm_fa2_C::varlen_fwd         0.23%      80.984ms         0.54%     188.984ms      72.021us       18.073s        51.74%       18.073s       6.888ms          2624  
+void flash::flash_fwd_kernel<Flash_fwd_kernel_traits...         0.00%       0.000us         0.00%       0.000us       0.000us       17.432s        49.90%       17.432s       7.437ms          2344  
+                                               aten::mm         0.51%     176.875ms         0.73%     254.414ms      47.386us       12.858s        36.81%       12.858s       2.395ms          5369  
+ampere_bf16_s16816gemm_bf16_128x256_ldg8_f2f_stages_...         0.00%       0.000us         0.00%       0.000us       0.000us        9.688s        27.73%        9.688s       3.058ms          3168  
+ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_...         0.00%       0.000us         0.00%       0.000us       0.000us        3.077s         8.81%        3.077s       2.345ms          1312  
+                    vllm::unified_attention_with_output         1.72%     599.928ms        18.15%        6.349s      22.674ms        1.069s         3.06%       19.191s      68.538ms           280  
+                            ChunkGatedDeltaRuleFunction         1.59%     556.951ms         2.18%     761.247ms     906.246us     964.370ms         2.76%     978.475ms       1.165ms           840  
+                execute_context_1(3264)_generation_0(0)         0.00%       0.000us         0.00%       0.000us       0.000us     717.444ms         2.05%     717.444ms     358.722ms             2  
+void flash::flash_fwd_kernel<Flash_fwd_kernel_traits...         0.00%       0.000us         0.00%       0.000us       0.000us     640.778ms         1.83%     640.778ms       2.288ms           280  
+void flashinfer::BatchPrefillWithPagedKVCacheKernel<...         0.00%       0.000us         0.00%       0.000us       0.000us     524.827ms         1.50%     524.827ms      32.802ms            16  
+                   execute_context_0(0)_generation_1(1)         0.00%       0.000us         0.00%       0.000us       0.000us     519.225ms         1.49%     519.225ms      12.362ms            42  
+                                          _merge_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     377.291ms         1.08%     377.291ms     144.225us          2616  
+void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bf...         0.00%       0.000us         0.00%       0.000us       0.000us     348.212ms         1.00%     348.212ms     222.074us          1568  
+                                       _C::silu_and_mul         0.04%      13.712ms         0.08%      27.618ms      24.659us     345.899ms         0.99%     345.899ms     308.839us          1120  
+                         Memcpy DtoH (Device -> Pinned)         0.00%       0.000us         0.00%       0.000us       0.000us     340.360ms         0.97%     340.360ms       2.521ms           135  
+                        _C_cache_ops::swap_blocks_batch         0.02%       5.648ms         0.02%       5.648ms     152.641us     340.072ms         0.97%     340.072ms       9.191ms            37  
+                          vllm::qwen_gdn_attention_core         1.45%     508.614ms         4.25%        1.485s       1.768ms     295.778ms         0.85%        1.325s       1.578ms           840  
+kernel_cutlass_kernel_flashinfernormkernelsfused_add...         0.00%       0.000us         0.00%       0.000us       0.000us     294.099ms         0.84%     294.099ms      93.781us          3136  
+         chunk_gated_delta_rule_fwd_kernel_h_blockdim64         0.00%       0.000us         0.00%       0.000us       0.000us     280.313ms         0.80%     280.313ms     333.706us           840  
+                    merge_16x16_to_64x64_inverse_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     255.138ms         0.73%     255.138ms     303.735us           840  
+                                     chunk_fwd_kernel_o         0.00%       0.000us         0.00%       0.000us       0.000us     226.613ms         0.65%     226.613ms     269.778us           840  
+                                            aten::copy_         0.09%      30.224ms        87.14%       30.479s       9.063ms     224.170ms         0.64%     224.438ms      66.738us          3363  
+                 execute_context_1(731)_generation_0(0)         0.00%       0.000us         0.00%       0.000us       0.000us     217.819ms         0.62%     217.819ms      43.564ms             5  
+                                 _gather_dequant_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     167.143ms         0.48%     167.143ms      31.849us          5248  
+                                    cudaLaunchKernelExC         0.08%      29.370ms         0.08%      29.370ms      12.775us     166.179ms         0.48%     166.179ms      72.283us          2299  
+                              _causal_conv1d_fwd_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     162.596ms         0.47%     162.596ms     193.566us           840  
+                         Memcpy HtoD (Pinned -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us     136.267ms         0.39%     136.267ms     223.755us           609  
+                               recompute_w_u_fwd_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     129.947ms         0.37%     129.947ms     154.699us           840  
+                                _fused_post_conv_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     124.955ms         0.36%     124.955ms     148.756us           840  
+                                       cuLaunchKernelEx         0.65%     227.889ms         0.65%     227.889ms      12.313us     117.947ms         0.34%     117.947ms       6.373us         18508  
+                       _fused_gdn_gated_rms_norm_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      86.608ms         0.25%      86.608ms      73.646us          1176  
+                                  cudaStreamIsCapturing         0.01%       1.878ms         0.01%       1.878ms       1.093us      83.130ms         0.24%      83.130ms      48.388us          1718  
+                     _fused_qk_rmsnorm_rope_gate_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      79.887ms         0.23%      79.887ms     203.794us           392  
+ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_3...         0.00%       0.000us         0.00%       0.000us       0.000us      75.444ms         0.22%      75.444ms      96.229us           784  
+                        chunk_scaled_dot_kkt_fwd_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      62.878ms         0.18%      62.878ms      74.854us           840  
+ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f...         0.00%       0.000us         0.00%       0.000us       0.000us      55.508ms         0.16%      55.508ms       1.133ms            49  
+                         Memcpy DtoD (Device -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us      53.844ms         0.15%      53.844ms      54.169us           994  
+void vllm::reshape_and_cache_flash_kernel<__nv_bfloa...         0.00%       0.000us         0.00%       0.000us       0.000us      52.539ms         0.15%      52.539ms     134.028us           392  
+                  _C_cache_ops::reshape_and_cache_flash         0.01%       5.035ms         0.03%       9.768ms      34.884us      51.871ms         0.15%      51.871ms     185.253us           280  
+ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f...         0.00%       0.000us         0.00%       0.000us       0.000us      41.332ms         0.12%      41.332ms      44.926us           920  
+                               cudaEventRecordWithFlags         0.01%       2.610ms         0.01%       2.610ms       3.046us      39.812ms         0.11%      39.812ms      46.455us           857  
+void flashinfer::BatchPrefillWithPagedKVCacheKernel<...         0.00%       0.000us         0.00%       0.000us       0.000us      38.178ms         0.11%      38.178ms     340.872us           112  
+ampere_bf16_s16816gemm_bf16_64x128_ldg8_f2f_stages_6...         0.00%       0.000us         0.00%       0.000us       0.000us      37.324ms         0.11%      37.324ms      47.127us           792  
+                         _fused_sigmoid_gate_mul_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      29.154ms         0.08%      29.154ms      74.371us           392  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      25.800ms         0.07%      25.800ms      94.854us           272  
+                                            aten::fill_         0.04%      13.887ms         0.09%      32.789ms      23.675us      15.402ms         0.04%      15.402ms      11.121us          1385  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      15.039ms         0.04%      15.039ms      17.286us           870  
+                       chunk_local_cumsum_scalar_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       9.481ms         0.03%       9.481ms      11.287us           840  
+void at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us       7.834ms         0.02%       7.834ms     163.217us            48  
+ampere_bf16_s16816gemm_bf16_64x64_ldg8_f2f_stages_64...         0.00%       0.000us         0.00%       0.000us       0.000us       6.087ms         0.02%       6.087ms      54.350us           112  
+                                   cudaEventElapsedTime         0.00%     136.078us         0.00%     136.078us       1.972us       5.514ms         0.02%       5.514ms      79.909us            69  
+                                              aten::abs         0.01%       4.335ms         0.03%      12.214ms     190.841us       4.342ms         0.01%       8.684ms     135.684us            64  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       4.342ms         0.01%       4.342ms     135.684us            32  
+                                    _apply_write_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       4.301ms         0.01%       4.301ms     110.290us            39  
+                                 cudaDeviceGetAttribute         0.02%       5.423ms         0.02%       5.423ms       0.506us       4.226ms         0.01%       4.226ms       0.394us         10713  
+                          _gather_initial_states_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       4.204ms         0.01%       4.204ms       5.004us           840  
+                                 _scatter_states_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       4.024ms         0.01%       4.024ms       4.790us           840  
+                                              aten::sub         0.01%       5.001ms         0.02%       7.812ms      12.226us       3.591ms         0.01%       3.591ms       5.620us           639  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       3.448ms         0.01%       3.448ms     215.484us            16  
+                                              aten::max         0.05%      16.340ms         0.06%      19.904ms     131.814us       2.981ms         0.01%       2.981ms      19.742us           151  
+void at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       2.920ms         0.01%       2.920ms      91.243us            32  
+                                    cudaStreamWaitEvent         0.00%     441.610us         0.00%     441.610us       4.962us       2.904ms         0.01%       2.904ms      32.633us            89  
+                               aten::linalg_vector_norm         0.13%      45.922ms         0.15%      52.560ms       1.642ms       2.777ms         0.01%       2.777ms      86.773us            32  
+                                   cudaEventSynchronize         0.03%      11.317ms         0.03%      11.317ms     115.481us       2.721ms         0.01%       2.721ms      27.768us            98  
+void at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       2.712ms         0.01%       2.712ms      84.762us            32  
+kernel_cutlass_kernel_flashinfernormkernelsrmsnormRM...         0.00%       0.000us         0.00%       0.000us       0.000us       2.487ms         0.01%       2.487ms      50.756us            49  
+fused_recurrent_gated_delta_rule_packed_decode_kerne...         0.00%       0.000us         0.00%       0.000us       0.000us       2.431ms         0.01%       2.431ms       7.234us           336  
+                       precopy_mamba_align_fused_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       2.383ms         0.01%       2.383ms      48.638us            49  
+                                 _zero_kv_blocks_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       2.198ms         0.01%       2.198ms      62.793us            35  
+                         _prepare_rope_positions_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       1.855ms         0.01%       1.855ms      37.862us            49  
+                                        Memset (Device)         0.00%       0.000us         0.00%       0.000us       0.000us       1.765ms         0.01%       1.765ms       2.081us           848  
+void dot_kernel<float, 128, 0, cublasDotParams<cubla...         0.00%       0.000us         0.00%       0.000us       0.000us       1.650ms         0.00%       1.650ms       4.911us           336  
+                           _causal_conv1d_update_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       1.408ms         0.00%       1.408ms       4.190us           336  
+void reduce_1Block_kernel<float, 128, 7, cublasGemvT...         0.00%       0.000us         0.00%       0.000us       0.000us     917.692us         0.00%     917.692us       2.731us           336  
+                         _prepare_prefill_inputs_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     787.481us         0.00%     787.481us      22.499us            35  
+                                            aten::index         0.01%       4.766ms         0.02%       8.180ms      55.645us     760.794us         0.00%     760.794us       5.175us           147  
+void flashinfer::PersistentVariableLengthMergeStates...         0.00%       0.000us         0.00%       0.000us       0.000us     750.941us         0.00%     750.941us       6.705us           112  
+                          _compute_slot_mappings_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     588.095us         0.00%     588.095us      12.002us            49  
+                                  _gumbel_sample_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     557.280us         0.00%     557.280us      11.373us            49  
+                            _gather_block_tables_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     364.285us         0.00%     364.285us       7.434us            49  
+                                         cudaMemGetInfo         0.17%      59.558ms         0.17%      59.558ms       1.805ms     324.638us         0.00%     324.638us       9.838us            33  
+void at::native::index_elementwise_kernel<128, 4, at...         0.00%       0.000us         0.00%       0.000us       0.000us     322.909us         0.00%     322.909us       6.590us            49  
+                   _get_num_sampled_and_rejected_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     294.171us         0.00%     294.171us       6.003us            49  
+               _combine_sampled_and_draft_tokens_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     265.886us         0.00%     265.886us       5.426us            49  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us     260.767us         0.00%     260.767us       1.552us           168  
+void at::native::index_elementwise_kernel<128, 4, at...         0.00%       0.000us         0.00%       0.000us       0.000us     246.142us         0.00%     246.142us       5.023us            49  
+                       Memcpy DtoH (Device -> Pageable)         0.00%       0.000us         0.00%       0.000us       0.000us     221.855us         0.00%     221.855us       3.413us            65  
+void cutlass::Kernel2<cutlass_80_tensorop_s16816gemm...         0.00%       0.000us         0.00%       0.000us       0.000us     209.631us         0.00%     209.631us       8.735us            24  
+void at::native::index_elementwise_kernel<128, 4, at...         0.00%       0.000us         0.00%       0.000us       0.000us     191.743us         0.00%     191.743us       3.913us            49  
+                                    _post_update_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     177.021us         0.00%     177.021us       3.613us            49  
+                                              aten::add         0.01%       1.985ms         0.01%       3.899ms      21.421us     166.079us         0.00%     166.079us       0.913us           182  
+void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us     166.079us         0.00%     166.079us       3.389us            49  
+                         postprocess_mamba_fused_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     148.480us         0.00%     148.480us       3.030us            49  
+           get_aligned_state_indices_multi_group_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     138.303us         0.00%     138.303us       2.823us            49  
+                              _copy_page_indices_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     136.992us         0.00%     136.992us       2.796us            49  
+                           _prepare_pos_seq_lens_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     129.823us         0.00%     129.823us       2.649us            49  
+                    preprocess_mamba_align_fused_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     127.071us         0.00%     127.071us       2.593us            49  
+                                 _gumbel_combine_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     120.543us         0.00%     120.543us       2.460us            49  
+void at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us     111.967us         0.00%     111.967us       3.199us            35  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 34.975s
+Self CUDA time total: 34.932s
+

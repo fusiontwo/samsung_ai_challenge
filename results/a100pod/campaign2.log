@@ -1,0 +1,37 @@
+12:59:25 == GDN FlashInfer SM80 correctness
+=========================== short test summary info ============================
+FAILED tests/correctness/test_fp8util.py::test_gather_dequant_fp8_matches_torch
+1 failed, 3 passed in 40.61s
+13:00:09 == probe submission
+STATUS ready after 87s
+(EngineCore pid=10412) INFO 12-08 13:00:58 [gpu_worker.py:1175] Free memory on device (78.73/79.25 GiB) on startup. Desired GPU memory utilization is (0.287, 22.74 GiB). Actual usage is 14.97 GiB for consumed memory (weights + non-torch), 0.75 GiB for peak activation, and 0.32 GiB for CUDAGraph memory. Replace gpu_memory_utiliza
+(EngineCore pid=10412) INFO 12-08 13:00:59 [extensible_kv_cache.py:693] Memory after warmup: 62.45 GiB free, 0.03 GiB committed to the KV cache, 1.32 GiB kept for transient activations (0.98 GiB allocated at peak, 1.32 GiB of torch reservation growth); 311 KV cache blocks (5.16 GiB) fit within the requested 22.74 GiB. Torch may 
+(EngineCore pid=10412) INFO 12-08 13:00:59 [kv_cache_utils.py:1168] GPU KV cache size: 330,067 tokens, Maximum concurrency for 262,144 tokens per request: 1.26x
+13:01:42 == probe v105_mem
+STATUS ready after 93s
+(EngineCore pid=11101) INFO 12-08 13:02:41 [gpu_worker.py:1175] Free memory on device (78.73/79.25 GiB) on startup. Desired GPU memory utilization is (0.287, 22.74 GiB). Actual usage is 15.01 GiB for consumed memory (weights + non-torch), 0.75 GiB for peak activation, and 0.32 GiB for CUDAGraph memory. Replace gpu_memory_utiliza
+(EngineCore pid=11101) INFO 12-08 13:02:42 [extensible_kv_cache.py:693] Memory after warmup: 62.44 GiB free, 0.03 GiB committed to the KV cache, 0.98 GiB kept for transient activations (0.98 GiB allocated at peak, 0.98 GiB of torch reservation growth); 331 KV cache blocks (5.5 GiB) fit within the requested 22.74 GiB. Torch may r
+(EngineCore pid=11101) INFO 12-08 13:02:42 [kv_cache_utils.py:1168] GPU KV cache size: 351,294 tokens, Maximum concurrency for 262,144 tokens per request: 1.34x
+13:03:20 == probe v105_gdn
+STATUS ready after 108s
+(EngineCore pid=11785) INFO 12-08 13:04:34 [gpu_worker.py:1175] Free memory on device (78.73/79.25 GiB) on startup. Desired GPU memory utilization is (0.287, 22.74 GiB). Actual usage is 14.98 GiB for consumed memory (weights + non-torch), 0.75 GiB for peak activation, and 0.38 GiB for CUDAGraph memory. Replace gpu_memory_utiliza
+(EngineCore pid=11785) INFO 12-08 13:04:35 [extensible_kv_cache.py:693] Memory after warmup: 62.31 GiB free, 0.03 GiB committed to the KV cache, 0.85 GiB kept for transient activations (0.75 GiB allocated at peak, 0.85 GiB of torch reservation growth); 331 KV cache blocks (5.5 GiB) fit within the requested 22.74 GiB. Torch may r
+(EngineCore pid=11785) INFO 12-08 13:04:35 [kv_cache_utils.py:1168] GPU KV cache size: 347,078 tokens, Maximum concurrency for 262,144 tokens per request: 1.32x
+13:05:14 == probe v105_all
+STATUS ready after 108s
+(EngineCore pid=12431) INFO 12-08 13:06:26 [gpu_worker.py:1175] Free memory on device (78.73/79.25 GiB) on startup. Desired GPU memory utilization is (0.287, 22.74 GiB). Actual usage is 15.04 GiB for consumed memory (weights + non-torch), 0.75 GiB for peak activation, and 0.32 GiB for CUDAGraph memory. Replace gpu_memory_utiliza
+(EngineCore pid=12431) INFO 12-08 13:06:27 [extensible_kv_cache.py:693] Memory after warmup: 62.44 GiB free, 0.03 GiB committed to the KV cache, 0.8 GiB kept for transient activations (0.75 GiB allocated at peak, 0.8 GiB of torch reservation growth); 341 KV cache blocks (5.66 GiB) fit within the requested 22.74 GiB. Torch may re
+(EngineCore pid=12431) INFO 12-08 13:06:27 [kv_cache_utils.py:1168] GPU KV cache size: 357,564 tokens, Maximum concurrency for 262,144 tokens per request: 1.36x
+13:07:08 == ref-single-cold (baseline/ref_bf16_uncapped_cold.yaml, single)
+13:25:53 end ref-single-cold
+GATE fix-official warm INVALID checks {'errors': True, 'mean_accuracy': True, 'min_accuracy': True, 'slo': False, 'memory': True} viol 4
+GATE fix-official cold VALID checks {'errors': True, 'mean_accuracy': True, 'min_accuracy': True, 'slo': True, 'memory': True} viol 0
+GATE v102-official warm INVALID checks {'errors': True, 'mean_accuracy': True, 'min_accuracy': True, 'slo': False, 'memory': False} viol 15
+GATE v102-official cold INVALID checks {'errors': True, 'mean_accuracy': True, 'min_accuracy': True, 'slo': False, 'memory': False} viol 3
+13:25:53 == v105all-official (candidates/v105_all.yaml, official)
+13:37:33 end v105all-official
+GATE v105all-official warm INVALID checks {'errors': True, 'mean_accuracy': True, 'min_accuracy': True, 'slo': False, 'memory': False} viol 9
+GATE v105all-official cold INVALID checks {'errors': True, 'mean_accuracy': True, 'min_accuracy': True, 'slo': False, 'memory': False} viol 1
+13:37:33 == sample-burst-v105all (candidates/v105_all.yaml, stress:--books official --arrival burst --burst 60)
+13:43:09 end sample-burst-v105all
+13:43:09 campaign2 done

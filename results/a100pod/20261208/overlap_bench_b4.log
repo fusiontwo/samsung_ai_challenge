@@ -1,0 +1,19 @@
+{
+ "gpu": "NVIDIA A100-SXM4-80GB",
+ "chunk": 7616,
+ "batch": 4,
+ "prefill_alone_ms": 441.9584045410156,
+ "decode_eager_ms": 10.652160167694092,
+ "decode_graph_ms": 10.217984199523926,
+ "concurrent": [
+  {
+   "mode": "decode-high-priority",
+   "prefill_concurrent_ms": 567.1239624023438,
+   "decode_steps_during_prefill": 22,
+   "decode_step_concurrent_ms": 26.093567848205566,
+   "serial_equivalent_ms": 666.754056930542,
+   "time_saved_frac": 0.14942555428436943,
+   "prefill_slowdown": 1.2832066469950165
+  }
+ ]
+}

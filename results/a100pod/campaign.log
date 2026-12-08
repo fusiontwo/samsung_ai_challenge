@@ -1,0 +1,13 @@
+12:18:57 == fix-official (production/submission.yaml, official)
+12:30:18 end fix-official
+12:30:18 == v102-official (archive/v1.0.2_submission.yaml, official)
+12:41:46 end v102-official
+12:41:46 == ref-single (baseline/ref_bf16_uncapped.yaml, single)
+12:48:17 end ref-single
+GATE fix-official: atus": "FAIL",   "violations": [    {     "id": "en_sum_next/14/0",     "metric": "ttft",     "value": 19841.8,     "limit": 10452.0    },    {     "id": "en_sum_next/14/1",     "metric": "ttft",     "value": 10586.2,     "limit": 10285.0    },    {     "id": "en_sum_next/5/0",     "metric": "ttft",     "value": 15963.5,     "limit": 7190.0    },    {     "id": "en_sum_next/5/1",     "metric": "ttft",     "value": 9630.7,     "limit": 7025.0    }   ]  },  "checks": {   "errors": true,   "mean_accuracy": true,   "min_accuracy": true,   "slo": false,   "memory": true  },  "verdict": "INVALID" } 
+GATE v102-official: ": 134.4,     "limit": 126.0    },    {     "id": "en_sum_next/32/0",     "metric": "ttft",     "value": 7064.3,     "limit": 4077.0    },    {     "id": "en_sum_next/43/0",     "metric": "ttft",     "value": 7859.5,     "limit": 7047.0    },    {     "id": "en_sum_next/5/0",     "metric": "ttft",     "value": 21053.3,     "limit": 7190.0    },    {     "id": "en_sum_next/5/1",     "metric": "ttft",     "value": 14721.1,     "limit": 7025.0    }   ]  },  "checks": {   "errors": true,   "mean_accuracy": true,   "min_accuracy": true,   "slo": false,   "memory": false  },  "verdict": "INVALID" } 
+12:48:17 == sample-burst-fix (production/submission.yaml, stress:--books official --arrival burst --burst 60)
+12:53:43 end sample-burst-fix
+12:53:43 == sample-burst-v5spa (candidates/v5_spa.yaml, stress:--books official --arrival burst --burst 60)
+12:59:20 end sample-burst-v5spa
+12:59:20 campaign done: results/a100pod/20261208
