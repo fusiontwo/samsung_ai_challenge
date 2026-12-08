@@ -5,8 +5,13 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 K=$(tr -d '\r\n ' < ~/.runpod/api_key); P=$(cat ~/.runpod/current_pod_id)
 R="${1:-results/a100pod}"
-rsync -az -e "ssh -F $HOME/.runpod/ssh_config" "a100:/root/hermes/$R/" "$ROOT/$R/" && echo "results pulled to $R"
-scp -q -F ~/.runpod/ssh_config a100:/root/campaign.log "$ROOT/$R/campaign.log" 2>/dev/null || true
+PULL=OK
+rsync -az -e "ssh -F $HOME/.runpod/ssh_config" "a100:/root/hermes/$R/" "$ROOT/$R/" && echo "results pulled to $R" \
+  || { PULL=FAILED; echo "ERROR: results rsync failed (terminating anyway: budget rule)"; }
+for f in campaign.log campaign2.log campaign3.log; do
+  scp -q -F ~/.runpod/ssh_config "a100:/root/$f" "$ROOT/$R/$f" || echo "ERROR: could not copy /root/$f"
+done
+echo "pull status: $PULL"
 curl -s -m 60 -X POST "https://api.runpod.io/v2/pods/$P/action" -H "Authorization: Bearer $K" \
   -H 'Content-Type: application/json' -d '{"action":"terminate"}' > /dev/null
 for _ in $(seq 1 20); do

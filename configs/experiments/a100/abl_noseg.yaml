@@ -1,0 +1,5 @@
+# Ablation A1: production without SEG-FA2 (FlashInfer prefill attention). K3 and LL-DCE need SEG-FA2 -> also off.
+extends: ../../production/submission.yaml
+name: abl-noseg
+hermes:
+  seg_fa2: false

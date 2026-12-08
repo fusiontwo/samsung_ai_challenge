@@ -17,7 +17,9 @@ setsid python3 -m hermes.server.launch --config "$HERMES_CONFIG" > "$OUT/server.
 SRV=$!
 echo "$SRV" > "$OUT/server_pid"
 cleanup() {
-  curl -s "http://127.0.0.1:${PORT_HOST}/metrics" > "$OUT/metrics.prom" 2>/dev/null || true
+  curl -s "http://127.0.0.1:${PORT_HOST}/metrics" > "$OUT/metrics.prom" 2>/dev/null \
+    || echo "WARN metrics scrape failed (server already down?)" >> "$OUT/warnings.txt"
+  # process teardown: failures here only mean the process is already gone
   [[ -n "${SAMPLER_PID:-}" ]] && kill -TERM "$SAMPLER_PID" 2>/dev/null && wait "$SAMPLER_PID" 2>/dev/null || true
   kill -TERM -- "-$SRV" 2>/dev/null || true
   for _ in $(seq 1 60); do kill -0 "$SRV" 2>/dev/null || break; sleep 1; done
@@ -54,10 +56,11 @@ case "$CLIENT" in
   streamprobe:*)
     "$PY" "$ROOT/benchmarks/official/stream_probe.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
       --tokenizer "$MODEL_DIR" --out "$OUT" --ids "${CLIENT#streamprobe:}" 2>&1 | tee "$OUT/client.log"
-    echo '{"overall": {"note": "stream probe"}}' > "$OUT/summary.json" ;;
+    [[ -s "$OUT/stream_probe.json" ]] && echo '{"overall": {"note": "stream probe"}}' > "$OUT/summary.json" ;;
   *) echo "unknown client $CLIENT"; exit 2 ;;
 esac
-"$PY" "$ROOT/scripts/provenance.py" --out "$OUT" --client "$CLIENT" --model-dir "$MODEL_DIR" || true
+"$PY" "$ROOT/scripts/provenance.py" --out "$OUT" --client "$CLIENT" --model-dir "$MODEL_DIR" \
+  || { echo "ERROR provenance.json not written" >> "$OUT/warnings.txt"; exit 4; }
 python3 - "$OUT" "$CFG" <<'PY'
 import json, subprocess, sys
 o = sys.argv[1]

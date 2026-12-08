@@ -1,0 +1,6 @@
+# Ablation A2: production with SEG-FA2 but without K3 and LL-DCE (A2 vs A1 = SEG-FA2 alone).
+extends: ../../production/submission.yaml
+name: abl-seg-only
+hermes:
+  kv_compress: false
+  lldce: false

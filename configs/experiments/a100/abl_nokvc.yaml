@@ -1,0 +1,5 @@
+# Ablation A3: production without K3 KV compression (A3 vs production = K3 alone).
+extends: ../../production/submission.yaml
+name: abl-nokvc
+hermes:
+  kv_compress: false
