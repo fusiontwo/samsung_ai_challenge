@@ -100,6 +100,12 @@ then _l analyse prof-prod - - OK bubble.txt; else _l analyse prof-prod - - FAIL 
 for m in k_fp8pt k_fp8_L3stats; do run fq-$m $OUT/fq-$m experiments/a100/fq_$m.yaml "$FQ"; done
 grep -h "fq stats" $OUT/fq-k_fp8pt/server.log | head -16 > $OUT/fq_stats.txt; _l analyse fq-stats - - OK "$(wc -l < $OUT/fq_stats.txt) lines"
 .venv/bin/python benchmarks/evaluation/flips.py --common $OUT/w03-ref $OUT/fq-k_fp8pt $OUT/fq-k_fp8_L3stats 2>&1
+# static FP8 K scales in the real system (v1.0.8 + K scale), W03 accuracy + speed; official for the better one later
+run w03-v110a $OUT/w03-v110a candidates/v110a_kscale.yaml "$W3"
+gate $OUT/w03-v110a $OUT/w03-ref w03; gate $OUT/w03-v110a $OUT/w03-ref w03cold $OUT/ref-single-cold
+run w03-v110b $OUT/w03-v110b candidates/v110b_kscale.yaml "$W3"
+gate $OUT/w03-v110b $OUT/w03-ref w03; gate $OUT/w03-v110b $OUT/w03-ref w03cold $OUT/ref-single-cold
+.venv/bin/python benchmarks/evaluation/flips.py $OUT/w03-ref $OUT/w03-v108 $OUT/w03-v110a $OUT/w03-v110b 2>&1
 echo "$(date +%T) == kernel bubble bench (A100)"
 if PYTHONPATH=src timeout 900 python3 benchmarks/kernels/bubble_bench.py --out "$OUT/bubble_bench_a100.json" > $OUT/bubble_bench.log 2>&1
 then _l bench bubble - - OK "$OUT/bubble_bench_a100.json"; else _l bench bubble - - FAIL "rc=$?"; fi

@@ -1,0 +1,8 @@
+# v1.1.0a candidate: v1.0.8 + static FP8 K-cache scale 0.0625 on the 8 full-attention layers (HERMES_KV_K_SCALES).
+# W03 en_sum_next/134/1 flips with scale-1 FP8 K (A100 emulation: K of layer 3 alone flips it; per-tensor / per-token
+# scaled FP8 does not). Measured K: amax 9.5-18.1, p50 0.77-0.92 (2048 tokens of book 134) -> 0.0625 keeps amax < 448*0.0625.
+extends: v108_sprint32.yaml
+name: v1.1.0a-cand-kscale
+hermes:
+  env:
+    HERMES_KV_K_SCALES: "3:0.0625,7:0.0625,11:0.0625,15:0.0625,19:0.0625,23:0.0625,27:0.0625,31:0.0625"
