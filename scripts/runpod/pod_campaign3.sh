@@ -16,21 +16,29 @@ export HERMES_MEM_TRACE_S=0.5     # memory timeline in every server.log (read-on
 source scripts/runpod/lib_ledger.sh
 W3="stress:--books official --arrival burst --burst 60"
 
-echo "$(date +%T) == probe v105_safe"
-/root/startup_probe.sh candidates/v105_safe.yaml "$OUT/probe_v105_safe.log" | grep -E "STATUS|after warmup|KV cache size|device cap|Error" | cut -c1-330
-run w03-v105safe $OUT/w03-v105safe candidates/v105_safe.yaml "$W3"
-run v105safe-official $OUT/v105safe-official candidates/v105_safe.yaml official
-gate $OUT/v105safe-official $OUT/ref-single warm-official
-[[ -f $OUT/ref-single-cold/summary.json ]] && gate $OUT/v105safe-official $OUT/ref-single-cold cold-official
-
+# 1. same high-load workload (W03), comparison first: reference, stock vLLM, previous record, latest, candidates
 run w03-ref $OUT/w03-ref baseline/ref_bf16_uncapped.yaml "stress:--books official --arrival closed --concurrency 1"
-run w03-prod $OUT/w03-prod production/submission.yaml "$W3"
 run w03-b1 $OUT/w03-b1 baseline/b1_vllm_bf16.yaml "$W3"
 run w03-v102 $OUT/w03-v102 archive/v1.0.2_submission.yaml "$W3"
+run w03-prod $OUT/w03-prod production/submission.yaml "$W3"
+run w03-v105guard $OUT/w03-v105guard candidates/v105_guard.yaml "$W3"
+run w03-v105safe $OUT/w03-v105safe candidates/v105_safe.yaml "$W3"
+for c in w03-b1 w03-v102 w03-prod w03-v105guard w03-v105safe sample-burst-v105all; do
+  [[ -d $OUT/$c ]] && gate $OUT/$c $OUT/w03-ref w03
+done
+.venv/bin/python benchmarks/evaluation/headline.py $OUT
+# 2. ablations on the same workload
 run w03-noseg $OUT/w03-noseg experiments/a100/abl_noseg.yaml "$W3"
 run w03-segonly $OUT/w03-segonly experiments/a100/abl_seg_only.yaml "$W3"
 run w03-nokvc $OUT/w03-nokvc experiments/a100/abl_nokvc.yaml "$W3"
-for c in w03-v105safe w03-prod w03-b1 w03-v102 w03-noseg w03-segonly w03-nokvc sample-burst-v105all sample-burst-fix; do
+# 3. submission candidate on the official client
+run v105safe-official $OUT/v105safe-official candidates/v105_safe.yaml official
+gate $OUT/v105safe-official $OUT/ref-single warm-official
+[[ -f $OUT/ref-single-cold/summary.json ]] && gate $OUT/v105safe-official $OUT/ref-single-cold cold-official
+run v105guard-official $OUT/v105guard-official candidates/v105_guard.yaml official
+gate $OUT/v105guard-official $OUT/ref-single warm-official
+[[ -f $OUT/ref-single-cold/summary.json ]] && gate $OUT/v105guard-official $OUT/ref-single-cold cold-official
+for c in w03-noseg w03-segonly w03-nokvc sample-burst-fix; do
   [[ -d $OUT/$c ]] && gate $OUT/$c $OUT/w03-ref w03
 done
 .venv/bin/python benchmarks/evaluation/flips.py $OUT/w03-ref $OUT/w03-prod $OUT/w03-v105safe $OUT/w03-nokvc $OUT/w03-b1 2>&1

@@ -7,7 +7,7 @@ from pathlib import Path
 
 SYSTEMS = [("stock vLLM (B1, BF16 KV)", "b1", "w03-b1"), ("v1.0.2 (previous record)", "v102", "w03-v102"),
            ("production v1.0.4+SM80 fix", "prod", "w03-prod"), ("v1.0.5-safe", "v105safe", "w03-v105safe"),
-           ("v1.0.5-all", None, "sample-burst-v105all")]
+           ("v1.0.5-guard", "v105guard", "w03-v105guard"), ("v1.0.5-all", None, "sample-burst-v105all")]
 NM = "NOT MEASURED"
 
 

@@ -3,8 +3,9 @@
 # Usage: LEDGER=... scripts/runpod/pod_msvt.sh CONFIG TAG DIR
 #   workload: $SWEEP_WORKLOAD (loadgen args, default 12 held-out books). References (same workload, BF16/BF16,
 #   uncapped, one request at a time): ref-warm (prefix cache on) and ref-cold (off), once per DIR.
-#   Offered rates double from 0.1 to 6.4 rps (open-loop Poisson). The search stops at the first rate that is INVALID
-#   under the cold reading or whose achieved QPS < 0.8 x offered (saturation), then measures one bisection point.
+#   Offered rates double from 0.1 to 6.4 rps (open-loop Poisson). A rate counts only if SUSTAINED
+#   (benchmarks/evaluation/sustain.py: gates VALID under the cold reading, achieved >= 0.95 x offered, no backlog growth
+#   of the sojourn time, stable sojourn); the search stops at the first rate that is not, then bisects once.
 #   Result line: MSVT <tag> = highest offered rate that is VALID (cold), with its achieved QPS; NOT FOUND if none.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
@@ -15,15 +16,11 @@ source scripts/runpod/lib_ledger.sh
 run "$B/ref-warm" "$DIR/ref-warm" baseline/ref_bf16_uncapped.yaml "stress:$W --arrival closed --concurrency 1"
 run "$B/ref-cold" "$DIR/ref-cold" baseline/ref_bf16_uncapped_cold.yaml "stress:$W --arrival closed --concurrency 1"
 [[ -f "$DIR/ref-cold/summary.json" ]] || { _l msvt "$TAG" "$CFG" - ABORT "no cold reference"; exit 1; }
-verdict() { python3 - "$1" "$2" <<'PY'
-import json, sys
-try:
-    g = json.load(open(f"{sys.argv[1]}/gates_cold.json"))
-except Exception:
-    print("ERROR 0"); sys.exit()
-off = float(sys.argv[2]); q = g["req_throughput"]
-print(g["verdict"], q, "SAT" if q < 0.8 * off else "OK")
-PY
+verdict() {   # -> "VALID|INVALID achieved SUSTAINED|..." using benchmarks/evaluation/sustain.py on the cold gates
+  local out; out=$(python3 benchmarks/evaluation/sustain.py "$1" "$2" "$1/gates_cold.json")
+  local st q; read -r st q _ <<< "$out"
+  echo "$([[ $st == SUSTAINED ]] && echo VALID || echo INVALID) $q $st"
+  _l sustain "$(basename "$1")" "$2" "$st" CHECKED "$out"
 }
 best_rate=""; best_q=""; prev=""; sat=""
 for r in 0.1 0.2 0.4 0.8 1.6 3.2 6.4; do
@@ -33,7 +30,7 @@ for r in 0.1 0.2 0.4 0.8 1.6 3.2 6.4; do
   read -r v q s <<< "$(verdict "$DIR/$n" "$r")"
   _l msvt-step "$TAG" "$r" "$v" "$s" "achieved=$q"
   if [[ "$v" == VALID ]]; then best_rate=$r; best_q=$q; fi
-  if [[ "$v" != VALID || "$s" == SAT ]]; then sat=$r; break; fi
+  if [[ "$v" != VALID ]]; then sat=$r; break; fi
   prev=$r
 done
 if [[ -n "$sat" && -n "$prev" ]]; then

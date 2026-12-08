@@ -1,0 +1,8 @@
+# v1.0.5 candidate "memory saving AND throughput": production (+ accounting fixes: no scratch double count,
+# max_logprobs 0) + expandable segments + device cap guard, margin unchanged (1.2 GiB) -> larger KV pool (~351K vs
+# 280K tokens at startup) with the device-level 24 GiB rule enforced on torch's allocator.
+extends: ../production/submission.yaml
+name: v1.0.5-cand-guard
+hermes:
+  expandable_segments: true
+  device_cap_guard: true
