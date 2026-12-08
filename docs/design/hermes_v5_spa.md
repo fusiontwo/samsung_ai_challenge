@@ -104,3 +104,70 @@ needs 29% of the blocks for 90% of the mass; a chunk-shared selection needs 74%.
 only 15-25% of prefill attention at a 2-3% per-layer output error, which the [model] turns into a few % of QPS. The
 large QPS numbers of §3 need rho ~0.1-0.2, i.e. dropping ~30-60% of the attention mass of the sparse rows: whether the
 task scores tolerate that is an end-to-end question (§4.2), not something the mass criterion can promise.
+
+### 4.2 EXP-037/038: does accuracy tolerate dropping most of the mass? (official client, 60 requests)
+SPA with a **fixed** keep fraction of 20% of the middle blocks (TAU off; 24.6% of the dense attention keys incl. sink,
+window and tail) vs the same image dense: 0 errors both; accuracy 0.8498 vs 0.8482 (mean ratio 1.002, per-request min
+0.900, a summary); **all 50 short answers identical to dense**; summaries 0.3996 vs 0.3903 (summaries differ between
+any two runs, EXP-025). The mass criterion of §4.1 is therefore far stricter than the task scores: the rows of the
+chunk carry the book forward through the residual stream and 7 other attention layers, and the answers are read by
+the dense question rows.
+
+### 4.3 EXP-039: keep fraction x dense tail on held-out books (closed loop, concurrency 1)
+7 held-out books (seed 31; 85K-183K tokens), per book 2 next-sentence + 2 fill-in-the-blank questions (24 requests; the
+first request of a book is its cold prefill, the others hit the prefix cache):
+
+| config | errors | accuracy (dense 0.9026) | outputs identical to dense | cold-prefill TTFT vs dense (183K book; all 7) | SPA keys kept |
+|---|---|---|---|---|---|
+| r20 (tail 1024 everywhere) | 0 | 0.9392 | 23/24 | x0.832; sum x0.872 | 26.6% |
+| r10 | 0 | 0.9392 | 23/24 | x0.785; sum x0.840 | 17.4% |
+| r20 + TAIL_MID 0 | 0 | 0.9392 | 23/24 | x0.774; sum x0.834 | 26.6% |
+| **r10 + TAIL_MID 0** | 0 | 0.9392 | 23/24 | **x0.751; sum x0.816** | 17.4% |
+
+The one differing answer (en_sum_next/123/1, a multiple-choice next-passage question) is the same in all four SPA runs:
+dense picks D (score 0.12), every SPA variant picks B (score 1.0). One flip, in SPA's favour, is noise-level evidence. TAIL_MID 0 crashed in its first build (an empty dense-tail call, CUDA invalid argument): SPA disabled itself,
+the run was served dense with 0 errors and 24/24 identical outputs (archive/exp039a) -> fixed + regression test.
+The dev GPU streams 3 of 4 decoder layers' weights over PCIe every step (16 GB card), so attention is a smaller share
+of a prefill step than on the A100; the kernel-level speedup is the transferable number (§4.4).
+
+### 4.4 Kernel bench (one chunk of 7616 rows, one attention layer; `benchmarks/kernels/spa_bench.py`, RTX 5080)
+| context | dense SEG-FA2 | SPA r0.4 | SPA r0.2 | SPA r0.1 | selector |
+|---|---|---|---|---|---|
+| 32K | 48.9 ms | x1.51 | x1.90 | x2.14 | 0.8 ms |
+| 64K | 86.3 ms | x1.60 | x2.15 | x2.53 | 1.5 ms |
+| 128K | 169.0 ms | x1.71 | x2.36 | x2.96 | 2.7 ms |
+| 196K | 256.5 ms | x1.78 | x2.52 | x3.16 | 4.0 ms |
+(dense 1024-row tail included, as served.) Derived executor efficiency per kept key ~0.80 of the dense path; selector
+~1.5% of dense. These calibrate the A100 model (§5).
+
+## 5. A100 projection [model, calibrated: `results/sim/hard_v5/matrix_calibrated.json`]
+Cost presets `v5c-*` = v1.0.3 (v4-lldce) + SPA with executor efficiency 0.80 (§4.4), policy v3-k3p (v1.0.3's):
+
+| scenario | v1.0.3 [v4-lldce] QPS (viol) | v5c-r20 | v5c-r10 | v5c-r20-tm0 | v5c-r10-tm0 |
+|---|---|---|---|---|---|
+| sample-x1 | 0.1082 (0) | -0.0% (0) | -0.0% (0) | -0.0% (0) | -0.0% (0) |
+| sample-x3 | 0.2950 (0) | +5.2% (0) | +5.6% (0) | +5.5% (0) | +5.9% (0) |
+| sample-burst | 0.2937 (0) | +12.1% (0) | +14.8% (0) | +19.5% (0) | +24.2% (0) |
+| long10-burst | 0.1507 (0) | +17.4% (0) | +21.7% (0) | +31.1% (0) | +40.5% (0) |
+| dist20-burst | 0.2515 (24) | +13.9% (6) | +17.6% (6) | +25.1% (0) | +31.5% (0) |
+| hard-long20-burst | 0.1449 (60) | +24.2% (48) | +30.1% (42) | +34.7% (42) | +44.7% (30) |
+| hard-dist40-r0.3 | 0.2425 (0) | +4.8% (0) | +7.9% (0) | +9.6% (0) | +12.3% (0) |
+| hard-dist40-r1.0 | 0.2599 (141) | +14.5% (126) | +17.8% (122) | +23.3% (96) | +30.1% (85) |
+| hard-sumheavy-burst | 0.2152 (6) | +14.6% (0) | +17.9% (0) | +20.7% (0) | +25.6% (0) |
+| hard-maxlen-burst | 0.1302 (12) | +20.8% (0) | +26.3% (0) | +35.5% (0) | +45.8% (0) |
+| hard-mixed-r0.5 | 0.2245 (18) | +18.1% (11) | +22.6% (8) | +27.7% (4) | +34.5% (3) |
+| hard-cold60-burst | 0.0552 (49) | +8.6% (49) | +10.3% (49) | +27.9% (48) | +36.3% (48) |
+| hard-interleave40-burst | 0.2418 (186) | +15.8% (186) | +20.2% (186) | +24.8% (180) | +31.4% (174) |
+
+Reading [model]: r10 + TAIL_MID 0 gives **+24% QPS on the official sample replayed as a burst, +31-46% on long-book
+bursts, +30% at 1 req/s over 40 books**, and turns dist20-burst, sumheavy and maxlen valid; at the official arrival
+rate (sample-x1) nothing changes (arrival-bound, 0.1082). cold60 and interleave40 stay invalid for every system (all
+requests at t=0, the TTFT limit cannot be met even at peak FLOPs; §3).
+
+## 6. Decision state
+- Candidate: `configs/candidates/v5_spa.yaml` (r10 + TAIL_MID 0, gray_ack = the user's directive, **release not
+  approved**). Production unchanged (v1.0.3). A release with SPA needs the user's explicit approval of that tag.
+- A100 checks when access exists (`scripts/a100_campaign.sh` §5b): official + single run of the candidate, the three
+  hard held-out scenarios with v1.0.3 and v5; accuracy gates vs the BF16 reference.
+- Open: an organizer answer on approximate prefill attention (the rules allow attention-backend changes and KV
+  eviction under the accuracy condition and do not name sparse attention).

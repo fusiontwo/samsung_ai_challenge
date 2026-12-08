@@ -249,3 +249,24 @@ output error per layer). Policy v3-k3p; cell = QPS gain vs v4-lldce (violations)
   hard-mixed (18) or dist20 (18).
 * tm0 / tm128 change accuracy too: rows of non-final chunks feed the next layers' KV. That has to be measured with the
   real accuracy gate.
+
+## Calibrated presets (2026-12-08, after the dev measurements)
+`v5c-*`: SPA executor efficiency 0.80 per kept key (dev kernel bench, `results/dev-rtx5080/spa_bench/`), fixed keep
+fraction rho (the operating points measured for accuracy in EXP-037/039), `-tm0` = no dense tail on non-final chunks.
+Policy v3-k3p. `matrix_calibrated.json`. QPS gain vs v4-lldce (= v1.0.3), violations in brackets:
+
+| scenario | v1.0.3 [v4-lldce] QPS (viol) | v5c-r20 | v5c-r10 | v5c-r20-tm0 | v5c-r10-tm0 |
+|---|---|---|---|---|---|
+| sample-x1 | 0.1082 (0) | -0.0% (0) | -0.0% (0) | -0.0% (0) | -0.0% (0) |
+| sample-x3 | 0.2950 (0) | +5.2% (0) | +5.6% (0) | +5.5% (0) | +5.9% (0) |
+| sample-burst | 0.2937 (0) | +12.1% (0) | +14.8% (0) | +19.5% (0) | +24.2% (0) |
+| long10-burst | 0.1507 (0) | +17.4% (0) | +21.7% (0) | +31.1% (0) | +40.5% (0) |
+| dist20-burst | 0.2515 (24) | +13.9% (6) | +17.6% (6) | +25.1% (0) | +31.5% (0) |
+| hard-long20-burst | 0.1449 (60) | +24.2% (48) | +30.1% (42) | +34.7% (42) | +44.7% (30) |
+| hard-dist40-r0.3 | 0.2425 (0) | +4.8% (0) | +7.9% (0) | +9.6% (0) | +12.3% (0) |
+| hard-dist40-r1.0 | 0.2599 (141) | +14.5% (126) | +17.8% (122) | +23.3% (96) | +30.1% (85) |
+| hard-sumheavy-burst | 0.2152 (6) | +14.6% (0) | +17.9% (0) | +20.7% (0) | +25.6% (0) |
+| hard-maxlen-burst | 0.1302 (12) | +20.8% (0) | +26.3% (0) | +35.5% (0) | +45.8% (0) |
+| hard-mixed-r0.5 | 0.2245 (18) | +18.1% (11) | +22.6% (8) | +27.7% (4) | +34.5% (3) |
+| hard-cold60-burst | 0.0552 (49) | +8.6% (49) | +10.3% (49) | +27.9% (48) | +36.3% (48) |
+| hard-interleave40-burst | 0.2418 (186) | +15.8% (186) | +20.2% (186) | +24.8% (180) | +31.4% (174) |

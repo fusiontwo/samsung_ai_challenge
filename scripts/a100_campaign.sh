@@ -44,8 +44,18 @@ run cand-gpuembed-official candidates/fp8kv_gpuembed.yaml official   # ablation:
 run cand-lptdefer-official candidates/fp8kv_cpuembed_lpt_defer.yaml official
 # 5. held-out generalisation and load sweep for the best candidate
 for rate in 0.1 0.2 0.4; do run "cand-defer-heldout-r$rate" candidates/fp8kv_cpuembed_defer.yaml "stress:--books heldout:10 --rate $rate"; done
+# 5b. v5 SPA candidate (GRAY, compliance row 13b; never released without the user's approval): official + single run,
+# then the hard held-out scenarios with and without SPA (docs/design/hermes_v5_spa.md section 5)
+run cand-v5spa-single candidates/v5_spa.yaml single
+run cand-v5spa-official candidates/v5_spa.yaml official
+for w in "long:--books heldout:12 --seed 41 --arrival burst --burst 72 --order interleave --kinds en_sum,en_sum_next,en_sum_blank" \
+         "rate1:--books heldout:20 --seed 42 --rate 1.0" "cold:--books heldout:30 --seed 43 --arrival burst --burst 30 --next-per-book 1 --blank-per-book 0 --kinds en_sum_next"; do
+  n=${w%%:*}; a=${w#*:}
+  run "hard-$n-v103" production/submission.yaml "stress:$a"
+  run "hard-$n-v5spa" candidates/v5_spa.yaml "stress:$a"
+done
 # 6. gates (reference single run gives the SLO proxy; stress runs are gated on errors/memory only)
-for c in b1-official cand-official cand-bf16-official cand-defer-official cand-gpuembed-official cand-lptdefer-official; do
+for c in b1-official cand-official cand-bf16-official cand-defer-official cand-gpuembed-official cand-lptdefer-official cand-v5spa-official; do
   [[ -f "$OUT/$c/summary.json" ]] && gate "$c" ref-single || echo "$c missing"
 done
 .venv/bin/python benchmarks/evaluation/prom_summary.py "$OUT"/*/ 2>/dev/null | tee "$OUT/engine_metrics.jsonl" || true

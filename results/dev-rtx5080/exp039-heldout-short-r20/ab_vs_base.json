@@ -1,0 +1,65 @@
+{
+ "exp039-heldout-short-r20": {
+  "duration_s": 253.58,
+  "accuracy": 0.9392,
+  "errors": 0,
+  "ref_duration_s": 268.24,
+  "ref_accuracy": 0.9026,
+  "mean_ratio": 1.0404800795398055,
+  "min_ratio": 1.0,
+  "min_ratio_id": "en_sum_blank/123/0",
+  "kinds": {
+   "en_sum_next": {
+    "n": 12,
+    "identical": 11,
+    "acc": 0.9199999999999999,
+    "ref_acc": 0.8469230769230768
+   },
+   "en_sum_blank": {
+    "n": 12,
+    "identical": 12,
+    "acc": 0.9583333333333334,
+    "ref_acc": 0.9583333333333334
+   }
+  },
+  "first_ttft": [
+   {
+    "book": 27,
+    "tokens": 183270,
+    "ref_s": 49.204,
+    "cand_s": 40.9334
+   },
+   {
+    "book": 34,
+    "tokens": 94384,
+    "ref_s": 20.0484,
+    "cand_s": 18.0449
+   },
+   {
+    "book": 69,
+    "tokens": 85118,
+    "ref_s": 17.6596,
+    "cand_s": 16.2741
+   },
+   {
+    "book": 73,
+    "tokens": 122449,
+    "ref_s": 28.2954,
+    "cand_s": 23.9663
+   },
+   {
+    "book": 90,
+    "tokens": 86876,
+    "ref_s": 18.411,
+    "cand_s": 16.4973
+   },
+   {
+    "book": 123,
+    "tokens": 88531,
+    "ref_s": 18.3474,
+    "cand_s": 16.8086
+   }
+  ],
+  "first_ttft_sum_ratio": 0.8720685838524194
+ }
+}

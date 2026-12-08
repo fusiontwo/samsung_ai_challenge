@@ -1,0 +1,7 @@
+# DEV ONLY: dev_v5_spa_r20 + no dense tail on non-final chunks (HERMES_SPA_TAIL_MID 0; the prompt's final chunk keeps
+# its 1024 dense tail rows).
+extends: dev_v5_spa_r20.yaml
+name: dev-v5-spa-r20-tm0
+hermes:
+  env:
+    HERMES_SPA_TAIL_MID: "0"

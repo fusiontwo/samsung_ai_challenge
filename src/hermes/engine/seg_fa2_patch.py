@@ -309,8 +309,9 @@ def install(log=print) -> None:
             _SPA.get(seg.device).run_rows(seg, q3[a:a + cs], k_cache, v_cache, pages, L - c, scale, ks, vs,
                                           o3[a:a + cs], shared["acc"][:cs], shared["lse"][:, :cs],
                                           shared["seg_out"][:cs])
-            seg.run_one(q3[a + cs:b], k_cache, v_cache, pages, L - c, c, scale, ks, vs, o3[a + cs:b],
-                        acc=shared["acc"][cs:c], lse_acc=shared["lse"][:, cs:c], seg_out=shared["seg_out"][cs:c])
+            if cs < c:                         # dense tail rows (none when TAIL_MID is 0 on a non-final chunk)
+                seg.run_one(q3[a + cs:b], k_cache, v_cache, pages, L - c, c, scale, ks, vs, o3[a + cs:b],
+                            acc=shared["acc"][cs:c], lse_acc=shared["lse"][:, cs:c], seg_out=shared["seg_out"][cs:c])
             _STATS["spa_calls"] += 1
             _SPA.maybe_log()
             return True

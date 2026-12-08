@@ -232,3 +232,28 @@ def test_shadow_mode_output_is_dense(monkeypatch):
     torch.cuda.synchronize()
     assert (out.float() - ref.float()).abs().max().item() < 2e-2
     assert sk.STATS["calls"] == 1 and sp.SHADOW[3][0] == 1
+
+
+def test_patch_tail_mid_zero_on_non_final_chunk(monkeypatch):
+    """TAIL_MID 0: a non-final chunk (K3's map says the prompt is longer) has no dense tail rows; must not call FA2
+    with an empty query (EXP-039a: CUDA invalid argument -> SPA disabled)."""
+    W, p, sp, sk, logs = _patch(monkeypatch, HERMES_SPA_TAIL_MID=0)
+
+    class _K:
+        STATE = {"enabled": True, "prefill_rows": ["r0"]}
+        REQ = {"r0": {"prompt_len": 200_000}}
+
+        @staticmethod
+        def score_final_chunk(*a, **k):
+            return None
+    p._KVC = _K
+    q, kvt, plan = _batch([(40_000, 3000)])
+    ref = _ref(q, kvt, plan)
+    w = W(torch.empty(256 << 20, dtype=torch.uint8, device="cuda"), "HND")
+    w.plan(**plan)
+    out = w.run(q, kvt, q_scale=1.0, k_scale=0.9, v_scale=1.1, out=torch.empty_like(q))
+    torch.cuda.synchronize()
+    assert sp.STATE["enabled"], logs
+    assert sk.STATS["calls"] == 1 and p._STATS["spa_calls"] == 1
+    assert torch.isfinite(out.float()).all()
+    assert (out.float() - ref.float()).abs().max().item() > 1e-3      # every row went sparse (no dense tail)

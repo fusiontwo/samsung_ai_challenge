@@ -1,0 +1,17 @@
+{
+ "git_commit": "2a941b00de6c6cfd422e82a1153ebff11ebcb8db",
+ "git_dirty": true,
+ "image": "hermes:v5spa",
+ "image_id": "sha256:1b5188ce025c4b6324a7a11ca7f99c5a4c096ed0f67917f43d47636343c6fed7",
+ "image_repo_digests": "[\"hermes@sha256:1b5188ce025c4b6324a7a11ca7f99c5a4c096ed0f67917f43d47636343c6fed7\"]",
+ "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+ "gpu": "NVIDIA GeForce RTX 5080, 16303 MiB, 580.196.07",
+ "host": "yereum-PC",
+ "client": "stress:--books heldout:14 --seed 21 --arrival closed --concurrency 1 --kinds en_sum_next --next-per-book 1 --max-input-tokens 222000 --limit 4",
+ "memory_plan": null,
+ "features": null,
+ "server_cmd": null,
+ "config_path": null,
+ "config_name": null,
+ "config_hash": null
+}

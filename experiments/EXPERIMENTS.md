@@ -404,3 +404,33 @@ Research: `docs/research/qps_deepdive2/README.md` (4 tracks, ~30 works). A100 nu
 - Reference for v1.0.3's K3 part: EXP-032 (official client, dev): 1042 s vs v3 1314 s (-21%), accuracy 0.8476,
   per-request min ratio 0.909 vs v3.
 
+
+## EXP-036..039 — v5: SPA sparse prefill attention (GRAY, row 13b) on the dev GPU (2026-12-08)
+User directive 2026-12-08: target the gray zone and the saturated regime. Design: `docs/design/hermes_v5_spa.md`.
+Image hermes:v5spa (dev builds of commit 2a941b0+), dev configs `configs/experiments/dev/dev_v5_*.yaml`; all dev runs
+now use max_model_len 224000 (the desktop holds ~0.7 GiB of the card; 262144 no longer fits: exp036a, startup error).
+RTX 5080, eager + weight offload: relative evidence only.
+- **EXP-036** shadow sweep (served output dense; SPA evaluated beside it), 4 held-out books (seed 21), 250
+  chunk-layer calls at 32K-218K context. Chunk-shared selection, TAU 0.90/0.95/0.98/0.995 -> kept keys 0.74/0.85/
+  0.93/0.98, attention-output rel. error 0.030/0.019/0.011/0.005 (max 0.052). Kept fraction independent of depth.
+  Per-row oracle (64-token blocks): 0.29/0.40/0.55/0.72. -> attention of the 8 full layers is diffuse; a
+  mass-preserving selection saves little. exp036b (old criterion, distant-context normalization) and exp036c
+  (aborted to add the oracle) archived with notes.
+- **EXP-037 vs EXP-038** official client, SPA fixed keep 20% of the middle blocks (TAU off) vs dense, same image:
+  60/60, 0 errors both. Accuracy 0.8498 vs 0.8482, mean ratio 1.002, min 0.900 (en_sum/134). **All 50 short answers
+  (en_sum_next, en_sum_blank) identical to dense**; summaries 0.3996 vs 0.3903 (summaries differ between any two
+  runs). SPA kept 21% of blocks = 24.6% of dense attention keys (500+ calls, 0 errors). Duration 1115 s vs 982 s: the
+  dev run is decode/memory-bound and queue-dominated (v1.0.2 alone varied 1243-1394 s), so duration is not a prefill
+  measurement -> EXP-039 measures cold prefill at concurrency 1. `ab_compare.py` output: exp037/ab_vs_exp038.json.
+- **EXP-039** held-out short tasks (7 books seed 31, 24 requests, closed loop concurrency 1), dense vs SPA r20 / r10 /
+  r20+TAIL_MID 0 / r10+TAIL_MID 0: 0 errors everywhere; accuracy 0.9026 dense vs 0.9392 for all four SPA runs; 23/24
+  outputs identical, the one difference (en_sum_next/123/1) is the same B-vs-D choice in all SPA runs (SPA right).
+  Cold-prefill TTFT of the 183K book x0.832 / 0.785 / 0.774 / **0.751**; sum over the 7 books x0.872 / 0.840 / 0.834 /
+  **0.816** (dev prefill steps also stream offloaded weights over PCIe, so attention is a smaller share than on the
+  A100). exp039a (archived): TAIL_MID 0 first build called FA2 with an empty tail -> CUDA invalid argument -> SPA
+  self-disabled, run served dense, 0 errors (fallback works); fixed + test `test_patch_tail_mid_zero_on_non_final_chunk`.
+- **Kernel bench** (`benchmarks/kernels/spa_bench.py`, `results/dev-rtx5080/spa_bench/`): one 7616-row chunk, one
+  layer: r0.1 x2.14 (32K) .. x3.16 (196K), r0.2 x1.90 .. x2.52, r0.4 x1.51 .. x1.78 vs dense SEG-FA2; selector 0.8-4.0
+  ms (~1.5%). Executor efficiency per kept key ~0.80 -> A100 model presets `v5c-*` (`results/sim/hard_v5/
+  matrix_calibrated.json`): r10+TAIL_MID 0 +24% sample-burst, +41% long10-burst, +45% hard-long20, +46% hard-maxlen,
+  +30% hard-dist40-r1.0 [model]; 0% at the official rate.

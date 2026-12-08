@@ -1,0 +1,159 @@
+{
+  "seed": 21,
+  "units": {
+    "ttft_ms": "ms",
+    "e2e_ms": "ms",
+    "tpot_ms": "ms"
+  },
+  "stages": [
+    {
+      "name": "sample",
+      "type": "poisson",
+      "num_requests": 10,
+      "num_errors": 8,
+      "req_throughput": 0.0187,
+      "requests": [
+        {
+          "seq": 0,
+          "id": "en_sum_next/4/0",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 4,
+          "input_tokens": 136376,
+          "output_tokens": 58,
+          "ttft_ms": 40152.8,
+          "e2e_ms": 52104.0,
+          "tpot_ms": 209.7,
+          "accuracy": 1.0,
+          "error": null
+        },
+        {
+          "seq": 1,
+          "id": "en_sum_next/7/0",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 7,
+          "input_tokens": 96527,
+          "output_tokens": 20,
+          "ttft_ms": 22806.3,
+          "e2e_ms": 27124.6,
+          "tpot_ms": 227.3,
+          "accuracy": 1.0,
+          "error": null
+        },
+        {
+          "seq": 2,
+          "id": "en_sum_next/41/0",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 41,
+          "input_tokens": 166038,
+          "output_tokens": 0,
+          "ttft_ms": null,
+          "e2e_ms": 27441.3,
+          "tpot_ms": null,
+          "accuracy": null,
+          "error": "ClientPayloadError: Response payload is not completed: <TransferEncodingError: 400, message='Not enough data to satisfy transfer length header.'>"
+        },
+        {
+          "seq": 3,
+          "id": "en_sum_next/50/0",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 50,
+          "input_tokens": 157204,
+          "output_tokens": 0,
+          "ttft_ms": null,
+          "e2e_ms": 1.9,
+          "tpot_ms": null,
+          "accuracy": null,
+          "error": "ClientOSError: [Errno 32] Broken pipe"
+        },
+        {
+          "seq": 4,
+          "id": "en_sum_next/51/0",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 51,
+          "input_tokens": 192927,
+          "output_tokens": 0,
+          "ttft_ms": null,
+          "e2e_ms": 1.2,
+          "tpot_ms": null,
+          "accuracy": null,
+          "error": "ClientOSError: [Errno 32] Broken pipe"
+        },
+        {
+          "seq": 5,
+          "id": "en_sum_next/52/0",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 52,
+          "input_tokens": 201134,
+          "output_tokens": 0,
+          "ttft_ms": null,
+          "e2e_ms": 1.2,
+          "tpot_ms": null,
+          "accuracy": null,
+          "error": "ClientOSError: [Errno 104] Connection reset by peer"
+        },
+        {
+          "seq": 6,
+          "id": "en_sum_next/63/0",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 63,
+          "input_tokens": 96604,
+          "output_tokens": 0,
+          "ttft_ms": null,
+          "e2e_ms": 0.6,
+          "tpot_ms": null,
+          "accuracy": null,
+          "error": "ServerDisconnectedError: Server disconnected"
+        },
+        {
+          "seq": 7,
+          "id": "en_sum_next/81/0",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 81,
+          "input_tokens": 188937,
+          "output_tokens": 0,
+          "ttft_ms": null,
+          "e2e_ms": 0.9,
+          "tpot_ms": null,
+          "accuracy": null,
+          "error": "ClientOSError: [Errno 32] Broken pipe"
+        },
+        {
+          "seq": 8,
+          "id": "en_sum_next/87/0",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 87,
+          "input_tokens": 183455,
+          "output_tokens": 0,
+          "ttft_ms": null,
+          "e2e_ms": 1.0,
+          "tpot_ms": null,
+          "accuracy": null,
+          "error": "ClientOSError: [Errno 32] Broken pipe"
+        },
+        {
+          "seq": 9,
+          "id": "en_sum_next/142/0",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 142,
+          "input_tokens": 134883,
+          "output_tokens": 0,
+          "ttft_ms": null,
+          "e2e_ms": 0.7,
+          "tpot_ms": null,
+          "accuracy": null,
+          "error": "ClientOSError: [Errno 32] Broken pipe"
+        }
+      ]
+    }
+  ]
+}

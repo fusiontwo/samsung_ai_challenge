@@ -788,6 +788,11 @@ COSTS = {
        for r in (0.35, 0.50)},
     **{f"v5-spa-r20-tm{tm}": (dict(fp8_attn_penalty=1.0, attn_layers=7.0, spa=True, spa_rho=0.20, spa_tail_mid=tm),
                               450_000) for tm in (0, 128)},
+    # calibrated on the dev kernel bench (results/dev-rtx5080/spa_bench, 2026-12-08): executor efficiency 0.80 of the
+    # dense SEG-FA2 path per kept key (gather + extra merges); v5c-rXX[-tm0] = the dev-measured operating points
+    **{f"v5c-r{r:02d}{'-tm0' if tm == 0 else ''}": (dict(fp8_attn_penalty=1.0, attn_layers=7.0, spa=True,
+                                                        spa_rho=r / 100, spa_eta=0.80, spa_tail_mid=tm), 450_000)
+       for r in (10, 20) for tm in (0, None)},
     # name: (CostX kwargs, pool tokens)
     "fp8-fi": (dict(), 474_000),                                      # v1.0.2: FP8 KV via FlashInfer, embed on host
     "fp8-fi-pen1.25": (dict(fp8_attn_penalty=1.25), 474_000),

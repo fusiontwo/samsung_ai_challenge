@@ -1,0 +1,23 @@
+{"ready": true, "models": ["submission"], "models_ok_s": 80.5, "first_token": ",", "elapsed_s": 80.8}
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (412053 > 262144). Running this sequence through the model will result in indexing errors
+[loadgen] dropped 4 tasks longer than 222000 (prompt+max_tokens)
+[loadgen] books=[21, 27, 34, 69, 73, 90, 123] requests=24 input_tokens_sum=2640389
+{"num_requests": 24, "num_errors": 0, "duration_s": 270.24, "req_throughput": 0.0888, "output_tok_throughput": 1.5, "accuracy": 0.9026}
+{
+ "git_commit": "2a941b00de6c6cfd422e82a1153ebff11ebcb8db",
+ "git_dirty": true,
+ "image": "hermes:v5spa",
+ "image_id": "sha256:7e157638299bb0e8f6a34448e7f07eacf09d97effeaedc536cf259ff7fde969e",
+ "image_repo_digests": "[\"hermes@sha256:7e157638299bb0e8f6a34448e7f07eacf09d97effeaedc536cf259ff7fde969e\"]",
+ "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+ "gpu": "NVIDIA GeForce RTX 5080, 16303 MiB, 580.196.07",
+ "host": "yereum-PC",
+ "client": "stress:--books heldout:7 --seed 31 --arrival closed --concurrency 1 --kinds en_sum_next,en_sum_blank --next-per-book 2 --blank-per-book 2 --max-input-tokens 222000",
+ "memory_plan": null,
+ "features": null,
+ "server_cmd": null,
+ "config_path": null,
+ "config_name": null,
+ "config_hash": null
+}
