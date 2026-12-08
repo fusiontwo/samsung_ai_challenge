@@ -1,0 +1,18 @@
+PASS history_secrets 
+PASS fs_no_model_data 
+PASS plugin_entry_point 
+PASS plugin_matches_source 
+FAIL offline_startup after 38s
+FAIL clean_startup_log 
+PASS memory_plan_logged 
+{
+ "clean_startup_log": "FAIL",
+ "plugin_entry_point": "PASS",
+ "memory_plan_logged": "PASS",
+ "offline_startup": "FAIL",
+ "history_secrets": "PASS",
+ "plugin_matches_source": "PASS",
+ "fs_no_model_data": "PASS",
+ "image": "hermes:v1.0.5",
+ "image_id": "sha256:1994531a9f7d8ef7ab2525789d97f70acfe40fc5822f58600240c0b1a99a86ac"
+}

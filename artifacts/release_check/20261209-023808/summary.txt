@@ -1,0 +1,6 @@
+PASS tests
+PASS git clean @ b273d3a
+PASS image built from HEAD (b273d3a62fc78f83e6519e8040deeab3978b8ded)
+FAIL validate-image (see validate.txt)
+PASS gates (official thresholds): VALID
+FAIL gates (internal thresholds): INVALID
