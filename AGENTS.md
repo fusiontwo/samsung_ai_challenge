@@ -68,3 +68,6 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   compliance row 13b, dev/candidate configs only; launcher guard + test keep it out of production) + hard-scenario
   suite (`benchmarks/sim/hard_sim.py` hard-*, `results/sim/hard_v5/`). "Push" here = git push of `dev/hermes`; no GHCR
   tag without a separate explicit approval. Dev runs now use max_model_len 224000 (desktop holds ~0.7 GiB of the card).
+- 2026-12-08 evening: SEG-FA2 KV packing (`HERMES_SEG_FA2_PACK_ROWS`, default 2048) is ON by default in the SEG-FA2
+  kernel: exact (LSE merge), bit identity kept for LL-DCE rows, EXP-052/053 clean; [model] +2-11% saturated. SPA stays
+  dev/candidate only: rare catastrophic summary drift at r20 (EXP-047, ratio 0.26). Still no GHCR tag without approval.
