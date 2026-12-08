@@ -1,0 +1,8 @@
+# DEV ONLY: SPA r20 + mean-Delta correction (HERMES_SPA_DELTA=mean, arXiv 2505.11254): per row group, the dense-minus-
+# sparse output difference of the sampled rows is added to every row of the group. EXP-051 shadow grid: r20 per-layer
+# rel. error 0.107 -> 0.102, bias (error of the mean output) 0.044 -> 0.016. Probe for the rare summary drift (EXP-047).
+extends: dev_v5_spa_r20.yaml
+name: dev-v5-spa-r20-dm
+hermes:
+  env:
+    HERMES_SPA_DELTA: "mean"

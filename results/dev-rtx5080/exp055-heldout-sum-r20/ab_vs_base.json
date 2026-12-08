@@ -1,0 +1,59 @@
+{
+ "exp055-heldout-sum-r20": {
+  "duration_s": 750.91,
+  "accuracy": 0.3401,
+  "errors": 0,
+  "ref_duration_s": 788.65,
+  "ref_accuracy": 0.3426,
+  "mean_ratio": 0.9926959203885336,
+  "min_ratio": 0.9536987704918033,
+  "min_ratio_id": "en_sum/3/0",
+  "kinds": {
+   "en_sum": {
+    "n": 6,
+    "identical": 0,
+    "acc": 0.3401454429142951,
+    "ref_acc": 0.3426481724445536
+   }
+  },
+  "first_ttft": [
+   {
+    "book": 1,
+    "tokens": 88449,
+    "ref_s": 19.9636,
+    "cand_s": 20.1533
+   },
+   {
+    "book": 3,
+    "tokens": 91465,
+    "ref_s": 40.6725,
+    "cand_s": 38.4265
+   },
+   {
+    "book": 37,
+    "tokens": 126745,
+    "ref_s": 73.5338,
+    "cand_s": 65.3979
+   },
+   {
+    "book": 81,
+    "tokens": 188643,
+    "ref_s": 299.2075,
+    "cand_s": 339.0966
+   },
+   {
+    "book": 112,
+    "tokens": 116145,
+    "ref_s": 99.6196,
+    "cand_s": 22.6919
+   },
+   {
+    "book": 146,
+    "tokens": 150024,
+    "ref_s": 306.9053,
+    "cand_s": 253.3619
+   }
+  ],
+  "first_ttft_sum_ratio": 0.8800167590920992
+ }
+}

@@ -62,6 +62,29 @@ class CostX(Cost):
     spa_sel_rows: int = 64
     spa_sel_eff: float = 0.3
     spa_sync_s: float = 60e-6
+    # FA2 occupancy of short pieces (attn_sms > 0 turns it on): FA2 runs ceil(n/64) x 16 CTAs (one per SM at head_dim
+    # 256) per call, so a short suffix prefill (n = 256 -> 64 CTAs on 108 SMs) runs at the wave efficiency
+    # ctas / (waves x SMs), relative to a full chunk (f_attn is calibrated on full chunks). attn_pack: SEG-FA2 KV
+    # packing (HERMES_SEG_FA2_PACK_ROWS) picks p <= 8 sub-segments per call (p * n <= 2048) with the best efficiency.
+    # Dev check (RTX 5080, 84 SMs): predicted x1.25 / x1.14 at n = 256 / 1024, measured x1.17 / x1.14-1.25.
+    attn_sms: int = 0
+    attn_pack: bool = False
+
+    def occ(self, s, n):
+        if not self.attn_sms or n <= 0:
+            return 1.0
+        sms = self.attn_sms
+
+        def eff(ctas):
+            return ctas / (-(-ctas // sms) * sms)
+        ctas = -(-n // 64) * 16
+        e = eff(ctas)
+        if self.attn_pack and s > 0:
+            e0 = e
+            for p in range(2, max(1, min(8, 2048 // n, s // 2048)) + 1):
+                e = max(e, eff(ctas * p))
+            e = min(e, 3.2 * e0)     # tiny pieces: gather/merge overheads cap the gain (dev: x3.2 at n <= 64)
+        return e / eff(-(-7616 // 64) * 16)
 
     @staticmethod
     def _pieces(prefill):
@@ -88,7 +111,7 @@ class CostX(Cost):
         return tail, sparse, sel, self.spa_sync_s * L
 
     def attn_time(self, prefill):
-        t = sum(16384.0 * self.attn_layers * n * (s + n / 2) for s, n, f in self._pieces(prefill)
+        t = sum(16384.0 * self.attn_layers * n * (s + n / 2) / self.occ(s, n) for s, n, f in self._pieces(prefill)
                 if not self.spa_applies(s, n, f)) / self.f_attn * self.fp8_attn_penalty
         return t + sum(sum(self.spa_piece(s, n, f)) for s, n, f in self._pieces(prefill) if self.spa_applies(s, n, f))
 
@@ -110,7 +133,7 @@ class CostX(Cost):
                 for k, v in zip(("spa_tail", "spa_sparse", "spa_selector", "spa_sync"), self.spa_piece(s, n, f)):
                     c[k] += v
                 continue
-            a = 16384.0 * self.attn_layers * n * (s + n / 2)
+            a = 16384.0 * self.attn_layers * n * (s + n / 2) / self.occ(s, n)
             attn += a * (self.attn_keep if s + n > self.attn_keep_min_ctx else 1.0)
         c["attn_dense"] = attn / self.f_attn * self.fp8_attn_penalty
         c["gdn"] = n_pf * self.gdn_us_per_token * 1e-6
@@ -131,7 +154,7 @@ class CostX(Cost):
             if self.spa_applies(s, n, f):
                 spa_t += sum(self.spa_piece(s, n, f))
                 continue
-            a = 16384.0 * self.attn_layers * n * (s + n / 2)
+            a = 16384.0 * self.attn_layers * n * (s + n / 2) / self.occ(s, n)
             attn += a * (self.attn_keep if s + n > self.attn_keep_min_ctx else 1.0)
         t += attn / self.f_attn * self.fp8_attn_penalty
         if spa_t:
@@ -793,6 +816,11 @@ COSTS = {
     **{f"v5c-r{r:02d}{'-tm0' if tm == 0 else ''}": (dict(fp8_attn_penalty=1.0, attn_layers=7.0, spa=True,
                                                         spa_rho=r / 100, spa_eta=0.80, spa_tail_mid=tm), 450_000)
        for r in (10, 20, 30) for tm in (0, None)},
+    # FA2 occupancy modelled (108 SMs): v1.0.3 as is, and with SEG-FA2 KV packing (exact); v5c-r20 + packing
+    "v4-lldce-occ": (dict(fp8_attn_penalty=1.0, attn_layers=7.0, attn_sms=108), 454_000),
+    "v4-lldce-pack": (dict(fp8_attn_penalty=1.0, attn_layers=7.0, attn_sms=108, attn_pack=True), 453_000),
+    "v5c-r20-pack": (dict(fp8_attn_penalty=1.0, attn_layers=7.0, spa=True, spa_rho=0.20, spa_eta=0.80, attn_sms=108,
+                          attn_pack=True), 449_000),
     # name: (CostX kwargs, pool tokens)
     "fp8-fi": (dict(), 474_000),                                      # v1.0.2: FP8 KV via FlashInfer, embed on host
     "fp8-fi-pen1.25": (dict(fp8_attn_penalty=1.25), 474_000),

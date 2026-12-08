@@ -164,9 +164,30 @@ bursts, +30% at 1 req/s over 40 books**, and turns dist20-burst, sumheavy and ma
 rate (sample-x1) nothing changes (arrival-bound, 0.1082). cold60 and interleave40 stay invalid for every system (all
 requests at t=0, the TTFT limit cannot be met even at peak FLOPs; §3).
 
+### 5.1 With FA2 occupancy and SEG-FA2 KV packing (`results/sim/hard_v5/matrix_pack.json`)
+The cost model gained an FA2 occupancy term (short prefill pieces under-fill 108 SMs; `docs/design/hermes_v5_bubbles.md`).
+On that basis v1.0.3 + KV packing (exact, no GRAY) is +2-11% and v5c-r20 + packing +10-33% over v1.0.3 in the
+saturated scenarios (sample-burst +19.8%, long10-burst +28.6%, hard-long20 +32.9%, hard-maxlen +29.4%, all [model]);
+sample-x1 unchanged (arrival-bound).
+
+### 5.2 Accuracy risk after EXP-040..056 (dev, official sample unless noted; dense-vs-dense min ratio 0.87-0.91)
+| run | setting | min per-request ratio | note |
+|---|---|---|---|
+| EXP-037 / 045 / 047 | r20 (x3) | 0.900 / 0.793 / **0.260** | EXP-047: one degenerate summary (lost the book, looped to max tokens) |
+| EXP-040 / 043 | r10-tm0 / r20-tm0 | 0.677 / 0.800 | tm0 = no dense rows on non-final chunks |
+| EXP-044 / 046 | r10 / r30 | 0.889 / 0.856 | |
+| EXP-055 | r20, 6 held-out summaries (12 books) | 0.954 (mean 0.993) | vs EXP-054 dense |
+| EXP-056 | r20 + mean-Delta | see EXPERIMENTS.md | queued behind a foreign GPU job |
+All 50 short answers of the official sample were identical to dense in every r20/r10 run; the risk is concentrated in
+long free-form summaries, rare (1 of ~45 SPA summaries) but catastrophic for the per-request >= 0.6 rule.
+Shadow grids (EXP-048/049/051, per-layer attention-output rel. error, r20): 1 group 0.107, 8 row groups 0.094 (+23%
+selector/executor time), row-Delta 0.121 (worse), mean-Delta 0.102 with the bias (error of the mean output) 0.044 ->
+0.016. Row groups do not beat simply keeping more (r30 0.085).
+
 ## 6. Decision state
-- Candidate: `configs/candidates/v5_spa.yaml` (r10 + TAIL_MID 0, gray_ack = the user's directive, **release not
-  approved**). Production unchanged (v1.0.3). A release with SPA needs the user's explicit approval of that tag.
+- Candidate: `configs/candidates/v5_spa.yaml` (r20 + dense tail on every chunk, gray_ack = the user's directive,
+  **release not approved**; r10-tm0 was dropped after EXP-040, and EXP-047 shows r20 is not yet safe for summaries).
+  The exact part of v5 (SEG-FA2 KV packing, on by default in the SEG-FA2 kernel) carries no GRAY risk. Production unchanged (v1.0.3). A release with SPA needs the user's explicit approval of that tag.
 - A100 checks when access exists (`scripts/a100_campaign.sh` §5b): official + single run of the candidate, the three
   hard held-out scenarios with v1.0.3 and v5; accuracy gates vs the BF16 reference.
 - Open: an organizer answer on approximate prefill attention (the rules allow attention-backend changes and KV

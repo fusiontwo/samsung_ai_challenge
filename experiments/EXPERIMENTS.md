@@ -434,3 +434,34 @@ RTX 5080, eager + weight offload: relative evidence only.
   ms (~1.5%). Executor efficiency per kept key ~0.80 -> A100 model presets `v5c-*` (`results/sim/hard_v5/
   matrix_calibrated.json`): r10+TAIL_MID 0 +24% sample-burst, +41% long10-burst, +45% hard-long20, +46% hard-maxlen,
   +30% hard-dist40-r1.0 [model]; 0% at the official rate.
+
+## EXP-040..056 — v5 SPA accuracy grid, GPU-bubble observation, SEG-FA2 KV packing (dev GPU, 2026-12-08)
+RTX 5080, eager + weight offload: relative evidence only. Design: `docs/design/hermes_v5_spa.md` §5.1-5.2,
+`docs/design/hermes_v5_bubbles.md`. A/B files: `results/dev-rtx5080/exp0NN-*/ab_*.json` (`ab_compare.py`).
+- **Official sample, SPA settings vs EXP-038 dense** (60 requests each, 0 errors everywhere): r10-tm0 (EXP-040) min
+  ratio 0.677 (canonical-name reversion on a name-substituted book); r20-tm0 (043) 0.800; r10 (044) 0.889; r20 (045)
+  0.793; r30 (046) 0.856; **r20 repeat (047) 0.260**: one degenerate summary (lost the book, looped to max tokens).
+  Short answers identical to dense in all runs. -> SPA's risk is rare catastrophic summary drift; not release-safe.
+- **EXP-041** held-out hard burst (10 books, 40 questions, interleaved): r10-tm0 / r20 duration x0.79 / x0.86 vs
+  dense, 20/20 outputs identical. **EXP-042** graph-mode smoke with SPA + LL-DCE: 0 errors.
+- **EXP-048/049/051** shadow grids (held-out, served dense; per-layer attention-output rel. L2 at r20): 1 group 0.107,
+  8 row groups 0.094, row-Delta 0.121 (worse), mean-Delta 0.102 with mean-output bias 0.044 -> 0.016; r10 0.139/
+  0.126/0.162/0.122; r30 1 group 0.085.
+- **EXP-050** engine profile (vLLM torch profiler, mixed load): GPU idle 0.8%; large gaps = CPU embedding gather
+  (~5 ms per prefill step) + step scheduling; dev is offload-bound (HtoD 29% of kernel time). `bubbles.json`.
+- **Kernel bubbles** (`bubble_bench/`): GEMM and dense SEG-FA2 ~0-1% idle; short chunks (256 rows) on long contexts
+  run FA2 at 67 TFLOP/s vs 101 (64 CTAs on 84 SMs); GDN 14% idle at 7616 tokens (launch gaps); SPA selector host
+  syncs 12% idle at 64K (removed: fixed keep without host sync).
+- **SEG-FA2 KV packing** (exact; `qtail_pack.json`): x3.2 at <= 64 rows, x1.14-1.25 at 256-1024 rows. Tests:
+  `tests/correctness/test_seg_fa2_pack.py` (6) + full correctness suite 43/43. First build failed with
+  `cu_seqlens_k must have shape (batch_size + 1)` when a packed segment was followed by an unpacked one (shared
+  `cu_q` name) -> fixed + regression test; packing is off for LL-DCE row subsets (keeps bit identity).
+  **EXP-052** official sample, v1.0.3 features + packing vs EXP-038: 0 errors, mean ratio 0.9998, min 0.825 (a
+  summary; dense-vs-dense range), all 50 short answers identical. **EXP-053** hard burst + packing: 20/20 identical,
+  duration 192 vs 189 s (dev is offload-bound; the A100 effect is [model] +2-11%, `results/sim/hard_v5/matrix_pack.json`).
+- **EXP-054/055** 12 held-out books, summaries only (6 requests, concurrency 4): dense vs r20, 0 errors, mean ratio
+  0.993, min 0.954, duration x0.95.
+- **EXP-056** official sample, r20 + mean-Delta (`dev_v5_spa_r20_dm.yaml`): queued behind a foreign GPU job.
+- [model] sweeps: TPOT guard kappa 4.5/6/7.5 x chunk 7616/12288: +-1-3% (`kappa_chunk_sweep.json`); KV pool
+  +32K/+64K/+128K tokens: +0-1% / +1-3% / +2-5.5% (`pool_sweep.json`) -> neither schedule nor memory is the lever;
+  attention FLOPs (SPA) and FA2 occupancy (packing) are.

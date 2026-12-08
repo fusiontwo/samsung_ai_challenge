@@ -1,0 +1,28 @@
+{"ready": true, "models": ["submission"], "models_ok_s": 76.5, "first_token": ",", "elapsed_s": 76.7}
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[bench] seed=20261201 requests=60
+[bench] connected: http://127.0.0.1:18000  models=['submission']
+[bench] stage 'sample': 60 requests
+
+stage         reqs  err   req/s  out tok/s    acc
+sample          60    0    0.06         10  0.848
+OVERALL         60    0    0.06         10  0.848
+
+[bench] results -> results/dev-rtx5080/exp052-official-base-pack/summary.json, results/dev-rtx5080/exp052-official-base-pack/requests.jsonl, results/dev-rtx5080/exp052-official-base-pack/tasks.log, results/dev-rtx5080/exp052-official-base-pack/tasks.json
+{
+ "git_commit": "a201beb2ad3744f26757f40e8a1fd62c6ba588c3",
+ "git_dirty": true,
+ "image": "hermes:v5spa",
+ "image_id": "sha256:8ebdd0eb0d19369738613c22a396aee0b28362208f8acb04abdd11b43ccdd394",
+ "image_repo_digests": "[\"hermes@sha256:8ebdd0eb0d19369738613c22a396aee0b28362208f8acb04abdd11b43ccdd394\"]",
+ "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+ "gpu": "NVIDIA GeForce RTX 5080, 16303 MiB, 580.196.07",
+ "host": "yereum-PC",
+ "client": "official",
+ "memory_plan": null,
+ "features": null,
+ "server_cmd": null,
+ "config_path": null,
+ "config_name": null,
+ "config_hash": null
+}

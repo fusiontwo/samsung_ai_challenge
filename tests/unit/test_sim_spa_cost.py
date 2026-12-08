@@ -36,7 +36,7 @@ def dense_attn(c, s, n):
 def test_spa_off_is_old_formula_bit_for_bit():
     rng = random.Random(0)
     for name, (kw, _) in COSTS.items():
-        if kw.get("spa"):
+        if kw.get("spa") or kw.get("attn_sms"):
             continue
         c = CostX(**kw)
         for _ in range(200):
@@ -92,3 +92,13 @@ def test_spa_tail_mid_only_on_non_final_chunks():
     # spa off: the flag is ignored and the old formula holds
     off = CostX(attn_layers=7.0, spa_tail_mid=0)
     assert off.step([(s, n, False)], [5000]) == old_step(off, [(s, n)], [5000])
+
+
+def test_occupancy_model():
+    """FA2 occupancy term: full chunks unchanged, short pieces slower, KV packing recovers (never above 1.01)."""
+    c, cp = CostX(attn_sms=108), CostX(attn_sms=108, attn_pack=True)
+    assert c.occ(100_000, 7616) == 1.0 and cp.occ(100_000, 7616) == 1.0
+    assert c.occ(100_000, 256) < 0.7 and cp.occ(100_000, 256) > 0.95
+    assert c.occ(100_000, 64) < cp.occ(100_000, 64) <= 3.2 * c.occ(100_000, 64) + 1e-9
+    assert cp.occ(1_000, 256) == c.occ(1_000, 256)       # too few keys to split
+    assert CostX().occ(100_000, 64) == 1.0               # off by default

@@ -270,3 +270,9 @@ Policy v3-k3p. `matrix_calibrated.json`. QPS gain vs v4-lldce (= v1.0.3), violat
 | hard-mixed-r0.5 | 0.2245 (18) | +13.9% (13) | +18.1% (11) | +22.6% (8) | +27.7% (4) | +34.5% (3) |
 | hard-cold60-burst | 0.0552 (49) | +7.0% (49) | +8.6% (49) | +10.3% (49) | +27.9% (48) | +36.3% (48) |
 | hard-interleave40-burst | 0.2418 (186) | +11.7% (186) | +15.8% (186) | +20.2% (186) | +24.8% (180) | +31.4% (174) |
+
+## FA2 occupancy + SEG-FA2 KV packing (2026-12-08 evening)
+`v4-lldce-occ` = v1.0.3 with the FA2 occupancy term (108 SMs), `v4-lldce-pack` = + KV packing (exact),
+`v5c-r20-pack` = + SPA r20. `matrix_pack.json`; table in `docs/design/hermes_v5_bubbles.md` §4.
+`kappa_chunk_sweep.json`: TPOT guard kappa 4.5/6/7.5 x chunk 7616/12288 (+-1-3%: not a lever).
+`pool_sweep.json`: KV pool +0/32K/64K/128K tokens (sensitivity of QPS to memory).

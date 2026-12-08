@@ -1,0 +1,218 @@
+[
+ {
+  "scenario": "sample-burst",
+  "pool": 453000,
+  "qps": 0.28958349376070913,
+  "viol": 0
+ },
+ {
+  "scenario": "long10-burst",
+  "pool": 453000,
+  "qps": 0.14767591789082649,
+  "viol": 0
+ },
+ {
+  "scenario": "dist20-burst",
+  "pool": 453000,
+  "qps": 0.24855908727609904,
+  "viol": 24
+ },
+ {
+  "scenario": "hard-long20-burst",
+  "pool": 453000,
+  "qps": 0.14293008432941123,
+  "viol": 60
+ },
+ {
+  "scenario": "hard-dist40-r1.0",
+  "pool": 453000,
+  "qps": 0.25695962488484986,
+  "viol": 134
+ },
+ {
+  "scenario": "hard-sumheavy-burst",
+  "pool": 453000,
+  "qps": 0.2142249132714454,
+  "viol": 11
+ },
+ {
+  "scenario": "hard-maxlen-burst",
+  "pool": 453000,
+  "qps": 0.1288527644699671,
+  "viol": 12
+ },
+ {
+  "scenario": "hard-mixed-r0.5",
+  "pool": 453000,
+  "qps": 0.2222857979035169,
+  "viol": 19
+ },
+ {
+  "scenario": "hard-interleave40-burst",
+  "pool": 453000,
+  "qps": 0.2388160386507892,
+  "viol": 186
+ },
+ {
+  "scenario": "sample-burst",
+  "pool": 485000,
+  "qps": 0.29032933507998676,
+  "viol": 0
+ },
+ {
+  "scenario": "long10-burst",
+  "pool": 485000,
+  "qps": 0.14865368306492693,
+  "viol": 0
+ },
+ {
+  "scenario": "dist20-burst",
+  "pool": 485000,
+  "qps": 0.2513042378723018,
+  "viol": 24
+ },
+ {
+  "scenario": "hard-long20-burst",
+  "pool": 485000,
+  "qps": 0.14443528882146628,
+  "viol": 60
+ },
+ {
+  "scenario": "hard-dist40-r1.0",
+  "pool": 485000,
+  "qps": 0.25849620986108957,
+  "viol": 127
+ },
+ {
+  "scenario": "hard-sumheavy-burst",
+  "pool": 485000,
+  "qps": 0.21365518805653583,
+  "viol": 18
+ },
+ {
+  "scenario": "hard-maxlen-burst",
+  "pool": 485000,
+  "qps": 0.13062941701672798,
+  "viol": 12
+ },
+ {
+  "scenario": "hard-mixed-r0.5",
+  "pool": 485000,
+  "qps": 0.2235971010627889,
+  "viol": 20
+ },
+ {
+  "scenario": "hard-interleave40-burst",
+  "pool": 485000,
+  "qps": 0.2412799215992501,
+  "viol": 186
+ },
+ {
+  "scenario": "sample-burst",
+  "pool": 517000,
+  "qps": 0.29567554612464725,
+  "viol": 0
+ },
+ {
+  "scenario": "long10-burst",
+  "pool": 517000,
+  "qps": 0.149512410638827,
+  "viol": 0
+ },
+ {
+  "scenario": "dist20-burst",
+  "pool": 517000,
+  "qps": 0.25266697751076456,
+  "viol": 24
+ },
+ {
+  "scenario": "hard-long20-burst",
+  "pool": 517000,
+  "qps": 0.14556988571257357,
+  "viol": 60
+ },
+ {
+  "scenario": "hard-dist40-r1.0",
+  "pool": 517000,
+  "qps": 0.2605492424196393,
+  "viol": 132
+ },
+ {
+  "scenario": "hard-sumheavy-burst",
+  "pool": 517000,
+  "qps": 0.21998615902045163,
+  "viol": 6
+ },
+ {
+  "scenario": "hard-maxlen-burst",
+  "pool": 517000,
+  "qps": 0.13160549636176702,
+  "viol": 12
+ },
+ {
+  "scenario": "hard-mixed-r0.5",
+  "pool": 517000,
+  "qps": 0.22705455453627535,
+  "viol": 24
+ },
+ {
+  "scenario": "hard-interleave40-burst",
+  "pool": 517000,
+  "qps": 0.24286147832979477,
+  "viol": 186
+ },
+ {
+  "scenario": "sample-burst",
+  "pool": 581000,
+  "qps": 0.2981005194347751,
+  "viol": 0
+ },
+ {
+  "scenario": "long10-burst",
+  "pool": 581000,
+  "qps": 0.14992402063590018,
+  "viol": 0
+ },
+ {
+  "scenario": "dist20-burst",
+  "pool": 581000,
+  "qps": 0.2560955939215064,
+  "viol": 18
+ },
+ {
+  "scenario": "hard-long20-burst",
+  "pool": 581000,
+  "qps": 0.1461116742480589,
+  "viol": 60
+ },
+ {
+  "scenario": "hard-dist40-r1.0",
+  "pool": 581000,
+  "qps": 0.2639635305975104,
+  "viol": 157
+ },
+ {
+  "scenario": "hard-sumheavy-burst",
+  "pool": 581000,
+  "qps": 0.22605586513898962,
+  "viol": 1
+ },
+ {
+  "scenario": "hard-maxlen-burst",
+  "pool": 581000,
+  "qps": 0.13194812781234766,
+  "viol": 12
+ },
+ {
+  "scenario": "hard-mixed-r0.5",
+  "pool": 581000,
+  "qps": 0.22934414076689696,
+  "viol": 22
+ },
+ {
+  "scenario": "hard-interleave40-burst",
+  "pool": 581000,
+  "qps": 0.24452340720107768,
+  "viol": 186
+ }
+]
