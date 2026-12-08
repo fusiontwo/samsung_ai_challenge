@@ -35,6 +35,14 @@ for c in w03-b1 w03-v102 w03-prod w03-v105guard w03-v105safe sample-burst-v105al
   [[ -d $OUT/$c ]] && gate $OUT/$c $OUT/w03-ref w03cold $OUT/ref-single-cold
 done
 .venv/bin/python benchmarks/evaluation/headline.py $OUT
+# 1a. biggest measured bottleneck (saturated W03: 197 s vs 131 s at single-request prefill speed): TPOT-protection
+#     decode-only steps. Two independent fixes: kappa 8 (internal 8x target) and uniform stall-free mixing.
+run w03-k8 $OUT/w03-k8 experiments/a100/exp_k8.yaml "$W3"
+run w03-uni8 $OUT/w03-uni8 experiments/a100/exp_uni8.yaml "$W3"
+for c in w03-k8 w03-uni8; do gate $OUT/$c $OUT/w03-ref w03; gate $OUT/$c $OUT/w03-ref w03cold $OUT/ref-single-cold; done
+.venv/bin/python benchmarks/evaluation/steptrace.py $OUT/w03-prod $OUT/w03-k8 $OUT/w03-uni8 $OUT/w03-v105guard $OUT/w03-b1
+run k8-official $OUT/k8-official experiments/a100/exp_k8.yaml official
+gate $OUT/k8-official $OUT/ref-single warm-official; gate $OUT/k8-official $OUT/ref-single-cold cold-official
 # 1b. A100 kernel profile of production: one held-out book (~130K tokens) prefill + short answer
 run prof-prod $OUT/prof-prod experiments/a100/prof_prod.yaml "profile:--books heldout:1 --seed 5 --kinds en_sum_next --next-per-book 1 --blank-per-book 0 --arrival closed --concurrency 1"
 if .venv/bin/python benchmarks/evaluation/bubble_trace.py $OUT/prof-prod/prof --json $OUT/prof-prod/bubble.json > $OUT/prof-prod/bubble.txt 2>&1

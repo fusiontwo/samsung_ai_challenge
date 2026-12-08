@@ -56,6 +56,9 @@ EDF = os.environ.get("HERMES_SLO_EDF", "1") == "1"                    # order co
 EDF_FACTOR = float(os.environ.get("HERMES_SLO_EDF_FACTOR", "10"))      # deadline = arrival + factor * single-run TTFT
 BACKFILL = os.environ.get("HERMES_SLO_BACKFILL", "0") == "1"          # EASY backfill past a head that does not fit
 BACKFILL_MAX = int(os.environ.get("HERMES_SLO_BACKFILL_MAX", "8"))     # requests moved ahead per step at most
+# Uniform (stall-free) mixing: no step may last longer than the tightest per-token target tau_i, so every step carries
+# every decode and no decode-only steps are needed to re-bank slack (Sarathi-Serve-style). Off = bank-and-spend.
+UNIFORM = os.environ.get("HERMES_SLO_UNIFORM", "0") == "1"
 
 STATS = collections.Counter()
 
@@ -386,6 +389,7 @@ def plan_step(st: _State, sched, now, wall_now):
 
     # per-request mean-TPOT allowance
     allow = math.inf
+    tau_min = math.inf
     c_mtok = sum(r.num_computed_tokens for r in decodes) / 1e6
     for r in decodes:
         # tokens that will exist when this step starts (observed + produced by steps still in flight)
@@ -400,9 +404,12 @@ def plan_step(st: _State, sched, now, wall_now):
         # produces may be EOS: worst case is n-1 counted intervals spanning n steps (n >= 2); for n == 1 the
         # client's TPOT exists only if this token is text (1 interval).
         a_i = tau * max(n - 1, 1) - (t_start - f)
+        tau_min = min(tau_min, tau)
         if TRACE and a_i < allow:
             st.trace_bind = (r.request_id[:12], n, round(t_start - f, 3), round(tau, 3))
         allow = min(allow, a_i)
+    if UNIFORM and tau_min < math.inf:
+        allow = min(allow, tau_min)
     if T_MAX_S > 0:
         allow = min(allow, T_MAX_S)
     if allow == math.inf:
@@ -534,4 +541,5 @@ def install() -> None:
     Scheduler.update_from_output = update_from_output
     Scheduler._hermes_slo = True
     _log(f"installed (kappa={KAPPA}, kappa_max={KAPPA_MAX}, ttft_target={TTFT_TARGET}, safety={SAFETY}, "
-         f"min_prefill={MIN_PREFILL}, ready_max_tokens={READY_MAX_TOKENS}, t_max={T_MAX_S}, backfill={BACKFILL})")
+         f"min_prefill={MIN_PREFILL}, ready_max_tokens={READY_MAX_TOKENS}, t_max={T_MAX_S}, backfill={BACKFILL}, "
+         f"uniform={UNIFORM})")

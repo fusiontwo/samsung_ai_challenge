@@ -1,0 +1,13 @@
+# S6 TPOT target kappa 8 (max 9) instead of 4.5 (6.5): x SAFETY 0.85 -> 6.8-7.7x the predicted single-run decode step,
+# inside the internal 8x target. Hypothesis: decode-only steps cost d/(L-d) of decode-active time (37% at kappa 4.5,
+# ~18% at 8) -> W03 saturated time -15%.
+extends: ../../production/submission.yaml
+name: exp-k8
+hermes:
+  env:
+    HERMES_KVC_MIX: "0.5"
+    HERMES_KVC_FREE: "1"
+    HERMES_KVC_TRIGGER: "pressure"
+    HERMES_SEG_FA2_PACK_ROWS: "2048"
+    HERMES_SLO_KAPPA: "8.0"
+    HERMES_SLO_KAPPA_MAX: "9.0"

@@ -306,3 +306,21 @@ def test_backfill_keeps_order_when_head_fits_or_job_would_delay_head():
     sched = _backfill_world(free=100, decode_left=5, cands=[("short", 20_000, 64, 20)])
     assert slo.easy_backfill(slo._State(), sched, 0.0) == 0            # head's memory is free in 5 steps
     assert [r.request_id for r in sched.waiting] == ["head", "short"]
+
+
+def test_uniform_mode_keeps_invariant_without_decode_only_steps():
+    old = slo.UNIFORM
+    slo.UNIFORM = True
+    try:
+        slo.STATS.clear()
+        for seed in range(3):
+            done, true = _closed_loop(kappa=8.0, seed=seed)
+            assert len(done) == 14
+            worst = 0.0
+            for r in done:
+                d = true.predict_decode(1, r.num_prompt_tokens / 1e6)
+                for k in range(1, len(r.times)):
+                    worst = max(worst, (r.times[k] - r.times[0]) / max(k - 1, 1) / (8.0 * d))
+            assert worst <= 1.10, worst
+    finally:
+        slo.UNIFORM = old
