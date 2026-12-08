@@ -40,6 +40,10 @@ def register() -> None:
     if _REGISTERED:
         return
     _REGISTERED = True
+    if os.environ.get("HERMES_EXPANDABLE_SEGMENTS", "0") == "1":
+        _enable_expandable_segments()
+    if os.environ.get("HERMES_GDN_FI_SM80", "0") == "1":
+        _patch_gdn_flashinfer_sm80()
     mode = os.environ.get("HERMES_EMBED_ON_CPU", "0").lower()
     if mode in ("1", "copy"):
         _patch_embed_on_cpu("copy")
@@ -82,6 +86,53 @@ def register() -> None:
         # S6 includes S5's reservation (inside the TPOT allowance), so S5 is not installed separately.
         from hermes.scheduler import slo_controller
         slo_controller.install()
+
+
+def _enable_expandable_segments() -> None:
+    """torch allocator expandable_segments in this process (before its first CUDA allocation): one growable VMM
+    segment per stream instead of fixed-size blocks, so vLLM's post-warmup "transient" reserve (max(peak, reserved
+    growth); 1.79 GiB on the A100 vs 0.98 GiB allocated peak) shrinks toward the real peak and the difference becomes
+    KV cache (docs/research/qps_deepdive3/A_memory_kv_capacity.md #2, GMLake ASPLOS'24 idea). This is an allocator
+    setting of ordinary device memory: no UVM / managed memory, nothing hidden; the KV cache itself is vLLM's own
+    cuMem mapping, untouched. Not set through PYTORCH_CUDA_ALLOC_CONF because vLLM rejects that env var whenever a KV
+    connector is configured (it protects NIC-registered pages; our host tier only copies device <-> pinned host)."""
+    try:
+        import torch
+        from vllm.device_allocator.alloc_conf import current_alloc_conf, with_conf_flag
+        conf = with_conf_flag(current_alloc_conf(), "expandable_segments", True)
+        torch._C._accelerator_setAllocatorSettings(conf)
+        _log("plugin: torch allocator %s", conf)
+    except Exception as e:  # noqa: BLE001
+        _log("plugin: expandable_segments not set (%s: %s)", type(e).__name__, e)
+
+
+def _patch_gdn_flashinfer_sm80() -> None:
+    """GDN (Gated DeltaNet) prefill on FlashInfer's fused SM80 kernel (chunk_gated_delta_rule_sm80, CuTe DSL, tuned on
+    CC 8.0, fp32 state) instead of vLLM's 6-kernel FLA Triton chain. vLLM v0.34 only picks FlashInfer on SM90/SM10x/
+    SM12x; FlashInfer itself dispatches CC 8.x to the SM80 kernel. Same algorithm (summation order differs). Track B
+    action 2 (docs/research/qps_deepdive3/B_sm80_kernels.md). Applies only on CC 8.x with head_k_dim 128."""
+    try:
+        import torch
+        from vllm.model_executor.layers.mamba.gdn import qwen_gdn_linear_attn as m
+        orig = m._resolve_gdn_prefill_backend
+        if getattr(orig, "_hermes", False):
+            return
+
+        def resolve(vllm_config):
+            backend, active = orig(vllm_config)
+            try:
+                hk = getattr(vllm_config.model_config.hf_text_config, "linear_key_head_dim", None)
+                cc = torch.cuda.get_device_capability()
+                if active == "triton" and backend in ("auto", "flashinfer") and cc[0] == 8 and hk == 128:
+                    _log("plugin: GDN prefill -> FlashInfer SM80 fused kernel (cc %d.%d)", *cc)
+                    return backend, "flashinfer"
+            except Exception as e:  # noqa: BLE001
+                _log("plugin: GDN SM80 check failed (%s), keeping %s", e, active)
+            return backend, active
+        resolve._hermes = True
+        m._resolve_gdn_prefill_backend = resolve
+    except Exception as e:  # noqa: BLE001
+        _log("plugin: GDN FlashInfer SM80 patch not installed (%s: %s)", type(e).__name__, e)
 
 
 class _PinnedRing:

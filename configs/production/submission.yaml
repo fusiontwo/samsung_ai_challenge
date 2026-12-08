@@ -19,6 +19,9 @@ vllm_args:
   max_num_seqs: 64
   max_num_batched_tokens: 8192    # upper bound; S6 sets the per-step budget below it
   generation_config: vllm         # do not import sampling defaults from the model's generation_config.json
+  max_logprobs: 0                 # the official client never asks for logprobs; vLLM's KV sizing warmup otherwise
+                                  # builds an 8192 x 20 prompt-logprob logits block serving never needs (~0.45 GiB of
+                                  # "transient" reserve -> KV; docs/research/qps_deepdive3/A_memory_kv_capacity.md #1)
   cache_aware_admission_window: 64      # vLLM: cached waiting requests ahead of cold ones
   cache_aware_admission_threshold: 0.0
 hermes:

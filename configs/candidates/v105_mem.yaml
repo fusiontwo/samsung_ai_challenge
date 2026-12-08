@@ -1,0 +1,6 @@
+# v1.0.5 candidate, memory track A #2: production (+ A #1 accounting fixes, already in production) + torch allocator
+# expandable_segments (fragmentation -> KV). Needs the A100 check (graph capture, "Memory after warmup", NVML peak).
+extends: ../production/submission.yaml
+name: v1.0.5-cand-mem-expseg
+hermes:
+  expandable_segments: true

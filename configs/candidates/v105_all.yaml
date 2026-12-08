@@ -1,0 +1,6 @@
+# v1.0.5 candidate: production (+ memory accounting fixes) + expandable_segments + GDN FlashInfer SM80.
+extends: ../production/submission.yaml
+name: v1.0.5-cand-all
+hermes:
+  expandable_segments: true
+  gdn_flashinfer_sm80: true

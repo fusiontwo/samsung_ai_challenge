@@ -89,7 +89,12 @@ def memory_plan(cfg: dict) -> dict:
     free, total = torch.cuda.mem_get_info()
     # The CUDA context created by this probe is released when the launcher execs vLLM.
     extra = 0
-    if h.get("seg_fa2"):
+    # vLLM v0.34's extensible KV cache sizes itself AFTER kernel warmup (measure_kv_cache_bytes: non_kv_used =
+    # init_free - free_after_warmup - committed), and the SEG-FA2 / SPA scratch is allocated during that warmup, so
+    # vLLM already counts it. Subtracting it here as well double-counted it (A100 log 2026-12-08: "scratch allocated
+    # (352 MiB)" precedes "Memory after warmup"; docs/research/qps_deepdive3/A_memory_kv_capacity.md 1.1).
+    # scratch_after_profile: true restores the old subtraction (profile-based sizing).
+    if h.get("seg_fa2") and h.get("scratch_after_profile", False):
         # SEG-FA2 scratch is allocated after vLLM's memory profile: reserve it here
         from hermes.engine.seg_fa2_patch import scratch_bytes
         extra = scratch_bytes()
@@ -207,6 +212,8 @@ def feature_env(cfg: dict) -> dict:
            "HERMES_KVX": "1" if (h.get("kv_exact") and h.get("kv_compress") and h.get("seg_fa2")) else "0",
            "HERMES_SPA": (("shadow" if str(h.get("spa")).lower() == "shadow" else "1")
                           if (h.get("spa") and h.get("seg_fa2")) else "0"),
+           "HERMES_EXPANDABLE_SEGMENTS": "1" if h.get("expandable_segments") else "0",
+           "HERMES_GDN_FI_SM80": "1" if h.get("gdn_flashinfer_sm80") else "0",
            "HERMES_CONFIG_NAME": str(cfg.get("name", "unnamed"))}
     for k, v in (h.get("env", {}) or {}).items():
         env[str(k)] = str(v)
