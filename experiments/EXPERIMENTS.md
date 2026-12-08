@@ -499,3 +499,7 @@ TB/s, so absolute times here are optimistic by up to ~20%). Same vLLM v0.34.0 im
 - Bug caught by the pod before release: 0190401 renamed the masked FP8 loader without importing it in seg_fa2.py ->
   Triton NameError at the first prefill (SEG-FA2 would silently fall back to FlashInfer). Fixed in d9d6e4a + static
   test `tests/unit/test_triton_names.py`.
+- GPU busy time (NVML util, 1 Hz, run window): fix-official 46% of samples busy, mean util 43.3% (240 GPU-s of
+  work for the 60 requests); v102-official 52% / 50.1% (278 GPU-s): same arrivals, **v1.0.4+fix needs 14% less
+  GPU time** than v1.0.2. sample-burst-fix: 99% busy, mean util 96.9% (saturated; NVML util = any kernel running,
+  not SM efficiency -> bubble bench / profiler for efficiency).

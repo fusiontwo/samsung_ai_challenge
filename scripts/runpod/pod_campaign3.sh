@@ -47,4 +47,10 @@ PYTHONPATH=src timeout 900 python3 benchmarks/kernels/bubble_bench.py --out "$OU
 S=$OUT/sweep_heldout12
 scripts/runpod/pod_sweep.sh production/submission.yaml prod "$S" 0.1 0.2 0.4 0.8
 scripts/runpod/pod_sweep.sh candidates/v105_safe.yaml v105safe "$S" 0.2 0.4 0.8
+# W04/W06: cold documents, no prefix reuse (one short question per held-out book): prefill-bound
+C=$OUT/sweep_cold20
+export SWEEP_WORKLOAD="--books heldout:20 --seed 202 --kinds en_sum_next --next-per-book 1 --blank-per-book 0"
+scripts/runpod/pod_sweep.sh production/submission.yaml prod "$C" 0.05 0.1
+scripts/runpod/pod_sweep.sh candidates/v105_safe.yaml v105safe "$C" 0.05 0.1
+unset SWEEP_WORKLOAD
 echo "$(date +%T) campaign3 done"
