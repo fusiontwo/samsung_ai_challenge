@@ -33,10 +33,11 @@ PY
   else _l run "$name" "$cfg" "$client" OK "$detail"; return 0; fi
 }
 
-# gate CANDIDATE_DIR REF_DIR TAG  -> writes CANDIDATE_DIR/gates_TAG.json, ledger line with verdict
-gate() { local c=$1 ref=$2 tag=$3
-  if [[ ! -f "$c/summary.json" || ! -f "$ref/summary.json" ]]; then _l gate "$(basename "$c")" "$tag" - GATE_ERROR "missing candidate or reference"; return 1; fi
-  if ! .venv/bin/python benchmarks/evaluation/gates.py "$c" --ref "$ref" --single "$ref" --out "$c/gates_$tag.json" > "$c/gates_$tag.log" 2>&1; then
+# gate CANDIDATE_DIR REF_DIR TAG [SINGLE_DIR] -> writes CANDIDATE_DIR/gates_TAG.json, ledger line with verdict
+#   REF_DIR: accuracy reference; SINGLE_DIR (default REF_DIR): single-run TTFT/TPOT reference
+gate() { local c=$1 ref=$2 tag=$3 single=${4:-$2}
+  if [[ ! -f "$c/summary.json" || ! -f "$ref/summary.json" || ! -f "$single/summary.json" ]]; then _l gate "$(basename "$c")" "$tag" - GATE_ERROR "missing candidate or reference"; return 1; fi
+  if ! .venv/bin/python benchmarks/evaluation/gates.py "$c" --ref "$ref" --single "$single" --out "$c/gates_$tag.json" > "$c/gates_$tag.log" 2>&1; then
     _l gate "$(basename "$c")" "$tag" - GATE_ERROR "$(tail -1 "$c/gates_$tag.log" | cut -c1-200)"; return 1; fi
   local v; v=$(python3 -c "
 import json; d=json.load(open('$c/gates_$tag.json'))

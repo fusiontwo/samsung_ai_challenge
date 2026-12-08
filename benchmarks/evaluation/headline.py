@@ -31,8 +31,9 @@ def gate(day, run, tag):
 def main(day):
     rows = ledger(day)
     print("| system | W03 burst QPS | W03 verdict (same-workload ref) | failed checks | mean acc ratio | min acc ratio |"
-          " SLO viol | worst TTFT x / TPOT x | peak GiB | errors | MSVT held-out (cold reading): rate -> achieved |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|")
+          " SLO viol | worst TTFT x / TPOT x | peak GiB | errors | W03 cold reading: verdict, viol |"
+          " MSVT held-out (cold reading): rate -> achieved |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
     for name, tag, w03 in SYSTEMS:
         g = gate(day, w03, "w03")
         m = msvt(rows, tag) if tag else None
@@ -43,8 +44,10 @@ def main(day):
                      f"{(g.get('worst_tpot_ratio') or [NM])[0]}", g["peak_gpu_GiB"], g["num_errors"]]
         else:
             cells = [NM] * 9
+        gc = gate(day, w03, "w03cold")
+        cold = f"{gc['verdict']}, {len(gc['slo']['violations'])}" if gc else NM
         ms = f"{m[0]} -> {m[1]} ({m[2]})" if m else NM
-        print("| " + " | ".join(str(c) for c in [name] + cells + [ms]) + " |")
+        print("| " + " | ".join(str(c) for c in [name] + cells + [cold, ms]) + " |")
     print("\nledger problems:")
     for r in rows:
         if len(r) >= 6 and r[5] in ("FAIL", "INCOMPLETE", "GATE_ERROR", "ABORT") or (len(r) > 4 and r[4] == "GATE_ERROR"):

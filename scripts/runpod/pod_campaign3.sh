@@ -25,6 +25,9 @@ run w03-v105guard $OUT/w03-v105guard candidates/v105_guard.yaml "$W3"
 run w03-v105safe $OUT/w03-v105safe candidates/v105_safe.yaml "$W3"
 for c in w03-b1 w03-v102 w03-prod w03-v105guard w03-v105safe sample-burst-v105all; do
   [[ -d $OUT/$c ]] && gate $OUT/$c $OUT/w03-ref w03
+  # cold reading (single-run = no prefix cache): official-question cold single run as SLO reference (same ids and
+  # documents, prompt lengths within the question length; TPOT reference approximate) -> tag w03cold
+  [[ -d $OUT/$c ]] && gate $OUT/$c $OUT/w03-ref w03cold $OUT/ref-single-cold
 done
 .venv/bin/python benchmarks/evaluation/headline.py $OUT
 # 1b. A100 kernel profile of production: one held-out book (~130K tokens) prefill + short answer
