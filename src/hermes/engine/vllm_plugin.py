@@ -48,6 +48,8 @@ def register() -> None:
         _patch_gdn_flashinfer_sm80()
     if float(os.environ.get("HERMES_MEM_TRACE_S", "0") or 0) > 0:
         _patch_mem_trace(float(os.environ["HERMES_MEM_TRACE_S"]))
+    if os.environ.get("HERMES_STEP_TRACE", "0") == "1":
+        _patch_step_trace()
     mode = os.environ.get("HERMES_EMBED_ON_CPU", "0").lower()
     if mode in ("1", "copy"):
         _patch_embed_on_cpu("copy")
@@ -207,6 +209,49 @@ def _patch_mem_trace(every_s: float) -> None:
         _log("plugin: memory trace every %.2f s", every_s)
     except Exception as e:  # noqa: BLE001
         _log("plugin: memory trace not installed (%s: %s)", type(e).__name__, e)
+
+
+def _patch_step_trace() -> None:
+    """Per engine step (read-only): one stderr line `[hermes] step t,dt,pf_tok,pf_req,dec_tok,dec_req,run,wait` with
+    t = monotonic end of the step's output processing, dt = time since the previous step ended (the step's wall time
+    incl. scheduling), prefill tokens / requests (scheduled > 1 token or still in the prompt), decode tokens /
+    requests, running and waiting queue lengths. benchmarks/evaluation/steptrace.py splits the run's wall time into
+    prefill-only / mixed / decode-only steps and gaps, and the token rates of each."""
+    try:
+        import sys
+        import time
+        from vllm.v1.core.sched.scheduler import Scheduler
+        orig = Scheduler.update_from_output
+        if getattr(orig, "_hermes_step", False):
+            return
+        st = {"t": None}
+
+        def update_from_output(self, scheduler_output, model_runner_output):
+            res = orig(self, scheduler_output, model_runner_output)
+            try:
+                now = time.monotonic()
+                pf_t = pf_r = dc_t = dc_r = 0
+                for rid, n in scheduler_output.num_scheduled_tokens.items():
+                    r = self.requests.get(rid)
+                    if n > 1 or (r is not None and r.num_output_tokens == 0):
+                        pf_t += n
+                        pf_r += 1
+                    else:
+                        dc_t += n
+                        dc_r += 1
+                dt = 0.0 if st["t"] is None else now - st["t"]
+                st["t"] = now
+                print("[hermes] step %.4f,%.4f,%d,%d,%d,%d,%d,%d" % (now, dt, pf_t, pf_r, dc_t, dc_r, len(self.running),
+                                                                    len(self.waiting)), file=sys.stderr)
+            except Exception as e:  # noqa: BLE001
+                _log("plugin: step trace error (%s)", e)
+            return res
+        update_from_output._hermes_step = True
+        update_from_output._hermes_mem = getattr(orig, "_hermes_mem", False)
+        Scheduler.update_from_output = update_from_output
+        _log("plugin: step trace installed")
+    except Exception as e:  # noqa: BLE001
+        _log("plugin: step trace not installed (%s: %s)", type(e).__name__, e)
 
 
 def _patch_gdn_flashinfer_sm80() -> None:

@@ -13,7 +13,12 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
 OUT=results/a100pod/20261208
 export LEDGER=$OUT/ledger.tsv
 export HERMES_MEM_TRACE_S=0.5     # memory timeline in every server.log (read-only instrumentation)
+export HERMES_STEP_TRACE=1      # per-step prefill/decode tokens + wall time (benchmarks/evaluation/steptrace.py)
 source scripts/runpod/lib_ledger.sh
+# the pod's hermes package is a regular (non-editable) install: reinstall from the synced tree first
+if pip install -q --no-deps --no-build-isolation --force-reinstall /root/hermes > $OUT/pip_install_c3.log 2>&1
+then _l setup pip-install - - OK "$(python3 -c 'import hermes.engine.vllm_plugin as m; print(hasattr(m, "_patch_step_trace"))')"
+else _l setup pip-install - - FAIL "$(tail -1 $OUT/pip_install_c3.log)"; exit 1; fi
 W3="stress:--books official --arrival burst --burst 60"
 
 # 1. same high-load workload (W03), comparison first: reference, stock vLLM, previous record, latest, candidates
