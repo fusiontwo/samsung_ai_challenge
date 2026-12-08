@@ -31,6 +31,8 @@ import torch
 import triton
 import triton.language as tl
 
+from hermes.kernels.fp8util import as_bits, load_f32
+
 from hermes.kernels.seg_fa2 import gather_dequant, merge_into
 
 BLK = 64                                                            # selection granularity (tokens)
@@ -63,7 +65,7 @@ def scratch_bytes(shadow: bool = False) -> int:
 @triton.jit(do_not_specialize=["n_blk"])
 def _score_kernel(q_ptr, k_ptr, pages_ptr, out_ptr, scale, n_blk, s_page, s_head, s_slot,
                   PAGE: tl.constexpr, BN: tl.constexpr, D: tl.constexpr, R: tl.constexpr, G: tl.constexpr,
-                  HQ: tl.constexpr):
+                  HQ: tl.constexpr, FP8_BITS: tl.constexpr):
     """out[h, r, b] = logsumexp_{t in block b} (q[r, h] . k[t, h // G]) * scale, for the R sampled rows."""
     b = tl.program_id(0)
     g = tl.program_id(1)
@@ -71,8 +73,8 @@ def _score_kernel(q_ptr, k_ptr, pages_ptr, out_ptr, scale, n_blk, s_page, s_head
     page = tl.load(pages_ptr + t // PAGE).to(tl.int64)
     slot = t % PAGE
     d = tl.arange(0, D)
-    k = tl.load(k_ptr + page[:, None] * s_page + g * s_head + slot[:, None] * s_slot + d[None, :])
-    k = k.to(tl.float32).to(tl.bfloat16)
+    k = load_f32(k_ptr + page[:, None] * s_page + g * s_head + slot[:, None] * s_slot + d[None, :], FP8_BITS)
+    k = k.to(tl.bfloat16)
     r = tl.arange(0, R)
     for j in tl.static_range(G):
         h = g * G + j
@@ -85,7 +87,8 @@ def _score_kernel(q_ptr, k_ptr, pages_ptr, out_ptr, scale, n_blk, s_page, s_head
 
 @triton.jit(do_not_specialize=["j0", "k_tot"])
 def _gather_sel_kernel(cache_ptr, pages_ptr, sel_ptr, out_ptr, scale, j0, k_tot, s_page, s_head, s_slot,
-                       PAGE: tl.constexpr, BN: tl.constexpr, H: tl.constexpr, D: tl.constexpr):
+                       PAGE: tl.constexpr, BN: tl.constexpr, H: tl.constexpr, D: tl.constexpr,
+                       FP8_BITS: tl.constexpr):
     """out[j*BN + i, h, :] = cache[block sel[h, j0 + j], token i] * scale (head h's own selected blocks)."""
     j = tl.program_id(0)
     h = tl.program_id(1)
@@ -94,8 +97,8 @@ def _gather_sel_kernel(cache_ptr, pages_ptr, sel_ptr, out_ptr, scale, j0, k_tot,
     page = tl.load(pages_ptr + t // PAGE).to(tl.int64)
     slot = t % PAGE
     d = tl.arange(0, D)
-    x = tl.load(cache_ptr + page[:, None] * s_page + h * s_head + slot[:, None] * s_slot + d[None, :])
-    x = x.to(tl.float32) * scale
+    x = load_f32(cache_ptr + page[:, None] * s_page + h * s_head + slot[:, None] * s_slot + d[None, :], FP8_BITS)
+    x = x * scale
     o = (j * BN + tl.arange(0, BN)).to(tl.int64)
     tl.store(out_ptr + (o[:, None] * H + h) * D + d[None, :], x.to(out_ptr.dtype.element_ty))
 
@@ -103,7 +106,7 @@ def _gather_sel_kernel(cache_ptr, pages_ptr, sel_ptr, out_ptr, scale, j0, k_tot,
 @triton.jit(do_not_specialize=["n_blk", "n_far", "bps"])
 def _far_dense_kernel(q_ptr, k_ptr, v_ptr, pages_ptr, blse_ptr, o_ptr, l_ptr, scale, n_blk, n_far, bps,
                       s_page, s_head, s_slot, PAGE: tl.constexpr, BN: tl.constexpr, D: tl.constexpr, R: tl.constexpr,
-                      G: tl.constexpr, HQ: tl.constexpr):
+                      G: tl.constexpr, HQ: tl.constexpr, FP8_BITS: tl.constexpr):
     """One pass over the context for the R sampled rows of query head h, KV split sp (blocks [sp*bps, (sp+1)*bps)):
     blse[h, r, b] = block log-sum-exp of the scaled logits (selection scores, every block < n_blk) and the exact
     attention of the rows over the FAR context (blocks < n_far), split-KV partial: o[sp, h, r, :] (normalized, V
@@ -123,12 +126,12 @@ def _far_dense_kernel(q_ptr, k_ptr, v_ptr, pages_ptr, blse_ptr, o_ptr, l_ptr, sc
         t = (b * BN + tl.arange(0, BN)).to(tl.int64)
         page = tl.load(pages_ptr + t // PAGE).to(tl.int64)
         off = page[:, None] * s_page + g * s_head + (t % PAGE)[:, None] * s_slot + d[None, :]
-        k = tl.load(k_ptr + off).to(tl.float32).to(tl.bfloat16)
+        k = load_f32(k_ptr + off, FP8_BITS).to(tl.bfloat16)
         s = tl.dot(q, tl.trans(k)) * scale
         mb = tl.max(s, 1)
         tl.store(blse_ptr + (h * R + r).to(tl.int64) * n_blk + b, mb + tl.log(tl.sum(tl.exp(s - mb[:, None]), 1)))
         if b < n_far:
-            v = tl.load(v_ptr + off).to(tl.float32).to(tl.bfloat16)
+            v = load_f32(v_ptr + off, FP8_BITS).to(tl.bfloat16)
             mn = tl.maximum(m, mb)
             alpha = tl.exp(m - mn)
             p = tl.exp(s - mn[:, None])
@@ -152,9 +155,11 @@ def far_dense(qs, k_cache, v_cache, pages, n_blk, n_far, scale, blse_out, o_part
     blse = blse_out[:HQ * R * n_blk].view(HQ, R, n_blk)
     o = o_part[:ns * HQ * R * D].view(ns, HQ, R, D)
     lp = l_part[:ns * HQ * R].view(ns, HQ, R)
-    _far_dense_kernel[(ns, HQ)](qs, k_cache, v_cache, pages, blse, o, lp, float(scale), n_blk, n_far, bps,
+    kb, bits = as_bits(k_cache)
+    vb, _ = as_bits(v_cache)
+    _far_dense_kernel[(ns, HQ)](qs, kb, vb, pages, blse, o, lp, float(scale), n_blk, n_far, bps,
                                 k_cache.stride(0), k_cache.stride(1), k_cache.stride(2),
-                                PAGE=PAGE, BN=BLK, D=D, R=R, G=HQ // H, HQ=HQ, num_warps=8)
+                                PAGE=PAGE, BN=BLK, D=D, R=R, G=HQ // H, HQ=HQ, FP8_BITS=bits, num_warps=8)
     o_far = torch.empty(R, HQ, D, device=qs.device)
     l_far = torch.empty(HQ, R, device=qs.device)
     _reduce_splits_kernel[(HQ, R)](o, lp, o_far, l_far, ns, R=R, HQ=HQ, D=D, num_warps=4)
@@ -195,9 +200,10 @@ def gather_selected(cache, pages, sel, j0, n_blk, scale, out):
     """cache [num_pages, H, PAGE, D]; sel [H, k] int32 block ids; blocks [j0, j0 + n_blk) of every head -> out."""
     _, H, PAGE, D = cache.shape
     o = out[:n_blk * BLK]
-    _gather_sel_kernel[(n_blk, H)](cache, pages, sel, o, float(scale), j0, sel.shape[1],
+    cb, bits = as_bits(cache)
+    _gather_sel_kernel[(n_blk, H)](cb, pages, sel, o, float(scale), j0, sel.shape[1],
                                    cache.stride(0), cache.stride(1), cache.stride(2),
-                                   PAGE=PAGE, BN=BLK, H=H, D=D, num_warps=4)
+                                   PAGE=PAGE, BN=BLK, H=H, D=D, FP8_BITS=bits, num_warps=4)
     return o
 
 
@@ -206,9 +212,10 @@ def block_lse(qs, k_cache, pages, n_blk, scale, out):
     R, HQ, D = qs.shape
     _, H, PAGE, _ = k_cache.shape
     o = out[:HQ * R * n_blk].view(HQ, R, n_blk)
-    _score_kernel[(n_blk, H)](qs, k_cache, pages, o, float(scale), n_blk,
+    kb, bits = as_bits(k_cache)
+    _score_kernel[(n_blk, H)](qs, kb, pages, o, float(scale), n_blk,
                               k_cache.stride(0), k_cache.stride(1), k_cache.stride(2),
-                              PAGE=PAGE, BN=BLK, D=D, R=R, G=HQ // H, HQ=HQ, num_warps=4)
+                              PAGE=PAGE, BN=BLK, D=D, R=R, G=HQ // H, HQ=HQ, FP8_BITS=bits, num_warps=4)
     return o
 
 

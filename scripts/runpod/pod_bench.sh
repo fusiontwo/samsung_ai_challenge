@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# scripts/run_bench.sh for a RunPod pod (no docker inside a pod): the pod runs the same base image as
+# docker/hermes/Dockerfile (vllm/vllm-openai:v0.34.0, same digest) with src/ pip-installed the same way, so the server
+# is started as a process (python3 -m hermes.server.launch) instead of a container. No cap-drop / read-only isolation:
+# performance and accuracy only. Results must be labelled with the pod GPU (see gpu_mem.json / provenance).
+# Usage: scripts/runpod/pod_bench.sh CONFIG(under configs/) OUT_DIR [client]   (clients as in run_bench.sh)
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+CFG="$1"; OUT="$2"; CLIENT="${3:-official}"
+MODEL_DIR="${MODEL_DIR:-/root/models/Qwen3.5-9B}"
+PY="$ROOT/.venv/bin/python"; PORT_HOST="${PORT_HOST:-18000}"
+mkdir -p "$OUT"
+base_used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i 0)
+export MODEL_PATH="$MODEL_DIR" SERVED_MODEL_NAME=submission PORT="$PORT_HOST" HERMES_CONFIG="$ROOT/configs/$CFG"
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 VLLM_NO_USAGE_STATS=1 DO_NOT_TRACK=1
+setsid python3 -m hermes.server.launch --config "$HERMES_CONFIG" > "$OUT/server.log" 2>&1 &
+SRV=$!
+echo "$SRV" > "$OUT/server_pid"
+cleanup() {
+  curl -s "http://127.0.0.1:${PORT_HOST}/metrics" > "$OUT/metrics.prom" 2>/dev/null || true
+  [[ -n "${SAMPLER_PID:-}" ]] && kill -TERM "$SAMPLER_PID" 2>/dev/null && wait "$SAMPLER_PID" 2>/dev/null || true
+  kill -TERM -- "-$SRV" 2>/dev/null || true
+  for _ in $(seq 1 60); do kill -0 "$SRV" 2>/dev/null || break; sleep 1; done
+  kill -KILL -- "-$SRV" 2>/dev/null || true
+  for _ in $(seq 1 60); do [[ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i 0)" -lt 2000 ]] && break; sleep 2; done
+}
+trap cleanup EXIT
+"$PY" "$ROOT/benchmarks/evaluation/nvml_sampler.py" --out "$OUT" --baseline-used-mib "$base_used" --device 0 \
+  > "$OUT/nvml.log" 2>&1 &
+SAMPLER_PID=$!
+t0=$(date +%s)
+"$PY" "$ROOT/benchmarks/evaluation/wait_ready.py" "http://127.0.0.1:${PORT_HOST}" --timeout "${STARTUP_TIMEOUT:-1800}" \
+  > "$OUT/ready.json" &
+WR=$!
+while kill -0 "$WR" 2>/dev/null; do
+  kill -0 "$SRV" 2>/dev/null || { kill "$WR" 2>/dev/null; echo '{"ready": false, "reason": "server exited"}' > "$OUT/ready.json"; exit 3; }
+  sleep 3
+done
+wait "$WR" || exit 3
+echo "startup_s=$(( $(date +%s) - t0 ))" >> "$OUT/ready.json"
+case "$CLIENT" in
+  official)
+    "$PY" "$ROOT/third_party/official_challenge/2627/client/bench.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
+      --tokenizer "$MODEL_DIR" --out "$OUT" 2>&1 | tee "$OUT/client.log" ;;
+  single|single:*)
+    SARGS=""; [[ "$CLIENT" == single:* ]] && SARGS="${CLIENT#single:}"
+    # shellcheck disable=SC2086
+    "$PY" "$ROOT/benchmarks/official/single_run.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
+      --tokenizer "$MODEL_DIR" --out "$OUT" $SARGS 2>&1 | tee "$OUT/client.log" ;;
+  stress:*)
+    # shellcheck disable=SC2086
+    "$PY" "$ROOT/benchmarks/stress/loadgen.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
+      --tokenizer "$MODEL_DIR" --out "$OUT" ${CLIENT#stress:} 2>&1 | tee "$OUT/client.log" ;;
+  *) echo "unknown client $CLIENT"; exit 2 ;;
+esac
+"$PY" "$ROOT/scripts/provenance.py" --out "$OUT" --client "$CLIENT" --model-dir "$MODEL_DIR" || true
+python3 - "$OUT" "$CFG" <<'PY'
+import json, subprocess, sys
+o = sys.argv[1]
+info = {"host": "runpod", "config": sys.argv[2], "base_image": "vllm/vllm-openai:v0.34.0@sha256:cf5b2fdd...",
+        "gpu": subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader"],
+                              capture_output=True, text=True).stdout.strip(),
+        "note": "process mode (no container isolation); A100-80GB is a proxy for the evaluator's A100 40GB PCIe"}
+json.dump(info, open(o + "/pod.json", "w"), indent=1)
+PY

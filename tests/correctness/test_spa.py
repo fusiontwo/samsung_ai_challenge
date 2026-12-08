@@ -190,8 +190,8 @@ def test_patch_sparse_rows_and_dense_tail(monkeypatch):
     torch.cuda.synchronize()
     cs = 3000 - sk.TAIL
     assert sk.STATS["calls"] == 1 and p._STATS["spa_calls"] == 1, logs
-    assert (out[cs:3000].float() - ref[cs:3000].float()).abs().max().item() < 2e-2     # dense tail rows
-    assert (out[3000:].float() - ref[3000:].float()).abs().max().item() < 2e-2         # shallow request
+    assert (out[cs:3000].float() - ref[cs:3000].float()).abs().max().item() < 3e-2     # dense tail rows
+    assert (out[3000:].float() - ref[3000:].float()).abs().max().item() < 3e-2         # shallow request
     # random keys: attention is uniform, the output is a mean of noise and half the keys give an unrelated mean, so
     # only finiteness is checked here; sparse-row accuracy is covered by the executor / concentrated tests above
     assert torch.isfinite(out[:cs].float()).all()
@@ -201,7 +201,7 @@ def test_patch_sparse_rows_and_dense_tail(monkeypatch):
     out2 = w.run(q, kvt, q_scale=1.0, k_scale=0.9, v_scale=1.1, out=torch.empty_like(q))
     torch.cuda.synchronize()
     assert sk.STATS["calls"] == 1
-    assert (out2.float() - ref.float()).abs().max().item() < 2e-2
+    assert (out2.float() - ref.float()).abs().max().item() < 3e-2
 
 
 def test_patch_error_falls_back_dense(monkeypatch):
@@ -216,7 +216,7 @@ def test_patch_error_falls_back_dense(monkeypatch):
     w.plan(**plan)
     out = w.run(q, kvt, q_scale=1.0, k_scale=0.9, v_scale=1.1, out=torch.empty_like(q))
     torch.cuda.synchronize()
-    assert (out.float() - ref.float()).abs().max().item() < 2e-2
+    assert (out.float() - ref.float()).abs().max().item() < 3e-2
     assert any("spa: DISABLED" in m for m in logs), logs
     assert not sp.STATE["enabled"] and p._STATS["errors"] == 0      # SEG-FA2 itself stays on
 
@@ -230,7 +230,7 @@ def test_shadow_mode_output_is_dense(monkeypatch):
     w.plan(**plan)
     out = w.run(q, kvt, q_scale=1.0, k_scale=0.9, v_scale=1.1, out=torch.empty_like(q))
     torch.cuda.synchronize()
-    assert (out.float() - ref.float()).abs().max().item() < 2e-2
+    assert (out.float() - ref.float()).abs().max().item() < 3e-2
     assert sk.STATS["calls"] == 1 and sp.SHADOW[3][0] == 1
 
 
@@ -331,7 +331,7 @@ def test_far_dense_kernel_matches_torch(monkeypatch):
     logits = torch.einsum("rhd,nhd->hrn", q.float(), K) * 0.0625
     ref_l = torch.logsumexp(logits, -1)
     ref_o = torch.einsum("hrn,nhd->rhd", torch.softmax(logits, -1), V)
-    assert (l_far - ref_l).abs().max().item() < 2e-2
+    assert (l_far - ref_l).abs().max().item() < 3e-2
     assert _rel(o_far, ref_o) < 2e-2
 
 

@@ -21,11 +21,14 @@ import torch
 import triton
 import triton.language as tl
 
+from hermes.kernels.fp8util import as_bits, load_f32
+
 
 @triton.jit(do_not_specialize=["tok0", "n_tok"])
 def _gather_dequant_kernel(cache_ptr, pages_ptr, out_ptr, scale, tok0, n_tok,
                            s_page, s_head, s_slot,                       # cache strides (elements), last dim = 1
-                           PAGE: tl.constexpr, H: tl.constexpr, D: tl.constexpr, BLOCK_T: tl.constexpr):
+                           PAGE: tl.constexpr, H: tl.constexpr, D: tl.constexpr, BLOCK_T: tl.constexpr,
+                           FP8_BITS: tl.constexpr):
     """out[t, h, :] = cache[pages[(tok0 + t) // PAGE], h, (tok0 + t) % PAGE, :] * scale   for t < n_tok."""
     pid_t = tl.program_id(0)
     h = tl.program_id(1)
@@ -36,7 +39,7 @@ def _gather_dequant_kernel(cache_ptr, pages_ptr, out_ptr, scale, tok0, n_tok,
     slot = (tok % PAGE).to(tl.int64)
     d = tl.arange(0, D)
     src = cache_ptr + page[:, None] * s_page + h * s_head + slot[:, None] * s_slot + d[None, :]
-    x = tl.load(src, mask=mask_t[:, None], other=0.0).to(tl.float32) * scale
+    x = load_f32(src, FP8_BITS, mask_t[:, None]) * scale
     dst = out_ptr + (t.to(tl.int64)[:, None] * H + h) * D + d[None, :]
     tl.store(dst, x.to(out_ptr.dtype.element_ty), mask=mask_t[:, None])
 
@@ -49,9 +52,10 @@ def gather_dequant(cache: torch.Tensor, pages: torch.Tensor, tok0: int, n_tok: i
     o = out[:n_tok]
     BLOCK_T = 32
     grid = (triton.cdiv(n_tok, BLOCK_T), H)
-    _gather_dequant_kernel[grid](cache, pages, o, float(scale), tok0, n_tok,
+    src, bits = as_bits(cache)
+    _gather_dequant_kernel[grid](src, pages, o, float(scale), tok0, n_tok,
                                  cache.stride(0), cache.stride(1), cache.stride(2),
-                                 PAGE=PAGE, H=H, D=D, BLOCK_T=BLOCK_T, num_warps=4)
+                                 PAGE=PAGE, H=H, D=D, BLOCK_T=BLOCK_T, FP8_BITS=bits, num_warps=4)
     return o
 
 

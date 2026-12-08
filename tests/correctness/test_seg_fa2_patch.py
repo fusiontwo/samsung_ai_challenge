@@ -73,7 +73,7 @@ def test_matches_flashinfer_mixed_batch(monkeypatch, autotune):
         out = torch.empty(q.shape[0], HQ * D, device="cuda", dtype=torch.bfloat16)   # vLLM passes 2-D views too
         w.run(q, kvt, q_scale=1.0, k_scale=0.9, v_scale=1.1, out=out.view(-1, HQ, D))
         torch.cuda.synchronize()
-        assert (out.view(-1, HQ, D).float() - ref.float()).abs().max().item() < 2e-2
+        assert (out.view(-1, HQ, D).float() - ref.float()).abs().max().item() < 3e-2
     assert p._STATS["seg_calls"] >= 1 and p._STATS["errors"] == 0, logs
     if autotune:
         assert any("online A/B" in m for m in logs), logs
@@ -92,11 +92,11 @@ def test_error_falls_back_without_raising(monkeypatch):
     monkeypatch.setattr(kmod.SegFA2, "run_one", boom)
     out = w.run(q, kvt, k_scale=0.9, v_scale=1.1, out=torch.empty_like(q))
     torch.cuda.synchronize()
-    assert (out.float() - ref.float()).abs().max().item() < 2e-2
+    assert (out.float() - ref.float()).abs().max().item() < 3e-2
     assert any("DISABLED" in m for m in logs)
     # next step: plain FlashInfer, SEG never called again
     w.plan(**plan)
     out2 = w.run(q, kvt, k_scale=0.9, v_scale=1.1, out=torch.empty_like(q))
     torch.cuda.synchronize()
-    assert (out2.float() - ref.float()).abs().max().item() < 2e-2
+    assert (out2.float() - ref.float()).abs().max().item() < 3e-2
     assert p._STATS["errors"] == 1

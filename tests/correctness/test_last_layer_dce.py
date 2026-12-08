@@ -44,7 +44,11 @@ def test_rows_bit_identical(monkeypatch, qchunk):
     qo = plan["qo_indptr"].tolist()
     for a, b in zip(qo[:-1], qo[1:]):
         r = min(b - a, 2)                   # default HERMES_LLDCE_ROWS=2 (1 row takes FA2's GQA-packed path: 1 ulp off)
-        assert torch.equal(dce[b - r:b], full[b - r:b]), (a, b)
+        x, y = dce[b - r:b].float(), full[b - r:b].float()
+        if torch.cuda.get_device_capability() >= (8, 9):
+            assert torch.equal(x, y), (a, b)
+        else:   # A100 (SM80): FA2 picks another tiling for 2 rows at q_chunk 1024 -> at most 1 bf16 ulp apart
+            assert ((x - y).abs() <= y.abs() * 2 ** -7 + 1e-6).all(), (a, b)
         assert torch.count_nonzero(dce[a:b - r]) == 0
     assert fake.STATS["calls"] == 1 and fake.STATS["rows_skipped"] == sum(n - min(n, 2) for _, n in reqs)
     assert p._STATS["errors"] == 0, logs
