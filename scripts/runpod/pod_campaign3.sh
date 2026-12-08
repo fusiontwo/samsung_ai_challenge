@@ -34,6 +34,12 @@ then _l analyse prof-prod - - OK bubble.txt; else _l analyse prof-prod - - FAIL 
 echo "$(date +%T) == kernel bubble bench (A100)"
 if PYTHONPATH=src timeout 900 python3 benchmarks/kernels/bubble_bench.py --out "$OUT/bubble_bench_a100.json" > $OUT/bubble_bench.log 2>&1
 then _l bench bubble - - OK "$OUT/bubble_bench_a100.json"; else _l bench bubble - - FAIL "rc=$?"; fi
+# 1c. clean prefill decomposition: the 10 cold book summaries one at a time (benchmarks/evaluation/prefill_fit.py)
+B10="single:--ids en_sum/5/0,en_sum/14/0,en_sum/32/0,en_sum/39/0,en_sum/43/0,en_sum/48/0,en_sum/86/0,en_sum/114/0,en_sum/134/0,en_sum/147/0"
+run pf-prod $OUT/pf-prod production/submission.yaml "$B10"
+run pf-noseg $OUT/pf-noseg experiments/a100/abl_noseg.yaml "$B10"
+run pf-v105all $OUT/pf-v105all candidates/v105_all.yaml "$B10"
+.venv/bin/python benchmarks/evaluation/prefill_fit.py --all $OUT/pf-prod $OUT/pf-noseg $OUT/pf-v105all $OUT/ref-single-cold
 # 2. ablations on the same workload
 run w03-noseg $OUT/w03-noseg experiments/a100/abl_noseg.yaml "$W3"
 run w03-segonly $OUT/w03-segonly experiments/a100/abl_seg_only.yaml "$W3"
