@@ -356,3 +356,73 @@ def test_short_tail_sprint_schedules_only_the_short_request():
         assert budget != 1
     finally:
         slo.SPRINT_N = old
+
+
+class _FakeKV:
+    """Block accounting with one group: ceil(tokens / BS) blocks per request."""
+    BS = 1000
+
+    def __init__(self, num_blocks):
+        self.num_blocks = num_blocks
+        self.held = {}                                    # rid -> blocks held (owned alone)
+        kv = self
+        self.empty_kv_cache_blocks = types.SimpleNamespace(blocks=((),))
+        self.watermark_blocks = 0
+
+        class Pool:
+            def get_num_free_blocks(self):
+                return kv.num_blocks - sum(kv.held.values())
+        self.block_pool = Pool()
+
+        class Coord:
+            def get_num_blocks_to_allocate(self, request_id, num_tokens, **kw):
+                return max(0, -(-num_tokens // kv.BS) - kv.held.get(request_id, 0))
+        self.coordinator = Coord()
+        self.coordinator.single_type_managers = [types.SimpleNamespace(req_to_blocks=self)]
+
+    def get(self, rid, default=()):                       # req_to_blocks view: ref_cnt 1 blocks
+        return [types.SimpleNamespace(ref_cnt=1)] * self.held.get(rid, 0)
+
+    def allocate_slots(self, request, num_new_tokens, full_sequence_must_fit=False, **kw):
+        if full_sequence_must_fit:
+            need = -(-request.num_tokens // self.BS) - self.held.get(request.request_id, 0)
+            if need > self.block_pool.get_num_free_blocks():
+                return None
+        n = request.num_computed_tokens + num_new_tokens
+        need = max(0, -(-n // self.BS) - self.held.get(request.request_id, 0))
+        if need > self.block_pool.get_num_free_blocks():
+            return None
+        self.held[request.request_id] = self.held.get(request.request_id, 0) + need
+        return "blocks"
+
+
+def _oc_req(rid, prompt, computed, out=0):
+    r = FakeReq(rid, prompt, 1200, 0.0)
+    r.num_computed_tokens, r._produced = computed, out
+    r.num_tokens = prompt + out
+    return r
+
+
+def test_overcommit_admits_against_finishing_decodes_and_paces_prefill():
+    kv = _FakeKV(300)
+    dec = _oc_req("dec", 150_000, 150_000, 500)           # decoding summary owning 151 blocks
+    kv.held["dec"] = 151
+    pf = _oc_req("pf", 100_000, 40_000)                   # prefilling, holds 40, needs 60 more
+    kv.held["pf"] = 40
+    sched = types.SimpleNamespace(running=[dec, pf], kv_cache_manager=kv, max_model_len=262_144)
+    assert slo.overcommit_credit(sched) == 151 - 60 - 2 * slo.OC_RESERVE
+    new = _oc_req("new", 150_000, 0)                      # free = 109 < 150: vLLM's whole-ISL check refuses
+    assert kv.allocate_slots(new, 8000, full_sequence_must_fit=True) is None
+    slo.install_overcommit(kv, sched)
+    assert kv.allocate_slots(new, 8000, full_sequence_must_fit=True) == "blocks"   # 150 <= 109 + 87
+    assert kv.held["new"] == 8 and kv.block_pool.get_num_free_blocks() == 101       # chunk allocation is exact
+    huge = _oc_req("huge", 260_000, 0)
+    assert kv.allocate_slots(huge, 8000, full_sequence_must_fit=True) is None        # beyond the credit
+    # pacing: 30 blocks free, 1 decode (reserve 2) -> the prefill may grow by 28 blocks only
+    kv2 = _FakeKV(100)
+    kv2.held.update({"dec": 40, "pf": 30})
+    sched2 = types.SimpleNamespace(running=[dec, pf], kv_cache_manager=kv2, max_model_len=262_144)
+    pf.num_computed_tokens = 30_000
+    b = slo.pace_prefill(sched2, 1 + 60_000, [dec], [pf])
+    assert b == 1 + 28_000
+    assert slo.pace_prefill(sched2, 1 + 5_000, [dec], [pf]) == 1 + 5_000                # fits: unchanged

@@ -1,0 +1,7 @@
+# I-13 overcommit admission + prefill pacing on top of kappa 8 (w03-k8: 40 s of 185 s with requests waiting and no
+# prefill while KV was 60-90% used: vLLM's whole-ISL admission ignores blocks that decoding requests return soon).
+extends: exp_k8.yaml
+name: exp-oc
+hermes:
+  env:
+    HERMES_SLO_OVERCOMMIT: "1"

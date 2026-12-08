@@ -23,7 +23,13 @@ def main():
             continue
         c = collections.defaultdict(lambda: [0, 0.0, 0, 0])
         blocked = gap = 0.0
+        idle_gap = 0.0
         for t, dt, pf, pr, dc, dr, run, wait in rows[1:]:
+            if dt > 2.0 and run <= 1 and (pf or dc):
+                # a step that ends after a long idle period (readiness probe -> client start, arrival gaps): the
+                # engine was idle, not working; count only a typical step for it
+                idle_gap += dt - min(dt, 0.6)
+                dt = min(dt, 0.6)
             k = "prefill-only" if pf and not dc else "mixed" if pf else "decode-only"
             if dt > 0.05 and not pf and dc == 0:
                 k = "empty"
@@ -39,7 +45,7 @@ def main():
         for k, (n, w, pf, dc) in sorted(c.items(), key=lambda x: -x[1][1]):
             print(f"  {k:13s} {n:6d} steps {w:8.1f} s ({100*w/max(tot,1e-9):4.1f}%)  prefill {pf/1e3:8.1f}K tok "
                   f"({pf/max(w,1e-9):7.0f} tok/s)  decode {dc} tok  mean step {1e3*w/max(n,1):.1f} ms")
-        print(f"  time with requests waiting but no prefill scheduled: {blocked:.1f} s")
+        print(f"  time with requests waiting but no prefill scheduled: {blocked:.1f} s; idle gaps excluded: {idle_gap:.1f} s")
 
 
 if __name__ == "__main__":

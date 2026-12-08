@@ -69,6 +69,16 @@ UNIFORM = os.environ.get("HERMES_SLO_UNIFORM", "0") == "1"
 SPRINT_N = int(os.environ.get("HERMES_SLO_SPRINT", "0"))               # 0 = off; tokens per short request to sprint
 SPRINT_T = float(os.environ.get("HERMES_SLO_SPRINT_T", "0.4"))         # max sprint duration per request (s)
 SHORT_MAX = int(os.environ.get("HERMES_SLO_SHORT_MAX", "128"))         # max_tokens that marks a short request
+# Overcommit admission (I-13). vLLM admits a waiting request only if its WHOLE prompt fits in the free blocks now
+# (scheduler_reserve_full_isl). With 70K-200K documents and a ~350K-token pool, the next document then waits until a
+# decoding summary finishes (W03 A100: 40 s of 185 s with requests waiting and no prefill, KV 60-90% used). Credit:
+# blocks that running decodes own alone come back when they finish (bounded by max_tokens), so a document is
+# admitted when  need <= free + sum(freeable of decodes) - outstanding(running prefills) - reserve, and its prefill
+# is paced to the blocks actually free (it pauses instead of preempting while decodes drain). Progress invariant:
+# outstanding prefill need never exceeds what free + finishing decodes return; with no decode running, vLLM's own
+# behaviour applies unchanged.
+OVERCOMMIT = os.environ.get("HERMES_SLO_OVERCOMMIT", "0") == "1"
+OC_RESERVE = int(os.environ.get("HERMES_SLO_OC_RESERVE", "2"))         # blocks kept per running request
 
 STATS = collections.Counter()
 
@@ -297,8 +307,107 @@ def _freeable_blocks(sched, rid) -> int:
     """Blocks that return to the free pool when request rid finishes (owned by it alone)."""
     total = 0
     for m in sched.kv_cache_manager.coordinator.single_type_managers:
-        total += sum(1 for b in m.req_to_blocks.get(rid, ()) if b.ref_cnt <= 1)
+        total += sum(1 for b in m.req_to_blocks.get(rid, ()) if b.ref_cnt <= 1 and not getattr(b, "is_null", False))
     return total
+
+
+def _outstanding_blocks(sched, req) -> int:
+    """Blocks a running prefilling request still needs to hold its whole prompt."""
+    kvm = sched.kv_cache_manager
+    n = min(req.num_tokens, sched.max_model_len)
+    return kvm.coordinator.get_num_blocks_to_allocate(
+        request_id=req.request_id, num_tokens=n, new_computed_blocks=kvm.empty_kv_cache_blocks.blocks,
+        num_encoder_tokens=0, total_computed_tokens=req.num_computed_tokens,
+        num_local_computed_tokens=req.num_computed_tokens, num_tokens_main_model=n, apply_admission_cap=True,
+        prefill_end=req.num_prompt_tokens)
+
+
+def _chunk_blocks(sched, req, x) -> int:
+    """Blocks vLLM allocates to advance a running prefill by x tokens."""
+    kvm = sched.kv_cache_manager
+    n = min(req.num_computed_tokens + x, sched.max_model_len)
+    return kvm.coordinator.get_num_blocks_to_allocate(
+        request_id=req.request_id, num_tokens=n, new_computed_blocks=kvm.empty_kv_cache_blocks.blocks,
+        num_encoder_tokens=0, total_computed_tokens=req.num_computed_tokens,
+        num_local_computed_tokens=req.num_computed_tokens, num_tokens_main_model=n,
+        prefill_end=req.num_prompt_tokens)
+
+
+def overcommit_credit(sched) -> int:
+    """Blocks beyond the free pool a new admission may count on (see OVERCOMMIT)."""
+    credit = 0
+    for r in sched.running:
+        if r.num_computed_tokens >= r.num_prompt_tokens:
+            credit += _freeable_blocks(sched, r.request_id)
+        else:
+            credit -= _outstanding_blocks(sched, r)
+        credit -= OC_RESERVE
+    return credit
+
+
+def pace_prefill(sched, budget, decodes, prefilling) -> int:
+    """Largest token budget whose prefill chunks fit the blocks free now. Prefilling requests are served in running
+    order; the first one that does not fit gets the largest chunk that does, and nothing after it is planned (vLLM
+    would otherwise preempt to make room)."""
+    kvm = sched.kv_cache_manager
+    avail = kvm.block_pool.get_num_free_blocks() - OC_RESERVE * len(decodes)
+    left = budget - len(decodes)
+    total = 0
+    for r in prefilling:
+        if left <= 0:
+            break
+        x = min(left, r.num_prompt_tokens - r.num_computed_tokens)
+        need = _chunk_blocks(sched, r, x)
+        if need > avail:
+            lo, hi = 0, x
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if _chunk_blocks(sched, r, mid) <= avail:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            return len(decodes) + total + lo
+        avail -= need
+        total += x
+        left -= x
+    return budget
+
+
+def install_overcommit(kvm, sched) -> None:
+    """Wrap this scheduler's allocate_slots: a whole-ISL admission that fails on the free pool alone is retried with
+    the overcommit credit added to the free count for that one check (the chunk allocation itself stays exact)."""
+    orig = kvm.allocate_slots
+    pool = kvm.block_pool
+
+    def allocate_slots(request, *args, **kwargs):
+        out = orig(request, *args, **kwargs)
+        if out is not None or not kwargs.get("full_sequence_must_fit"):
+            return out
+        try:
+            credit = overcommit_credit(sched)
+        except Exception as e:  # noqa: BLE001
+            if not STATS["oc_errors"]:
+                _log(f"overcommit credit error (admission unchanged): {type(e).__name__}: {e}")
+            STATS["oc_errors"] += 1
+            return out
+        if credit <= 0:
+            return out
+        real = pool.get_num_free_blocks
+        calls = [0]
+
+        def boosted():
+            calls[0] += 1
+            return real() + credit if calls[0] == 1 else real()   # 1st call = the whole-ISL check only
+        pool.get_num_free_blocks = boosted
+        try:
+            out = orig(request, *args, **kwargs)
+        finally:
+            del pool.get_num_free_blocks
+        if out is not None:
+            STATS["oc_admits"] += 1
+        return out
+
+    kvm.allocate_slots = allocate_slots
 
 
 def easy_backfill(st: _State, sched, now) -> int:
@@ -511,6 +620,24 @@ def install() -> None:
                 st.failed = True
                 _log(f"controller error, falling back to stock scheduling: {type(e).__name__}: {e}")
                 budget, long_cap = None, 0
+        if OVERCOMMIT and not st.failed:
+            try:
+                if not getattr(self, "_hermes_oc", False):
+                    install_overcommit(self.kv_cache_manager, self)
+                    self._hermes_oc = True
+                decodes = [r for r in self.running if r.num_computed_tokens >= r.num_prompt_tokens]
+                if decodes and budget != len(decodes):
+                    prefilling = [r for r in self.running if r.num_computed_tokens < r.num_prompt_tokens]
+                    b = budget if budget is not None else self.max_num_scheduled_tokens
+                    paced = pace_prefill(self, b, decodes, prefilling)
+                    if paced < b:
+                        budget = paced
+                        long_cap = 0
+                        STATS["oc_paced"] += 1
+            except Exception as e:  # noqa: BLE001
+                if not STATS["oc_errors"]:
+                    _log(f"overcommit pacing error (ignored): {type(e).__name__}: {e}")
+                STATS["oc_errors"] += 1
         cfg = self.scheduler_config
         old_budget, old_cap = self.max_num_scheduled_tokens, cfg.long_prefill_token_threshold
         try:
@@ -574,4 +701,4 @@ def install() -> None:
     Scheduler._hermes_slo = True
     _log(f"installed (kappa={KAPPA}, kappa_max={KAPPA_MAX}, ttft_target={TTFT_TARGET}, safety={SAFETY}, "
          f"min_prefill={MIN_PREFILL}, ready_max_tokens={READY_MAX_TOKENS}, t_max={T_MAX_S}, backfill={BACKFILL}, "
-         f"uniform={UNIFORM}, sprint={SPRINT_N}/{SPRINT_T}s/short<={SHORT_MAX})")
+         f"uniform={UNIFORM}, sprint={SPRINT_N}/{SPRINT_T}s/short<={SHORT_MAX}, overcommit={OVERCOMMIT})")

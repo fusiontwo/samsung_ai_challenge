@@ -55,6 +55,12 @@ run w03-v106 $OUT/w03-v106 candidates/v106_sprint.yaml "$W3"
 gate $OUT/w03-v106 $OUT/w03-ref w03; gate $OUT/w03-v106 $OUT/w03-ref w03cold $OUT/ref-single-cold
 run v106-official $OUT/v106-official candidates/v106_sprint.yaml official
 gate $OUT/v106-official $OUT/ref-single warm-official; gate $OUT/v106-official $OUT/ref-single-cold cold-official
+# I-13 overcommit admission + prefill pacing (k8 base), then v1.0.7 = v1.0.6 + overcommit
+run w03-oc $OUT/w03-oc experiments/a100/exp_oc.yaml "$W3"
+gate $OUT/w03-oc $OUT/w03-ref w03; gate $OUT/w03-oc $OUT/w03-ref w03cold $OUT/ref-single-cold
+run w03-v107 $OUT/w03-v107 candidates/v107_oc.yaml "$W3"
+gate $OUT/w03-v107 $OUT/w03-ref w03; gate $OUT/w03-v107 $OUT/w03-ref w03cold $OUT/ref-single-cold
+.venv/bin/python benchmarks/evaluation/steptrace.py $OUT/w03-k8 $OUT/w03-sprint $OUT/w03-oc $OUT/w03-v106 $OUT/w03-v107 2>&1
 # P0 accuracy: FP8 KV flips en_sum_next/134/1 (W03) in every FP8 system, BF16 KV does not -> per-token-head scaled
 # 8-bit KV formats (vLLM v0.34 built-ins) on W03: accuracy, throughput, memory in one run each
 # memory-exact candidate (expandable segments + driver reservation counted, no torch-limit guard)

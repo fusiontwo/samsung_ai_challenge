@@ -1,0 +1,6 @@
+# v1.0.7 candidate: v1.0.6 (mem + kappa 8 + short-tail sprint) + I-13 overcommit admission with prefill pacing.
+extends: v106_sprint.yaml
+name: v1.0.7-cand-oc
+hermes:
+  env:
+    HERMES_SLO_OVERCOMMIT: "1"
