@@ -792,7 +792,7 @@ COSTS = {
     # dense SEG-FA2 path per kept key (gather + extra merges); v5c-rXX[-tm0] = the dev-measured operating points
     **{f"v5c-r{r:02d}{'-tm0' if tm == 0 else ''}": (dict(fp8_attn_penalty=1.0, attn_layers=7.0, spa=True,
                                                         spa_rho=r / 100, spa_eta=0.80, spa_tail_mid=tm), 450_000)
-       for r in (10, 20) for tm in (0, None)},
+       for r in (10, 20, 30) for tm in (0, None)},
     # name: (CostX kwargs, pool tokens)
     "fp8-fi": (dict(), 474_000),                                      # v1.0.2: FP8 KV via FlashInfer, embed on host
     "fp8-fi-pen1.25": (dict(fp8_attn_penalty=1.25), 474_000),

@@ -1,0 +1,10 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[bench] seed=20261201 requests=60
+[bench] connected: http://127.0.0.1:18000  models=['submission']
+[bench] stage 'sample': 60 requests
+
+stage         reqs  err   req/s  out tok/s    acc
+sample          60    0    0.06          9  0.845
+OVERALL         60    0    0.06          9  0.845
+
+[bench] results -> results/dev-rtx5080/exp046-official-r30/summary.json, results/dev-rtx5080/exp046-official-r30/requests.jsonl, results/dev-rtx5080/exp046-official-r30/tasks.log, results/dev-rtx5080/exp046-official-r30/tasks.json

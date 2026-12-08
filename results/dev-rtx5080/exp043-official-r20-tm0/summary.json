@@ -1,0 +1,22 @@
+{
+  "seed": 20261201,
+  "base_url": "http://127.0.0.1:18000",
+  "stages": {
+    "sample": {
+      "num_requests": 60,
+      "num_errors": 0,
+      "duration_s": 929.87,
+      "req_throughput": 0.0645,
+      "output_tok_throughput": 10.1,
+      "accuracy": 0.8448
+    }
+  },
+  "overall": {
+    "num_requests": 60,
+    "num_errors": 0,
+    "duration_s": 929.87,
+    "req_throughput": 0.0645,
+    "output_tok_throughput": 10.1,
+    "accuracy": 0.8448
+  }
+}

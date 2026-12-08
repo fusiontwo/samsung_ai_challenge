@@ -28,6 +28,11 @@ SHADOW = collections.defaultdict(lambda: [0, 0.0, 0.0])   # layer -> [n, sum rel
 # sum kept key fraction]
 SHADOW_TAUS = [float(x) for x in os.environ.get("HERMES_SPA_SHADOW_TAUS", "").split(",") if x]
 SWEEP = collections.defaultdict(lambda: [0, 0.0, 0.0, 0.0])
+# shadow grid of FIXED keep fractions x row groups: "0.1x1,0.2x8" -> [(0.1, 1), (0.2, 8)]; key (rho, "G<ng> <depth>")
+# a trailing "d" turns Delta on for that point ("0.1x8d"), "m" turns on mean-Delta ("0.1x8m")
+SHADOW_GRID = [(float(r), int(g.rstrip("dm")), {"d": "row", "m": "mean"}.get(g[-1], False))
+               for r, g in (x.split("x") for x in
+                            os.environ.get("HERMES_SPA_SHADOW_GRID", "").replace(" ", "").split(",") if x)]
 _LAYER_RE = re.compile(r"layers\.(\d+)\.")
 
 

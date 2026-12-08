@@ -15,6 +15,8 @@ order differs (as with any split-KV kernel).
 """
 from __future__ import annotations
 
+import os
+
 import torch
 import triton
 import triton.language as tl
@@ -109,6 +111,45 @@ class SegFA2:
         self._k = self._v = None
         self.max_chunk = max_chunk
         self._cu = {}
+        # KV packing for few query rows (short suffix prefills on a long cached context): FA2 parallelises over
+        # (64-row query blocks x heads) only, so C = 256 rows give 64 CTAs (60% of an A100's SMs) per segment call.
+        # With packing, one call covers PACK sub-segments of the gathered keys, each a varlen "sequence" with a copy
+        # of the queries: PACK x more CTAs, PACK x fewer launches, exact (LSE merge of the sub-segment partials).
+        self.pack_rows = int(os.environ.get("HERMES_SEG_FA2_PACK_ROWS", "2048"))   # 0 = off; bound on PACK * C
+        try:
+            self.sms = torch.cuda.get_device_properties(device).multi_processor_count
+        except Exception:  # noqa: BLE001
+            self.sms = 108
+        self._qrep = self._orep = None
+        self._cu_rep = {}
+
+    def _pack_factor(self, C, n_keys):
+        """Sub-segments per FA2 call: the p in [1, pmax] with the best wave efficiency (CTAs / (waves x SMs), one
+        CTA per SM at head_dim 256), ties -> smaller p; rows bounded (p * C <= pack_rows), sub-segments >= 2048 keys."""
+        if self.pack_rows <= 0 or C <= 0:
+            return 1
+        ctas = -(-C // 64) * 16
+        pmax = max(1, min(8, self.pack_rows // C, n_keys // 2048))
+        best, best_eff = 1, 0.0
+        for p in range(1, pmax + 1):
+            n = ctas * p
+            eff = n / (-(-n // self.sms) * self.sms)
+            if eff > best_eff + 0.02:
+                best, best_eff = p, eff
+        return best
+
+    def _cu_pack(self, C, n, p):
+        """(cu_q, cu_k, max_k) for p sub-segments of n gathered keys, each with the C queries."""
+        key = (C, n, p)
+        t = self._cu_rep.get(key)
+        if t is None:
+            if len(self._cu_rep) > 4096:
+                self._cu_rep.clear()
+            step = -(-n // p)
+            ks = [min(i * step, n) for i in range(p + 1)]
+            t = self._cu_rep[key] = (torch.tensor([i * C for i in range(p + 1)], dtype=torch.int32).to(self.device),
+                                     torch.tensor(ks, dtype=torch.int32).to(self.device), step)
+        return t
 
     def _cu_seqlens(self, n):
         """Cached device tensor [0, n] (avoids a synchronous host->device copy per call)."""
@@ -178,10 +219,31 @@ class SegFA2:
         bounds = [(ctx_len, L, True)]
         for a in range(0, ctx_len, self.S):
             bounds.append((a, min(a + self.S, ctx_len), False))
+        qrep = None
         for a, b, causal in bounds:
             n = b - a
             kk = gather_dequant(k_cache, pages, a, n, k_scale, k_buf)
             vv = gather_dequant(v_cache, pages, a, n, v_scale, v_buf)
+            # no packing for LL-DCE row subsets (C < chunk_len): they must keep the full call's merge order
+            # (bit-identical rows); packing is for genuine short chunks
+            p = 1 if causal or C < chunk_len else self._pack_factor(C, n)
+            if p > 1:
+                if qrep is None:
+                    if self._qrep is None or self._qrep.shape[0] < self.pack_rows:
+                        self._qrep = torch.empty(self.pack_rows, HQ, D, device=dev, dtype=torch.bfloat16)
+                        self._orep = torch.empty_like(self._qrep)
+                    qrep = self._qrep[:8 * C] if 8 * C <= self.pack_rows else self._qrep
+                    for j in range(min(8, self.pack_rows // C)):
+                        qrep[j * C:(j + 1) * C].copy_(q)
+                cu_qp, cu_kp, mk = self._cu_pack(C, n, p)
+                _, lse = flash_attn_varlen_func(qrep[:p * C], kk, vv, max_seqlen_q=C, cu_seqlens_q=cu_qp,
+                                                max_seqlen_k=mk, cu_seqlens_k=cu_kp, causal=False,
+                                                softmax_scale=sm_scale, out=self._orep[:p * C],
+                                                return_softmax_lse=True, fa_version=2)
+                for j in range(p):
+                    merge_into(acc, lse_acc, self._orep[j * C:(j + 1) * C], lse[:, j * C:(j + 1) * C], first)
+                    first = False
+                continue
             cu_k = self._cu_seqlens(n)
             _, lse = flash_attn_varlen_func(q, kk, vv, max_seqlen_q=C, cu_seqlens_q=cu_q, max_seqlen_k=n,
                                             cu_seqlens_k=cu_k, causal=causal, softmax_scale=sm_scale,

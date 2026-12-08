@@ -39,7 +39,8 @@ def scratch_bytes(seg=SEG_TOKENS, max_chunk=MAX_CHUNK, hq=HQ, hkv=HKV, d=HEAD, q
     acc = qc * hq * d * 4 + hq * qc * 4                   # fp32 accumulator + lse
     seg_out = qc * hq * d * 2
     trial = max_chunk * hq * d * 2 if AUTOTUNE else 0     # FlashInfer output buffer during the online A/B
-    return kv + acc + seg_out + trial
+    pack = 2 * int(os.environ.get("HERMES_SEG_FA2_PACK_ROWS", "2048")) * hq * d * 2   # packed queries + outputs
+    return kv + acc + seg_out + trial + pack
 
 
 _STATS = collections.Counter()
@@ -331,15 +332,28 @@ def install(log=print) -> None:
             sp = _SPA.get(seg.device)
             P = L - (b - a)
             ref = o3[a:a + cs].float()
-            for tau in (_SPA.SHADOW_TAUS or [None]):
-                sel, k, p_loc, cov = sp.select(q3[a:a + cs], k_cache, pages, P, scale, ks, tau=tau)
-                sp.attend(seg, q3[a:a + cs], k_cache, v_cache, pages, P, sel, k, p_loc, scale, ks, vs, buf[:cs],
-                          shared["acc"][:cs], shared["lse"][:, :cs], shared["seg_out"][:cs])
-                err = ((buf[:cs].float() - ref).norm() / ref.norm().clamp_min(1e-6)).item()
+            def one(**kw):
+                k, nb, _ = sp.run_rows(seg, q3[a:a + cs], k_cache, v_cache, pages, P, scale, ks, vs, buf[:cs],
+                                       shared["acc"][:cs], shared["lse"][:, :cs], shared["seg_out"][:cs], **kw)
+                e = buf[:cs].float() - ref
+                err = (e.norm() / ref.norm().clamp_min(1e-6)).item()
+                # bias: error of the rows' mean output (the shared shift of the output distribution)
+                bias = (e.mean(0).norm() / ref.mean(0).norm().clamp_min(1e-6)).item()
+                return err, (k * 64 + P - nb * 64) / P, bias
+
+            if _SPA.SHADOW_GRID:
+                for rho, ng, dl in _SPA.SHADOW_GRID:
+                    err, kept, bias = one(rho=rho, ng=ng, delta=dl)
+                    name = "G%d%s" % (ng, {"row": "d", "mean": "m"}.get(dl, ""))
+                    _SPA.record_sweep(rho, P, err, kept, key=name)
+                    _SPA.record_sweep(rho, P, bias, kept, key=name + " bias")
+                    _SPA.record_sweep(rho, P, err, kept, key="%s %s" % (name, _SPA.depth_bucket(P)))
+            for tau in ([] if _SPA.SHADOW_GRID else (_SPA.SHADOW_TAUS or [None])):
+                err, kept, _ = one(tau=tau)
                 if tau is None:
                     _SPA.record_shadow(err)
                 else:
-                    _SPA.record_sweep(tau, P, err, (k * 64 + P - p_loc) / P)
+                    _SPA.record_sweep(tau, P, err, kept)
             if _SPA.SHADOW_TAUS:
                 orc = sp.oracle(q3[a:a + cs], k_cache, pages, P, scale, ks, _SPA.SHADOW_TAUS)
                 for j, tau in enumerate(_SPA.SHADOW_TAUS):

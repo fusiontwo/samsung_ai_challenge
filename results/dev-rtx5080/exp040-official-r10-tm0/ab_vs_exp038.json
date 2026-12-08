@@ -1,0 +1,188 @@
+{
+ "exp037-official-spa-r20": {
+  "duration_s": 1115.22,
+  "accuracy": 0.8498,
+  "errors": 0,
+  "ref_duration_s": 981.72,
+  "ref_accuracy": 0.8482,
+  "mean_ratio": 1.0018312535244753,
+  "min_ratio": 0.9002365082777898,
+  "min_ratio_id": "en_sum/134/0",
+  "kinds": {
+   "en_sum": {
+    "n": 10,
+    "identical": 0,
+    "acc": 0.3996,
+    "ref_acc": 0.39028
+   },
+   "en_sum_next": {
+    "n": 30,
+    "identical": 30,
+    "acc": 0.9080433333333334,
+    "ref_acc": 0.9080433333333334
+   },
+   "en_sum_blank": {
+    "n": 20,
+    "identical": 20,
+    "acc": 0.9875,
+    "ref_acc": 0.9875
+   }
+  },
+  "first_ttft": [
+   {
+    "book": 5,
+    "tokens": 144436,
+    "ref_s": 38.1189,
+    "cand_s": 35.7349
+   },
+   {
+    "book": 14,
+    "tokens": 208473,
+    "ref_s": 67.3444,
+    "cand_s": 51.9611
+   },
+   {
+    "book": 32,
+    "tokens": 73727,
+    "ref_s": 67.3639,
+    "cand_s": 52.626
+   },
+   {
+    "book": 39,
+    "tokens": 76139,
+    "ref_s": 180.924,
+    "cand_s": 199.1235
+   },
+   {
+    "book": 43,
+    "tokens": 179868,
+    "ref_s": 593.6409,
+    "cand_s": 374.0043
+   },
+   {
+    "book": 48,
+    "tokens": 105032,
+    "ref_s": 79.2222,
+    "cand_s": 47.0277
+   },
+   {
+    "book": 86,
+    "tokens": 117536,
+    "ref_s": 271.0356,
+    "cand_s": 417.6774
+   },
+   {
+    "book": 114,
+    "tokens": 100010,
+    "ref_s": 25.4505,
+    "cand_s": 282.8185
+   },
+   {
+    "book": 134,
+    "tokens": 71051,
+    "ref_s": 15.1773,
+    "cand_s": 127.0297
+   },
+   {
+    "book": 147,
+    "tokens": 120648,
+    "ref_s": 322.7755,
+    "cand_s": 470.0888
+   }
+  ],
+  "first_ttft_sum_ratio": 1.239028286390827
+ },
+ "exp040-official-r10-tm0": {
+  "duration_s": 931.03,
+  "accuracy": 0.8443,
+  "errors": 0,
+  "ref_duration_s": 981.72,
+  "ref_accuracy": 0.8482,
+  "mean_ratio": 0.995392393224362,
+  "min_ratio": 0.6772727272727274,
+  "min_ratio_id": "en_sum/43/0",
+  "kinds": {
+   "en_sum": {
+    "n": 10,
+    "identical": 0,
+    "acc": 0.36683,
+    "ref_acc": 0.39028
+   },
+   "en_sum_next": {
+    "n": 30,
+    "identical": 30,
+    "acc": 0.9080433333333334,
+    "ref_acc": 0.9080433333333334
+   },
+   "en_sum_blank": {
+    "n": 20,
+    "identical": 20,
+    "acc": 0.9875,
+    "ref_acc": 0.9875
+   }
+  },
+  "first_ttft": [
+   {
+    "book": 5,
+    "tokens": 144436,
+    "ref_s": 38.1189,
+    "cand_s": 32.7886
+   },
+   {
+    "book": 14,
+    "tokens": 208473,
+    "ref_s": 67.3444,
+    "cand_s": 44.2765
+   },
+   {
+    "book": 32,
+    "tokens": 73727,
+    "ref_s": 67.3639,
+    "cand_s": 43.3367
+   },
+   {
+    "book": 39,
+    "tokens": 76139,
+    "ref_s": 180.924,
+    "cand_s": 114.7701
+   },
+   {
+    "book": 43,
+    "tokens": 179868,
+    "ref_s": 593.6409,
+    "cand_s": 306.3428
+   },
+   {
+    "book": 48,
+    "tokens": 105032,
+    "ref_s": 79.2222,
+    "cand_s": 18.9571
+   },
+   {
+    "book": 86,
+    "tokens": 117536,
+    "ref_s": 271.0356,
+    "cand_s": 181.0641
+   },
+   {
+    "book": 114,
+    "tokens": 100010,
+    "ref_s": 25.4505,
+    "cand_s": 111.4096
+   },
+   {
+    "book": 134,
+    "tokens": 71051,
+    "ref_s": 15.1773,
+    "cand_s": 194.5793
+   },
+   {
+    "book": 147,
+    "tokens": 120648,
+    "ref_s": 322.7755,
+    "cand_s": 268.6911
+   }
+  ],
+  "first_ttft_sum_ratio": 0.7923984012071377
+ }
+}

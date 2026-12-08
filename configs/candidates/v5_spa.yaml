@@ -1,19 +1,20 @@
 # HERMES v5 candidate = v1.0.3 production + SPA sparse prefill attention (GRAY, docs/compliance_matrix.md row 13b).
-# For prefill chunks with >= 32K cached context: rows attend sink 1K + local 4K window + the chunk (causal) + the 10% of
-# the remaining 64-token key blocks with the highest sampled attention mass (per KV head); the last 1024 rows of each
-# prompt's final chunk (instruction/question + sampled rows), decode, stored KV, weights and the last layer stay dense;
-# non-final chunks have no dense tail. Design + evidence: docs/design/hermes_v5_spa.md.
+# For prefill chunks with >= 32K cached context: rows attend sink 1K + local 4K window + the chunk (causal) + the 20% of
+# the remaining 64-token key blocks with the highest sampled attention mass (per KV head); the last 1024 rows of every
+# chunk (on the final chunk: the instruction/question), decode, stored KV, weights and the last layer stay dense.
+# r20 rather than r10: at r10 + no tail on middle chunks a summary of a name-substituted book fell back to the
+# original names (EXP-040, per-request ratio 0.677). Design + evidence: docs/design/hermes_v5_spa.md.
 # NOT RELEASED: building/benchmarking it follows the user's 2026-12-08 directive; pushing a tag with it needs the
 # user's explicit approval of that tag (AGENTS.md), and ideally an organizer answer on approximate attention.
 extends: ../production/submission.yaml
-name: v5-cand-spa-r10-tm0
+name: v5-cand-spa-r20
 hermes:
   spa: true
   gray_ack: "user directive 2026-12-08 (develop/target GRAY); release not approved"
   env:
     HERMES_SPA_TAU: "1.1"            # fixed keep fraction (the mass criterion is far stricter than the task scores)
-    HERMES_SPA_RHO_MIN: "0.10"
-    HERMES_SPA_RHO_MAX: "0.10"
+    HERMES_SPA_RHO_MIN: "0.20"
+    HERMES_SPA_RHO_MAX: "0.20"
     HERMES_SPA_TAIL: "1024"
-    HERMES_SPA_TAIL_MID: "0"
+    HERMES_SPA_TAIL_MID: "1024"
     HERMES_SPA_MIN_CTX: "32768"

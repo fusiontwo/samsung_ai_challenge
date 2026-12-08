@@ -103,7 +103,7 @@ def test_executor_exact_for_given_selection(monkeypatch):
     out = torch.empty(c, HQ, D, device="cuda", dtype=torch.bfloat16)
     acc = torch.empty(c, HQ, D, device="cuda"); lse = torch.empty(HQ, c, device="cuda")
     so = torch.empty(c, HQ, D, device="cuda", dtype=torch.bfloat16)
-    sp.attend(seg, q, k, v, pages, P, sel, kk, p_loc, D ** -0.5, 0.9, 1.1, out, acc, lse, so)
+    sp.attend(seg, q, k, v, pages, P, sel.unsqueeze(0), kk, p_loc, D ** -0.5, 0.9, 1.1, out, acc, lse, so)
     allowed = torch.zeros(HKV, P, dtype=torch.bool, device="cuda")
     allowed[:, p_loc:] = True
     for h in range(HKV):
@@ -257,3 +257,126 @@ def test_patch_tail_mid_zero_on_non_final_chunk(monkeypatch):
     assert sk.STATS["calls"] == 1 and p._STATS["spa_calls"] == 1
     assert torch.isfinite(out.float()).all()
     assert (out.float() - ref.float()).abs().max().item() > 1e-3      # every row went sparse (no dense tail)
+
+
+def test_executor_exact_per_row_group(monkeypatch):
+    """ng row groups, each its own per-head selection: every group exact vs the fp32 masked reference (causal chunk
+    part per group: bottom-right aligned)."""
+    s = _spa(monkeypatch)
+    P, c, ng, kk = 40_000, 900, 4, 120
+    k, v, pages, _ = _cache(P + c, seed=7)
+    q = torch.randn(c, HQ, D, device="cuda", dtype=torch.bfloat16)
+    sp, seg = s.SPA(HQ, HKV, D, torch.device("cuda")), _seg()
+    p_loc = (P - s.WINDOW) // 64 * 64
+    nb = p_loc // 64
+    g = torch.Generator(device="cuda").manual_seed(8)
+    sel = torch.stack([torch.stack([torch.randperm(nb, device="cuda", generator=g)[:kk].sort().values
+                                    for _ in range(HKV)]) for _ in range(ng)]).to(torch.int32).contiguous()
+    out = torch.empty(c, HQ, D, device="cuda", dtype=torch.bfloat16)
+    acc = torch.empty(c, HQ, D, device="cuda"); lse = torch.empty(HQ, c, device="cuda")
+    so = torch.empty(c, HQ, D, device="cuda", dtype=torch.bfloat16)
+    sp.attend(seg, q, k, v, pages, P, sel, kk, p_loc, D ** -0.5, 0.9, 1.1, out, acc, lse, so)
+    K, V = _dense_kv(k, pages, P + c, 0.9), _dense_kv(v, pages, P + c, 1.1)
+    for gi, (g0, g1) in enumerate(sp.bounds(c, ng)):
+        allowed = torch.zeros(HKV, P, dtype=torch.bool, device="cuda")
+        allowed[:, p_loc:] = True
+        for h in range(HKV):
+            for b in sel[gi, h].tolist():
+                allowed[h, b * 64:(b + 1) * 64] = True
+        ref = _ref_attn(q, K, V, P, D ** -0.5, allowed)[g0:g1]
+        assert _rel(out[g0:g1], ref) < 1e-2, gi
+
+
+def test_row_groups_select_per_group(monkeypatch):
+    """Two halves of a chunk attend different needles: with 2 groups each half keeps its own needle blocks."""
+    s = _spa(monkeypatch, HERMES_SPA_TAU=0.9, HERMES_SPA_RHO_MIN=0.0, HERMES_SPA_RHO_MAX=0.5, HERMES_SPA_GROUPS=2)
+    P, c = 60_000, 1024
+    na = {h: [150 + 7 * h] for h in range(HKV)}
+    nbk = {h: [600 + 3 * h] for h in range(HKV)}
+    k, v, pages, u = _cache(P + c, seed=9, needles={h: na[h] + nbk[h] for h in range(HKV)})
+    # needle keys share direction u[h]; make the two needle sets distinguishable: second set along -u
+    from hermes.kernels import spa as _unused  # noqa: F401
+    kf = k.float()
+    for h in range(HKV):
+        p = int(pages[nbk[h][0]])
+        kf[p, h] = -kf[p, h]
+    k = kf.to(torch.float8_e4m3fn)
+    q = torch.randn(c, HQ, D, device="cuda") * 0.3
+    for h in range(HKV):
+        q[:c // 2, h * G:(h + 1) * G] += u[h] * 60.0
+        q[c // 2:, h * G:(h + 1) * G] -= u[h] * 60.0
+    q = q.to(torch.bfloat16)
+    sp = s.SPA(HQ, HKV, D, torch.device("cuda"))
+    sel, kept, p_loc, cov = sp.select(q, k, pages, P, D ** -0.5, 1.0)
+    assert sel.shape[0] == 2
+    for h in range(HKV):
+        assert na[h][0] in sel[0, h].tolist() and nbk[h][0] in sel[1, h].tolist()
+
+
+def test_far_dense_kernel_matches_torch(monkeypatch):
+    """One pass: block LSE of every block (== block_lse) + exact attention of the sampled rows over the far blocks."""
+    s = _spa(monkeypatch)
+    n = 20_000
+    k, v, pages, _ = _cache(n, seed=11)
+    nb_all, nb_far = n // 64, (n - 4096) // 64
+    q = torch.randn(64, HQ, D, device="cuda", dtype=torch.bfloat16)
+    blse_buf = torch.empty(HQ * 64 * nb_all, device="cuda")
+    o_part = torch.empty(s.SPLITS * HQ * 64 * D, device="cuda")
+    l_part = torch.empty(s.SPLITS * HQ * 64, device="cuda")
+    blse, o_far, l_far = s.far_dense(q, k, v, pages, nb_all, nb_far, 0.0625 * 0.9, blse_buf, o_part, l_part)
+    ref_b = s.block_lse(q, k, pages, nb_all, 0.0625 * 0.9, torch.empty(HQ * 64 * nb_all, device="cuda")).clone()
+    assert (blse - ref_b).abs().max().item() < 1e-2
+    K = _dense_kv(k, pages, nb_far * 64, 0.9).repeat_interleave(G, dim=1)
+    V = _dense_kv(v, pages, nb_far * 64, 1.0).repeat_interleave(G, dim=1)
+    logits = torch.einsum("rhd,nhd->hrn", q.float(), K) * 0.0625
+    ref_l = torch.logsumexp(logits, -1)
+    ref_o = torch.einsum("hrn,nhd->rhd", torch.softmax(logits, -1), V)
+    assert (l_far - ref_l).abs().max().item() < 2e-2
+    assert _rel(o_far, ref_o) < 2e-2
+
+
+def test_delta_makes_sampled_rows_exact(monkeypatch):
+    """Delta on (2 row groups, fixed keep 10%): the sampled rows equal dense attention; all rows finite; error vs
+    dense not larger than without Delta."""
+    s = _spa(monkeypatch, HERMES_SPA_TAU=1.1, HERMES_SPA_RHO_MIN=0.1, HERMES_SPA_RHO_MAX=0.1)
+    P, c = 50_000, 1500
+    k, v, pages, _ = _cache(P + c, seed=12)
+    g = torch.Generator(device="cuda").manual_seed(13)
+    base = torch.randn(1, HQ, D, device="cuda", generator=g) * 2.0      # correlated rows (as in real chunks)
+    q = (base + 0.5 * torch.randn(c, HQ, D, device="cuda", generator=g)).to(torch.bfloat16)
+    sp, seg = s.SPA(HQ, HKV, D, torch.device("cuda"), groups=2), _seg()
+    bufs = lambda: (torch.empty(c, HQ, D, device="cuda", dtype=torch.bfloat16), torch.empty(c, HQ, D, device="cuda"),
+                    torch.empty(HQ, c, device="cuda"), torch.empty(c, HQ, D, device="cuda", dtype=torch.bfloat16))
+    out_d, acc, lse, so = bufs()
+    sp.run_rows(seg, q, k, v, pages, P, D ** -0.5, 0.9, 1.1, out_d, acc, lse, so, delta=True)
+    out_n, acc, lse, so = bufs()
+    sp.run_rows(seg, q, k, v, pages, P, D ** -0.5, 0.9, 1.1, out_n, acc, lse, so, delta=False)
+    dense = torch.empty_like(out_d)
+    seg.run_one(q, k, v, pages, P, c, D ** -0.5, 0.9, 1.1, dense)
+    rows = sp._row_index(c, 2)
+    assert torch.isfinite(out_d.float()).all()
+    assert _rel(out_d[rows], dense[rows]) < 2e-2
+    assert _rel(out_d, dense) <= _rel(out_n, dense) + 1e-3
+
+
+def test_delta_mean_mode_runs(monkeypatch):
+    """mean-Delta (one shared correction per row group): finite; the rows' MEAN output error is not larger."""
+    s = _spa(monkeypatch, HERMES_SPA_TAU=1.1, HERMES_SPA_RHO_MIN=0.1, HERMES_SPA_RHO_MAX=0.1)
+    P, c = 50_000, 1500
+    k, v, pages, _ = _cache(P + c, seed=14)
+    g = torch.Generator(device="cuda").manual_seed(15)
+    base = torch.randn(1, HQ, D, device="cuda", generator=g) * 2.0
+    q = (base + 0.5 * torch.randn(c, HQ, D, device="cuda", generator=g)).to(torch.bfloat16)
+    sp, seg = s.SPA(HQ, HKV, D, torch.device("cuda"), groups=2), _seg()
+    res = {}
+    for mode in ("mean", False):
+        out = torch.empty(c, HQ, D, device="cuda", dtype=torch.bfloat16)
+        acc = torch.empty(c, HQ, D, device="cuda"); lse = torch.empty(HQ, c, device="cuda")
+        so = torch.empty(c, HQ, D, device="cuda", dtype=torch.bfloat16)
+        sp.run_rows(seg, q, k, v, pages, P, D ** -0.5, 0.9, 1.1, out, acc, lse, so, delta=mode)
+        res[mode] = out
+    dense = torch.empty_like(res[False])
+    seg.run_one(q, k, v, pages, P, c, D ** -0.5, 0.9, 1.1, dense)
+    assert torch.isfinite(res["mean"].float()).all()
+    bias = lambda o: ((o.float() - dense.float()).mean(0).norm() / dense.float().mean(0).norm()).item()
+    assert bias(res["mean"]) <= bias(res[False]) + 1e-3

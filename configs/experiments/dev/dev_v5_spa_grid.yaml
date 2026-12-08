@@ -1,0 +1,9 @@
+# DEV ONLY: SPA shadow grid: output = exact dense; every eligible chunk-layer call is also computed with SPA at each
+# FIXED keep fraction x row-group count [+ Delta] in HERMES_SPA_SHADOW_GRID ("rho x groups[d]"); the relative error of the
+# sparse rows is logged per group count and context depth. Diagnostics only (several extra attention passes per call).
+extends: dev_v5_spa_shadow.yaml
+name: dev-v5-spa-grid
+hermes:
+  env:
+    HERMES_SPA_SHADOW_GRID: "0.1x1,0.1x8,0.1x8m,0.2x1,0.2x8,0.2x8m,0.2x1m,0.05x8m"
+    HERMES_SPA_LOG_EVERY: "100"

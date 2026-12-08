@@ -2,7 +2,7 @@
 # Start a serving image the way the evaluator does, wait for readiness (/v1/models + 1-token generation),
 # run a client against it while sampling NVML, then stop the server and keep its log.
 #
-# Usage: scripts/run_bench.sh IMAGE OUT_DIR [client]   (client: official | single[:<args>] | stress:<args...> | smoke:<args...>)
+# Usage: scripts/run_bench.sh IMAGE OUT_DIR [client]   (client: official | single[:<args>] | stress:<args...> | smoke:<args...> | profile:<loadgen args>)
 # Env:   MODEL_DIR (host model dir, mounted read-only at /model), HERMES_CONFIG (path inside image, optional),
 #        GPU_DEVICE (default 0), STARTUP_TIMEOUT (s, default 1800), EXTRA_DOCKER_ARGS, BENCH_PY,
 #        IPC_ARGS (default --ipc=host; set to "" to get docker's default 64 MiB /dev/shm like an unknown evaluator)
@@ -57,6 +57,14 @@ case "$CLIENT" in
     # shellcheck disable=SC2086
     "$PY" "$ROOT/benchmarks/stress/loadgen.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
       --tokenizer "$MODEL_DIR" --out "$OUT" ${CLIENT#stress:} 2>&1 | tee "$OUT/client.log" ;;
+  profile:*)
+    # dev observation: torch profiler of the engine (config must set vllm_args.profiler_config with
+    # torch_profiler_dir=/prof and EXTRA_DOCKER_ARGS must mount a writable dir there) around a loadgen run
+    curl -s -X POST "http://127.0.0.1:${PORT_HOST}/start_profile" > /dev/null
+    # shellcheck disable=SC2086
+    "$PY" "$ROOT/benchmarks/stress/loadgen.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
+      --tokenizer "$MODEL_DIR" --out "$OUT" ${CLIENT#profile:} 2>&1 | tee "$OUT/client.log"
+    curl -s -X POST "http://127.0.0.1:${PORT_HOST}/stop_profile" > /dev/null ;;
   smoke:*)
     # shellcheck disable=SC2086
     "$PY" "$ROOT/scripts/dev/graph_smoke.py" --url "http://127.0.0.1:${PORT_HOST}" --tokenizer "$MODEL_DIR" \

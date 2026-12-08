@@ -1,0 +1,14 @@
+# DEV ONLY: torch profiler of the engine (production-equivalent dev config, v1.0.3 features) for the GPU-bubble
+# observation (EXP-050): every engine step's CPU ops + CUDA kernels go to /prof (a writable host dir mounted by the
+# runner). Dev GPU caveat: weights are partly offloaded, so GEMMs are slower than on the A100; CPU-side gaps, host
+# syncs and kernel counts are what transfers.
+extends: dev_v5_base.yaml
+name: dev-v5-profile
+vllm_args:
+  profiler_config:
+    profiler: torch
+    torch_profiler_dir: /prof
+    torch_profiler_with_stack: false
+    ignore_frontend: true
+    torch_profiler_record_shapes: false
+    max_iterations: 260

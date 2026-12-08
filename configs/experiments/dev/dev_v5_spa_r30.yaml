@@ -1,0 +1,9 @@
+# DEV ONLY: SPA with a FIXED keep fraction of the middle context: 0.30 of the 64-token blocks (highest sampled mass per
+# KV head) + sink 1K + local 4K window + the chunk; TAU > 1 disables the adaptive count. Accuracy probe (EXP-037+).
+extends: dev_v5_spa.yaml
+name: dev-v5-spa-r30
+hermes:
+  env:
+    HERMES_SPA_TAU: "1.1"
+    HERMES_SPA_RHO_MIN: "0.30"
+    HERMES_SPA_RHO_MAX: "0.30"

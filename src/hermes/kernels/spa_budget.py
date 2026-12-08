@@ -12,6 +12,10 @@ def spa_scratch_bytes(shadow: bool = False, hq: int = 16, d: int = 256, max_chun
     nb = MAX_CTX // BLK
     blse = hq * sample * nb * 4                       # block LSE / mass, consumed in place
     qs = sample * hq * d * 2
-    sel = hq * nb * 4 * 4                             # mean mass, importance, argsort (int64), gathered masses
+    groups = max(1, int(os.environ.get("HERMES_SPA_GROUPS", "1")))
+    sel = hq * nb * 4 * 4 * groups                    # per row group: mean mass, importance, argsort, gathered masses
     side = max_chunk * hq * d * 2 if shadow else 0    # shadow mode: sparse rows next to the dense ones
+    delta = os.environ.get("HERMES_SPA_DELTA", "0").lower() in ("1", "on", "true")
+    if delta or shadow:                               # Delta: split-KV partials (32 splits) + reductions + row map
+        side += 32 * hq * sample * d * 4 + 4 * sample * hq * d * 4 + max_chunk * 4
     return blse + qs + sel + side + (8 << 20)

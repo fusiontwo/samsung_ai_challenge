@@ -1,0 +1,42 @@
+{
+ "git_commit": "f0ce8cc4a81ee048efeb03c27b113f3f97a3b540",
+ "git_dirty": true,
+ "image": "hermes:v5spa",
+ "image_id": "sha256:b95fe8dcc0827509d0b98a1990c5b48cfbf8715830682f6bf0fced0dc2baf707",
+ "image_repo_digests": "[\"hermes@sha256:b95fe8dcc0827509d0b98a1990c5b48cfbf8715830682f6bf0fced0dc2baf707\"]",
+ "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+ "gpu": "NVIDIA GeForce RTX 5080, 16303 MiB, 580.196.07",
+ "host": "yereum-PC",
+ "client": "stress:--books heldout:7 --seed 31 --arrival closed --concurrency 1 --kinds en_sum_next --next-per-book 1 --max-input-tokens 222000",
+ "memory_plan": {
+  "free_GiB": 14.42333984375,
+  "total_GiB": 15.435791015625,
+  "cap_GiB": 15.4,
+  "margin_GiB": 0.4,
+  "budget_GiB": 13.587762451171875,
+  "gpu_memory_utilization": 0.88
+ },
+ "features": {
+  "HERMES_EMBED_ON_CPU": "copy",
+  "HERMES_METRICS": "1",
+  "HERMES_PREFIX_DEFER": "1",
+  "HERMES_READY_RESERVE": "0",
+  "HERMES_SLO": "1",
+  "HERMES_HOSTKV_PRIVATE": "1",
+  "HERMES_SEG_FA2": "1",
+  "HERMES_KVC": "1",
+  "HERMES_LLDCE": "1",
+  "HERMES_KVX": "0",
+  "HERMES_SPA": "shadow",
+  "HERMES_CONFIG_NAME": "dev-v5-spa-grid",
+  "HERMES_KVC_MIX": "0.5",
+  "HERMES_KVC_FREE": "1",
+  "HERMES_KVC_TRIGGER": "pressure",
+  "HERMES_SPA_LOG_EVERY": "100",
+  "HERMES_SPA_SHADOW_GRID": "0.1x1,0.1x1d,0.1x8d,0.2x1,0.2x1d,0.2x8d,0.05x8d,0.3x1"
+ },
+ "server_cmd": "vllm serve /model --served-model-name submission --host 0.0.0.0 --port 8000 --dtype bfloat16 --language-model-only --enable-prompt-embeds --enable-prefix-caching --kv-cache-dtype fp8_e4m3 --max-model-len 224000 --max-num-seqs 8 --max-num-batched-tokens 8192 --generation-config vllm --cache-aware-admission-window 64 --cache-aware-admission-threshold 0.0 --offload-backend prefetch --offload-group-size 4 --offload-num-in-group 3 --offload-prefetch-step 1 --enforce-eager --kv-offloading-backend native --kv-offloading-size 10 --gpu-memory-utilization 0.88",
+ "config_path": "/opt/hermes/configs-dev/experiments/dev/dev_v5_spa_grid.yaml",
+ "config_name": "dev-v5-spa-grid",
+ "config_hash": "cc34aaa5324085ad"
+}

@@ -18,3 +18,4 @@ artifacts/**/*.nsys-rep
 artifacts/**/*.ncu-rep
 artifacts/**/*.pt.trace.json
 artifacts/last_build_image_id
+results/**/prof/*.pt.trace.json.gz

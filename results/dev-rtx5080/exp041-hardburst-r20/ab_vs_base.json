@@ -1,0 +1,59 @@
+{
+ "exp041-hardburst-r20": {
+  "duration_s": 161.71,
+  "accuracy": 1.0,
+  "errors": 0,
+  "ref_duration_s": 188.77,
+  "ref_accuracy": 1.0,
+  "mean_ratio": 1.0,
+  "min_ratio": 1.0,
+  "min_ratio_id": "en_sum_blank/126/0",
+  "kinds": {
+   "en_sum_next": {
+    "n": 10,
+    "identical": 10,
+    "acc": 1.0,
+    "ref_acc": 1.0
+   },
+   "en_sum_blank": {
+    "n": 10,
+    "identical": 10,
+    "acc": 1.0,
+    "ref_acc": 1.0
+   }
+  },
+  "first_ttft": [
+   {
+    "book": 23,
+    "tokens": 144992,
+    "ref_s": 35.297,
+    "cand_s": 30.4666
+   },
+   {
+    "book": 29,
+    "tokens": 196604,
+    "ref_s": 183.7471,
+    "cand_s": 156.6882
+   },
+   {
+    "book": 126,
+    "tokens": 74432,
+    "ref_s": 52.2354,
+    "cand_s": 47.1502
+   },
+   {
+    "book": 136,
+    "tokens": 108894,
+    "ref_s": 78.0888,
+    "cand_s": 70.0733
+   },
+   {
+    "book": 140,
+    "tokens": 155717,
+    "ref_s": 123.1277,
+    "cand_s": 108.1585
+   }
+  ],
+  "first_ttft_sum_ratio": 0.873101147946226
+ }
+}

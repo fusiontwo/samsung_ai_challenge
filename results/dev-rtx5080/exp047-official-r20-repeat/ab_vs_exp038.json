@@ -1,0 +1,95 @@
+{
+ "exp047-official-r20-repeat": {
+  "duration_s": 1008.16,
+  "accuracy": 0.8396,
+  "errors": 0,
+  "ref_duration_s": 981.72,
+  "ref_accuracy": 0.8482,
+  "mean_ratio": 0.989792529978917,
+  "min_ratio": 0.2603765026083012,
+  "min_ratio_id": "en_sum/14/0",
+  "kinds": {
+   "en_sum": {
+    "n": 10,
+    "identical": 0,
+    "acc": 0.35333000000000003,
+    "ref_acc": 0.39028
+   },
+   "en_sum_next": {
+    "n": 30,
+    "identical": 30,
+    "acc": 0.9080433333333334,
+    "ref_acc": 0.9080433333333334
+   },
+   "en_sum_blank": {
+    "n": 20,
+    "identical": 19,
+    "acc": 0.9800000000000001,
+    "ref_acc": 0.9875
+   }
+  },
+  "first_ttft": [
+   {
+    "book": 5,
+    "tokens": 144436,
+    "ref_s": 38.1189,
+    "cand_s": 33.1673
+   },
+   {
+    "book": 14,
+    "tokens": 208473,
+    "ref_s": 67.3444,
+    "cand_s": 49.4964
+   },
+   {
+    "book": 32,
+    "tokens": 73727,
+    "ref_s": 67.3639,
+    "cand_s": 47.619
+   },
+   {
+    "book": 39,
+    "tokens": 76139,
+    "ref_s": 180.924,
+    "cand_s": 120.2569
+   },
+   {
+    "book": 43,
+    "tokens": 179868,
+    "ref_s": 593.6409,
+    "cand_s": 321.467
+   },
+   {
+    "book": 48,
+    "tokens": 105032,
+    "ref_s": 79.2222,
+    "cand_s": 20.038
+   },
+   {
+    "book": 86,
+    "tokens": 117536,
+    "ref_s": 271.0356,
+    "cand_s": 367.4443
+   },
+   {
+    "book": 114,
+    "tokens": 100010,
+    "ref_s": 25.4505,
+    "cand_s": 154.2763
+   },
+   {
+    "book": 134,
+    "tokens": 71051,
+    "ref_s": 15.1773,
+    "cand_s": 58.7534
+   },
+   {
+    "book": 147,
+    "tokens": 120648,
+    "ref_s": 322.7755,
+    "cand_s": 344.3528
+   }
+  ],
+  "first_ttft_sum_ratio": 0.9131985658255858
+ }
+}

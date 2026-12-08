@@ -1,0 +1,15 @@
+# DEV ONLY: SPA (r20, as configs/candidates/v5_spa.yaml) on the A100 execution path: CUDA graphs ON
+# (FULL decode graphs, piecewise prefill), FlashInfer native decode wrapper (SM80's), SEG-FA2, K3 release + audit,
+# LL-DCE. UVA weight offload + 32K contexts only because of the 16 GB dev card, so SPA's MIN_CTX is scaled to 8K.
+extends: dev_v3_kvc_graph_native_audit.yaml
+name: dev-v5-spa-graph
+hermes:
+  lldce: true
+  spa: true
+  env:
+    HERMES_SPA_TAU: "1.1"
+    HERMES_SPA_RHO_MIN: "0.20"
+    HERMES_SPA_RHO_MAX: "0.20"
+    HERMES_SPA_TAIL_MID: "1024"
+    HERMES_SPA_MIN_CTX: "8192"
+    HERMES_SPA_LOG_EVERY: "200"

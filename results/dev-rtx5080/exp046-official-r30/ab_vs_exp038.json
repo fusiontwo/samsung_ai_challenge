@@ -1,0 +1,95 @@
+{
+ "exp046-official-r30": {
+  "duration_s": 1061.78,
+  "accuracy": 0.8451,
+  "errors": 0,
+  "ref_duration_s": 981.72,
+  "ref_accuracy": 0.8482,
+  "mean_ratio": 0.9963158794437862,
+  "min_ratio": 0.8559764118847811,
+  "min_ratio_id": "en_sum/14/0",
+  "kinds": {
+   "en_sum": {
+    "n": 10,
+    "identical": 0,
+    "acc": 0.37153,
+    "ref_acc": 0.39028
+   },
+   "en_sum_next": {
+    "n": 30,
+    "identical": 30,
+    "acc": 0.9080433333333334,
+    "ref_acc": 0.9080433333333334
+   },
+   "en_sum_blank": {
+    "n": 20,
+    "identical": 20,
+    "acc": 0.9875,
+    "ref_acc": 0.9875
+   }
+  },
+  "first_ttft": [
+   {
+    "book": 5,
+    "tokens": 144436,
+    "ref_s": 38.1189,
+    "cand_s": 33.9014
+   },
+   {
+    "book": 14,
+    "tokens": 208473,
+    "ref_s": 67.3444,
+    "cand_s": 51.283
+   },
+   {
+    "book": 32,
+    "tokens": 73727,
+    "ref_s": 67.3639,
+    "cand_s": 49.5352
+   },
+   {
+    "book": 39,
+    "tokens": 76139,
+    "ref_s": 180.924,
+    "cand_s": 125.5907
+   },
+   {
+    "book": 43,
+    "tokens": 179868,
+    "ref_s": 593.6409,
+    "cand_s": 333.2875
+   },
+   {
+    "book": 48,
+    "tokens": 105032,
+    "ref_s": 79.2222,
+    "cand_s": 41.8946
+   },
+   {
+    "book": 86,
+    "tokens": 117536,
+    "ref_s": 271.0356,
+    "cand_s": 374.3404
+   },
+   {
+    "book": 114,
+    "tokens": 100010,
+    "ref_s": 25.4505,
+    "cand_s": 199.0603
+   },
+   {
+    "book": 134,
+    "tokens": 71051,
+    "ref_s": 15.1773,
+    "cand_s": 84.9962
+   },
+   {
+    "book": 147,
+    "tokens": 120648,
+    "ref_s": 322.7755,
+    "cand_s": 401.799
+   }
+  ],
+  "first_ttft_sum_ratio": 1.0208512888088113
+ }
+}

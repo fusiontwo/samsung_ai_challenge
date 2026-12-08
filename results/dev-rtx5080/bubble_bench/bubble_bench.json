@@ -1,0 +1,527 @@
+{
+ "gpu": "NVIDIA GeForce RTX 5080",
+ "sms": 84,
+ "chunk": 7616,
+ "rows": [
+  {
+   "piece": "gemm-mlp c=7616",
+   "wall_ms": 21.534207661946613,
+   "busy_ms": 21.296335000000003,
+   "idle_frac": 0.011046269529895847,
+   "kernels": 4.0,
+   "mean_kernel_us": 5324.083750000001,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 106.80471847925389,
+   "top": [
+    [
+     "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_re",
+     20.185
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     1.111
+    ]
+   ]
+  },
+  {
+   "piece": "gemm-mlp c=256",
+   "wall_ms": 0.8151679833730062,
+   "busy_ms": 0.7842146666666667,
+   "idle_frac": 0.0379717031798289,
+   "kernels": 5.0,
+   "mean_kernel_us": 156.84293333333335,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 94.8386257861953,
+   "top": [
+    [
+     "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_re",
+     0.759
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     0.025
+    ],
+    [
+     "Memset (Device)",
+     0.0
+    ]
+   ]
+  },
+  {
+   "piece": "gemm-mlp c=8 (decode)",
+   "wall_ms": 0.3753066857655843,
+   "busy_ms": 0.34892200000000007,
+   "idle_frac": 0.07030166731978771,
+   "kernels": 4.0,
+   "mean_kernel_us": 87.23050000000002,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 6.437186428138873,
+   "top": [
+    [
+     "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616g",
+     0.344
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     0.005
+    ]
+   ]
+  },
+  {
+   "piece": "gdn T=7616",
+   "wall_ms": 1.84988800684611,
+   "busy_ms": 1.5824880000000006,
+   "idle_frac": 0.14454929479866307,
+   "kernels": 7.0,
+   "mean_kernel_us": 226.06971428571435,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 25.90196202076683,
+   "top": [
+    [
+     "chunk_gated_delta_rule_fwd_kernel_h_blockdim64",
+     0.457
+    ],
+    [
+     "chunk_fwd_kernel_o",
+     0.433
+    ],
+    [
+     "recompute_w_u_fwd_kernel",
+     0.328
+    ],
+    [
+     "merge_16x16_to_64x64_inverse_kernel",
+     0.196
+    ],
+    [
+     "chunk_scaled_dot_kkt_fwd_kernel",
+     0.132
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.027
+    ]
+   ]
+  },
+  {
+   "piece": "gdn T=1024",
+   "wall_ms": 0.28842665751775104,
+   "busy_ms": 0.14767100000000005,
+   "idle_frac": 0.48801195676265907,
+   "kernels": 7.0,
+   "mean_kernel_us": 21.09585714285715,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 22.336530886031237,
+   "top": [
+    [
+     "chunk_fwd_kernel_o",
+     0.04
+    ],
+    [
+     "chunk_gated_delta_rule_fwd_kernel_h_blockdim64",
+     0.04
+    ],
+    [
+     "merge_16x16_to_64x64_inverse_kernel",
+     0.032
+    ],
+    [
+     "recompute_w_u_fwd_kernel",
+     0.02
+    ],
+    [
+     "chunk_scaled_dot_kkt_fwd_kernel",
+     0.011
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.003
+    ]
+   ]
+  },
+  {
+   "piece": "attn-dense c=7616 P=65536",
+   "wall_ms": 85.859619140625,
+   "busy_ms": 85.740402,
+   "idle_frac": 0.0013885123393074794,
+   "kernels": 21.0,
+   "mean_kernel_us": 4082.8762857142856,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 100.77824860792894,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64",
+     83.377
+    ],
+    [
+     "_merge_kernel",
+     1.61
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.55
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.203
+    ]
+   ]
+  },
+  {
+   "piece": "attn-qtail c=256 P=65536",
+   "wall_ms": 3.9889707565307617,
+   "busy_ms": 3.883048999999999,
+   "idle_frac": 0.02655365581644009,
+   "kernels": 21.0,
+   "mean_kernel_us": 184.9070952380952,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 69.04407042971916,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64",
+     3.452
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.399
+    ],
+    [
+     "_merge_kernel",
+     0.03
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.002
+    ]
+   ]
+  },
+  {
+   "piece": "attn-qtail c=1024 P=65536",
+   "wall_ms": 14.440565745035807,
+   "busy_ms": 14.347623666666674,
+   "idle_frac": 0.006436179856809554,
+   "kernels": 21.0,
+   "mean_kernel_us": 683.2201746031749,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 76.73532892912655,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64",
+     13.798
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.442
+    ],
+    [
+     "_merge_kernel",
+     0.101
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.006
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G1 c=6592 P=65536",
+   "wall_ms": 27.430633544921875,
+   "busy_ms": 24.090197666666665,
+   "idle_frac": 0.12177756932900341,
+   "kernels": 37.0,
+   "mean_kernel_us": 651.0864234234233,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64",
+     21.67
+    ],
+    [
+     "_score_kernel",
+     1.265
+    ],
+    [
+     "_merge_kernel",
+     0.793
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.182
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.07
+    ],
+    [
+     "_gather_sel_kernel",
+     0.05
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G1 delta c=6592 P=65536",
+   "wall_ms": 24.562294006347656,
+   "busy_ms": 24.36865866666668,
+   "idle_frac": 0.007883438722414704,
+   "kernels": 67.0,
+   "mean_kernel_us": 363.7113233830848,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64",
+     21.835
+    ],
+    [
+     "_far_dense_kernel",
+     1.026
+    ],
+    [
+     "_merge_kernel",
+     0.793
+    ],
+    [
+     "_add_rows_kernel",
+     0.229
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.222
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.068
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G8 delta c=6592 P=65536",
+   "wall_ms": 29.17815399169922,
+   "busy_ms": 28.832530999999975,
+   "idle_frac": 0.011845265872459598,
+   "kernels": 187.0,
+   "mean_kernel_us": 154.18465775401054,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64",
+     26.074
+    ],
+    [
+     "_far_dense_kernel",
+     1.027
+    ],
+    [
+     "_gather_sel_kernel",
+     0.591
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.259
+    ],
+    [
+     "_add_rows_kernel",
+     0.245
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.221
+    ]
+   ]
+  },
+  {
+   "piece": "attn-dense c=7616 P=196608",
+   "wall_ms": 248.7518310546875,
+   "busy_ms": 248.5107593333336,
+   "idle_frac": 0.0009691254144011952,
+   "kernels": 53.0,
+   "mean_kernel_us": 4688.882251572331,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 100.5340037107347,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64",
+     242.375
+    ],
+    [
+     "_merge_kernel",
+     4.401
+    ],
+    [
+     "_gather_dequant_kernel",
+     1.532
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.203
+    ]
+   ]
+  },
+  {
+   "piece": "attn-qtail c=256 P=196608",
+   "wall_ms": 12.243979136149088,
+   "busy_ms": 12.070232999999995,
+   "idle_frac": 0.014190332588539412,
+   "kernels": 53.0,
+   "mean_kernel_us": 227.74024528301877,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 67.39398871628005,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64",
+     10.78
+    ],
+    [
+     "_gather_dequant_kernel",
+     1.204
+    ],
+    [
+     "_merge_kernel",
+     0.084
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.002
+    ]
+   ]
+  },
+  {
+   "piece": "attn-qtail c=1024 P=196608",
+   "wall_ms": 42.88899230957031,
+   "busy_ms": 42.69866199999998,
+   "idle_frac": 0.004437742630942321,
+   "kernels": 53.0,
+   "mean_kernel_us": 805.6351320754712,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 77.10894194131122,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64",
+     41.094
+    ],
+    [
+     "_gather_dequant_kernel",
+     1.316
+    ],
+    [
+     "_merge_kernel",
+     0.283
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.006
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G1 c=6592 P=196608",
+   "wall_ms": 55.42774454752604,
+   "busy_ms": 55.292431000000015,
+   "idle_frac": 0.0024412602141875572,
+   "kernels": 45.0,
+   "mean_kernel_us": 1228.720688888889,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64",
+     49.424
+    ],
+    [
+     "_score_kernel",
+     3.849
+    ],
+    [
+     "_merge_kernel",
+     1.399
+    ],
+    [
+     "_gather_sel_kernel",
+     0.266
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.19
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.072
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G1 delta c=6592 P=196608",
+   "wall_ms": 57.42406209309896,
+   "busy_ms": 57.22147166666669,
+   "idle_frac": 0.003527971011591302,
+   "kernels": 75.0,
+   "mean_kernel_us": 762.9529555555558,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64",
+     51.474
+    ],
+    [
+     "_far_dense_kernel",
+     3.384
+    ],
+    [
+     "_merge_kernel",
+     1.404
+    ],
+    [
+     "_gather_sel_kernel",
+     0.267
+    ],
+    [
+     "_add_rows_kernel",
+     0.229
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.228
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G8 delta c=6592 P=196608",
+   "wall_ms": 68.00467427571614,
+   "busy_ms": 67.48184433333357,
+   "idle_frac": 0.007688147145045066,
+   "kernels": 251.0,
+   "mean_kernel_us": 268.85196945551223,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64",
+     60.792
+    ],
+    [
+     "_far_dense_kernel",
+     3.281
+    ],
+    [
+     "_gather_sel_kernel",
+     1.891
+    ],
+    [
+     "_merge_kernel",
+     0.459
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.298
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.264
+    ]
+   ]
+  }
+ ]
+}
