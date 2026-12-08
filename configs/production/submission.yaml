@@ -28,6 +28,9 @@ hermes:
   memory_margin_gib: 0.8          # own CUDA context (~0.53 GiB) + allocator growth (A100 held-out burst: 23.98 GiB at 0.6, 23.75 at 0.8); driver reservation counted separately
   count_driver_reserved: true
   expandable_segments: true
+  # fresh container = empty Triton cache: the first start's profiling pass reports ~2.2 GiB more and the 262K KV
+  # requirement fails (A100 cold probes 2026-12-09); run that pass once, then start (launch._jit_prewarm)
+  jit_prewarm: true
   embed_on_cpu: copy
   slo_controller: true
   prefix_defer: true
