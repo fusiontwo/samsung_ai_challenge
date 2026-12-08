@@ -3,9 +3,7 @@
 extends: v120_i14.yaml
 name: v1.2.1-cand-i14dec
 hermes:
-  # A100 v120b-official: one ~2.5 s transient of +0.40 GiB non-torch device memory (torch reserved flat; v120-official
-  # had one too, at t=928 s; the FP8 builds none) put the NVML peak at 24.07 GiB with margin 0.8. Margin 1.2 until it
-  # is explained: ~24 fewer KV blocks (367K -> ~340K tokens, still > 262144 for one request).
-  memory_margin_gib: 1.2
+  # margin stays 0.8 (as v1.0.5): the 24.07 GiB NVML peak of v120b-official was a foreign +0.40 GiB for ~2.7 s
+  # (RunPod host probe every 15 min, server's own usage flat; nvml_watch 20:45:05 UTC); I-14 steady peak 23.79 GiB.
   env:
     HERMES_PTH_DEC: "1"

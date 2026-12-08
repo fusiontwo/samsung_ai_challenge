@@ -94,6 +94,9 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
             "thresholds": th, "req_throughput": s["req_throughput"], "output_tok_throughput": s["output_tok_throughput"],
             "num_errors": len(errors) + len(missing), "mean_ratio": round(mean_ratio, 4),
             "min_ratio": round(worst[1], 4), "min_ratio_id": worst[0], "peak_gpu_GiB": peak,
+            # informational only (the memory check uses peak_gpu_GiB): device peak outside foreign-memory events
+            "peak_gpu_excl_foreign_GiB": (cand["mem"] or {}).get("peak_device_used_excl_foreign_GiB"),
+            "foreign_events": len((cand["mem"] or {}).get("foreign_events") or []),
             "slo": slo, "worst_ttft_ratio": worst_ttft, "worst_tpot_ratio": worst_tpot, "checks": checks,
             "verdict": "VALID" if all(checks.values()) else "INVALID"}
 
