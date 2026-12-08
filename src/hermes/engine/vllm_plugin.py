@@ -46,6 +46,8 @@ def register() -> None:
         _patch_device_cap_torch_limit()
     if os.environ.get("HERMES_GDN_FI_SM80", "0") == "1":
         _patch_gdn_flashinfer_sm80()
+    if int(os.environ.get("HERMES_GDN_TUNE_T", "0") or 0) > 0:
+        _patch_gdn_tune_t(int(os.environ["HERMES_GDN_TUNE_T"]))
     if float(os.environ.get("HERMES_MEM_TRACE_S", "0") or 0) > 0:
         _patch_mem_trace(float(os.environ["HERMES_MEM_TRACE_S"]))
     if os.environ.get("HERMES_STEP_TRACE", "0") == "1":
@@ -255,6 +257,32 @@ def _patch_step_trace() -> None:
         _log("plugin: step trace installed")
     except Exception as e:  # noqa: BLE001
         _log("plugin: step trace not installed (%s: %s)", type(e).__name__, e)
+
+
+def _patch_gdn_tune_t(T: int) -> None:
+    """Autotune vLLM's GDN prefill Triton kernels (FLA chunk_gated_delta_rule chain) at the real prefill chunk length.
+    vLLM v0.34 warms them up once with T = 64 (one chunk) and the autotune keys are (H, K, V, BT) without T, so the
+    configs picked for a single chunk are reused for 7616-token chunks; chunk_fwd_h runs sequentially over T/64 chunks
+    with only H x V/BV CTAs, where a different BV / num_warps can win (vLLM #66223/#62909, AMD evidence;
+    docs/research/qps_deepdive4/per_token_prefill.md #1). Implementation: the warmup method's source with
+    `T = FLA_CHUNK_SIZE` replaced by T. Same kernels and math; only launch configs (and so summation order for split
+    reductions) can change. Fails safe: any mismatch leaves vLLM's warmup untouched."""
+    try:
+        import inspect
+        import textwrap
+        from vllm.model_executor.layers.mamba.gdn import qwen_gdn_linear_attn as m
+        cls = next(c for c in vars(m).values() if isinstance(c, type) and "_warmup_prefill_kernels" in vars(c))
+        src = textwrap.dedent(inspect.getsource(cls._warmup_prefill_kernels))
+        if src.count("T = FLA_CHUNK_SIZE") != 1:
+            _log("plugin: gdn tune-T not applied (warmup source changed)")
+            return
+        src = src.replace("T = FLA_CHUNK_SIZE", "T = %d" % int(T))
+        ns = {}
+        exec(compile(src, "<hermes gdn warmup T=%d>" % T, "exec"), m.__dict__, ns)
+        cls._warmup_prefill_kernels = ns["_warmup_prefill_kernels"]
+        _log("plugin: GDN prefill kernels autotuned at T=%d (%s)", T, cls.__name__)
+    except Exception as e:  # noqa: BLE001
+        _log("plugin: gdn tune-T not applied (%s: %s)", type(e).__name__, e)
 
 
 def _patch_gdn_flashinfer_sm80() -> None:
