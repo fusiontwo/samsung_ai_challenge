@@ -40,7 +40,8 @@ run pf-prod $OUT/pf-prod production/submission.yaml "$B10"
 run pf-noseg $OUT/pf-noseg experiments/a100/abl_noseg.yaml "$B10"
 run pf-v105all $OUT/pf-v105all candidates/v105_all.yaml "$B10"
 run pf-nohost $OUT/pf-nohost experiments/a100/abl_nohost.yaml "$B10"
-.venv/bin/python benchmarks/evaluation/prefill_fit.py --all $OUT/pf-prod $OUT/pf-noseg $OUT/pf-v105all $OUT/pf-nohost $OUT/ref-single-cold
+run pf-compile $OUT/pf-compile experiments/a100/exp_compile.yaml "$B10"
+.venv/bin/python benchmarks/evaluation/prefill_fit.py --all $OUT/pf-prod $OUT/pf-noseg $OUT/pf-v105all $OUT/pf-nohost $OUT/pf-compile $OUT/ref-single-cold
 # 2. ablations on the same workload
 run w03-noseg $OUT/w03-noseg experiments/a100/abl_noseg.yaml "$W3"
 run w03-segonly $OUT/w03-segonly experiments/a100/abl_seg_only.yaml "$W3"
