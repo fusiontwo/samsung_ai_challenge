@@ -226,7 +226,28 @@ def fakequant(x, mode: str):
     if mode == "fp8tok":
         s = x.float().abs().amax(dim=-1, keepdim=True).clamp_min(1e-8) / 448.0
         return ((x.float() / s).to(torch.float8_e4m3fn).float() * s).to(x.dtype)
+    if mode == "fp8pt":
+        s = x.float().abs().amax().clamp_min(1e-8) / 448.0                 # one scale per tensor (per layer, per call)
+        return ((x.float() / s).to(torch.float8_e4m3fn).float() * s).to(x.dtype)
     raise ValueError(mode)
+
+
+_FQ_STATS: dict = {}
+
+
+def _fq_stats(name, key, value):
+    """Print once per layer: magnitude profile of the K/V written to the cache (e4m3 normal range starts at 2^-6)."""
+    import torch
+    if name in _FQ_STATS or key.shape[0] < 1024:
+        return
+    _FQ_STATS[name] = True
+    out = []
+    for tag, x in (("k", key), ("v", value)):
+        a = x.float().abs()
+        out.append(f"{tag}: amax {a.max().item():.4g} p50 {a.median().item():.4g} "
+                   f"frac<2^-6 {(a < 2 ** -6).float().mean().item():.3f} frac<2^-9 {(a < 2 ** -9).float().mean().item():.3f} "
+                   f"frac>448 {(a > 448).float().mean().item():.2e}")
+    _log("fq stats %s tokens=%d %s", name, key.shape[0], " | ".join(out))
 
 
 def _patch_kv_fakequant(spec: str) -> None:
@@ -248,6 +269,8 @@ def _patch_kv_fakequant(spec: str) -> None:
                 if not m or int(m.group(1)) not in layers:
                     return orig(self, layer, key, value, kv_cache, slot_mapping)
             n = slot_mapping.shape[0]
+            if os.environ.get("HERMES_KV_FAKEQUANT_STATS") == "1":
+                _fq_stats(getattr(layer, "layer_name", "?"), key[:n], value[:n])
             if "k" in target:
                 key = key.clone()
                 key[:n] = fakequant(key[:n], fmt)

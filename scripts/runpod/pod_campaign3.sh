@@ -96,6 +96,10 @@ for m in kv_fp8 k_fp8 v_fp8 kv_int8tok kv_fp8tok kv_fp8_L31 kv_fp8_L3 kv_fp8_Lmi
 run prof-prod $OUT/prof-prod experiments/a100/prof_prod.yaml "profile:--books heldout:1 --seed 5 --kinds en_sum_next --next-per-book 1 --blank-per-book 0 --arrival closed --concurrency 1"
 if .venv/bin/python benchmarks/evaluation/bubble_trace.py $OUT/prof-prod/prof --json $OUT/prof-prod/bubble.json > $OUT/prof-prod/bubble.txt 2>&1
 then _l analyse prof-prod - - OK bubble.txt; else _l analyse prof-prod - - FAIL "$(tail -1 $OUT/prof-prod/bubble.txt)"; fi
+# FP8 flip root cause: K of layer 3 with scale 1 (fq runs above); per-tensor scale enough? + K/V magnitude stats
+for m in k_fp8pt k_fp8_L3stats; do run fq-$m $OUT/fq-$m experiments/a100/fq_$m.yaml "$FQ"; done
+grep -h "fq stats" $OUT/fq-k_fp8pt/server.log | head -16 > $OUT/fq_stats.txt; _l analyse fq-stats - - OK "$(wc -l < $OUT/fq_stats.txt) lines"
+.venv/bin/python benchmarks/evaluation/flips.py --common $OUT/w03-ref $OUT/fq-k_fp8pt $OUT/fq-k_fp8_L3stats 2>&1
 echo "$(date +%T) == kernel bubble bench (A100)"
 if PYTHONPATH=src timeout 900 python3 benchmarks/kernels/bubble_bench.py --out "$OUT/bubble_bench_a100.json" > $OUT/bubble_bench.log 2>&1
 then _l bench bubble - - OK "$OUT/bubble_bench_a100.json"; else _l bench bubble - - FAIL "rc=$?"; fi

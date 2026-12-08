@@ -1,0 +1,9 @@
+# RESEARCH (dev_only): BF16 KV reference + emulated K storage "k:fp8pt" (layers: all) + K/V magnitude stats.
+extends: ../../baseline/ref_bf16_uncapped.yaml
+name: fq-k_fp8pt
+hermes:
+  dev_only: true
+  env:
+    HERMES_KV_FAKEQUANT: "k:fp8pt"
+    HERMES_KV_FAKEQUANT_LAYERS: ""
+    HERMES_KV_FAKEQUANT_STATS: "1"
