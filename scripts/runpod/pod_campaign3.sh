@@ -45,6 +45,11 @@ run k8-official $OUT/k8-official experiments/a100/exp_k8.yaml official
 gate $OUT/k8-official $OUT/ref-single warm-official; gate $OUT/k8-official $OUT/ref-single-cold cold-official
 # P0 accuracy: FP8 KV flips en_sum_next/134/1 (W03) in every FP8 system, BF16 KV does not -> per-token-head scaled
 # 8-bit KV formats (vLLM v0.34 built-ins) on W03: accuracy, throughput, memory in one run each
+# memory-exact candidate (expandable segments + driver reservation counted, no torch-limit guard)
+run w03-v105mem $OUT/w03-v105mem candidates/v105_mem.yaml "$W3"
+gate $OUT/w03-v105mem $OUT/w03-ref w03; gate $OUT/w03-v105mem $OUT/w03-ref w03cold $OUT/ref-single-cold
+run v105mem-official $OUT/v105mem-official candidates/v105_mem.yaml official
+gate $OUT/v105mem-official $OUT/ref-single warm-official; gate $OUT/v105mem-official $OUT/ref-single-cold cold-official
 run w03-kvi8 $OUT/w03-kvi8 experiments/a100/exp_kvi8.yaml "$W3"
 run w03-kvtq $OUT/w03-kvtq experiments/a100/exp_kvtq.yaml "$W3"
 for c in w03-kvi8 w03-kvtq; do gate $OUT/$c $OUT/w03-ref w03; gate $OUT/$c $OUT/w03-ref w03cold $OUT/ref-single-cold; done

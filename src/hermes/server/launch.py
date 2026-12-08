@@ -102,12 +102,22 @@ def memory_plan(cfg: dict) -> dict:
             # SPA selection buffers (+ the dense side buffer of shadow mode), also allocated after the profile
             from hermes.kernels.spa_budget import spa_scratch_bytes
             extra += spa_scratch_bytes(str(h.get("spa")).lower() == "shadow")
-    budget = min(cap - margin, free - margin) - extra
+    # Driver-reserved memory: NVML's device total minus the total CUDA reports (0.75 GiB on an A100-SXM4-80GB pod,
+    # present with no process running). An nvidia-smi/NVML "used" reading includes it, cudaMemGetInfo and vLLM's
+    # accounting do not, so with count_driver_reserved the cap holds under the strictest reading (NVML used incl.
+    # the reservation): budget -= reserved, and memory_margin_gib only has to cover our own CUDA context + safety.
+    reserved = 0
+    if h.get("count_driver_reserved", False):
+        nt = nvml_total_bytes()
+        if nt is not None and nt > total:
+            reserved = nt - total
+    budget = min(cap - margin, free - margin) - extra - reserved
     util = budget / total
     max_util = float(h.get("max_gpu_memory_utilization", 0.95))
     util = max(0.05, min(util, max_util))
     return {"free_GiB": free / GiB, "total_GiB": total / GiB, "cap_GiB": cap / GiB, "margin_GiB": margin / GiB,
-            "budget_GiB": budget / GiB, "gpu_memory_utilization": round(util - 0.0005, 3)}
+            "budget_GiB": budget / GiB, "driver_reserved_GiB": reserved / GiB,
+            "gpu_memory_utilization": round(util - 0.0005, 3)}
 
 
 def _read_int(path):
@@ -166,6 +176,20 @@ def host_kv_plan(cfg: dict, mem: dict | None = None) -> dict:
     if size < int(h.get("host_kv_min_gib", 4)):
         return {"enabled": False, "reason": f"only {allowed:.1f} GiB allowed", "allowed_GiB": allowed, **mem}
     return {"enabled": True, "size_GiB": size, "allowed_GiB": round(allowed, 1), **mem}
+
+
+def nvml_total_bytes() -> int | None:
+    """Device memory total as NVML reports it (includes the driver reservation CUDA does not expose)."""
+    try:
+        import pynvml
+        pynvml.nvmlInit()
+        try:
+            h = pynvml.nvmlDeviceGetHandleByIndex(int(os.environ.get("HERMES_NVML_INDEX", "0")))
+            return int(pynvml.nvmlDeviceGetMemoryInfo(h).total)
+        finally:
+            pynvml.nvmlShutdown()
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def device_used_before_us() -> int | None:

@@ -1,6 +1,11 @@
-# v1.0.5 candidate, memory track A #2: production (+ A #1 accounting fixes, already in production) + torch allocator
-# expandable_segments (fragmentation -> KV). Needs the A100 check (graph capture, "Memory after warmup", NVML peak).
+# v1.0.5 candidate "memory-exact": production + expandable segments (torch reserved == live, no fragmentation:
+# W03 reserved peak 16.99 vs live 16.88 GiB; production 18.64 vs 16.90 -> 25.35 GiB NVML) + the driver reservation
+# counted in the plan (NVML total - CUDA total, 0.75 GiB on the A100 pod) so the 24 GiB cap holds under an NVML
+# reading; margin = own CUDA context (~0.53 GiB) + 0.07 safety. No torch-limit guard (it only turns an overrun into
+# OOM errors). W03 model: NVML peak ~23.9 GiB with the larger pool.
 extends: ../production/submission.yaml
-name: v1.0.5-cand-mem-expseg
+name: v1.0.5-cand-mem
 hermes:
   expandable_segments: true
+  count_driver_reserved: true
+  memory_margin_gib: 0.6
