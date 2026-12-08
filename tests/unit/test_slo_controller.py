@@ -324,3 +324,35 @@ def test_uniform_mode_keeps_invariant_without_decode_only_steps():
             assert worst <= 1.10, worst
     finally:
         slo.UNIFORM = old
+
+
+def test_short_tail_sprint_schedules_only_the_short_request():
+    st = slo._State()
+    old = slo.SPRINT_N
+    slo.SPRINT_N = 8
+    try:
+        cold = FakeReq("cold", 200_000, 1200, 0.0)                     # prefilling a long document
+        summ = FakeReq("summ", 70_000, 1200, 0.0)                      # long answer, decoding
+        summ.num_computed_tokens, summ._produced = 70_000, 300
+        blank = FakeReq("blank", 70_100, 128, 0.0)                     # short answer, first token just produced
+        blank.num_computed_tokens, blank._produced = 70_100, 1
+        summ.sampling_params = types.SimpleNamespace(max_tokens=1200)
+        blank.sampling_params = types.SimpleNamespace(max_tokens=128)
+        st.first["blank"] = 10.0
+        st.first["summ"] = 0.0
+        sched = types.SimpleNamespace(running=[cold, summ, blank], waiting=[], max_num_scheduled_tokens=8192,
+                                      kv_cache_manager=None)
+        budget, cap = slo.plan_step(st, sched, 10.01, 0.0)
+        assert (budget, cap) == (1, 0) and sched.running[0] is blank     # sprint: the short request only
+        blank._produced = 8                                              # sprint done -> normal control
+        budget, _ = slo.plan_step(st, sched, 10.1, 0.0)
+        assert budget is None or budget > 1
+        blank._produced = 2                                              # sprint window expired
+        n0 = slo.STATS["sprint_steps"]
+        slo.plan_step(st, sched, 10.0 + slo.SPRINT_T + 0.01, 0.0)
+        assert slo.STATS["sprint_steps"] == n0
+        slo.SPRINT_N = 0                                                 # off -> no sprint
+        budget, _ = slo.plan_step(st, sched, 10.01, 0.0)
+        assert budget != 1
+    finally:
+        slo.SPRINT_N = old

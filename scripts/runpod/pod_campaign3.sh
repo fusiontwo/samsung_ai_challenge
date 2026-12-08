@@ -43,6 +43,18 @@ for c in w03-k8 w03-uni8; do gate $OUT/$c $OUT/w03-ref w03; gate $OUT/$c $OUT/w0
 .venv/bin/python benchmarks/evaluation/steptrace.py $OUT/w03-prod $OUT/w03-k8 $OUT/w03-uni8 $OUT/w03-v105guard $OUT/w03-b1
 run k8-official $OUT/k8-official experiments/a100/exp_k8.yaml official
 gate $OUT/k8-official $OUT/ref-single warm-official; gate $OUT/k8-official $OUT/ref-single-cold cold-official
+# short-answer TPOT mechanism (biggest SLO violator under burst): SSE chunk timing, moved early
+P=en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2
+run streamprobe-ref $OUT/streamprobe-ref baseline/ref_bf16_uncapped.yaml "streamprobe:$P"
+run streamprobe-prod $OUT/streamprobe-prod production/submission.yaml "streamprobe:$P"
+# I-12 short-tail sprint: k8 + sprint on W03, then the combined v1.0.6 candidate (mem + k8 + sprint) on W03 + official
+run w03-sprint $OUT/w03-sprint experiments/a100/exp_sprint.yaml "$W3"
+gate $OUT/w03-sprint $OUT/w03-ref w03; gate $OUT/w03-sprint $OUT/w03-ref w03cold $OUT/ref-single-cold
+run streamprobe-sprint $OUT/streamprobe-sprint experiments/a100/exp_sprint.yaml "streamprobe:$P"
+run w03-v106 $OUT/w03-v106 candidates/v106_sprint.yaml "$W3"
+gate $OUT/w03-v106 $OUT/w03-ref w03; gate $OUT/w03-v106 $OUT/w03-ref w03cold $OUT/ref-single-cold
+run v106-official $OUT/v106-official candidates/v106_sprint.yaml official
+gate $OUT/v106-official $OUT/ref-single warm-official; gate $OUT/v106-official $OUT/ref-single-cold cold-official
 # P0 accuracy: FP8 KV flips en_sum_next/134/1 (W03) in every FP8 system, BF16 KV does not -> per-token-head scaled
 # 8-bit KV formats (vLLM v0.34 built-ins) on W03: accuracy, throughput, memory in one run each
 # memory-exact candidate (expandable segments + driver reservation counted, no torch-limit guard)
@@ -95,9 +107,6 @@ for c in w03-noseg w03-segonly w03-nokvc sample-burst-fix; do
 done
 .venv/bin/python benchmarks/evaluation/flips.py $OUT/w03-ref $OUT/w03-prod $OUT/w03-v105safe $OUT/w03-nokvc $OUT/w03-b1 2>&1
 
-P=en_sum/32/0,en_sum_next/32/0,en_sum_next/32/1,en_sum_blank/32/0,en_sum_blank/32/1,en_sum_next/32/2
-run streamprobe-ref $OUT/streamprobe-ref baseline/ref_bf16_uncapped.yaml "streamprobe:$P"
-run streamprobe-prod $OUT/streamprobe-prod production/submission.yaml "streamprobe:$P"
 
 S=$OUT/msvt_heldout12
 scripts/runpod/pod_msvt.sh production/submission.yaml prod "$S"

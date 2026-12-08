@@ -1,0 +1,8 @@
+# I-12 short-tail sprint on top of kappa 8 (w03-k8: 0.3233 QPS, SLO violations mostly short answers' TPOT):
+# a short request's first 8 tokens are decoded in steps that carry only the sprinting requests.
+extends: exp_k8.yaml
+name: exp-sprint
+hermes:
+  env:
+    HERMES_SLO_SPRINT: "8"
+    HERMES_SLO_SPRINT_T: "0.4"

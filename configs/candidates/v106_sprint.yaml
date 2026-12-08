@@ -1,0 +1,10 @@
+# v1.0.6 candidate: v1.0.5-mem (expandable segments + driver reservation in the plan) + S6 kappa 8/9 (w03-k8 +27% vs
+# production) + I-12 short-tail sprint (short answers' first 8 tokens at single-run step speed).
+extends: v105_mem.yaml
+name: v1.0.6-cand-sprint
+hermes:
+  env:
+    HERMES_SLO_KAPPA: "8.0"
+    HERMES_SLO_KAPPA_MAX: "9.0"
+    HERMES_SLO_SPRINT: "8"
+    HERMES_SLO_SPRINT_T: "0.4"

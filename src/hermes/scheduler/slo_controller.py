@@ -59,6 +59,16 @@ BACKFILL_MAX = int(os.environ.get("HERMES_SLO_BACKFILL_MAX", "8"))     # request
 # Uniform (stall-free) mixing: no step may last longer than the tightest per-token target tau_i, so every step carries
 # every decode and no decode-only steps are needed to re-bank slack (Sarathi-Serve-style). Off = bank-and-spend.
 UNIFORM = os.environ.get("HERMES_SLO_UNIFORM", "0") == "1"
+# Short-tail sprint (I-12). vLLM's detokenizer primes a DecodeStream with the whole prompt, so the API process spends
+# O(prompt) time (~15-50 ms for 70K-200K tokens, more under load) on a request's FIRST token; the tokens the engine
+# produces meanwhile leave in the same SSE chunk. In a single run a 4-6 token answer is complete before its first
+# text is sent: reference TPOT 0.4-8 ms (A100 2026-12-08), i.e. a 10x limit of 4-80 ms that no mixed step can meet.
+# Sprint: while a short request (max_tokens <= SHORT_MAX) has produced fewer than SPRINT_N tokens and started less than
+# SPRINT_T s ago, every step decodes ONLY the sprinting requests (~13 ms each, like the single run), so its tail is
+# generated at single-run speed. Other decodes pause a few steps (their own allowance pays for it); no prefill runs.
+SPRINT_N = int(os.environ.get("HERMES_SLO_SPRINT", "0"))               # 0 = off; tokens per short request to sprint
+SPRINT_T = float(os.environ.get("HERMES_SLO_SPRINT_T", "0.4"))         # max sprint duration per request (s)
+SHORT_MAX = int(os.environ.get("HERMES_SLO_SHORT_MAX", "128"))         # max_tokens that marks a short request
 
 STATS = collections.Counter()
 
@@ -387,6 +397,28 @@ def plan_step(st: _State, sched, now, wall_now):
         p = worst / TTFT_TARGET
         st.kappa = KAPPA + (KAPPA_MAX - KAPPA) * min(max(2.0 * (p - 0.5), 0.0), 1.0)
 
+    if SPRINT_N > 0 and decodes:
+        sprint = []
+        for r in decodes:
+            sp = getattr(r, "sampling_params", None)
+            mt = getattr(sp, "max_tokens", None)
+            if mt is None or mt > SHORT_MAX:
+                continue
+            n = r.num_output_tokens + st.inflight_tokens(r.request_id)
+            if n < 1 or n >= SPRINT_N:
+                continue
+            f = st.first.get(r.request_id)
+            if f is not None and now - f > SPRINT_T:
+                continue
+            sprint.append(r)
+        if sprint:
+            ids = {id(r) for r in sprint}
+            running[:] = sprint + [r for r in running if id(r) not in ids]
+            STATS["sprint_steps"] += 1
+            if TRACE:
+                _log(f"plan t={now:.3f} sprint n={len(sprint)}")
+            return len(sprint), 0
+
     # per-request mean-TPOT allowance
     allow = math.inf
     tau_min = math.inf
@@ -542,4 +574,4 @@ def install() -> None:
     Scheduler._hermes_slo = True
     _log(f"installed (kappa={KAPPA}, kappa_max={KAPPA_MAX}, ttft_target={TTFT_TARGET}, safety={SAFETY}, "
          f"min_prefill={MIN_PREFILL}, ready_max_tokens={READY_MAX_TOKENS}, t_max={T_MAX_S}, backfill={BACKFILL}, "
-         f"uniform={UNIFORM})")
+         f"uniform={UNIFORM}, sprint={SPRINT_N}/{SPRINT_T}s/short<={SHORT_MAX})")
