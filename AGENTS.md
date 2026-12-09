@@ -95,3 +95,7 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   min 0.876, 23.70 GiB). Uniform kappa 6/4 and the KV-pressure kappa idea: worse (discarded). Held-out h10: one borderline
   MC answer flips (ratio 0.2) in v1.2.1 and v1.2.2 alike; bisection shows load-dependent numerics, not a code path. The
   official sample is arrival-bound (60 / 554.0 s = 0.1083 max). No GHCR push without the user's explicit approval.
+- 2026-12-09 ~13:00 KST: user approved submitting **v1.2.2** (hermes:v1.2.2 = sha256:1fd1ed17…, commit 7665adf) at ~23:00
+  KST, with the internal memory gate (23.70 > 23.0 GiB; official 24 passes) and the held-out borderline flip accepted.
+  Condition: validate-image (DEV_CONFIG) PASS, or not run only because another project holds the dev GPU; a real
+  validation failure means no push. Log `artifacts/submissions/v1.2.2/push.log`.
