@@ -258,6 +258,7 @@ def feature_env(cfg: dict) -> dict:
            "HERMES_PTH_SEG": "1" if h.get("pth_seg") else "0",
            "HERMES_KVC": "1" if (h.get("kv_compress") and h.get("seg_fa2")) else "0",
            "HERMES_LLDCE": "1" if (h.get("lldce") and h.get("seg_fa2")) else "0",
+           "HERMES_PTH_LLDCE": "1" if (h.get("lldce") and h.get("pth_seg")) else "0",
            "HERMES_KVX": "1" if (h.get("kv_exact") and h.get("kv_compress") and h.get("seg_fa2")) else "0",
            "HERMES_SPA": (("shadow" if str(h.get("spa")).lower() == "shadow" else "1")
                           if (h.get("spa") and h.get("seg_fa2")) else "0"),

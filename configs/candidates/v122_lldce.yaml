@@ -1,0 +1,10 @@
+# v1.2.2 candidate: v1.2.1 + LL-DCE on the I-14 path (last layer's prefill attention only for the 2 sampled rows per
+# request; exact: test_pth_seg.py checks the computed rows are bit-identical to the full call). ~1/8 of prefill attention.
+extends: ../production/submission.yaml
+name: v1.2.2-cand-lldce
+hermes:
+  lldce: true
+  env:
+    # online agreement checks run the stock Triton prefill (~1.7K tok/s) on the first long calls: 16 checks cost ~8 s
+    # of a W03 run; every A100 run so far agreed (max rel L2 3.6e-3, 0 disabled) -> 2 checks
+    HERMES_PTH_SEG_CHECKS: "2"

@@ -33,6 +33,10 @@ DEC_WARPS = int(os.environ.get("HERMES_PTH_DEC_WARPS", "2"))
 DEC_STAGES = int(os.environ.get("HERMES_PTH_DEC_STAGES", "1"))
 DEC_WAVES = int(os.environ.get("HERMES_PTH_DEC_WAVES", "8"))
 DEC_MAX_SEQS = int(os.environ.get("HERMES_PTH_DEC_MAX_SEQS", "64"))   # = max_num_seqs of the configs
+# LL-DCE on the I-14 path (hermes.engine.last_layer_dce semantics): in the model's last layer (full attention) only the
+# last LLDCE_ROWS rows of each prefill request are attended (the other rows' outputs are never read); set by the plugin
+_LLDCE = None
+LLDCE_ROWS = int(os.environ.get("HERMES_LLDCE_ROWS", "2"))
 
 
 def install(log=print) -> None:
@@ -112,6 +116,21 @@ def install(log=print) -> None:
 
     def impl_init(self, *a, **kw):
         orig_impl_init(self, *a, **kw)
+        if _LLDCE is not None and _LLDCE.STATE["n_layers"] is None:
+            try:
+                from vllm.config import get_current_vllm_config
+                cfg = get_current_vllm_config()
+                hf = cfg.model_config.hf_text_config
+                _LLDCE.STATE["n_layers"] = int(hf.num_hidden_layers)
+                types = getattr(hf, "layer_types", None)
+                if types is not None and types[-1] != "full_attention":
+                    _LLDCE.disable("last layer is %s, not full attention" % types[-1], log)
+                if cfg.speculative_config is not None:
+                    _LLDCE.disable("speculative decoding configured", log)
+                if cfg.parallel_config.pipeline_parallel_size != 1:
+                    _LLDCE.disable("pipeline parallel", log)
+            except Exception as e:  # noqa: BLE001
+                _LLDCE.disable("config check failed: %s: %s" % (type(e).__name__, e), log)
         # allocate the scratch while the model is built (before vLLM sizes the KV cache from the free memory)
         if "seg" not in shared and not shared["broken"] and getattr(self, "_is_per_token_head_quant", False):
             try:
@@ -143,7 +162,17 @@ def install(log=print) -> None:
                 or output_block_scale is not None or "seg" not in shared):
             return orig_forward(self, layer, query, key, value, kv_cache, attn_metadata, output, output_scale,
                                 output_block_scale)
+        dce = False
+        if _LLDCE is not None and _LLDCE.STATE["enabled"] and not _LLDCE.PLP_REQS:
+            last = getattr(layer, "_hermes_is_last", None)
+            if last is None:
+                m = _LLDCE._LAYER_RE.search(getattr(layer, "layer_name", "") or "")
+                n = _LLDCE.STATE["n_layers"]
+                last = layer._hermes_is_last = bool(m and n and int(m.group(1)) == n - 1)
+            dce = last
         try:
+            if dce:
+                return _split_forward(self, layer, query, key, value, kv_cache, md, output, dce=True)
             if shared.get("checked", 0) < CHECK_CALLS and _long_prefill(md):
                 # online agreement check against the stock kernel on the serving GPU (first calls only, host sync)
                 ref = orig_forward(self, layer, query, key, value, kv_cache, attn_metadata,
@@ -188,7 +217,7 @@ def install(log=print) -> None:
         except Exception:  # noqa: BLE001
             return False
 
-    def _split_forward(self, layer, query, key, value, kv_cache, md, output):
+    def _split_forward(self, layer, query, key, value, kv_cache, md, output, dce=False):
         nreq = int(md.hermes_num_reqs)
         qsl = md.hermes_qsl.tolist()[: nreq + 1]
         lens = md.hermes_seq_lens
@@ -235,9 +264,18 @@ def install(log=print) -> None:
             a, b = qsl[i], qsl[i + 1]
             C = b - a
             L = lens[i]
-            seg.run_one(q3[a:b], kc, vc, md.block_table[i], L - C, C, self.scale, ksc, vsc, o3[a:b],
-                        acc=shared["acc"][:min(C, seg.QC)], lse_acc=shared["lse"][:, :min(C, seg.QC)],
-                        seg_out=shared["seg_out"][:min(C, seg.QC)])
+            if dce and C > LLDCE_ROWS:
+                # last layer: only the last rows are ever read (vLLM samples the last scheduled row); same key
+                # segmentation and merge order as the full call (run_one keeps the sub-chunk boundaries)
+                r = LLDCE_ROWS
+                o3[a:b - r].zero_()
+                seg.run_one(q3[b - r:b], kc, vc, md.block_table[i], L - C, C, self.scale, ksc, vsc, o3[b - r:b],
+                            acc=shared["acc"][:r], lse_acc=shared["lse"][:, :r], seg_out=shared["seg_out"][:r])
+                _STATS["dce_rows_skipped"] += C - r
+            else:
+                seg.run_one(q3[a:b], kc, vc, md.block_table[i], L - C, C, self.scale, ksc, vsc, o3[a:b],
+                            acc=shared["acc"][:min(C, seg.QC)], lse_acc=shared["lse"][:, :min(C, seg.QC)],
+                            seg_out=shared["seg_out"][:min(C, seg.QC)])
             _STATS["prefill_rows"] += 1
             _STATS["prefill_tokens"] += C
         if _STATS["calls"] % 2000 == 0:

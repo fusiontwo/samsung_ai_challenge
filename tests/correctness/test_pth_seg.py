@@ -68,3 +68,8 @@ def test_seg_fa2_on_int8_per_token_head_matches_unified(ctx, chunk):
                 vsc, out)
     rel = ((out.float() - out_ref.float()).norm() / out_ref.float().norm()).item()
     assert rel < 0.01, rel
+    # LL-DCE (last layer): only the last 2 rows computed -> bit-identical to the same rows of the full call
+    out2 = torch.zeros(2, HQ, D, device=dev, dtype=torch.bfloat16)
+    seg.run_one(q[-2:], kc.permute(0, 2, 1, 3)[..., :D], vc.permute(0, 2, 1, 3)[..., :D], perm, ctx, chunk, scale, ksc,
+                vsc, out2)
+    assert torch.equal(out2, out[-2:])

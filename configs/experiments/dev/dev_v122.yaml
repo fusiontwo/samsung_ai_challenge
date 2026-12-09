@@ -1,0 +1,5 @@
+# DEV ONLY: production v1.2.1 + LL-DCE on the I-14 path (lldce) on the 16 GB dev GPU (offload, eager)
+extends: dev_submission.yaml
+name: dev-v122-lldce
+hermes:
+  lldce: true

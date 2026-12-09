@@ -84,6 +84,15 @@ def register() -> None:
             pth_seg_patch.install(log=_log)
         except Exception as e:  # noqa: BLE001
             _log("plugin: pth_seg NOT installed (%s: %s)", type(e).__name__, e)
+    if os.environ.get("HERMES_PTH_SEG", "0") == "1" and os.environ.get("HERMES_PTH_LLDCE", "0") == "1":
+        # LL-DCE on the I-14 path: last layer's prefill attention only for the sampled rows (exact)
+        try:
+            from hermes.engine import last_layer_dce, pth_seg_patch
+            last_layer_dce.STATE["enabled"] = True
+            last_layer_dce.install(log=_log)            # prompt-logprob guard (+ an unused FlashInfer wrapper)
+            pth_seg_patch._LLDCE = last_layer_dce
+        except Exception as e:  # noqa: BLE001
+            _log("plugin: pth LL-DCE NOT installed (%s: %s)", type(e).__name__, e)
     if os.environ.get("HERMES_SEG_FA2", "0") == "1":
         from hermes.engine import seg_fa2_patch
         seg_fa2_patch.install(log=_log)

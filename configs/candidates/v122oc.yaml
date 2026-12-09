@@ -1,0 +1,8 @@
+# v1.2.2oc candidate: v1.2.2 + overcommit admission (I-13): W03 v1.2.1 spent 58.7 s with requests waiting and no
+# prefill while 40-60 KV blocks were free (vLLM admits a document only if its whole prompt fits now); the I-14 path has
+# no K3 to free decoding summaries' blocks, so admission counts the blocks those decodes return when they finish.
+extends: v122_lldce.yaml
+name: v1.2.2oc-cand
+hermes:
+  env:
+    HERMES_SLO_OVERCOMMIT: "1"
