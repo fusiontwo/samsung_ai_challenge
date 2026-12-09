@@ -1,0 +1,6 @@
+# bisection (h10 en_sum_next/1/0 flip A -> D in v1.2.1/v1.2.2oc, not in v1.2.0b): v1.2.1 with the stock decode kernel
+extends: ../../archive/v1.2.1_submission.yaml
+name: exp-v121-nodec
+hermes:
+  env:
+    HERMES_PTH_DEC: "0"

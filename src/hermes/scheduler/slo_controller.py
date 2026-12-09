@@ -244,6 +244,11 @@ def step_shape(sched, out):
             attn += n * (start + n / 2.0)
             if r.num_computed_tokens >= r.num_prompt_tokens:
                 emit.add(rid)
+                if n == 1 and start > 0:
+                    # a prompt finished by a 1-token chunk: its attention rows look like decode rows to the backend
+                    STATS["prefill_tail1"] += 1
+                    if STATS["prefill_tail1"] <= 20:
+                        _log(f"prefill finished by a 1-token chunk: {rid} (prompt {r.num_prompt_tokens})")
         else:
             n_dec += 1
             ctx += start
