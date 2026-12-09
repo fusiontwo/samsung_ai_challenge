@@ -1,0 +1,12 @@
+# A100 experiment: production v1.2.2 + junction pin (I-16) + EASY backfill (HERMES_SLO_BACKFILL, unit-tested only).
+# Two hypotheses for the W03 sibling stall (book 86 in both v1.2.2 runs, 30-33 s; profiling/reports RCR-6):
+#   (a) the junction's GDN-state pages are evicted at 97-99 % pool use -> the hit collapses (pin keeps them);
+#   (b) the siblings sit behind a cold head document whose whole prompt does not fit -> vLLM's admission loop stops
+#       at the head (EASY moves a request that fits now and finishes before the head's reservation ahead of it).
+# Scheduling only; outputs unchanged.
+extends: ../../production/submission.yaml
+name: exp-v122-pin-easy
+hermes:
+  env:
+    HERMES_PREFIX_PIN: "1"
+    HERMES_SLO_BACKFILL: "1"
