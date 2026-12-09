@@ -39,6 +39,10 @@ KEEP_FRAC = float(os.environ.get("HERMES_KVC_KEEP_FRAC", "0.5"))      # kept fra
 KEEP_MIN = int(os.environ.get("HERMES_KVC_KEEP_MIN", "65536"))        # ... but never fewer tokens than this
 RECENT = int(os.environ.get("HERMES_KVC_RECENT_BLOCKS", "2"))         # prompt-tail blocks always kept
 WINDOW = int(os.environ.get("HERMES_KVC_WINDOW", "64"))
+# a request whose own final chunk is shorter than WINDOW (a sibling computed the shared prefix first, so only the
+# question suffix is left) is scored with the rows it has, down to this many (dev EXP-056: 2 of 4 long requests had
+# such a short final chunk and were never scored, i.e. never compacted)
+MIN_WINDOW = int(os.environ.get("HERMES_KVC_MIN_WINDOW", "4"))
 # when to decide the keep set: "always" (first decode step) or "pressure" (only while a waiting request does not fit:
 # its uncached prompt needs more blocks than are free). Scores are kept until then and the decode reads the full
 # context meanwhile; without memory pressure compression buys nothing and costs accuracy (EXP-026/027: books 5, 86).
@@ -85,14 +89,15 @@ def score_final_chunk(i_prefill, q3, k_cache, pages, L, c, scale, k_scale, lse, 
             return
         rid = rows[i_prefill]
         r = eligible(rid)
-        if r is None or L != r["prompt_len"] or c < WINDOW or r.get("keep") is not None:
+        w = min(WINDOW, c)
+        if r is None or L != r["prompt_len"] or w < min(MIN_WINDOW, WINDOW) or r.get("keep") is not None:
             return
         import torch
         hq, d = q3.shape[1], q3.shape[2]
         hkv = k_cache.shape[1]
         g = hq // hkv
-        qw = q3[c - WINDOW:c].reshape(WINDOW, hkv, g, d).permute(1, 2, 0, 3).reshape(hkv, g * WINDOW, d)
-        lw = lse[:, c - WINDOW:c].float().reshape(hkv, g * WINDOW, 1)
+        qw = q3[c - w:c].reshape(w, hkv, g, d).permute(1, 2, 0, 3).reshape(hkv, g * w, d)
+        lw = lse[:, c - w:c].float().reshape(hkv, g * w, 1)
         nblk = (L + BLOCK - 1) // BLOCK
         sc = r.get("scores")
         if sc is None or sc.numel() != nblk:
@@ -107,6 +112,8 @@ def score_final_chunk(i_prefill, q3, k_cache, pages, L, c, scale, k_scale, lse, 
                 blk = torch.arange(a + s0, a + s1, device=q3.device) // BLOCK
                 sc.index_add_(0, blk, mass)
         STATS["scored_layers"] += 1
+        if w < WINDOW:
+            STATS["scored_short_window"] += 1
     except Exception as e:  # noqa: BLE001 - never break serving
         _disable("score", e)
 

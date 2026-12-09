@@ -1,0 +1,13 @@
+# CANDIDATE v1.2.4 (full) = v1.2.2 + the v1.2.3 bundle (FE-TOK + EMB-SO + GDN-BV8, all exact) + K3-I14 (decode-time KV
+# block selection for long-output requests under memory pressure; not exact, compliance row 5a).
+# Release only with: bundle gates (campaign 19 block R) and K3 gates (block K) on the A100, both VALID with repeats and
+# held-out books. Until then production/submission.yaml stays v1.2.2.
+extends: v124_k3.yaml
+name: v1.2.4-next-k3
+vllm_args:
+  renderer_num_workers: 4
+hermes:
+  env:
+    HERMES_FE_TOK: "1"
+    HERMES_EMB_SO: "1"
+    HERMES_GDN_BV8: "1"

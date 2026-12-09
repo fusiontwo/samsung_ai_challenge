@@ -471,3 +471,39 @@ def test_scores_find_attended_blocks_per_token_head_int8(monkeypatch):
     assert K.STATS["errors"] == errs and K.STATE["enabled"]
     assert int(sc.argmax()) == 7
     assert abs(float(sc.sum()) - HQ * K.WINDOW) / (HQ * K.WINDOW) < 0.03
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU (Triton gather)")
+def test_scores_with_a_final_chunk_shorter_than_the_window(monkeypatch):
+    """A summary that did not lead its book has only its question suffix left to prefill: fewer rows than WINDOW.
+    It is scored with the rows it has (>= MIN_WINDOW) instead of never being compacted."""
+    from hermes.kernels.seg_fa2 import gather_dequant
+    monkeypatch.setattr(K, "MIN_PROMPT", 1000)
+    HQ, HKV, D, PAGE = 16, 4, 256, BLOCK
+    L, c = 12 * BLOCK, 24                                               # 24 < WINDOW (64)
+    n_pages = L // PAGE
+    g = torch.Generator(device="cuda").manual_seed(2)
+    kf = torch.randn(n_pages, HKV, PAGE, D, device="cuda", generator=g) * 0.1
+    sc_ = kf.abs().amax(-1).clamp_min(1e-8) / 127.0
+    k_cache = torch.round(kf / sc_[..., None]).clamp(-127, 127).to(torch.int8)
+    scales = sc_.permute(0, 2, 1).contiguous()
+    kdq = k_cache.float() * sc_[..., None]
+    pages = torch.arange(n_pages, device="cuda", dtype=torch.int32)
+    q = (kdq[5].permute(1, 0, 2).mean(0).repeat_interleave(HQ // HKV, 0) * 400).to(torch.bfloat16).expand(c, HQ, D).contiguous()
+    scale = D ** -0.5
+    kfl = kdq.permute(0, 2, 1, 3).reshape(-1, HKV, D).repeat_interleave(HQ // HKV, 1)
+    lse = torch.logsumexp(torch.einsum("qhd,khd->hqk", q.float(), kfl) * scale, -1)
+    K.REQ.clear()
+    K.STATE.update(enabled=True, prefill_rows=["r0", "r1"])
+    K.REQ["r0"] = {"max_tokens": 1200, "prompt_len": L, "scores": None, "keep": None}
+    K.REQ["r1"] = {"max_tokens": 1200, "prompt_len": L, "scores": None, "keep": None}
+    kbuf = torch.empty(L, HKV, D, device="cuda", dtype=torch.bfloat16)
+    errs, short = K.STATS["errors"], K.STATS["scored_short_window"]
+    K.score_final_chunk(0, q, k_cache, pages, L, c, scale, scales, lse, gather_dequant, kbuf, 4096)
+    sc = K.REQ["r0"]["scores"]
+    assert K.STATS["errors"] == errs and K.STATE["enabled"] and K.STATS["scored_short_window"] == short + 1
+    assert int(sc.argmax()) == 5
+    assert abs(float(sc.sum()) - HQ * c) / (HQ * c) < 0.03
+    # fewer rows than MIN_WINDOW: not scored
+    K.score_final_chunk(1, q[:2], k_cache, pages, L, 2, scale, scales, lse[:, :2], gather_dequant, kbuf, 4096)
+    assert K.REQ["r1"]["scores"] is None
