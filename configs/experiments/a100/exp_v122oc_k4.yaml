@@ -1,0 +1,8 @@
+# v1.2.2oc with a tighter S6 TPOT target (kappa 4): shorter mixed steps -> decoding summaries finish sooner and
+# release their KV (W03 v1.2.2oc: mixed steps 255 ms, 57.8 s with requests waiting for KV)
+extends: ../../candidates/v122oc.yaml
+name: exp-v122oc-k4
+hermes:
+  env:
+    HERMES_SLO_KAPPA: "4.0"
+    HERMES_SLO_KAPPA_MAX: "4.5"
