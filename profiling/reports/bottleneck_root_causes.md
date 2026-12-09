@@ -127,6 +127,11 @@ W03 targets (directive): 0.30 req/s = 200 s (-16.3 s), 0.35 = 171.4 s (-44.9 s),
 * **Evidence (MEASURED at the NVML peak 23.76 GiB):** driver 0.749, torch live 15.325 (weights 15.07), allocator
   cache 1.058 (transient activations, 0.98 GiB at 8192-token steps), KV 5.564, other device memory 1.064.
 * **Status:** "other 1.064 GiB" breakdown NOT MEASURED; fragmentation vs reuse in the allocator cache NOT MEASURED.
+* **Margin trade-off (calibrated sim, MODEL):** the NVML peak is 0.24 GiB under the 24 GiB cap (official 23.70, W03
+  23.76). Giving KV back for a larger margin costs W03 throughput and TTFT margin: -0.20 GiB (-12 pages) -0.5 % QPS;
+  -0.40 to -0.81 GiB -2.6 % QPS with the worst TTFT ratio 10.23 -> 10.62. The arrival-bound official sample does not
+  depend on the pool size. How the evaluator measures the cap is not published (docs/competition_rules.md, open
+  question 3): a user decision for the next release.
 
 ## RCR-8 — Arrival-bound tail: per-prompt-token CPU work on the last request  (F), official sample
 
