@@ -1,0 +1,48 @@
+# Deep-dive 5 (2026-12-09): sources mapped to the profiled root causes RCR-1..8
+
+Loop step "study >= 40 SOTA papers/code" for the profiling round of 2026-12-09
+(`profiling/reports/bottleneck_root_causes.md`). Two research passes, each told to skip everything already covered
+in `literature_matrix.md`, `qps_deepdive{,2,3,4}` and `sota_2025`, and to use generic search queries only:
+
+| file | scope | sources | rows |
+|---|---|---:|---:|
+| `A_kv_prefix_slo.md` | exact KV capacity (RCR-1), hybrid prefix checkpoints (RCR-8 / RCR-2), SLO scheduling (RCR-6) | 26 | 22 |
+| `B_kernels_frontend.md` | decode fixed part (RCR-5), decode KV slope, prefill attention, frontend (RCR-8) | 27 | 22 |
+
+53 sources in total (each page, paper or code file opened by the research agent; gaps marked UNVERIFIED there). Exact
+techniques only for anything that can reach a submission; approximate ones are listed as excluded.
+
+## Ranked by the bottleneck they address (estimates are MODEL / EST, nothing below is measured on the A100)
+
+| RCR | idea (source rows) | exact? | estimate | verified in code today | next step |
+|---|---|---|---|---|---|
+| RCR-8 tail, RCR-2 recompute | **JCK**: 64-token junction checkpoints so later siblings resume at the shared-prefix junction instead of the last 1088-token page (A 15-17) | yes (FP order of a prefix hit) | official sample, last request en_sum_blank/147/1: recompute 1,050 -> 154 tokens, about -0.13..-0.20 s; over the sample's 50 siblings avg recompute 828 -> 253 tokens (token counts from the real prompts, `junction_recompute.py` below); W03 about +1..2 % | v0.34 has the pieces (`prefix_match_unit`, partial hash hits, CoW partial blocks, `enable_mamba_shared_prefix_checkpoint`) but the junction checkpoint is gated on an EAGLE group (`kv_cache_manager.py` ~L188) and the junction is only defined when the attention hit runs past the Mamba hit (`shared_prefix_boundary`, ~L345). In our workload the siblings diverge inside the leader's last, partial page, so it also needs the leader's partial attention page keyed at 64 tokens. | CPU unit test of the KV manager with our hybrid layout, then a dev exactness test (sibling outputs with and without junction hits), then A100 |
+| RCR-8 tail | **FE-TOK** (implemented, flag): exact split tokenization + renderer workers (B 19 for the faster-BPE alternative) | yes (0 mismatches: unit tests, 206 InfiniteBench texts, 8,081 fuzz texts) | last request about -0.15..-0.25 s | done | A100 campaign 19 step 7b |
+| RCR-5 decode fixed part | **EMB-SO**: stream-ordered CPU embedding gather: async D2H of ids -> C host function gather (`cudaLaunchHostFunc`) -> async H2D, so the CPU never blocks before the graph replay (B 9, 10, 13) | yes (same rows, DMA copies only, no UVA) | decode step -0.15..-0.5 ms exposed launch + sync (agent: up to -1.9 ms, not supported by the prof-prod trace, see below); big prefill chunks: the single-thread gather of 7,616 rows (62 MB) shows as ~1-8 ms GPU gaps | `vllm_plugin.py:765` `input_ids.to("cpu", non_blocking=False)` runs right before `run_fullgraph` (`model_runner.py` ~L2051-2085, `model_states/default.py` ~L121); profiler gap attribution: `aten::index_select` 300 ms in 38 gaps (prof-prod), 148 ms in 136 gaps and `cudaGraphLaunch` 93 ms in 215 gaps (prof-v122) | nsys window (campaign 19 step 9) to size the decode bubble unprofiled; then implement (C gather, pinned ring) |
+| RCR-5 | GDN decode SM80 tile backport (B 14, vLLM #68576) | bitwise | -0.06..-0.16 ms per step | not checked | A100 microbench |
+| RCR-5 | decode-attention memory pipeline (QServe-style `cp.async` stages for int8 K/V and scales) (B 15, 16) | yes (order of reduction) | slope 1.61 -> ~1.1 ms per 100K | dec2 reached 1.13 but +0.6 ms fixed | per-bucket launch config |
+| RCR-5 | GEMV prologue/epilogue fusion, MegaOps-style tile signalling, MPK megakernel (B 1, 2, 4, 5) | FP order | -0.4..-2.4 ms per step | — | high effort; after EMB-SO |
+| RCR-1 KV capacity | layer-wise host streaming of a lone summary's KV (OrbitFlow, ConServe, CacheOPT; A 1, 3, 7, 9) | yes | W03 +7..15 % if 25-50 % of the blocked time becomes prefill progress | — | sim first (blocked-phase model) |
+| RCR-1 | activation reserve -> KV (Elastic KV, eLLM; A 4, 5) | yes | W03 +4..7 % per GiB lent | static variant = the pool sweep already in the sim (+60 pages +3.2 %) | sim the chunk 7616 -> 3264 trade |
+| RCR-6 sibling stall | start-up page reserve for queued siblings, prefix pinning, EDF by TTFT deadline (A 10-14) | yes | removes the 9.99x TTFT stall; QPS indirect | — | sim |
+
+Excluded as not exact: Tail-Replay / SuffixReplay, PrefixChain, HybridCache (A 19-20), BlockBPE (B 20). Rejected as
+harmful: bounded detokenizer priming of vLLM v0.35 / the v0.34 Rust frontend (B 21): it stops 4-5-token answers from
+leaving in one chunk, so short answers would stream at decode pace and their TPOT ratio would exceed 10x.
+
+## Checks of the agents' claims (2026-12-09)
+
+* **EMB-SO size.** The agent attributed the ~1.9 ms decode fixed part not explained by kernels to the embedding sync.
+  The prof-prod trace (FP8 config, profiler on) has a decode GPU span of 11.93 ms that equals the kernel sum (11.83 ms),
+  and only 41 gaps of 1-10 ms in a 35 s window (mostly prefill `index_select`), so the sync is not a ~2 ms per-step
+  gap there. The exposed part after the sync is index_select + H2D + `cudaGraphLaunch` (profiler-inflated 0.43 ms
+  per gap in prof-v122). Unprofiled size: NOT MEASURED (nsys).
+* **JCK gate.** Confirmed in `vllm/v1/core/kv_cache_manager.py`: `mamba_shared_prefix_checkpoint = enable and
+  bool(eagle_group_ids) and enable_partial_hash_hits and num_reprefillable_tokens == 0`. Upstream PR #62278 states
+  "No behavior change without EAGLE"; the reason for the gate is not documented. Lifting it is a code change with an
+  accuracy risk (hybrid prefix bugs have collapsed accuracy before, e.g. upstream #61282), so it needs the tests above.
+* **Hardware note carried from deep-dive 4.** Our pod is an A100-SXM4-80GB (2.04 TB/s, 400 W); the evaluator is an
+  A100-40GB PCIe (1.56 TB/s, 250 W). Memory-bound savings are worth more there.
+
+Junction token counts: `benchmarks/analysis/junction_recompute.py PROMPTS.jsonl` (tokenizes the 60 sample prompts,
+replicates the official arrival order; MODEL: assumes every cached prefix is still resident).

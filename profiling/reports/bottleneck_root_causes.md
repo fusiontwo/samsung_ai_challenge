@@ -107,6 +107,13 @@ W03 targets (directive): 0.30 req/s = 200 s (-16.3 s), 0.35 = 171.4 s (-44.9 s),
 * **Alternatives:** fuse act_and_mul / residual-norm chains into GEMM epilogues (<= 0.4 ms); decode-attention
   launch config per context bucket (keep dec2's slope without its fixed cost); remove per-step host work found by
   nsys.
+* **Candidate host-work source (code read 2026-12-09, size NOT MEASURED):** `embed_on_cpu: copy` does a blocking
+  `input_ids.to("cpu")` right before the FULL-graph replay (`vllm_plugin.py` embed_input_ids; vLLM
+  `model_states/default.py` ~L121, `model_runner.py` ~L2051-2085). Every step then exposes the CPU tail after the
+  sync (index_select + H2D + `cudaGraphLaunch`) as GPU idle; profiler gap attribution: `aten::index_select` 148 ms in
+  136 gaps and `cudaGraphLaunch` 93 ms in 215 gaps (prof-v122, profiler-inflated). The prof-prod decode GPU span equals
+  its kernel sum, so the sync is not the whole ~1.9 ms. Fix candidate EMB-SO (stream-ordered C gather,
+  `docs/research/qps_deepdive5`).
 
 ## RCR-6 — Sibling stall at high pool use  (G + H), validity
 
@@ -168,6 +175,10 @@ W03 targets (directive): 0.30 req/s = 200 s (-16.3 s), 0.35 = 171.4 s (-44.9 s),
   the thread-pool tokenizer). Dev CPU: 0.154 -> 0.032 s per sample prompt (4.8x). Expected on the pod: -0.15..-0.25 s
   on the last request (estimate; with the unexplained ~1 us/token left the latency stays above the 0.29 s needed for
   0.1083). A100 check scripted (campaign 19 step 7b).
+* **JCK (design, MODEL):** the last request recomputes 1,050 tokens because its book's GDN state exists only at the
+  last 1088-token page (119,680). With 64-token junction checkpoints (vLLM v0.34 has them, gated on EAGLE) an earlier
+  sibling leaves a state at the junction (120,640) and the last request recomputes 154 tokens: about -0.13..-0.20 s
+  (`benchmarks/analysis/junction_recompute.py`, real prompts; cache residency assumed).
 * **Status:** ROOT CAUSE CONFIRMED for the tokenization share on the dev CPU; pod split NOT MEASURED; FE-TOK effect on
   the pod NOT MEASURED.
 
