@@ -52,6 +52,15 @@ leaving in one chunk, so short answers would stream at decode pace and their TPO
   and checkpoints the GDN state there, (3) `prefix_match_unit: 64`. Then the third and later siblings resume at the
   junction (the 1,050 -> 154 figure above). This is a change inside vLLM's hybrid prefix cache: deferred until it can
   be tested end to end (accuracy risk), not started.
+  Design notes from the code read: (a) the junction itself is cheap to find in our plugin: with `prefix_match_unit:
+  64` every request carries 64-token block hashes, and S3 (`prefix_defer.shared_hash_blocks`) already compares them
+  with the in-flight siblings, so J = shared units x 64 without touching tokens; (b) vLLM then stops the second
+  sibling's chunk at J and checkpoints the GDN state there once `request.shared_prefix_boundary = J` and the
+  EAGLE gate is lifted; (c) the hard part is the attention side: the block pool keeps one hash per block, and the
+  second sibling's block containing J is filled by its own suffix in the same prefill, at which point its full-block
+  hash replaces any partial entry at J. A durable junction entry needs a copy of that block made at J (a CoW at
+  registration time) or a pool that keeps several hashes per block. vLLM's own tests for this path:
+  `tests/v1/core/prefix_cache/test_partial_prefix_cache_hits.py`, `test_mamba_eagle_resume_checkpoint.py`.
 * **JCK gate.** Confirmed in `vllm/v1/core/kv_cache_manager.py`: `mamba_shared_prefix_checkpoint = enable and
   bool(eagle_group_ids) and enable_partial_hash_hits and num_reprefillable_tokens == 0`. Upstream PR #62278 states
   "No behavior change without EAGLE"; the reason for the gate is not documented. Lifting it is a code change with an
