@@ -462,3 +462,20 @@ def test_decode_fit_ignores_stalls_and_tau_is_capped():
     allow = (slo.KAPPA * slo.DEC_CAP_S * 2) * slo.SAFETY
     k = budget - 1
     assert st.model.predict(k, k * (0 + k / 2) / 1e9, 1, 0.05) <= allow + 1e-6
+
+
+def test_kv_pressure_detects_blocked_next_document():
+    kv = _FakeKV(300)
+    dec = _oc_req("dec", 150_000, 150_000, 500)           # summary (max_tokens 1200) owning 151 blocks
+    dec.sampling_params = types.SimpleNamespace(max_tokens=1200)
+    kv.held["dec"] = 151
+    pf = _oc_req("pf", 100_000, 40_000)                   # prefilling: needs 60 more; free = 109
+    kv.held["pf"] = 40
+    nxt = _oc_req("nxt", 80_000, 0)                       # next cold document: 80 blocks -> 140 > 109
+    sched = types.SimpleNamespace(running=[dec, pf], waiting=[nxt], kv_cache_manager=kv, max_model_len=262_144)
+    assert slo.kv_pressure(sched, [dec], [pf])
+    sched.waiting = [_oc_req("small", 30_000, 0)]          # 60 + 30 <= 109: no pressure
+    assert not slo.kv_pressure(sched, [dec], [pf])
+    sched.waiting = [nxt]
+    dec.sampling_params = types.SimpleNamespace(max_tokens=128)   # only short decodes: finishing them frees nothing
+    assert not slo.kv_pressure(sched, [dec], [pf])

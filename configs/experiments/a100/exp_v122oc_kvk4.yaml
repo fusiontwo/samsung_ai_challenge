@@ -1,0 +1,7 @@
+# v1.2.2oc + KV-pressure kappa (I-15): kappa 4 only while the next document's prefill does not fit the free KV pool
+# and a summary owns blocks alone (W03 v1.2.2oc: 57 s KV-full stalls while summaries decode at the 9x allowance)
+extends: ../../candidates/v122oc.yaml
+name: exp-v122oc-kvk4
+hermes:
+  env:
+    HERMES_SLO_KAPPA_KV: "4.0"

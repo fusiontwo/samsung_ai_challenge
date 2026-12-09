@@ -82,6 +82,13 @@ SHORT_MAX = int(os.environ.get("HERMES_SLO_SHORT_MAX", "128"))         # max_tok
 DEC_CAP_S = float(os.environ.get("HERMES_SLO_DEC_CAP_S", "0.04"))
 OVERCOMMIT = os.environ.get("HERMES_SLO_OVERCOMMIT", "0") == "1"
 OC_RESERVE = int(os.environ.get("HERMES_SLO_OC_RESERVE", "2"))         # blocks kept per running request
+# KV-pressure kappa (I-15). In a saturated long-document burst the KV pool (~350K tokens under the 24 GiB cap) holds
+# ~2 documents; a 1200-token summary decoding at the TPOT allowance (kappa x ~14 ms) keeps its document's blocks for
+# ~2 min, so the next document's prefill stalls on KV (W03 v1.2.2oc: 57 s of 216 s, pool 97-99% used, decode-only).
+# When the prefill work in front (running prefills' outstanding blocks + the next cold waiting document) does not fit
+# the free pool and a long decode owns blocks alone, kappa drops to KAPPA_KV: summaries ride shorter mixed steps and
+# release their blocks sooner. Only makes steps shorter (TPOT targets tighter, never looser). 0 = off.
+KAPPA_KV = float(os.environ.get("HERMES_SLO_KAPPA_KV", "0"))
 
 STATS = collections.Counter()
 
@@ -347,6 +354,25 @@ def _chunk_blocks(sched, req, x) -> int:
         prefill_end=req.num_prompt_tokens)
 
 
+def kv_pressure(sched, decodes, prefilling) -> bool:
+    """True when the prefill work in front does not fit the free KV pool and a long decode (max_tokens > SHORT_MAX)
+    holds blocks alone (finishing it sooner returns them)."""
+    long_owner = False
+    for r in decodes:
+        mt = getattr(getattr(r, "sampling_params", None), "max_tokens", None)
+        if (mt is None or mt > SHORT_MAX) and _freeable_blocks(sched, r.request_id) > 0:
+            long_owner = True
+            break
+    if not long_owner:
+        return False
+    need = sum(_outstanding_blocks(sched, r) for r in prefilling)
+    for r in itertools.islice(sched.waiting, WINDOW):
+        if expected_hit(sched, r) < r.num_prompt_tokens // 2:     # first cold document in service order
+            need += _need_blocks(sched, r)
+            break
+    return need > sched.kv_cache_manager.block_pool.get_num_free_blocks()
+
+
 def overcommit_credit(sched) -> int:
     """Blocks beyond the free pool a new admission may count on (see OVERCOMMIT)."""
     credit = 0
@@ -519,6 +545,16 @@ def plan_step(st: _State, sched, now, wall_now):
                 worst = max(worst, (wall_now - r.arrival_time + t) / single)
         p = worst / TTFT_TARGET
         st.kappa = KAPPA + (KAPPA_MAX - KAPPA) * min(max(2.0 * (p - 0.5), 0.0), 1.0)
+
+    if KAPPA_KV > 0 and decodes and st.kappa > KAPPA_KV and (prefilling or sched.waiting):
+        try:
+            if kv_pressure(sched, decodes, prefilling):
+                st.kappa = KAPPA_KV
+                STATS["kv_pressure_steps"] += 1
+        except Exception as e:  # noqa: BLE001
+            if not STATS["kvp_errors"]:
+                _log(f"kv pressure check error (ignored): {type(e).__name__}: {e}")
+            STATS["kvp_errors"] += 1
 
     if SPRINT_N > 0 and decodes:
         sprint = []
