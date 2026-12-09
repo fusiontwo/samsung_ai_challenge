@@ -13,7 +13,9 @@ mkdir -p "$OUT"
 base_used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i 0)
 export MODEL_PATH="$MODEL_DIR" SERVED_MODEL_NAME=submission PORT="$PORT_HOST" HERMES_CONFIG="$ROOT/configs/$CFG"
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 VLLM_NO_USAGE_STATS=1 DO_NOT_TRACK=1
-setsid python3 -m hermes.server.launch --config "$HERMES_CONFIG" > "$OUT/server.log" 2>&1 &
+# SERVER_PREFIX: optional profiler wrapper (e.g. nsys profile ... ), word-split on purpose
+# shellcheck disable=SC2086
+setsid ${SERVER_PREFIX:-} python3 -m hermes.server.launch --config "$HERMES_CONFIG" > "$OUT/server.log" 2>&1 &
 SRV=$!
 echo "$SRV" > "$OUT/server_pid"
 cleanup() {
@@ -65,6 +67,22 @@ case "$CLIENT" in
     "$PY" "$ROOT/benchmarks/official/stream_probe.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
       --tokenizer "$MODEL_DIR" --out "$OUT" --ids "${CLIENT#streamprobe:}" 2>&1 | tee "$OUT/client.log"
     [[ -s "$OUT/stream_probe.json" ]] && echo '{"overall": {"note": "stream probe"}}' > "$OUT/summary.json" ;;
+  micro|micro:*)
+    # controlled microbenchmarks (benchmarks/micro/decode_scaling.py): cases after "micro:" (default set if none)
+    MARGS=""; [[ "$CLIENT" == micro:* ]] && MARGS="--cases ${CLIENT#micro:}"
+    # shellcheck disable=SC2086
+    "$PY" "$ROOT/benchmarks/micro/decode_scaling.py" --base "http://127.0.0.1:${PORT_HOST}" --out "$OUT/micro.json" \
+      --server-log "$OUT/server.log" $MARGS 2>&1 | tee "$OUT/client.log"
+    [[ -s "$OUT/micro.json" ]] && echo '{"overall": {"note": "micro"}}' > "$OUT/summary.json" ;;
+  nsysmicro:*)
+    # CUDA profiler range (config: profiler_config.profiler cuda) around a micro run; SERVER_PREFIX = nsys profile
+    # --capture-range=cudaProfilerApi; the report is written when the range ends
+    curl -sf -X POST "http://127.0.0.1:${PORT_HOST}/start_profile" > /dev/null || { echo "start_profile failed"; exit 5; }
+    "$PY" "$ROOT/benchmarks/micro/decode_scaling.py" --base "http://127.0.0.1:${PORT_HOST}" --out "$OUT/micro.json" \
+      --server-log "$OUT/server.log" --cases "${CLIENT#nsysmicro:}" 2>&1 | tee "$OUT/client.log"
+    curl -sf -X POST "http://127.0.0.1:${PORT_HOST}/stop_profile" > /dev/null || echo "stop_profile failed" >> "$OUT/warnings.txt"
+    sleep 45
+    [[ -s "$OUT/micro.json" ]] && echo '{"overall": {"note": "nsys micro"}}' > "$OUT/summary.json" ;;
   *) echo "unknown client $CLIENT"; exit 2 ;;
 esac
 "$PY" "$ROOT/scripts/provenance.py" --out "$OUT" --client "$CLIENT" --model-dir "$MODEL_DIR" \

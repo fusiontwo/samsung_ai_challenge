@@ -1,0 +1,10 @@
+# A100 observation only (Level 2): production v1.2.2 under Nsight Systems; vLLM's CUDA profiler range
+# (cudaProfilerStart/Stop via /start_profile, /stop_profile) bounds the capture (nsys --capture-range=cudaProfilerApi)
+# to a controlled micro run (cold 131072x1: prefill then batch-1 decode; cold 32768x4: batch-4 decode).
+extends: ../../production/submission.yaml
+name: prof-nsys-v122
+vllm_args:
+  profiler_config:
+    profiler: cuda
+    delay_iterations: 0
+    max_iterations: 0
