@@ -1,0 +1,19 @@
+20:35:00 gpu free 14579 MiB x3, running A/B
+20:35:10 gpu tests rc=0 29 passed, 1 warning in 8.33s
+20:35:11 off: started
+20:37:00 off: ready
+20:37:47 off: client rc=0
+20:37:51 next: started
+20:39:46 next: ready
+20:40:35 next: client rc=0
+outputs identical: 4 / 4
+en_sum_next/14/0       off ttft 12.94 e2e 16.95 | next ttft 13.00 e2e 17.21 | SAME
+en_sum_blank/14/1      off ttft 4.27 e2e 5.12 | next ttft 4.47 e2e 5.36 | SAME
+en_sum_next/86/2       off ttft 4.06 e2e 11.50 | next ttft 4.18 e2e 11.92 | SAME
+en_sum_blank/147/1     off ttft 4.00 e2e 13.99 | next ttft 4.14 e2e 14.52 | SAME
+[hermes] (pid 57) fe_tok: installed (min 65536 chars, 8 pieces)
+[hermes] (pid 182) fe_tok: installed (min 65536 chars, 8 pieces)
+[hermes] (pid 182) plugin: EMB-SO stream-ordered embedding gather active (8 pool threads)
+[hermes] (pid 1) fe_tok: installed (min 65536 chars, 8 pieces)
+0
+20:40:38 ab done

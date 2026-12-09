@@ -1,0 +1,63 @@
+{
+ "what": "dev functional A/B (RTX 5080 16GB, NOT an A100 claim): dev_submission.yaml (v1.2.2 dev) vs dev_next.yaml (+ FE-TOK, EMB-SO, GDN-BV8 install path; renderer 4), image hermes:v1.2.2 with src/ of commit 8440adb mounted (src/ unchanged since)",
+ "when": "2026-12-09 20:35-20:40 KST, dev GPU otherwise idle (14.6 GiB free x3 min)",
+ "gpu_tests": "tests/correctness/test_emb_so.py + test_gdn_bv8.py in hermes:v1.2.3-rc1 with current src: 29 passed",
+ "outputs_identical": "4 / 4",
+ "server_errors_next": 0,
+ "latency_note": "next arm +1.5..4.7 % e2e on all 4 requests; n=1, fixed order (off first), and the dev config prefetch-offloads 3 of 4 decoder layers over PCIe every step, so EMB-SO's H2D/CPU gather competes with weight streaming: not interpretable for the A100 (no offload). A100: campaign 19 block R + single arms 7b/7c.",
+ "log_lines": [
+  "fe_tok: installed (min 65536 chars, 8 pieces)",
+  "plugin: EMB-SO stream-ordered embedding gather active (8 pool threads)"
+ ],
+ "requests": [
+  {
+   "id": "en_sum_next/14/0",
+   "same_text": true,
+   "off": {
+    "ttft_s": 12.938042093999684,
+    "e2e_s": 16.953817927016644
+   },
+   "next": {
+    "ttft_s": 12.998917760996846,
+    "e2e_s": 17.212002466985723
+   }
+  },
+  {
+   "id": "en_sum_blank/14/1",
+   "same_text": true,
+   "off": {
+    "ttft_s": 4.271322209999198,
+    "e2e_s": 5.117303226987133
+   },
+   "next": {
+    "ttft_s": 4.472965523018502,
+    "e2e_s": 5.36095882000518
+   }
+  },
+  {
+   "id": "en_sum_next/86/2",
+   "same_text": true,
+   "off": {
+    "ttft_s": 4.056145081995055,
+    "e2e_s": 11.502378293982474
+   },
+   "next": {
+    "ttft_s": 4.175043773982907,
+    "e2e_s": 11.922228627983714
+   }
+  },
+  {
+   "id": "en_sum_blank/147/1",
+   "same_text": true,
+   "off": {
+    "ttft_s": 4.00224621000234,
+    "e2e_s": 13.991023239010246
+   },
+   "next": {
+    "ttft_s": 4.140051961003337,
+    "e2e_s": 14.522952390019782
+   }
+  }
+ ],
+ "first_attempt": "19:23-19:27: next arm OOM on its first request because my own GPU pytest containers ran on the same GPU at that moment (not a code fault); discarded and re-run"
+}

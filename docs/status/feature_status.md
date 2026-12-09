@@ -1,4 +1,4 @@
-# Feature status matrix (updated 2026-12-08 22:10 KST)
+# Feature status matrix (updated 2026-12-09 21:00 KST; rows before 12-09 keep their 12-08 wording)
 
 Levels: NI = not implemented, IMPL = implemented, UT = unit/correctness tests pass (CPU or dev GPU), A100-F = runs on
 the A100 and is verified active (log/instrumentation, no silent fallback), A100-ACC = accuracy gate vs BF16 on the
@@ -24,3 +24,6 @@ SUB = in a submitted image. "Last evidence" names the run that supports the high
 | SPA sparse prefill attention (`spa`, GRAY 13b) | IMPL (dev) | no (guarded out of production) | dev EXP-040..056; A100 compile failure fixed (d9d6e4a) | rare catastrophic summary drift (EXP-047); not a candidate |
 | KVX exact KV tier (`kv_exact`) | UT | no | dev EXP-033..035 | model says net negative |
 | Embedding on CPU (`embed_on_cpu: copy`) | SUB | yes | — | — |
+| FE-TOK exact parallel tokenization (`HERMES_FE_TOK`, + renderer 4) | UT | no (v1.2.3 candidate) | fuzz 8,081 texts 0 mismatches, official sample 60/60; dev A/B 20261209-next-ab: outputs 4/4 identical | A100 NOT MEASURED (campaign 19 block R, arm 7b) |
+| EMB-SO stream-ordered CPU embedding gather (`HERMES_EMB_SO`) | UT | no (v1.2.3 candidate) | dev GPU 23/23 incl. mid-call failure fence + plugin fallback to the sync gather; dev A/B 4/4 identical, 0 errors | A100 NOT MEASURED (block R, arm 7c); dev latency not comparable (prefetch weight offload) |
+| GDN-BV8 SM80 decode tile 8 (`HERMES_GDN_BV8`, vLLM PR #68576) | UT | no (v1.2.3 candidate) | dev GPU 6/6 bitwise (SM80 branch forced); install path active in the dev A/B | A100 bitwise check = campaign 19 step T |
