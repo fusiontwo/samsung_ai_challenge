@@ -1,0 +1,6 @@
+# K3-I14 keep max(32K, 25 %) without the I-13 overcommit admission (see exp_v124_k3_keep32 / exp_v124_k3_nooc).
+extends: exp_v124_k3_keep32.yaml
+name: exp-v124-k3-keep32-nooc
+hermes:
+  env:
+    HERMES_SLO_OVERCOMMIT: "0"

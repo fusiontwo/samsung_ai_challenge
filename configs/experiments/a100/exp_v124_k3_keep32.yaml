@@ -1,0 +1,9 @@
+# K3-I14 keeping max(32K tokens, 25 %) of the prompt blocks (capacity arm: per resident summary 32K instead of 64K
+# pool tokens -> about twice as many summaries decode beside a prefilling book). Accuracy risk higher than the
+# default arm: only a candidate if W03 + official + held-out gates pass with margin.
+extends: ../../candidates/v124_k3.yaml
+name: exp-v124-k3-keep32
+hermes:
+  env:
+    HERMES_KVC_KEEP_MIN: "32768"
+    HERMES_KVC_KEEP_FRAC: "0.25"
