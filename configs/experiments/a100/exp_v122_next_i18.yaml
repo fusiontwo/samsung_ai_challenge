@@ -1,0 +1,7 @@
+# Recompute elimination (Build 2): v1.2.2 + bundle + I-18 (prefill paced by the free blocks also when no decode is
+# running: the 160K-token self-preemption of w03-v122-l1 at +234.96 s). Scheduling only, exact.
+extends: exp_v122_next.yaml
+name: exp-v122-next-i18
+hermes:
+  env:
+    HERMES_SLO_OC_PACE_IDLE: "1"

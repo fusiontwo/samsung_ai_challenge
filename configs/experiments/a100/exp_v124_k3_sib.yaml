@@ -1,0 +1,9 @@
+# K3-I14 + I-17 sibling reserve (scheduling only, exact): the prefill pacing leaves the blocks the waiting siblings of
+# a resident / in-flight prefix need, and a step serves ready siblings before a long running prefill.
+# Target: the sibling stall that made every W03 run of 2026-12-10 on the A100 80GB PCIe pod INVALID
+# (v1.2.2 control TTFT 18.7x, bundle 11.1x).
+extends: ../../candidates/v124_k3.yaml
+name: exp-v124-k3-sib
+hermes:
+  env:
+    HERMES_SLO_SIB_RESERVE: "1"

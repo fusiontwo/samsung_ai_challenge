@@ -1,0 +1,7 @@
+# Prefix-family scheduling (Build 3): v1.2.2 + bundle + I-18 + I-17 (bounded sibling reserve with TTL + sibling
+# step). Scheduling only, exact.
+extends: exp_v122_next_i18.yaml
+name: exp-v122-next-i18-sib
+hermes:
+  env:
+    HERMES_SLO_SIB_RESERVE: "1"

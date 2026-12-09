@@ -479,3 +479,140 @@ def test_kv_pressure_detects_blocked_next_document():
     sched.waiting = [nxt]
     dec.sampling_params = types.SimpleNamespace(max_tokens=128)   # only short decodes: finishing them frees nothing
     assert not slo.kv_pressure(sched, [dec], [pf])
+
+
+# ------------------------------------------------------------------------------------------- I-17 sibling reserve
+def _sib_world(monkeypatch, free_blocks, leader_computed, hits=None):
+    """Book of 74 blocks (BS 1000): leader prefilling its 74,500-token prompt, 3 siblings sharing 73 blocks, a second
+    (overcommitted) prefill of another book, one decoding summary."""
+    import sys
+    monkeypatch.setitem(sys.modules, "vllm", types.ModuleType("vllm"))
+    monkeypatch.setitem(sys.modules, "vllm.v1", types.ModuleType("vllm.v1"))
+    req_mod = types.ModuleType("vllm.v1.request")
+    req_mod.RequestStatus = types.SimpleNamespace(WAITING="WAITING")
+    monkeypatch.setitem(sys.modules, "vllm.v1.request", req_mod)
+    monkeypatch.setattr(slo, "SIB_RESERVE", True)
+    slo._SIB_SEEN.clear()
+    kv = _FakeKV(1000)
+    hits = hits or {}
+    kv.get_num_cached_tokens = lambda r: hits.get(r.request_id, 0)
+    book = list(range(100, 174))
+
+    def mk(rid, prompt, computed, hashes, out=0):
+        r = _oc_req(rid, prompt, computed, out)
+        r.block_hashes, r.num_preemptions, r.status = hashes, 0, "WAITING"
+        r.next_decode_eligible_step = 0
+        return r
+    leader = mk("leader", 74_500, leader_computed, book + [1])
+    other = mk("other", 120_000, 20_000, list(range(500, 620)))
+    dec = mk("dec", 100_000, 100_000, list(range(700, 800)), out=300)
+    sibs = [mk(f"sib{i}", 73_900 + i, 0, book[:73] + [900 + i]) for i in range(3)]
+    kv.held.update({"leader": -(-leader_computed // 1000), "other": 20, "dec": 101})
+    kv.held["pad"] = kv.num_blocks - sum(kv.held.values()) - free_blocks
+    sched = types.SimpleNamespace(running=[dec, leader, other], waiting=list(sibs), skipped_waiting=[],
+                                  kv_cache_manager=kv, max_model_len=262_144, hash_block_size=1000,
+                                  cache_config=types.SimpleNamespace(block_size=1000),
+                                  max_num_scheduled_tokens=8192, current_step=7)
+    return sched, kv, leader, other, dec, sibs
+
+
+def test_sibling_reserve_counts_siblings_only_near_the_junction(monkeypatch):
+    sched, kv, leader, other, dec, sibs = _sib_world(monkeypatch, free_blocks=40, leader_computed=30_000)
+    assert slo.sibling_reserve(sched, now=0.0) == (0, {})            # leader 43K tokens before the junction
+    leader.num_computed_tokens = 68_000                              # within SIB_NEAR of junction 73,000
+    total, by_owner = slo.sibling_reserve(sched, now=1.0)
+    per = 1 + slo.SIB_EXTRA                                          # 900..902 tokens -> 1 block + state pages
+    assert total == 3 * per and by_owner == {id(leader): 3 * per}
+    # cold waiting document and a started request are not siblings
+    cold = _oc_req("cold", 90_000, 0)
+    cold.block_hashes, cold.num_preemptions, cold.status = list(range(2000, 2090)), 0, "WAITING"
+    sched.waiting.insert(0, cold)
+    assert slo.sibling_reserve(sched, now=1.0)[0] == 3 * per
+
+
+def test_sibling_reserve_paces_the_other_prefill_not_the_leader(monkeypatch):
+    sched, kv, leader, other, dec, sibs = _sib_world(monkeypatch, free_blocks=20, leader_computed=68_000)
+    per = 1 + slo.SIB_EXTRA
+    # without the reserve the other prefill may take free - OC_RESERVE*decodes = 18 blocks
+    monkeypatch.setattr(slo, "SIB_RESERVE", False)
+    assert slo.pace_prefill(sched, 1 + 60_000, [dec], [other]) == 1 + 18_000
+    monkeypatch.setattr(slo, "SIB_RESERVE", True)
+    assert slo.pace_prefill(sched, 1 + 60_000, [dec], [other]) == 1 + (18 - 3 * per) * 1000
+    # the leader is never charged for its own siblings: it may use every block to reach the junction
+    assert slo.pace_prefill(sched, 1 + 6_500, [dec], [leader]) == 1 + 6_500
+    # the overcommit credit for a new admission is reduced by the reserve
+    monkeypatch.setattr(slo, "SIB_RESERVE", False)
+    c0 = slo.overcommit_credit(sched)
+    monkeypatch.setattr(slo, "SIB_RESERVE", True)
+    assert slo.overcommit_credit(sched) == c0 - 3 * per
+
+
+def test_sibling_reserve_expires_for_released_requests(monkeypatch):
+    """Released siblings (GPU hit, no in-flight owner) hold the reserve for at most SIB_MAX_S each."""
+    hits = {f"sib{i}": 73_000 for i in range(3)}
+    sched, kv, leader, other, dec, sibs = _sib_world(monkeypatch, free_blocks=20, leader_computed=74_500, hits=hits)
+    per = 1 + slo.SIB_EXTRA
+    assert slo.sibling_reserve(sched, now=10.0) == (3 * per, {})
+    assert slo.sibling_reserve(sched, now=10.0 + slo.SIB_MAX_S - 0.1)[0] == 3 * per
+    assert slo.sibling_reserve(sched, now=10.0 + slo.SIB_MAX_S + 0.1)[0] == 0
+    sched.waiting.clear()                                           # admitted: bookkeeping is dropped
+    slo.sibling_reserve(sched, now=30.0)
+    assert not slo._SIB_SEEN
+
+
+def test_sibling_step_serves_ready_siblings_instead_of_the_long_prefill(monkeypatch):
+    hits = {f"sib{i}": 73_000 for i in range(3)}
+    sched, kv, leader, other, dec, sibs = _sib_world(monkeypatch, free_blocks=20, leader_computed=74_100, hits=hits)
+    per = 1 + slo.SIB_EXTRA
+    # leader has 400 tokens left (finishes this step), "other" is a long prefill: it sits the step out
+    skip, budget = slo.sibling_step(sched, 1 + 3000)
+    assert skip == [other] and budget == 1 + 3000                    # 400 + 901 + 902 + 903 > room 3000 -> room
+    skip, budget = slo.sibling_step(sched, None)
+    assert skip == [other] and budget == 1 + 400 + (901 + 902 + 903)
+    # blocks for two siblings only
+    kv.held["pad"] += 20 - (2 * per + slo.OC_RESERVE)
+    skip, budget = slo.sibling_step(sched, None)
+    assert skip == [other] and budget == 1 + 400 + 901 + 902
+    # no block for any sibling, a decode-only plan, or nothing ready: the step stays as planned
+    kv.held["pad"] += 2 * per
+    assert slo.sibling_step(sched, 1 + 3000) == ([], 1 + 3000)
+    kv.held["pad"] -= 2 * per
+    assert slo.sibling_step(sched, 1) == ([], 1)
+    hits.clear()
+    assert slo.sibling_step(sched, 1 + 3000) == ([], 1 + 3000)
+    # no long prefill running: nobody starves the waiting requests
+    hits.update({f"sib{i}": 73_000 for i in range(3)})
+    sched.running = [dec, leader]
+    assert slo.sibling_step(sched, 1 + 3000) == ([], 1 + 3000)
+
+
+# ------------------------------------------------------------------------- I-18 pacing without a running decode
+def test_prefill_is_paced_by_free_blocks_when_no_decode_runs(monkeypatch):
+    """The 160K-token recomputation of 2026-12-10: the last decode finished, its blocks were not back yet (deferred
+    free), the lone prefill got a full chunk, the allocation failed and vLLM preempted the prefill itself."""
+    st = slo._State()
+    kv = _FakeKV(330)
+    pf = _oc_req("pf", 208_000, 160_000)
+    kv.held.update({"pf": 160, "finished-not-yet-freed": 167})          # 3 blocks free
+    sched = types.SimpleNamespace(running=[pf], kv_cache_manager=kv, max_model_len=262_144)
+    monkeypatch.setattr(slo, "SIB_RESERVE", False)
+    # flag off: stock behaviour (no pacing without a decode)
+    monkeypatch.setattr(slo, "OC_PACE_IDLE", False)
+    assert slo.oc_must_pace(st, [], [pf], 10.0) is False
+    # flag on: the chunk is cut to the 3 free blocks
+    monkeypatch.setattr(slo, "OC_PACE_IDLE", True)
+    assert slo.oc_must_pace(st, [], [pf], 10.0) is True
+    assert slo.pace_prefill(sched, 8192, [], [pf]) == 3000
+    # nothing free: empty steps for at most OC_IDLE_WAIT_S, then stock vLLM resolves it (deadlock safety)
+    kv.held["finished-not-yet-freed"] = 170
+    assert slo.pace_prefill(sched, 8192, [], [pf]) == 0
+    st.oc_idle_t0 = 10.0
+    assert slo.oc_must_pace(st, [], [pf], 10.0 + slo.OC_IDLE_WAIT_S - 0.1) is True
+    before = slo.STATS["oc_idle_fallback"]
+    assert slo.oc_must_pace(st, [], [pf], 10.0 + slo.OC_IDLE_WAIT_S + 0.1) is False
+    assert slo.STATS["oc_idle_fallback"] == before + 1 and st.oc_idle_t0 is None
+    # a running decode resets the wait and always paces (I-13); no prefill: nothing to pace
+    dec = _oc_req("dec", 100_000, 100_000, out=5)
+    st.oc_idle_t0 = 3.0
+    assert slo.oc_must_pace(st, [dec], [pf], 99.0) is True and st.oc_idle_t0 is None
+    assert slo.oc_must_pace(st, [dec], [], 99.0) is False

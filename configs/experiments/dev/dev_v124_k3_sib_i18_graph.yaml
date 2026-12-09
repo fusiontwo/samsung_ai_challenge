@@ -1,0 +1,6 @@
+# DEV ONLY: dev_v124_k3_sib_graph + I-18 (functional check on real vLLM).
+extends: dev_v124_k3_sib_graph.yaml
+name: dev-v124-k3-sib-i18-graph
+hermes:
+  env:
+    HERMES_SLO_OC_PACE_IDLE: "1"

@@ -82,6 +82,9 @@ SHORT_MAX = int(os.environ.get("HERMES_SLO_SHORT_MAX", "128"))         # max_tok
 DEC_CAP_S = float(os.environ.get("HERMES_SLO_DEC_CAP_S", "0.04"))
 OVERCOMMIT = os.environ.get("HERMES_SLO_OVERCOMMIT", "0") == "1"
 OC_RESERVE = int(os.environ.get("HERMES_SLO_OC_RESERVE", "2"))         # blocks kept per running request
+# I-18: pace the prefill by the free blocks also when no decode is running (see oc_must_pace)
+OC_PACE_IDLE = os.environ.get("HERMES_SLO_OC_PACE_IDLE", "0") == "1"
+OC_IDLE_WAIT_S = float(os.environ.get("HERMES_SLO_OC_IDLE_WAIT_S", "2.0"))
 # KV-pressure kappa (I-15). In a saturated long-document burst the KV pool (~350K tokens under the 24 GiB cap) holds
 # ~2 documents; a 1200-token summary decoding at the TPOT allowance (kappa x ~14 ms) keeps its document's blocks for
 # ~2 min, so the next document's prefill stalls on KV (W03 v1.2.2oc: 57 s of 216 s, pool 97-99% used, decode-only).
@@ -221,6 +224,7 @@ class _State:
         self.last_update = 0.0
         self.kappa = KAPPA
         self.failed = False
+        self.oc_idle_t0 = None                      # I-18: first step a prefill could not advance with no decode
 
     def inflight_end(self, now):
         if not self.pending:
@@ -378,9 +382,111 @@ def kv_pressure(sched, decodes, prefilling) -> bool:
     return need > sched.kv_cache_manager.block_pool.get_num_free_blocks()
 
 
+# I-17 sibling reserve (HERMES_SLO_SIB_RESERVE=1). A100 80GB PCIe, 2026-12-10 (w03-v122-l1): when the leader of book
+# 32 passed its junction, 3 of its 5 held siblings were admitted and 2 found no free block: the overcommitted prefill
+# of the next book takes every block the moment it is freed (running requests are served before waiting ones). The
+# two started 90 s later from the host tier (TTFT 18.7x single run; book 48 likewise, 38 s). The prefill pacing and
+# the overcommit credit therefore leave the blocks those requests need (suffix pages + state pages) to everyone but
+# their own leader, from shortly before the leader reaches the junction until they are admitted, for at most
+# SIB_MAX_S per request (so a reserve that cannot be met never holds a prefill for long). Scheduling only.
+SIB_RESERVE = os.environ.get("HERMES_SLO_SIB_RESERVE", "0") == "1"
+SIB_RESERVE_MAX = int(os.environ.get("HERMES_SLO_SIB_RESERVE_MAX", "32"))    # blocks (pool: ~330)
+SIB_REST_MAX = int(os.environ.get("HERMES_SLO_SIB_REST_MAX", "4096"))        # tokens a sibling may still have to compute
+SIB_EXTRA = int(os.environ.get("HERMES_SLO_SIB_EXTRA", "2"))                 # state pages per sibling
+SIB_NEAR = int(os.environ.get("HERMES_SLO_SIB_NEAR", "16384"))               # leader within this many tokens of the junction
+SIB_MAX_S = float(os.environ.get("HERMES_SLO_SIB_MAX_S", "8"))
+_SIB_SEEN: dict = {}      # request_id -> monotonic time the request first counted towards the reserve
+
+
+def sibling_reserve(sched, now=None):
+    """(total, by_owner): blocks to keep free for waiting requests that need at most SIB_REST_MAX tokens beyond a GPU
+    prefix hit, or beyond the junction a running prefill (their owner) is about to leave. by_owner[id(owner)] is the
+    part that belongs to that prefill's own siblings (never charged to the owner itself)."""
+    from hermes.scheduler import prefix_defer
+    now = time.monotonic() if now is None else now
+    blk = sched.cache_config.block_size
+    probe = sched.kv_cache_manager.get_num_cached_tokens
+    total, by_owner, seen = 0, {}, set()
+    queue = itertools.chain(sched.waiting, getattr(sched, "skipped_waiting", ()) or ())
+    for r in itertools.islice(queue, WINDOW):
+        if r.num_computed_tokens or getattr(r, "num_preemptions", 0):
+            continue
+        hit, owner = 0, None
+        try:
+            hit = probe(r)
+        except Exception:  # noqa: BLE001
+            hit = 0
+        o, j = prefix_defer.find_inflight_owner(sched, r)
+        if o is not None and j > hit:
+            if j - o.num_computed_tokens > SIB_NEAR:
+                continue                       # the leader is far from the junction: nothing to protect yet
+            hit, owner = j, o
+        rest = r.num_prompt_tokens - hit
+        if hit <= 0 or rest > SIB_REST_MAX:
+            continue
+        rid = r.request_id
+        seen.add(rid)
+        t0 = _SIB_SEEN.setdefault(rid, now)
+        if owner is None and now - t0 > SIB_MAX_S:
+            STATS["sib_expired"] += 1
+            continue                           # admissible for SIB_MAX_S and still waiting: stop holding blocks for it
+        if owner is not None:
+            _SIB_SEEN[rid] = now               # the clock starts when the request becomes admissible
+        need = -(-rest // blk) + SIB_EXTRA
+        if total + need > SIB_RESERVE_MAX:
+            break
+        total += need
+        if owner is not None:
+            by_owner[id(owner)] = by_owner.get(id(owner), 0) + need
+    for rid in [k for k in _SIB_SEEN if k not in seen]:
+        del _SIB_SEEN[rid]
+    return total, by_owner
+
+
+def sibling_step(sched, budget):
+    """Token side of the sibling reserve. A waiting request that is ready (GPU prefix hit, at most READY_MAX_TOKENS
+    left) gets no tokens while a long prefill runs: running requests are served first and a KV-paced or TPOT-limited
+    budget is exactly decodes + that prefill's chunk (w03-v122-l1: 2793 paced steps in a row). When such requests
+    wait and their blocks are free, this step serves them instead: long running prefills sit the step out (vLLM's
+    per-request step gate, no preemption), prefills about to finish and the decodes run as planned.
+    Returns (prefills to skip, budget) or ([], budget) when the step stays as planned."""
+    prefilling = [r for r in sched.running if r.num_computed_tokens < r.num_prompt_tokens]
+    long_pf = [r for r in prefilling if r.num_prompt_tokens - r.num_computed_tokens > READY_MAX_TOKENS]
+    if not long_pf:
+        return [], budget                      # nobody takes the budget away from the waiting requests
+    ready = ready_remainders(sched)
+    if not ready:
+        return [], budget
+    decodes = [r for r in sched.running if r.num_computed_tokens >= r.num_prompt_tokens]
+    room = (budget if budget is not None else sched.max_num_scheduled_tokens) - len(decodes)
+    if room < MIN_PREFILL:
+        return [], budget                      # a decode-only step is planned (TPOT allowance, sprint)
+    blk = sched.cache_config.block_size
+    free = sched.kv_cache_manager.block_pool.get_num_free_blocks() - OC_RESERVE * len(decodes)
+    tok = sum(r.num_prompt_tokens - r.num_computed_tokens for r in prefilling if r not in long_pf)
+    n = 0
+    for _, rem in ready:
+        need = -(-rem // blk) + SIB_EXTRA
+        if need > free:
+            break
+        free -= need
+        tok += rem + 1
+        n += 1
+    if n == 0:
+        return [], budget
+    STATS["sib_steps"] += 1
+    STATS["sib_requests"] += n
+    return long_pf, len(decodes) + min(tok, room)
+
+
 def overcommit_credit(sched) -> int:
     """Blocks beyond the free pool a new admission may count on (see OVERCOMMIT)."""
     credit = 0
+    if SIB_RESERVE:
+        try:
+            credit -= sibling_reserve(sched)[0]
+        except Exception:  # noqa: BLE001
+            STATS["sib_errors"] += 1
     for r in sched.running:
         if r.num_computed_tokens >= r.num_prompt_tokens:
             credit += _freeable_blocks(sched, r.request_id)
@@ -390,12 +496,44 @@ def overcommit_credit(sched) -> int:
     return credit
 
 
+def oc_must_pace(st, decodes, prefilling, now) -> bool:
+    """Whether this step's prefill chunks are limited to the blocks free now.
+
+    With a decode running: always (I-13). Without one (I-18, OC_PACE_IDLE): also, because the blocks of a request
+    that just finished come back one step late (vLLM defers the free while a step scheduled before the finish is
+    still in flight, and a KV connector may delay it further). Stock vLLM answers the failed chunk allocation by
+    preempting running[-1], which with no decode left is the prefill itself: A100 80GB PCIe 2026-12-10
+    (w03-v122-l1, +234.96 s) a 208,473-token prompt lost 147 blocks = 160K computed tokens this way, 94% of the
+    run's recomputation. A prefill that cannot advance at all waits at most OC_IDLE_WAIT_S (empty steps), then the
+    step is left to stock vLLM so a real deadlock (prefills holding the whole pool) is still resolved."""
+    if not prefilling:
+        return False
+    if decodes:
+        st.oc_idle_t0 = None
+        return True
+    if not OC_PACE_IDLE:
+        return False
+    if st.oc_idle_t0 is not None and now - st.oc_idle_t0 > OC_IDLE_WAIT_S:
+        STATS["oc_idle_fallback"] += 1
+        st.oc_idle_t0 = None
+        return False
+    return True
+
+
 def pace_prefill(sched, budget, decodes, prefilling) -> int:
     """Largest token budget whose prefill chunks fit the blocks free now. Prefilling requests are served in running
     order; the first one that does not fit gets the largest chunk that does, and nothing after it is planned (vLLM
     would otherwise preempt to make room)."""
     kvm = sched.kv_cache_manager
     avail = kvm.block_pool.get_num_free_blocks() - OC_RESERVE * len(decodes)
+    res_total, res_owner = 0, {}
+    if SIB_RESERVE:
+        try:
+            res_total, res_owner = sibling_reserve(sched)
+        except Exception as e:  # noqa: BLE001
+            if not STATS["sib_errors"]:
+                _log(f"sibling reserve error (ignored): {type(e).__name__}: {e}")
+            STATS["sib_errors"] += 1
     left = budget - len(decodes)
     total = 0
     for r in prefilling:
@@ -403,11 +541,15 @@ def pace_prefill(sched, budget, decodes, prefilling) -> int:
             break
         x = min(left, r.num_prompt_tokens - r.num_computed_tokens)
         need = _chunk_blocks(sched, r, x)
-        if need > avail:
+        res = res_total - res_owner.get(id(r), 0)       # a leader is never charged for its own siblings
+        if need > avail - res:
+            if res > 0 and need <= avail:
+                STATS["sib_reserved_steps"] += 1
+            lim = avail - res
             lo, hi = 0, x
             while lo < hi:
                 mid = (lo + hi + 1) // 2
-                if _chunk_blocks(sched, r, mid) <= avail:
+                if _chunk_blocks(sched, r, mid) <= lim:
                     lo = mid
                 else:
                     hi = mid - 1
@@ -683,20 +825,43 @@ def install() -> None:
                 st.failed = True
                 _log(f"controller error, falling back to stock scheduling: {type(e).__name__}: {e}")
                 budget, long_cap = None, 0
+        sib_skip = []
+        if SIB_RESERVE and not st.failed and self.waiting and self.running:
+            try:
+                sib_skip, budget = sibling_step(self, budget)
+                if sib_skip:
+                    long_cap = 0
+            except Exception as e:  # noqa: BLE001
+                sib_skip = []
+                if not STATS["sib_errors"]:
+                    _log(f"sibling step error (ignored): {type(e).__name__}: {e}")
+                STATS["sib_errors"] += 1
         if OVERCOMMIT and not st.failed:
             try:
                 if not getattr(self, "_hermes_oc", False):
                     install_overcommit(self.kv_cache_manager, self)
                     self._hermes_oc = True
                 decodes = [r for r in self.running if r.num_computed_tokens >= r.num_prompt_tokens]
-                if decodes and budget != len(decodes):
-                    prefilling = [r for r in self.running if r.num_computed_tokens < r.num_prompt_tokens]
+                prefilling = [r for r in self.running if r.num_computed_tokens < r.num_prompt_tokens]
+                if oc_must_pace(st, decodes, prefilling, now) and budget != len(decodes) and not sib_skip:
                     b = budget if budget is not None else self.max_num_scheduled_tokens
                     paced = pace_prefill(self, b, decodes, prefilling)
                     if paced < b:
                         budget = paced
                         long_cap = 0
                         STATS["oc_paced"] += 1
+                        if not decodes:
+                            STATS["oc_paced_nodecode"] += 1
+                            if paced <= 0:
+                                # nothing fits: an empty step lets the in-flight step finish and its deferred block
+                                # frees drain; bounded by OC_IDLE_WAIT_S (oc_must_pace)
+                                STATS["oc_idle_wait_steps"] += 1
+                                if st.oc_idle_t0 is None:
+                                    st.oc_idle_t0 = now
+                            else:
+                                st.oc_idle_t0 = None
+                    elif not decodes:
+                        st.oc_idle_t0 = None
             except Exception as e:  # noqa: BLE001
                 if not STATS["oc_errors"]:
                     _log(f"overcommit pacing error (ignored): {type(e).__name__}: {e}")
@@ -708,10 +873,16 @@ def install() -> None:
                 self.max_num_scheduled_tokens = budget
             if long_cap and not (0 < old_cap <= long_cap):
                 cfg.long_prefill_token_threshold = long_cap
+            for r in sib_skip:
+                # schedule() increments current_step first and skips a running request while
+                # current_step < next_decode_eligible_step: the request sits out exactly this step
+                r.next_decode_eligible_step = self.current_step + 2
             out = orig_schedule(self, *args, **kwargs)
         finally:
             self.max_num_scheduled_tokens = old_budget
             cfg.long_prefill_token_threshold = old_cap
+            for r in sib_skip:
+                r.next_decode_eligible_step = 0
         if not st.failed:
             try:
                 n_pf, attn_g, n_dec, c_mtok, emit = step_shape(self, out)
@@ -764,4 +935,5 @@ def install() -> None:
     Scheduler._hermes_slo = True
     _log(f"installed (kappa={KAPPA}, kappa_max={KAPPA_MAX}, ttft_target={TTFT_TARGET}, safety={SAFETY}, "
          f"min_prefill={MIN_PREFILL}, ready_max_tokens={READY_MAX_TOKENS}, t_max={T_MAX_S}, backfill={BACKFILL}, "
-         f"uniform={UNIFORM}, sprint={SPRINT_N}/{SPRINT_T}s/short<={SHORT_MAX}, overcommit={OVERCOMMIT})")
+         f"uniform={UNIFORM}, sprint={SPRINT_N}/{SPRINT_T}s/short<={SHORT_MAX}, overcommit={OVERCOMMIT}, "
+         f"sib_reserve={SIB_RESERVE}, oc_pace_idle={OC_PACE_IDLE})")

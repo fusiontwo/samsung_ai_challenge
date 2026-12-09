@@ -1,0 +1,10 @@
+# Full candidate: K3-I14 + I-17 sibling reserve + the v1.2.3 bundle (FE-TOK, EMB-SO, GDN-BV8).
+extends: exp_v124_k3_sib.yaml
+name: exp-v124-k3-sib-next
+vllm_args:
+  renderer_num_workers: 4
+hermes:
+  env:
+    HERMES_FE_TOK: "1"
+    HERMES_EMB_SO: "1"
+    HERMES_GDN_BV8: "1"

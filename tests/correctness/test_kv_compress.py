@@ -507,3 +507,62 @@ def test_scores_with_a_final_chunk_shorter_than_the_window(monkeypatch):
     # fewer rows than MIN_WINDOW: not scored
     K.score_final_chunk(1, q[:2], k_cache, pages, L, 2, scale, scales, lse[:, :2], gather_dequant, kbuf, 4096)
     assert K.REQ["r1"]["scores"] is None
+
+
+def test_free_dropped_waits_for_a_waiting_sibling_of_the_same_document(monkeypatch):
+    """The dropped blocks stay cached while a request of the same document has not started (its GPU prefix hit would
+    be evicted), for at most SIB_WAIT_S."""
+    import time
+    import types
+
+    class Blk:
+        def __init__(self, i, null=False):
+            self.block_id, self.is_null = i, null
+
+    class Pool:
+        def __init__(self):
+            self.freed = []
+
+        def free_blocks(self, bl):
+            self.freed += list(bl)
+
+        def get_num_free_blocks(self):
+            return len(self.freed)
+
+    class FullAttentionManager:
+        block_size = BLOCK
+
+    m = FullAttentionManager()
+    m._null_block, m.block_pool = Blk(0, True), Pool()
+    m.req_to_blocks = {"r0": [Blk(i + 1) for i in range(30)]}
+    book = list(range(1000, 1027))
+    leader = types.SimpleNamespace(request_id="r0", num_computed_tokens=28 * BLOCK, block_hashes=book + [7])
+    sib = types.SimpleNamespace(request_id="s1", num_computed_tokens=0, block_hashes=book + [8])
+    other = types.SimpleNamespace(request_id="o1", num_computed_tokens=0, block_hashes=list(range(5000, 5030)))
+    sched = types.SimpleNamespace(running=[leader], waiting=[other, sib],
+                                  kv_cache_manager=types.SimpleNamespace(coordinator=types.SimpleNamespace(
+                                      single_type_managers=(object(), m))))
+    monkeypatch.setattr(K, "TRIGGER", "always")
+    K.REQ.clear()
+    K.STATE.update(enabled=True, attn_mgr=None)
+    now = time.monotonic()
+    K.REQ["r0"] = {"keep": [0, 4, 9, 25], "keep_t": now - K.FREE_DELAY_S - 1, "prompt_len": 27 * BLOCK,
+                   "compacted_steps": 5}
+    before = K.STATS["free_deferred_sibling_steps"]
+    K.free_dropped(sched)
+    assert not m.block_pool.freed and K.STATS["free_deferred_sibling_steps"] == before + 1
+    sched.waiting = [other]                                   # the sibling was admitted: release
+    K.free_dropped(sched)
+    assert len(m.block_pool.freed) == 22
+    # bounded: after SIB_WAIT_S the blocks are released even if the sibling still waits
+    m2 = FullAttentionManager()
+    m2._null_block, m2.block_pool = Blk(0, True), Pool()
+    m2.req_to_blocks = {"r0": [Blk(i + 1) for i in range(30)]}
+    sched2 = types.SimpleNamespace(running=[leader], waiting=[sib],
+                                   kv_cache_manager=types.SimpleNamespace(coordinator=types.SimpleNamespace(
+                                       single_type_managers=(object(), m2))))
+    K.STATE.update(enabled=True, attn_mgr=None)
+    K.REQ["r0"] = {"keep": [0, 4, 9, 25], "keep_t": now - K.SIB_WAIT_S - 1, "prompt_len": 27 * BLOCK,
+                   "compacted_steps": 5}
+    K.free_dropped(sched2)
+    assert len(m2.block_pool.freed) == 22

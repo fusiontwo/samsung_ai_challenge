@@ -1,0 +1,6 @@
+# Overcommit ablation, policy B (bubble plan 11.2): v1.2.2 + bundle with the I-13 overcommit admission OFF.
+extends: exp_v122_next.yaml
+name: exp-v122-next-nooc
+hermes:
+  env:
+    HERMES_SLO_OVERCOMMIT: "0"

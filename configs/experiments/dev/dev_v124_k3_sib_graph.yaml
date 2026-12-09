@@ -1,0 +1,6 @@
+# DEV ONLY: dev_v124_k3_graph_audit + I-17 sibling reserve (functional check of the scheduler hooks on real vLLM).
+extends: dev_v124_k3_graph_audit.yaml
+name: dev-v124-k3-sib-graph
+hermes:
+  env:
+    HERMES_SLO_SIB_RESERVE: "1"

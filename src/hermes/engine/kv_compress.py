@@ -56,6 +56,10 @@ MIX = float(os.environ.get("HERMES_KVC_MIX", "0"))     # fraction of the block b
 BLOCK = int(os.environ.get("HERMES_KVC_BLOCK", "1088"))                # manager block (hybrid align mode)
 FREE = os.environ.get("HERMES_KVC_FREE", "0") == "1"                   # phase 2: release the dropped blocks
 FREE_DELAY_S = float(os.environ.get("HERMES_KVC_FREE_DELAY_S", "3"))   # let pending host-tier stores finish first
+# a compacted request's dropped blocks are not released while a request of the same document still waits without
+# having started (its GPU prefix hit would be evicted and it would have to wait for a whole book of free blocks:
+# A100 80GB PCIe 2026-12-10, siblings of books 32 / 48 started 90 s / 38 s late), for at most this long
+SIB_WAIT_S = float(os.environ.get("HERMES_KVC_SIB_WAIT_S", "15"))
 
 KVX = None      # hermes.engine.kvx when HERMES_KVX=1 (K3-exact: released blocks attended on the CPU)
 STATS = collections.Counter()
@@ -483,6 +487,22 @@ def _update_pressure(sched):
     STATE["pressure"] = p
 
 
+def _has_waiting_sibling(sched, req) -> bool:
+    """A waiting, not yet started request shares at least half of req's prompt (block hashes are chained: equal
+    hashes at one index mean equal prefixes up to it, so one comparison per waiting request is enough)."""
+    import itertools
+    h = getattr(req, "block_hashes", None)
+    if not h:
+        return False
+    k = len(h) // 2
+    queue = itertools.chain(sched.waiting, getattr(sched, "skipped_waiting", ()) or ())
+    for w in itertools.islice(queue, 64):
+        wh = getattr(w, "block_hashes", None)
+        if wh and not w.num_computed_tokens and len(wh) > k and wh[k] == h[k]:
+            return True
+    return False
+
+
 def free_dropped(sched):
     """Scheduler side (same process as the worker with one GPU): replace the dropped blocks of compacted running
     requests by the null block in the attention group's block list and free them, like vLLM's sliding-window
@@ -520,6 +540,9 @@ def free_dropped(sched):
             if not r or not r.get("keep") or now - r.get("keep_t", now) < FREE_DELAY_S \
                     or r.get("compacted_steps", 0) < COMPACT_STEPS_BEFORE_FREE \
                     or req.num_computed_tokens < r["prompt_len"]:
+                continue
+            if not r.get("freed") and now - r.get("keep_t", now) < SIB_WAIT_S and _has_waiting_sibling(sched, req):
+                STATS["free_deferred_sibling_steps"] += 1
                 continue
             blocks = mgr.req_to_blocks.get(req.request_id)
             if not blocks:

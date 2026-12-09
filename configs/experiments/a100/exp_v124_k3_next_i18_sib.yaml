@@ -1,0 +1,6 @@
+# Build 7 on top of Build 1-3: K3-I14 (not exact, compliance row 5a) + bundle + I-17 + I-18.
+extends: exp_v124_k3_sib_next.yaml
+name: exp-v124-k3-next-i18-sib
+hermes:
+  env:
+    HERMES_SLO_OC_PACE_IDLE: "1"
