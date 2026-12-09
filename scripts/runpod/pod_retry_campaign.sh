@@ -2,7 +2,8 @@
 # Budget-safe launcher for one A100 measurement window: retry creating the pod (RunPod charges nothing when creation
 # fails: no instances / balance too low) every RETRY_S until UNTIL; once a pod is up and has the model, start the
 # campaign on it and hand over to pod_watch.sh (pull after every ledger line; terminate at "<name> done", the hard cap
-# or 10 min without SSH). Any failure after creation terminates the pod (pod_down.sh verifies 0 pods).
+# or 10 min without SSH). Any failure after creation terminates the pod (pod_down.sh verifies 0 pods). If this process
+# or the whole dev host dies, pod_deadman.sh (host) and pod_selfterm.sh (pod) still terminate it at creation + CAP + 90 min.
 # Usage: pod_retry_campaign.sh REQ.json "YYYY-mm-dd HH:MM" CAMPAIGN_SCRIPT NAME OUT_DIR HARD_CAP_MIN
 #   e.g. pod_retry_campaign.sh ~/.runpod/podreq_a100_community.json "2026-12-09 21:00" \
 #          scripts/runpod/pod_campaign19.sh campaign19 results/a100pod/20261209-c19 150
@@ -11,7 +12,9 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
 REQ=$1 UNTIL=$(date -d "$2" +%s) SCRIPT=$3 NAME=$4 OUTD=$5 CAP=$6 RETRY_S=${RETRY_S:-300}
 TRY=$(mktemp)
 while :; do
-  scripts/runpod/pod_up.sh "$REQ" > "$TRY" 2>&1; rc=$?
+  # DEADMAN_MIN: budget guards that do not depend on this process (pod_deadman.sh on this host, pod_selfterm.sh on
+  # the pod) terminate the pod at creation + CAP + 90 min (setup ~30 min + campaign <= CAP + margin) if pod_watch died
+  DEADMAN_MIN=$(( CAP + 90 )) scripts/runpod/pod_up.sh "$REQ" > "$TRY" 2>&1; rc=$?
   if grep -q "^create failed" "$TRY"; then                       # no pod was created
     echo "$(date '+%F %T') $(head -c 200 "$TRY" | tr '\n' ' ')"
     (( $(date +%s) >= UNTIL )) && { echo "$(date +%T) gave up (no pod created)"; exit 3; }

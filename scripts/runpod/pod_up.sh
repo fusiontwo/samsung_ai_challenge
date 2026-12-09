@@ -11,6 +11,12 @@ curl -s -m 60 -X POST https://api.runpod.io/v2/pods -H "Authorization: Bearer $K
 P=$(python3 -c "import json;print(json.load(open('/tmp/pod_up_create.json')).get('id',''))")
 [[ -n "$P" ]] || { echo "create failed: $(head -c 300 /tmp/pod_up_create.json)"; exit 1; }
 echo "$P" > ~/.runpod/current_pod_id; echo "$(date +%T) pod $P created ($(python3 -c "import json;d=json.load(open('/tmp/pod_up_create.json'));print(d.get('gpu',{}).get('id'), d.get('costPerHr', d.get('cost')))"))"
+if [[ -n "${DEADMAN_MIN:-}" && "$REQ" != "--attach" ]]; then
+  # budget guard independent of this session and of pod_watch.sh: terminates THIS pod id at creation + DEADMAN_MIN
+  setsid nohup scripts/runpod/pod_deadman.sh "$P" $(( $(date +%s) + DEADMAN_MIN * 60 )) "$HOME/.runpod/deadman.log" \
+    > /dev/null 2>&1 < /dev/null &
+  echo "$(date +%T) deadman armed: pod $P is terminated at the latest $DEADMAN_MIN min after creation"
+fi
 for i in $(seq 1 90); do
   read -r IP PORT < <(curl -s -m 30 https://api.runpod.io/v2/pods/$P -H "Authorization: Bearer $K" | python3 -c "
 import json,sys; d=json.load(sys.stdin)
@@ -41,6 +47,10 @@ fi
 echo "$(date +%T) ssh ok ($IP:$PORT)"
 rsync -az -e "ssh -F $HOME/.runpod/ssh_config" --exclude .venv --exclude 'results/' --exclude 'artifacts/' \
   --exclude '__pycache__' --exclude .git ./ a100:/root/hermes/ || exit 1
+if [[ -n "${DEADMAN_MIN:-}" && "$REQ" != "--attach" ]]; then   # pod-side guard, 15 min after the host-side deadline
+  ssh -F ~/.runpod/ssh_config a100 "cd /root/hermes && (nohup scripts/runpod/pod_selfterm.sh $(( DEADMAN_MIN * 60 + 900 )) > /root/selfterm.log 2>&1 < /dev/null &)"
+  sleep 2; echo "$(date +%T) $(ssh -F ~/.runpod/ssh_config a100 'head -1 /root/selfterm.log' 2>/dev/null)"
+fi
 R=results/a100pod/20261208
 ssh -F ~/.runpod/ssh_config a100 "mkdir -p /root/hermes/$R"
 for d in ref-single ref-single-cold w03-ref h10-ref; do
