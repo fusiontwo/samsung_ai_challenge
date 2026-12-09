@@ -79,6 +79,11 @@ _l bench hw-ceiling - - "$( [[ -s $OUT/hw_ceiling.json ]] && echo OK || echo FAI
 import json; d=json.load(open('$OUT/hw_ceiling.json'))
 print('hbm', d.get('hbm'), 'gemv M=1', d.get('gemv',{}).get('M=1 all decode GEMMs per forward'), 'M=4', d.get('gemv',{}).get('M=4 all decode GEMMs per forward'))" 2>&1 | cut -c1-300)"
 
+# 8b. split-KV decode kernel variants incl. short contexts (dec2's fixed-cost penalty) and waves 8 with the
+#     memory-pipeline options; JSON kept this time (window 5 lost it)
+PYTHONPATH=src timeout 1800 python3 benchmarks/micro/pth_decode_bench2.py --out $OUT/pth_decode_bench2.json > $OUT/pth_decode_bench2.txt 2>&1
+_l bench pth-decode-bench2 - - "$( [[ -f $OUT/pth_decode_bench2.env ]] && echo OK || echo FAIL)" "$(grep 'sum over' $OUT/pth_decode_bench2.txt | cut -c1-200)"
+
 # 9. controlled micro (P01 cold prefill, P02 warm, P03/P04 decode scaling, P05 shared prefix, P08 reload)
 run micro-v122 $OUT/micro-v122 production/submission.yaml micro
 _l analyse micro-v122 - - OK "$(python3 -c "

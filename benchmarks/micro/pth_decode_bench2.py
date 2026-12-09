@@ -36,13 +36,16 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--quick", action="store_true")
     a = ap.parse_args()
-    shapes = ([200000], [120000], [150000, 120000], [150000, 80000, 20000], [100000] * 4, [60000] * 8)
+    # long shapes (W03 decode-only steps) + short ones that expose the fixed cost of many splits (dec2: +0.6 ms per
+    # step fixed part vs production in W03 although its long-context slope was lower)
+    shapes = ([200000], [120000], [150000, 120000], [150000, 80000, 20000], [100000] * 4, [60000] * 8,
+              [1000], [4000, 4000], [2000] * 4)
     prod = (64, 4, 2, 8, 256, False, False)
     if a.quick:
         cfgs = [prod, (64, 4, 2, 32, 256, True, True), (64, 8, 2, 32, 512, True, True)]
     else:
         cfgs = [prod] + [(64, w, st, wv, ms, ps, ev) for ps, ev, w, st, wv, ms in
-                         itertools.product((False, True), (False, True), (4, 8), (1, 2, 3), (16, 32), (256, 512))]
+                         itertools.product((False, True), (False, True), (4, 8), (1, 2, 3), (8, 16, 32), (256, 512))]
         cfgs += [(32, w, st, 32, 512, True, True) for w in (2, 4) for st in (2, 3)]
     res = {str(c): {"t": [], "gbps": [], "err": 0.0} for c in cfgs}
     for lens in shapes:
