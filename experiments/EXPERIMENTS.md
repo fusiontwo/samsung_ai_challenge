@@ -568,7 +568,7 @@ Reading (details and the kernel-level observation: `docs/research/bubble_1210/RE
 - **K3 (NOT exact) + banking**: 0.2704 (margin 0.8) / 0.2663 (margin 1.7, VALID under both references): +6.6% over the
   exact arm at the same margin, from decode concurrency (rows per decode-only step 2.13 vs 1.75). K3 alone on v1.2.2
   flipped the borderline question en_sum_next/134/1 (ratio 0.09, run INVALID) once in 6 K3 runs; exact int8 runs: 0 of
-  18. By the pre-registered rule (>= 5% over the fastest valid exact arm, 0.2539) K3 was not validated: research track.
+  22 (13 of tonight, 9 of 12-08/09). By the pre-registered rule (>= 5% over the fastest valid exact arm, 0.2539) K3 was not validated: research track.
 
 Official sample and held-out of the staged v1.3.0 config (same pod):
 
@@ -581,7 +581,7 @@ Official sample and held-out of the staged v1.3.0 config (same pod):
 | | | internal thresholds, same-pod ref | INVALID (memory only: device 23.16 > 23.0 by the foreign blip, own 22.771) | 0 | | | | |
 | official-next (bundle only, margin 0.8) | 0.1082 | cold SXM4 / same-pod / warm SXM4 | memory-only INVALID (foreign blip, own 23.81) / same / INVALID 13 viol | 0 / 0 / 13 | 2.255 / 1.94 / 25.3 | 7.556 / 2.748 / 21.3 | 1.0021 / 0.9565 | 24.191 / 23.810 |
 | h10-exact (54 held-out requests, burst) | 0.1758 | h10 (reference is a warm sequential run: its SLO column is not a cold gate) | INVALID (min accuracy; slo vs warm ref) | 45 | - | - | 0.9804 / **0.2** | 22.766 |
-| h10-next (bundle only) | 0.1566 | h10 | INVALID (slo vs warm ref) | 47 | - | - | 0.9968 / 0.7246 | 23.8 |
+| h10-next (bundle only) | 0.1566 | h10 | INVALID (slo vs warm ref) | 47 | - | - | 0.9968 / 0.7246 | 23.842 |
 
 - The worst TPOT ratios of the official sample are 4-6-token answers: the client's TPOT is (time between the first
   visible text and the end) / (tokens - 1), i.e. one or two decode steps divided by 3-5. The references themselves are
