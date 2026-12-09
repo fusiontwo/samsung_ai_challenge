@@ -1,0 +1,7 @@
+# A100 experiment: production v1.2.2 + junction pin (I-16, scheduler only: released prefix siblings keep a reference
+# on their GPU hit pages until scheduled; see src/hermes/scheduler/prefix_defer.py)
+extends: ../../production/submission.yaml
+name: exp-v122-pin
+hermes:
+  env:
+    HERMES_PREFIX_PIN: "1"

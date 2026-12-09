@@ -23,12 +23,29 @@ import time
 MIN_SHARED_BLOCKS = int(os.environ.get("HERMES_PREFIX_DEFER_MIN_BLOCKS", "2"))
 MAX_HOLD_S = float(os.environ.get("HERMES_PREFIX_DEFER_MAX_S", "600"))
 
+# Junction pin (I-16, flag HERMES_PREFIX_PIN=1). A100 2026-12-09 (w03-v122-dec2): four siblings of book 134 were
+# released at 41 s (the leader passed the junction) but only scheduled at 128 s, although the leader kept decoding
+# with the book's KV on the GPU until 79 s. Under ~97% KV usage the junction's GDN-state pages (ref 0 once the
+# leader moves on) are evicted first; without a state at the junction the hybrid hit collapses (vLLM
+# `get_computed_blocks_for_connector`: diverged per-group hits -> host-tier fetch / full re-prefill) and the
+# fetch waits for free pages. Pin: when a held request is released, take one reference on every page of its GPU
+# hit (all groups) and drop it once the request is scheduled, leaves, or after PIN_MAX_S. Scheduling only: pages
+# are never written, outputs unchanged; extra pressure bounded by PIN_MAX_FRAC of the pool (only pages that were
+# evictable count).
+PIN = os.environ.get("HERMES_PREFIX_PIN", "0") == "1"
+PIN_MAX_S = float(os.environ.get("HERMES_PREFIX_PIN_MAX_S", "30"))
+PIN_MAX_FRAC = float(os.environ.get("HERMES_PREFIX_PIN_MAX_FRAC", "0.15"))
+_PINS: dict = {}   # request_id -> [request, blocks, extra_pages, hit_tokens, t0]
+_HELD: dict = {}   # request_id -> (request, owner R, junction): pinned right after R passes the junction
+
 def _log(msg):
     import sys
     print(f"[hermes] (pid {os.getpid()}) prefix_defer: {msg}", file=sys.stderr, flush=True)
 
 
-STATS = {"holds": 0, "held_steps": 0, "released_passed": 0, "released_timeout": 0, "junctions_set": 0}
+STATS = {"holds": 0, "held_steps": 0, "released_passed": 0, "released_timeout": 0, "junctions_set": 0,
+         "pins": 0, "pin_pages": 0, "pin_skipped_cap": 0, "unpin_scheduled": 0, "unpin_timeout": 0, "unpin_gone": 0,
+         "sched_hit_short": 0}
 
 
 def shared_hash_blocks(a, b) -> int:
@@ -57,6 +74,83 @@ def find_inflight_owner(sched, req):
     return best, best_j
 
 
+def _flat_blocks(kvb):
+    blocks = getattr(kvb, "blocks", kvb)
+    out = []
+    for g in blocks:
+        out.extend(b for b in g if not getattr(b, "is_null", False))
+    return out
+
+
+def pin_hit(sched, req) -> None:
+    """Take one reference on every page of req's current GPU prefix hit (see PIN above)."""
+    if req.request_id in _PINS:
+        return
+    kvm = sched.kv_cache_manager
+    try:
+        kvb, hit = kvm.get_computed_blocks(req)[:2]
+    except Exception as e:  # noqa: BLE001
+        _log(f"pin lookup failed for {req.request_id[:12]}: {type(e).__name__}: {e}")
+        return
+    blocks = _flat_blocks(kvb)
+    if not blocks or hit <= 0:
+        return
+    pool = kvm.block_pool
+    extra = sum(1 for b in blocks if b.ref_cnt == 0)
+    in_use = sum(v[2] for v in _PINS.values())
+    if in_use + extra > PIN_MAX_FRAC * pool.num_gpu_blocks:
+        STATS["pin_skipped_cap"] += 1
+        return
+    pool.touch(blocks)
+    _PINS[req.request_id] = [req, blocks, extra, hit, time.monotonic()]
+    STATS["pins"] += 1
+    STATS["pin_pages"] += extra
+
+
+def pin_released(sched) -> None:
+    """After every schedule(): a held request whose owner passed the junction (or left the running set) is pinned
+    now, not when the waiting loop next reaches it (token budget exhausted -> may be steps later)."""
+    if not _HELD:
+        return
+    running = set(id(r) for r in sched.running)
+    for rid in list(_HELD):
+        req, owner, junction = _HELD[rid]
+        if sched.requests.get(rid) is not req or req.num_computed_tokens > 0:
+            del _HELD[rid]
+            continue
+        if owner.num_computed_tokens >= junction or id(owner) not in running:
+            del _HELD[rid]
+            pin_hit(sched, req)
+
+
+def unpin_due(sched) -> None:
+    """After every schedule(): drop pins of requests that were scheduled, left the scheduler or timed out."""
+    pin_released(sched)
+    if not _PINS:
+        return
+    now = time.monotonic()
+    pool = sched.kv_cache_manager.block_pool
+    for rid in list(_PINS):
+        req, blocks, extra, hit, t0 = _PINS[rid]
+        gone = sched.requests.get(rid) is not req
+        scheduled = req.num_computed_tokens > 0 or getattr(getattr(req, "status", None), "name", "") == "RUNNING"
+        if not (gone or scheduled or now - t0 > PIN_MAX_S):
+            continue
+        del _PINS[rid]
+        pool.free_blocks(reversed(blocks))
+        if scheduled:
+            STATS["unpin_scheduled"] += 1
+            short = req.num_computed_tokens + sched.cache_config.block_size <= hit
+            STATS["sched_hit_short"] += int(short)
+            _log(f"pin released {rid[:12]}: scheduled after {now - t0:.1f}s with {req.num_computed_tokens} computed "
+                 f"(pinned hit {hit}, pages {len(blocks)}, extra {extra})" + (" SHORT" if short else ""))
+        elif gone:
+            STATS["unpin_gone"] += 1
+        else:
+            STATS["unpin_timeout"] += 1
+            _log(f"pin timeout {rid[:12]} after {now - t0:.0f}s (hit {hit}) stats={STATS}")
+
+
 def install() -> None:
     from vllm.v1.core.sched.scheduler import Scheduler
 
@@ -75,6 +169,9 @@ def install() -> None:
             if held_since is not None:
                 STATS["released_passed"] += 1
                 request._hermes_hold_t0 = None
+                if PIN:
+                    _HELD.pop(request.request_id, None)
+                    pin_hit(self, request)
             return True
         now = time.monotonic()
         if held_since is None:
@@ -94,7 +191,22 @@ def install() -> None:
             _log(f"hold {request.request_id[:12]} behind {r.request_id[:12]}: junction {junction} "
                  f"(R computed {r.num_computed_tokens}/{r.num_prompt_tokens}) stats={STATS}")
         STATS["held_steps"] += 1
+        if PIN:
+            _HELD[request.request_id] = (request, r, junction)
         return False
 
     Scheduler._handle_blocked_waiting_request = _handle_blocked_waiting_request
+    if PIN:
+        orig_schedule = Scheduler.schedule
+
+        def schedule(self, *a, **k):
+            out = orig_schedule(self, *a, **k)
+            try:
+                unpin_due(self)
+            except Exception as e:  # noqa: BLE001
+                _log(f"unpin failed: {type(e).__name__}: {e}")
+            return out
+
+        Scheduler.schedule = schedule
+        _log(f"junction pin on (max {PIN_MAX_S:.0f}s, max {PIN_MAX_FRAC:.0%} of the pool)")
     Scheduler._hermes_prefix_defer = True
