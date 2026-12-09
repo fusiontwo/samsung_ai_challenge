@@ -63,6 +63,23 @@ case "$CLIENT" in
       --tokenizer "$MODEL_DIR" --out "$OUT" ${CLIENT#profile:} 2>&1 | tee "$OUT/client.log"
     curl -sf -X POST "http://127.0.0.1:${PORT_HOST}/stop_profile" > /dev/null || { echo "stop_profile failed"; exit 5; }
     sleep 20; mkdir -p "$OUT/prof"; mv /root/hermes/results/a100pod/prof_trace/* "$OUT/prof/" || exit 5 ;;
+  nsyswin:*)
+    # Nsight Systems window inside a loadgen run: nsyswin:<start_s>:<dur_s>:<loadgen args>. The CUDA profiler range
+    # (config profiler_config.profiler cuda; SERVER_PREFIX = nsys --capture-range=cudaProfilerApi) opens <start_s>
+    # after the run starts and closes <dur_s> later: real mixed / decode-only steps under load. Profiled run: its
+    # QPS / latencies are not results (summary kept as summary_profiled.json).
+    W="${CLIENT#nsyswin:}"; WS="${W%%:*}"; W="${W#*:}"; WD="${W%%:*}"; LARGS="${W#*:}"
+    # shellcheck disable=SC2086
+    "$PY" "$ROOT/benchmarks/stress/loadgen.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
+      --tokenizer "$MODEL_DIR" --out "$OUT" $LARGS > "$OUT/client.log" 2>&1 &
+    LG=$!
+    sleep "$WS"; curl -sf -X POST "http://127.0.0.1:${PORT_HOST}/start_profile" > /dev/null || echo "start_profile failed" >> "$OUT/warnings.txt"
+    echo "window_start_epoch=$(date +%s.%N)" > "$OUT/nsys_window.txt"
+    sleep "$WD"; curl -sf -X POST "http://127.0.0.1:${PORT_HOST}/stop_profile" > /dev/null || echo "stop_profile failed" >> "$OUT/warnings.txt"
+    echo "window_end_epoch=$(date +%s.%N)" >> "$OUT/nsys_window.txt"
+    wait "$LG"; sleep 45
+    [[ -f "$OUT/summary.json" ]] && mv "$OUT/summary.json" "$OUT/summary_profiled.json"
+    echo '{"overall": {"note": "nsys window inside a loadgen run (profiled: not a result)"}}' > "$OUT/summary.json" ;;
   streamprobe:*)
     "$PY" "$ROOT/benchmarks/official/stream_probe.py" --base-url "http://127.0.0.1:${PORT_HOST}" \
       --tokenizer "$MODEL_DIR" --out "$OUT" --ids "${CLIENT#streamprobe:}" 2>&1 | tee "$OUT/client.log"

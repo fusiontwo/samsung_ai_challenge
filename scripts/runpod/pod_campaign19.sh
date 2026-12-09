@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Next A100 window (campaign 19, supersedes 18; ordered by value so a lost pod still leaves the decisive runs):
 #   0 manifest   1 W03 pin (I-16) #1   2 W03 pin + EASY backfill #1   3 W03 v1.2.2 with step trace v2 (baseline #3,
-#   blocked-step reasons)   4-5 pin #2, pin+EASY #2   6 hardware ceilings   7 micro P01-P05, P08   8 official sample
-#   with the better arm   9 pin #3, pin+EASY #3   10 Nsight Systems over a micro run (if nsys installs)
+#   blocked-step reasons)   4-5 pin #2, pin+EASY #2   6 official sample + held-out h10 with the better arm   7 pin #3, pin+EASY #3
+#   8 hardware ceilings   9 micro P01-P05, P08   10 Nsight Systems: a 10 s window inside a W03 run + a micro run
 # Causal A/B for the sibling stall (profiling/reports/bottleneck_root_causes.md RCR-6): v1.2.2 x3 (2 on record +
 # step 3), pin x3, pin+EASY x3, all with step trace v2; failures stay in the record.
 # Every step leaves a LEDGER line; the local watcher pulls results after every line (window 5 lost a pod mid-run).
@@ -46,47 +46,70 @@ w03 w03-v122-l1 production/submission.yaml
 w03 w03-v122-pin-2 experiments/a100/exp_v122_pin.yaml
 w03 w03-v122-pineasy-2 experiments/a100/exp_v122_pin_easy.yaml
 
-# 6. hardware ceilings
+# 6. official sample (validity on the evaluator's workload) with the arm that has more VALID W03 gates so far
+# (tie: higher mean QPS; pin alone if neither has a gate)
+CFG8=$(python3 - "$LEDGER" <<'PY'
+import sys, collections
+v, q = collections.Counter(), collections.defaultdict(list)
+for line in open(sys.argv[1]):
+    f = line.rstrip("\n").split("\t")
+    if len(f) > 6 and f[1] == "gate" and f[3] == "w03cold" and f[2].startswith("w03-v122-pin"):
+        arm = "pineasy" if "pineasy" in f[2] else "pin"
+        v[arm] += f[4] == "VALID"
+        w = f[6].split()
+        if "qps" in w: q[arm].append(float(w[w.index("qps") + 1]))
+score = lambda a: (v[a], sum(q[a]) / len(q[a]) if q[a] else 0.0)
+print("experiments/a100/exp_v122_pin_easy.yaml" if score("pineasy") > score("pin") else "experiments/a100/exp_v122_pin.yaml")
+PY
+)
+_l note official-arm - - OK "$CFG8"
+run official-c19 $OUT/official-c19 $CFG8 official
+gate $OUT/official-c19 $R0/ref-single-cold cold-official
+# held-out books (accuracy on documents never used for tuning; SLO there is against a burst reference: informative only)
+run h10-c19 $OUT/h10-c19 $CFG8 "stress:--books heldout:10 --seed 303 --arrival burst --burst 60"
+gate $OUT/h10-c19 $R0/h10-ref h10
+
+# 7. third repeats
+w03 w03-v122-pin-3 experiments/a100/exp_v122_pin.yaml
+w03 w03-v122-pineasy-3 experiments/a100/exp_v122_pin_easy.yaml
+
+# 8. hardware ceilings
 timeout 900 python3 benchmarks/micro/hw_ceiling.py --out $OUT/hw_ceiling.json > $OUT/hw_ceiling.txt 2>&1
 _l bench hw-ceiling - - "$( [[ -s $OUT/hw_ceiling.json ]] && echo OK || echo FAIL)" "$(python3 -c "
 import json; d=json.load(open('$OUT/hw_ceiling.json'))
 print('hbm', d.get('hbm'), 'gemv M=1', d.get('gemv',{}).get('M=1 all decode GEMMs per forward'), 'M=4', d.get('gemv',{}).get('M=4 all decode GEMMs per forward'))" 2>&1 | cut -c1-300)"
 
-# 7. controlled micro (P01 cold prefill, P02 warm, P03/P04 decode scaling, P05 shared prefix, P08 reload)
+# 9. controlled micro (P01 cold prefill, P02 warm, P03/P04 decode scaling, P05 shared prefix, P08 reload)
 run micro-v122 $OUT/micro-v122 production/submission.yaml micro
 _l analyse micro-v122 - - OK "$(python3 -c "
 import json; d=json.load(open('$OUT/micro-v122/micro.json'))
 print('; '.join('%s ttft %s dec %s' % (c['case'], (c['ttft_s'] or ['-'])[0], (c.get('engine') or {}).get('decode_step_ms_p50') if isinstance(c.get('engine'), dict) else '-') for c in d['cases']))" 2>&1 | cut -c1-700)"
 
-# 8. official sample (validity on the evaluator's workload) with pin+EASY (pin alone if pin+EASY failed to start)
-CFG8=experiments/a100/exp_v122_pin_easy.yaml
-grep -q "run	w03-v122-pineasy-1	.*	FAIL" $LEDGER && CFG8=experiments/a100/exp_v122_pin.yaml
-run official-c19 $OUT/official-c19 $CFG8 official
-gate $OUT/official-c19 $R0/ref-single-cold cold-official
-
-# 9. third repeats
-w03 w03-v122-pin-3 experiments/a100/exp_v122_pin.yaml
-w03 w03-v122-pineasy-3 experiments/a100/exp_v122_pin_easy.yaml
-
-# 10. Nsight Systems over a micro run (Level 2), only if nsys can be installed in time
+# 10. Nsight Systems (Level 2), only if nsys can be installed in time: (a) a 10 s window inside a W03 run (real mixed
+# steps with paced chunks + decode-only steps under load: the 34 ms / mixed step and 4.4 ms decode fixed-part
+# overheads of profiling/reports/baseline_profile.md), (b) the controlled micro (batch-1 / batch-4 decode)
 NSYS=$(command -v nsys || ls /opt/nvidia/nsight-systems*/bin/nsys /opt/nvidia/nsight-systems/*/bin/nsys 2>/dev/null | head -1)
 if [[ -z "$NSYS" ]]; then
   timeout 300 bash -c 'apt-get update -qq >/dev/null 2>&1; P=$(apt-cache search --names-only "^nsight-systems" | awk "{print \$1}" | sort -V | tail -1); echo "candidate: $P"; [ -n "$P" ] && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$P" >/dev/null 2>&1; echo "rc $?"' > $OUT/nsys_install.txt 2>&1
   NSYS=$(command -v nsys || ls /opt/nvidia/nsight-systems*/bin/nsys /opt/nvidia/nsight-systems/*/bin/nsys 2>/dev/null | head -1)
 fi
-if [[ -n "$NSYS" ]]; then
-  mkdir -p $OUT/nsys-v122
-  export SERVER_PREFIX="$NSYS profile -t cuda,nvtx --sample=none --cpuctxsw=none --capture-range=cudaProfilerApi --capture-range-end=stop --cuda-graph-trace=node -f true -o /root/hermes/$OUT/nsys-v122/timeline"
-  run nsys-v122 $OUT/nsys-v122 experiments/a100/prof_nsys_v122.yaml "nsysmicro:cold:131072x1,cold:32768x4"
+nsysrun() {   # name client
+  local d=$OUT/$1; mkdir -p $d
+  export SERVER_PREFIX="$NSYS profile -t cuda,nvtx --sample=none --cpuctxsw=none --capture-range=cudaProfilerApi --capture-range-end=stop --cuda-graph-trace=node -f true -o /root/hermes/$d/timeline"
+  run $1 $d experiments/a100/prof_nsys_v122.yaml "$2"
   unset SERVER_PREFIX
-  ls -la $OUT/nsys-v122/ > $OUT/nsys-v122/files.txt 2>&1
-  if [[ -f $OUT/nsys-v122/timeline.nsys-rep ]]; then
-    timeout 600 "$NSYS" stats -r cuda_gpu_kern_sum,cuda_api_sum,cuda_gpu_mem_time_sum -f csv -o $OUT/nsys-v122/stats $OUT/nsys-v122/timeline.nsys-rep > $OUT/nsys-v122/stats.log 2>&1
-    timeout 600 "$NSYS" export -t sqlite -o $OUT/nsys-v122/timeline.sqlite $OUT/nsys-v122/timeline.nsys-rep > $OUT/nsys-v122/export.log 2>&1
-    _l analyse nsys-v122 - - OK "$(ls -s $OUT/nsys-v122 | tr '\n' ' ' | cut -c1-300)"
+  ls -la $d/ > $d/files.txt 2>&1
+  if [[ -f $d/timeline.nsys-rep ]]; then
+    timeout 600 "$NSYS" stats -r cuda_gpu_kern_sum,cuda_api_sum,cuda_gpu_mem_time_sum -f csv -o $d/stats $d/timeline.nsys-rep > $d/stats.log 2>&1
+    timeout 600 "$NSYS" export -t sqlite -o $d/timeline.sqlite $d/timeline.nsys-rep > $d/export.log 2>&1
+    _l analyse $1 - - OK "$(ls -s $d | tr '\n' ' ' | cut -c1-300)"
   else
-    _l analyse nsys-v122 - - FAIL "no report: $(tail -3 $OUT/nsys-v122/server.log | tr '\n' ' ' | cut -c1-300)"
+    _l analyse $1 - - FAIL "no report: $(tail -3 $d/server.log | tr '\n' ' ' | cut -c1-300)"
   fi
+}
+if [[ -n "$NSYS" ]]; then
+  nsysrun nsys-w03win "nsyswin:60:10:--books official --arrival burst --burst 60"
+  nsysrun nsys-v122 "nsysmicro:cold:131072x1,cold:32768x4"
 else
   _l bench nsys - - NOT_AVAILABLE "$(tail -2 $OUT/nsys_install.txt | tr '\n' ' ')"
 fi
