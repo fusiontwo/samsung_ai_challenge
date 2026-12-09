@@ -18,12 +18,14 @@ declare -A CFG=(
   [w03-next-i18-sib-pin-c4096-1]=experiments/a100/exp_v122_next_i18_sib_pin_c4096.yaml
   [w03-x1-1]=experiments/a100/exp_v130_exact.yaml
   [w03-x2-1]=experiments/a100/exp_v130_exact_m11.yaml
+  [w03-x3-1]=experiments/a100/exp_v130_exact_bank.yaml
+  [w03-x4-1]=experiments/a100/exp_v130_exact_bank_m11.yaml
   [w03-k3-next-i18-sib-1]=experiments/a100/exp_v124_k3_next_i18_sib.yaml
   [w03-k3-next-i18-sib-pin-1]=experiments/a100/exp_v124_k3_next_i18_sib_pin.yaml
   [w03-k3-keep32-next-i18-sib-pin-1]=experiments/a100/exp_v124_k3_keep32_next_i18_sib_pin.yaml
   [w03-v124-k3-1]=candidates/v124_k3.yaml
 )
-EXACT="w03-v122-next-1 w03-next-nooc-1 w03-next-i18-1 w03-next-i18-sib-1 w03-next-i18-sib-pin-1 w03-next-i18-sib-pin-c4096-1 w03-x1-1 w03-x2-1"
+EXACT="w03-v122-next-1 w03-next-nooc-1 w03-next-i18-1 w03-next-i18-sib-1 w03-next-i18-sib-pin-1 w03-next-i18-sib-pin-c4096-1 w03-x1-1 w03-x2-1 w03-x3-1 w03-x4-1"
 K3ARMS="w03-k3-next-i18-sib-1 w03-k3-next-i18-sib-pin-1 w03-k3-keep32-next-i18-sib-pin-1 w03-v124-k3-1"
 validate() {   # tag, config: two W03 repeats + official sample + held-out
   local t=$1 c=$2

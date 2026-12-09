@@ -84,6 +84,17 @@ OVERCOMMIT = os.environ.get("HERMES_SLO_OVERCOMMIT", "0") == "1"
 OC_RESERVE = int(os.environ.get("HERMES_SLO_OC_RESERVE", "2"))         # blocks kept per running request
 # recompute-debt-aware victim: the running prefill with the fewest computed tokens is the last running request
 VICTIM_MIN_DEBT = os.environ.get("HERMES_SLO_VICTIM_MIN_DEBT", "0") == "1"
+# I-19 full-chunk banking. Measured (A100 80GB PCIe, 2026-12-10): a step that carries prefill tokens costs a fixed
+# ~20 ms + ~0.25 ms per 1000 tokens of cached context on top of its tokens (eager forward + the SEG-FA2 path
+# dequantizes the request's whole int8 context in every attention layer of every step), i.e. 35-70 ms at 60-200K
+# tokens, while a decode-only step (CUDA graph) costs 14-18 ms. Spending the TPOT allowance as soon as it covers
+# MIN_PREFILL tokens gives ~0.1 s steps of 500-1000 tokens that pay the fixed cost every time (w03-next-i18-sib-1:
+# 660 of 748 mixed steps carried < 2K tokens). With BANK the controller runs decode-only steps until the allowance
+# covers the whole chunk (>= BANK_FRAC of what could be scheduled), then one full step: same mean TPOT bound, fewer
+# fixed costs. BANK_MAX bounds a banking run (model misprediction, a binding request that never banks enough).
+BANK = os.environ.get("HERMES_SLO_BANK", "0") == "1"
+BANK_FRAC = float(os.environ.get("HERMES_SLO_BANK_FRAC", "0.9"))
+BANK_MAX = int(os.environ.get("HERMES_SLO_BANK_MAX_STEPS", "32"))
 # I-18: pace the prefill by the free blocks also when no decode is running (see oc_must_pace)
 OC_PACE_IDLE = os.environ.get("HERMES_SLO_OC_PACE_IDLE", "0") == "1"
 OC_IDLE_WAIT_S = float(os.environ.get("HERMES_SLO_OC_IDLE_WAIT_S", "2.0"))
@@ -227,6 +238,7 @@ class _State:
         self.kappa = KAPPA
         self.failed = False
         self.oc_idle_t0 = None                      # I-18: first step a prefill could not advance with no decode
+        self.bank_run = 0            # consecutive banking (decode-only) steps, I-19
 
     def inflight_end(self, now):
         if not self.pending:
@@ -804,6 +816,26 @@ def plan_step(st: _State, sched, now, wall_now):
     p_allow = model.max_prefill(allow, len(decodes), c_mtok, start, cap) if cap > 0 else 0
     if p_allow < MIN_PREFILL:
         p_allow = 0
+    if BANK:
+        if 0 < p_allow < cap:
+            # I-19: a prefill step pays a fixed cost whatever its size (see BANK above), a decode-only step is ~3x
+            # cheaper. Take the step only when the allowance covers the whole chunk that could be scheduled;
+            # otherwise decode only: every request's allowance grows by tau - step, the mean-TPOT invariant is the
+            # same formula as before.
+            pending = sum(r.num_prompt_tokens - r.num_computed_tokens for r in prefilling) \
+                + sum(rem + 1 for _, rem in ready)
+            if pending == 0 and sched.waiting:
+                pending = cap                      # a waiting request may start in this step: size unknown here
+            want = min(cap, pending)
+            if p_allow < BANK_FRAC * want and st.bank_run < BANK_MAX:
+                st.bank_run += 1
+                STATS["bank_steps"] += 1
+                p_allow = 0
+            else:
+                st.bank_run = 0
+                STATS["bank_spend_steps"] += 1
+        elif p_allow >= cap:
+            st.bank_run = 0
     STATS["steps_controlled"] += 1
     if p_allow == 0:
         STATS["decode_only_steps"] += 1
@@ -971,4 +1003,4 @@ def install() -> None:
     _log(f"installed (kappa={KAPPA}, kappa_max={KAPPA_MAX}, ttft_target={TTFT_TARGET}, safety={SAFETY}, "
          f"min_prefill={MIN_PREFILL}, ready_max_tokens={READY_MAX_TOKENS}, t_max={T_MAX_S}, backfill={BACKFILL}, "
          f"uniform={UNIFORM}, sprint={SPRINT_N}/{SPRINT_T}s/short<={SHORT_MAX}, overcommit={OVERCOMMIT}, "
-         f"sib_reserve={SIB_RESERVE}, oc_pace_idle={OC_PACE_IDLE})")
+         f"sib_reserve={SIB_RESERVE}, oc_pace_idle={OC_PACE_IDLE}, bank={BANK}/{BANK_FRAC}/{BANK_MAX})")

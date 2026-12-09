@@ -1,0 +1,12 @@
+# X3 = X1 + I-19 full-chunk banking (exact, scheduling only).
+# Finding (A100 80GB PCIe, 2026-12-10): a step that carries prefill tokens pays a fixed ~20 ms + 0.25 ms per 1000
+# tokens of cached context (chunk cap 4096 vs 8192 on the same first book: +20 ms per step at 60K, +26 ms at 100K;
+# controller fit mix[0] = 34-69 ms) while a decode-only step costs 14-18 ms. The controller spent its TPOT allowance
+# every step: 660 of 748 mixed steps of w03-next-i18-sib-1 carried < 2K tokens. With BANK it runs decode-only steps
+# until the allowance covers the whole chunk, then one full step (closed-loop model with the measured costs:
+# makespan -10..-19%, mean-TPOT bound kept).
+extends: exp_v130_exact.yaml
+name: exp-v130-exact-bank
+hermes:
+  env:
+    HERMES_SLO_BANK: "1"

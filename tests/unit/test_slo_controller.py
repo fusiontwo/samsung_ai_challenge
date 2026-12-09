@@ -50,13 +50,13 @@ class FakeReq:
         return self._produced
 
 
-def _closed_loop(kappa=4.5, seed=0):
+def _closed_loop(kappa=4.5, seed=0, true_dec=(0.020, 0.0003, 0.015), true_mix=(0.025, 0.080, 1.0, 0.015), info=None):
     """Drive plan_step against a 'true' GPU whose costs differ from the prior; synchronous engine."""
     import random
     rng = random.Random(seed)
     true = slo.StepModel()
-    true.dec = [0.020, 0.0003, 0.015]
-    true.mix = [0.025, 0.080, 1.0, 0.015]
+    true.dec = list(true_dec)
+    true.mix = list(true_mix)
     st = slo._State()
     old = (slo.KAPPA, slo.KAPPA_MAX)
     slo.KAPPA = slo.KAPPA_MAX = kappa
@@ -89,6 +89,10 @@ def _closed_loop(kappa=4.5, seed=0):
             dt = true.predict(n_pf, attn, len(decodes), c) * rng.uniform(0.95, 1.05)
             st.model.observe(n_pf, attn, len(decodes), c, dt)
             t += dt
+            if info is not None:
+                info["t"] = t
+                info["mixed" if (n_pf and decodes) else "prefill" if n_pf else "decode"] = \
+                    info.get("mixed" if (n_pf and decodes) else "prefill" if n_pf else "decode", 0) + 1
             for r in decodes:
                 r.num_computed_tokens += 1
                 r._produced += 1
@@ -670,3 +674,92 @@ def test_victim_is_the_prefill_with_the_least_recompute_debt(monkeypatch):
     monkeypatch.setattr(slo, "VICTIM_MIN_DEBT", True)
     slo.plan_step(st, sched, 0.0, 0.0)
     assert [r.request_id for r in sched.running] == ["sib", "big", "mid"]       # victim = mid (10K tokens lost)
+
+
+# the A100 80GB PCIe costs measured on 2026-12-10: decode-only step 13.6 ms + context, a step with prefill tokens pays
+# a fixed ~45 ms (eager forward + per-step dequantization of the cached context)
+_PCIE_DEC = (0.0136, 0.0004, 0.0101)
+_PCIE_MIX = (0.045, 0.0727, 0.655, 0.0101)
+
+
+def test_full_chunk_banking_keeps_the_tpot_invariant_and_saves_fixed_costs(monkeypatch):
+    res = {}
+    for bank in (False, True):
+        monkeypatch.setattr(slo, "BANK", bank)
+        tot, mixed = 0.0, 0
+        for seed in range(3):
+            info = {}
+            done, true = _closed_loop(kappa=9.0, seed=seed, true_dec=_PCIE_DEC, true_mix=_PCIE_MIX, info=info)
+            assert len(done) == 14
+            worst = 0.0
+            for r in done:
+                d = true.predict_decode(1, r.num_prompt_tokens / 1e6)
+                for k in range(1, len(r.times)):
+                    worst = max(worst, (r.times[k] - r.times[0]) / max(k - 1, 1) / (9.0 * d))
+            # without banking the first small steps are under-predicted by the prior (fixed cost 20 ms vs 45 ms
+            # here) until the model has calibrated; with banking the first prefill steps are full chunks
+            assert worst <= (1.02 if bank else 1.30), (bank, seed, worst)
+            tot += info["t"]
+            mixed += info.get("mixed", 0)
+        res[bank] = (tot, mixed)
+    # fewer steps pay the fixed cost and the same work finishes sooner
+    assert res[True][1] < 0.5 * res[False][1], res
+    assert res[True][0] < 0.95 * res[False][0], res
+
+
+def test_banking_waits_for_a_full_chunk_then_spends(monkeypatch):
+    monkeypatch.setattr(slo, "BANK", True)
+    monkeypatch.setattr(slo, "KAPPA", 9.0)
+    monkeypatch.setattr(slo, "KAPPA_MAX", 9.0)
+    st = slo._State()
+    st.model.dec, st.model.mix = list(_PCIE_DEC), list(_PCIE_MIX)
+    dec = FakeReq("dec", 100_000, 900, 0.0)
+    dec.num_computed_tokens, dec._produced = 100_000, 2
+    pf = FakeReq("pf", 150_000, 900, 0.0)
+    pf.num_computed_tokens = 60_000
+    sched = types.SimpleNamespace(running=[dec, pf], waiting=[], max_num_scheduled_tokens=8192, kv_cache_manager=None)
+    st.first["dec"] = 0.0
+    before = slo.STATS["bank_steps"]
+    step = st.model.predict_decode(1, 0.1)
+    t, n_bank = step, 0
+    while True:
+        budget, _ = slo.plan_step(st, sched, t, t)
+        if budget != 1:
+            break
+        n_bank += 1                                   # decode-only step: one more token, allowance grows
+        dec._produced += 1
+        t += step
+        assert n_bank < 40
+    assert 5 <= n_bank <= 20 and slo.STATS["bank_steps"] == before + n_bank
+    assert budget - 1 >= 0.9 * 8191                   # then one (nearly) full chunk
+    # a remainder smaller than the chunk does not wait for a full chunk's allowance
+    st2 = slo._State()
+    st2.model.dec, st2.model.mix = list(_PCIE_DEC), list(_PCIE_MIX)
+    pf.num_computed_tokens = 150_000 - 300
+    dec._produced = 4
+    st2.first["dec"] = 0.0
+    budget, _ = slo.plan_step(st2, sched, 4 * step, 4 * step)
+    assert budget == 1 + 300 or budget >= 301         # 300 tokens fit the allowance of 3 intervals: no banking
+
+
+def test_banking_run_is_bounded(monkeypatch):
+    monkeypatch.setattr(slo, "BANK", True)
+    monkeypatch.setattr(slo, "BANK_MAX", 3)
+    monkeypatch.setattr(slo, "KAPPA", 9.0)
+    monkeypatch.setattr(slo, "KAPPA_MAX", 9.0)
+    st = slo._State()
+    st.model.dec, st.model.mix = list(_PCIE_DEC), list(_PCIE_MIX)
+    dec = FakeReq("dec", 100_000, 900, 0.0)
+    dec.num_computed_tokens, dec._produced = 100_000, 3
+    pf = FakeReq("pf", 150_000, 900, 0.0)
+    pf.num_computed_tokens = 60_000
+    sched = types.SimpleNamespace(running=[dec, pf], waiting=[], max_num_scheduled_tokens=8192, kv_cache_manager=None)
+    st.first["dec"] = 0.0
+    # the allowance never grows here (time advances by tau per call): after BANK_MAX banking steps the small step runs
+    tau = 9.0 * st.model.predict_decode(1, 0.1)
+    out = []
+    for i in range(5):
+        dec._produced = 3 + i
+        budget, _ = slo.plan_step(st, sched, 0.05 + tau * (1 + i), 0.0)
+        out.append(budget)
+    assert out[:3] == [1, 1, 1] and out[3] > 1, out

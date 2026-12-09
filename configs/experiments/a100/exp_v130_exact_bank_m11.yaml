@@ -1,0 +1,5 @@
+# X4 = X3 (X1 + I-19 banking) with memory margin 1.1 GiB (see exp_v130_exact_m11.yaml).
+extends: exp_v130_exact_bank.yaml
+name: exp-v130-exact-bank-m11
+hermes:
+  memory_margin_gib: 1.1
