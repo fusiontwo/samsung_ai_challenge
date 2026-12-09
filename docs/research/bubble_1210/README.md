@@ -237,3 +237,82 @@ Reading (the bench stores KV as FP8; production int8 per-token-head has the same
   weight-read floor (upper bound: ~15 s of the 70-85 s).
 - `bubble_bench --chunk 544` aborted in its SPA piece (CUDA illegal address, research-only kernel at a 64-row chunk);
   the production pieces above had completed. SPA is not part of any candidate.
+
+## 7. Integrated exact arms, I-19 on the A100, and where the time is now (MEASURED, A100 80GB PCIe, 02:00-02:25 KST)
+
+All runs: W03 burst (60 official requests at once), single run each unless a repeat is listed in section 8.
+Verdicts are given against the SXM4 references of 12-08 and against the same-pod reference; nothing was re-thresholded.
+
+| arm | config | QPS | verdict SXM4 ref / same-pod ref | SLO viol | worst TTFT x | worst TPOT x | mean / min acc | peak GiB (device / own) | recomputed tok |
+|---|---|---:|---|---|---|---:|---|---|---:|
+| X1 | exp_v130_exact (bundle + I-18 + I-17 + pin + whole-answer sprint) | 0.2315 | INVALID (slo) / VALID | 6 / 0 | 10.158 / 8.822 | 5.887 | 1.0012 / 0.9490 | 23.701 / 23.701 | 0 |
+| X3 | X1 + I-19 banking | 0.2539 | INVALID / INVALID, memory only: foreign 0.414 GiB blip | 0 / 0 | 9.402 / 8.184 | 5.75 | 1.0028 / 0.9144 | 24.191 / 23.798 | 0 |
+| **X5** | X3 + memory margin 1.7 GiB (= staged v1.3.0, `configs/candidates/release_v130.yaml`) | **0.2499** | **VALID / VALID** | 0 / 0 | 9.569 / 8.311 | 6.0 | 1.0012 / 0.8715 | 22.768 / 22.768 | 0 |
+| K3-X3 (NOT exact) | exp_v131_k3_bank (K3 + bundle + I-18 + I-17 + sprint + I-19) | 0.2704 | INVALID / INVALID, memory only: foreign blip | 0 / 0 | 8.919 / 7.746 | 5.5 | 1.0027 / 0.9474 | 24.232 / 23.851 | 0 |
+| K3 alone on v1.2.2 (NOT exact) | candidates/v124_k3 | 0.2449 | INVALID / INVALID (min accuracy 0.0909) | 7 / 0 | 10.137 / 8.813 | 8.667 | 0.9821 / 0.0909 | 23.744 | 0 |
+
+Internal gates on W03 for X5 (`gates.py --internal`; W03 is a stress scenario, the release gate uses the official
+sample): memory 22.768 <= 23.0 pass, mean / min accuracy pass, latency <= 8x **fails** (TTFT 8.31x same-pod reference,
+9.57x SXM4 reference). A burst of 10 books puts the last book's first token behind nine other prefills by construction.
+
+**I-19 confirmed on the A100** (`benchmarks/analysis/step_classes.py`): one flag between X1 and X3.
+
+| run | mixed steps (of which < 2K prefill tokens) | mixed s | prefill tok/s in mixed steps | prefill-only s | decode-only steps | decode-only s | ms per decode-only step | rows per decode-only step |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| v1.2.2 (w03-v122-l1) | 840 (762) | 150.6 | 6,939 | 51.4 | 4,721 | 84.8 | 18.0 | 1.82 |
+| bundle + I-18 + I-17 + pin | 574 (473) | 137.2 | 7,536 | 30.1 | 4,049 | 71.0 | 17.5 | 2.09 |
+| X1 | 713 (619) | 149.3 | 6,925 | 30.2 | 4,309 | 79.2 | 18.4 | 1.91 |
+| X3 (banking) | 152 (3) | 105.6 | 9,827 | 29.6 | 4,891 | 100.6 | 20.6 | 2.00 |
+| X5 (banking, margin 1.7) | 145 (11) | 99.0 | 9,603 | 44.6 | 5,413 | 96.0 | 17.7 | 1.75 |
+
+- Mixed steps fall 713 -> 152, the prefill rate inside them rises 6,925 -> 9,827 tok/s (+42%), makespan 259.2 -> 236.3 s
+  (-8.8%; one run each, run-to-run spread of this workload on this pod is a few percent, see the repeats).
+- Prefill-carrying time of X5 = 99.0 + 44.6 = 143.6 s, the measured full-chunk cost of the workload's prefill
+  (section 4: 90 s token-linear + 53 s attention = 143 s). **The per-step fixed-cost bubble is gone**; X1 paid 179.5 s.
+- The price: the decode tokens that rode on small mixed steps now need decode-only steps (+580 steps, +17-21 s).
+
+**Kernel-level view of each step class** (`HERMES_STEP_PROF`, run `w03-x1-stepprof`, 35 profiled steps of a live W03
+burst, not gated; `stepprof_x1.md`):
+
+| step class | wall ms | GPU busy ms | idle % | kernels | what the busy time is |
+|---|---:|---:|---:|---:|---|
+| decode-only (2 rows) | 17.4 | 14.4 | 17 | 448 | GEMM/GEMV 10.6 ms (= the weight-read floor of section 6: 10.5 ms), decode attention 3.5 ms |
+| mixed, ~1K prefill tokens | 131.2 | 118.4 | 9 | 1,096 | GEMM 64 ms, prefill attention 35 ms |
+| mixed, >= 2K prefill tokens | 280.8 | 272.2 | 3 | 943 | GEMM + prefill attention |
+| prefill-only, 7,616 tokens | 839.6 | 824.3 | 2 | 800 | GEMM ~46%, prefill attention ~45% |
+
+- **Inside a step the GPU is busy 91-98% of the time.** Gaps: 3-9 ms per prefill-carrying step between the token D2H and
+  the embedding H2D (CPU embedding gather, grows with the chunk: 8.5 ms at 7,616 tokens = 1.2% of the step, ~1.4 s
+  per W03); a sibling step with 4 prefill requests is 47% idle (per-request Python between the GDN chunk kernel and the
+  state scatter; 4-23 such steps per run).
+- A decode-only step is **bandwidth-bound**: 10.6 of 14.4 busy ms stream all 15.86 GB of weights once for two rows.
+  5,413 such steps = 57 s of weight streaming per W03 burst (B09: the step's compute capacity is unused).
+- Idle in decode steps: 3.1 ms of 17.4 (448 short kernels; largest single gap 0.66 ms) = ~17 s per burst (B04).
+
+**Where the 240.1 s of X5 go** (scheduler trace classes; KV occupancy from the same trace):
+
+| class | time s | steps | KV pool used (median) | bubble |
+|---|---:|---:|---:|---|
+| mixed (prefill + decode rows) | 99.0 | 145 | 84% | useful prefill at the full-chunk rate |
+| prefill-only | 44.6 | 41 | 50% | useful prefill (burst start: arrival / tokenization limited, 6.5K tok/s) |
+| decode-only, admitted prefill waits for KV blocks | 57.9 | 3,329 | **97.5%** | **B03 capacity**: the pool (290,799 tokens) holds 2.3 books of 124K |
+| decode-only, nothing waiting | 16.1 | 989 | 72% | B10 end tail: the last summary alone (1,200 tokens x 16 ms) |
+| decode-only, all waiting requests held (prefix family not ready) | 13.3 | 771 | 98% | B03 (the family's prefill cannot be admitted) |
+| decode-only, policy (banking / sprint) | 7.0 | 246 | 64% | B02: I-19 waiting for a full chunk (the cost of banking) |
+| decode-only, head prompt does not fit | 1.7 | 78 | 88% | B03 |
+
+The pool is full during the KV-paced phases: this is capacity, not policy. With the KV pool at 97.5% the only work
+the GPU can do is advance the 2 summaries that hold the pool, at one weight pass (10.6 ms) per 2 tokens.
+
+**Remaining exact opportunities** (MODEL ESTIMATES from the measured rates above, NOT MEASURED end-to-end, not built):
+1. *Out-of-core prefill* (prefill the next book into the host KV tier while two summaries hold the GPU pool; SEG-FA2
+   already reads the cached context segment by segment; PCIe 15.4 GB/s pinned): converts up to the 58 + 13 s of
+   capacity-blocked decode-only time into mixed steps. Upper bound ~240 -> ~195 s (0.31 QPS). Needs a KV block manager
+   that can hold blocks off-device and a TPOT-safe policy for the short answers of a family whose KV is off-device.
+2. *Fixed cost of a prefill-carrying step* (eager forward, ~900-1,100 kernel launches, GDN FLA chunk path 80-89% idle
+   below 2K tokens, whole-context dequantization in each of 8 attention layers: ~40 ms at 65K context, 60-90 ms at
+   196K). I-19 avoids paying it; removing it would let every decode step carry prefill and remove most decode-only
+   steps: bound ~175-185 s (0.33 QPS).
+3. Prefill kernels: GEMM is at 77-86% of the capped clock's peak (cuBLAS), dense attention at ~66%: <= ~15 s.
+4. Not removable by software: the 300 W cap (SM clock 1,233-1,266 of 1,410 MHz, ~11% of all compute-bound time).
+Even all of 1-3 together stay near 0.35-0.40 QPS on W03 with exact compute: 0.7 / 0.8 is not reachable (section 2).
