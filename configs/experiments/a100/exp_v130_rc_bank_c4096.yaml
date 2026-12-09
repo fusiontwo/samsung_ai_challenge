@@ -1,0 +1,7 @@
+# Diagnostic only (not a candidate): the staged v1.3.0 arm config with a 4,096-token step budget, i.e. a different
+# prefill chunk grid for the same prompts. Used to test whether the held-out borderline answer (en_sum_next/1/0)
+# depends on where the prefill chunks of its book are cut.
+extends: exp_v130_rc_bank.yaml
+name: exp-v130-rc-bank-c4096
+vllm_args:
+  max_num_batched_tokens: 4096
