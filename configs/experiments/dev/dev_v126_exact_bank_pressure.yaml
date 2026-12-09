@@ -1,0 +1,9 @@
+# Dev functional check (RTX 5080, UVA offload, functional only): X3 = exact line + I-17 + I-18 + pin + whole-answer
+# sprint + I-19 banking, under KV pressure (same workload as exp059).
+extends: dev_v125_exact_pressure.yaml
+name: dev-v126-exact-bank-pressure
+hermes:
+  env:
+    HERMES_SLO_BANK: "1"
+    HERMES_SLO_SPRINT: "128"
+    HERMES_SLO_SPRINT_T: "2.5"
