@@ -268,7 +268,7 @@ sample): memory 22.768 <= 23.0 pass, mean / min accuracy pass, latency <= 8x **f
 - Mixed steps fall 713 -> 152, the prefill rate inside them rises 6,925 -> 9,827 tok/s (+42%), makespan 259.2 -> 236.3 s
   (-8.8%; one run each, run-to-run spread of this workload on this pod is a few percent, see the repeats).
 - Prefill-carrying time of X5 = 99.0 + 44.6 = 143.6 s, the measured full-chunk cost of the workload's prefill
-  (section 4: 90 s token-linear + 53 s attention = 143 s). **The per-step fixed-cost bubble is gone**; X1 paid 179.5 s.
+  (section 5: 90 s token-linear + 53 s attention = 143 s). **The per-step fixed-cost bubble is gone**; X1 paid 179.5 s.
 - The price: the decode tokens that rode on small mixed steps now need decode-only steps (+580 steps, +17-21 s).
 
 **Kernel-level view of each step class** (`HERMES_STEP_PROF`, run `w03-x1-stepprof`, 35 profiled steps of a live W03
@@ -315,9 +315,9 @@ the GPU can do is advance the 2 summaries that hold the pool, at one weight pass
    steps: bound ~175-185 s (0.33 QPS).
 3. Prefill kernels: GEMM is at 77-86% of the capped clock's peak (cuBLAS), dense attention at ~66%: <= ~15 s.
 4. Not removable by software: the 300 W cap (SM clock 1,233-1,266 of 1,410 MHz, ~11% of all compute-bound time).
-Even all of 1-3 together stay near 0.35-0.40 QPS on W03 with exact compute: 0.7 / 0.8 is not reachable (section 2).
+Even all of 1-3 together stay near 0.35-0.40 QPS on W03 with exact compute: 0.7 / 0.8 is not reachable (section 3).
 
-## 8. Bubble ranking and build waterfall (MEASURED on the A100 80GB PCIe pod unless marked)
+## 8. Final bubble ranking (after the arms) and build waterfall (MEASURED on the A100 80GB PCIe pod unless marked)
 
 **Bubble ranking of v1.2.2 on this card** (run `w03-v122-l1`, makespan 286.5 s, 0.2094 QPS, INVALID: 10 / 4 SLO
 violations). Classes overlap where noted; "removable" = what the staged v1.3.0 (X5, three runs) removed.
