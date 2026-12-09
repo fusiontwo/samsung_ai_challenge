@@ -551,6 +551,7 @@ Every run of the session, failed and invalid ones included, is in `results/a100p
 | w03-k3-x5-1 | exp_v131_k3_rc_bank | 225.3 | +61.2 | 0.2663 | 0.2663 | 0.2663 | VALID / VALID | 1.0022 | 0.9051 | 0 / 0 | 9.247 / 8.031 | 5.5 | 22.846 / 22.846 | 0 |
 | w03-exact-r2 | exp_v130_rc_bank | 237.2 | +49.3 | 0.2529 | 0.2529 | 0.2529 | VALID / VALID | 1.0012 | 0.8994 | 0 / 0 | 9.699 / 8.423 | 6.0 | 22.766 / 22.766 | 0 |
 | w03-exact-r3 | exp_v130_rc_bank | 241.7 | +44.8 | 0.2482 | 0.2482 | 0.2482 | VALID / VALID | 1.0026 | 0.9342 | 0 / 0 | 9.623 / 8.358 | 5.25 | 23.179 / 22.799 | 0 |
+| w03-k3-x5-r2 | exp_v131_k3_rc_bank | 222.0 | +64.6 | 0.2703 | 0.2703 | 0.2703 | VALID / VALID | 0.9991 | 0.8643 | 0 / 0 | 9.237 / 8.022 | 5.25 | 22.789 / 22.789 | 0 |
 
 Reading (details and the kernel-level observation: `docs/research/bubble_1210/README.md` sections 5-8):
 - **Recomputation** (v1.2.2: 171,058 tokens in one burst, 94% from one self-preemption of a 208K prompt with no decode
@@ -565,10 +566,14 @@ Reading (details and the kernel-level observation: `docs/research/bubble_1210/RE
 - **Repeat stability of X5**: 0.2499 / 0.2529 / 0.2482 (mean 0.2503, +-1%), all VALID under both references, 0 SLO
   violations, 0 recomputed tokens, min accuracy 0.8715-0.9342.
 - **Chunk cap 4096**: negative (0.2385). **Overcommit off**: negative. **K3 + junction pin**: negative (0.2140).
-- **K3 (NOT exact) + banking**: 0.2704 (margin 0.8) / 0.2663 (margin 1.7, VALID under both references): +6.6% over the
-  exact arm at the same margin, from decode concurrency (rows per decode-only step 2.13 vs 1.75). K3 alone on v1.2.2
-  flipped the borderline question en_sum_next/134/1 (ratio 0.09, run INVALID) once in 6 K3 runs; exact int8 runs: 0 of
-  22 (13 of tonight, 9 of 12-08/09). By the pre-registered rule (>= 5% over the fastest valid exact arm, 0.2539) K3 was not validated: research track.
+- **K3 (NOT exact) + banking**: 0.2704 (margin 0.8) / 0.2663 and 0.2703 (margin 1.7, both VALID under both references,
+  mean 0.2683): +7.2% over the exact arm at the same margin (0.2503), from decode concurrency (rows per decode-only step
+  2.13-2.20 vs 1.75; prefill-only time 24.7 s vs 44.6 s; 6 requests compacted, 314 blocks released per run). The first
+  run (0.2663 = +4.9% over the fastest valid exact arm, 0.2539) was below the pre-registered 5% bar for validation; the
+  repeat and one held-out burst were run as research. K3 stays a research track: K3 on v1.2.2 flipped the borderline
+  question en_sum_next/134/1 (ratio 0.09, run INVALID by the per-request rule) in 1 of 7 K3 runs tonight; exact int8
+  runs: 0 of 22 (13 of tonight, 9 of 12-08/09). Two W03 runs of the final K3 config cannot exclude a failure of that
+  frequency (P(0 of 2 | 1/7) = 73%), and at 1 in 7 the expected valid QPS (0.2683 x 6/7 = 0.230) is below the exact arm.
 
 Official sample and held-out of the staged v1.3.0 config (same pod):
 
@@ -586,6 +591,11 @@ Official sample and held-out of the staged v1.3.0 config (same pod):
 | official-next (bundle only, margin 0.8) | 0.1082 | cold SXM4 / same-pod / warm SXM4 | memory-only INVALID (foreign blip, own 23.81) / same / INVALID 13 viol | 0 / 0 / 13 | 2.255 / 1.94 / 25.3 | 7.556 / 2.748 / 21.3 | 1.0021 / 0.9565 | 24.191 / 23.810 |
 | h10-exact (54 held-out requests, burst) | 0.1758 | h10 (reference is a warm sequential run: its SLO column is not a cold gate) | INVALID (min accuracy; slo vs warm ref) | 45 | - | - | 0.9804 / **0.2** | 22.766 |
 | h10-next (bundle only) | 0.1566 | h10 | INVALID (slo vs warm ref) | 47 | - | - | 0.9968 / 0.7246 | 23.842 |
+| h10-k3-x5 (K3 + banking, margin 1.7; research) | 0.1895 | h10 | INVALID (min accuracy; slo vs warm ref) | 45 | - | - | 0.9997 / **0.2** | 22.768 |
+| h10b1-burst (book 1 of the held-out set alone, its 6 requests in one burst; staged config) | 0.2500 | - (diagnostic) | en_sum_next/1/0 = A (correct), siblings correct | - | - | - | 6 of 6 answers as the reference | - |
+| h10b1-seq (same, one request at a time) | 0.2325 | - (diagnostic) | A (correct) | - | - | - | 6 of 6 | - |
+| h10b1-c4096 (same burst, 4,096-token step budget) | 0.2481 | - (diagnostic) | A (correct) | - | - | - | 6 of 6 | - |
+| h10-exact-r2 (repeat of the held-out burst) | - | - | INCOMPLETE: the pod disappeared during the run (provider side, 03:56 KST) | - | - | - | - | - |
 
 - The worst TPOT ratios of the official sample are 4-6-token answers: the client's TPOT is (time between the first
   visible text and the end) / (tokens - 1), i.e. one or two decode steps divided by 3-5. The references themselves are
@@ -595,8 +605,17 @@ Official sample and held-out of the staged v1.3.0 config (same pod):
   is 98.5% full (4-5 free blocks) and the last 831 prompt tokens of book 32 wait 14.4 s for the summary to finish
   (summary TTFT 28.5 s vs 16.6 s in official-next; 3.3-3.9x single run, limit 10x). Capacity, not policy.
 - h10 min 0.2 = en_sum_next/1/0 (A -> D), the known borderline multiple-choice question: flipped in v1.2.1, v1.2.2 and
-  v1.2.2oc (4 of 4 held-out runs on 12-09), not in h10-next tonight. Load-dependent numerics of the int8-KV line, not a
-  v1.3.0 code path; the risk is unchanged from v1.2.2.
+  v1.2.2oc (4 of 4 held-out runs on 12-09) and in h10-exact / h10-k3-x5 tonight, not in h10-next. Cause (diagnostics
+  above + EXP-062): the book alone gives A in a burst, one at a time and with another chunk grid, so the flip needs
+  other books in flight; the first-token logits of A and D are **equal** (dev GPU, one request at a time: A -0.7099,
+  D -0.7099; the same prompt again from the prefix cache: D by 0.25 = 2 BF16 steps). A tie of the model, decided by
+  floating-point summation order; not a v1.3.0 code path, risk unchanged from v1.2.2.
+- **EXP-062** (dev GPU RTX 5080, diagnostic only; `results/dev-rtx5080/exp062-borderline-logprob-margin`,
+  `benchmarks/analysis/logprob_margin.py`, `configs/experiments/dev/dev_diag_logprobs.yaml`): first-token top-2
+  margins: en_sum_next/1/0 0.000 then 0.250 the other way; en_sum_next/134/1 (official set, flipped once by K3) 0.125
+  = one BF16 step; stable questions of the same books 3.0-5.75.
+- Pod session end: the pod disappeared at 03:56 KST (provider side, cause not verified; consistent with an exhausted
+  balance) during `h10-exact-r2`; 0 pods confirmed at 04:00 and 04:05. Pod time 4.52 h at 2.09 $/h = ~9.45 $.
 - Fresh-container start of the staged release config on the pod (probe `v130-cold`, caches removed): ready after 297 s
   (profiling-pass prewarm, then the real start), KV pool 290,799 tokens = 274 blocks, usage 15.26 GiB before the pool.
 - Tiny-answer TPOT is measurement noise across hosts: the BF16 reference server (single run) on this pod is at 14.31x

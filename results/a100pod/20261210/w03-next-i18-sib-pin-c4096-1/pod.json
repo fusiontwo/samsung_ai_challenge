@@ -1,0 +1,7 @@
+{
+ "host": "runpod",
+ "config": "experiments/a100/exp_v122_next_i18_sib_pin_c4096.yaml",
+ "base_image": "vllm/vllm-openai:v0.34.0@sha256:cf5b2fdd...",
+ "gpu": "NVIDIA A100 80GB PCIe, 81920 MiB, 595.112.07",
+ "note": "process mode (no container isolation); A100-80GB is a proxy for the evaluator's A100 40GB PCIe"
+}

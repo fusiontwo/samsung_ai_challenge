@@ -1,0 +1,6 @@
+  File "/root/hermes/benchmarks/evaluation/steptrace.py", line 52, in <module>
+    main()
+  File "/root/hermes/benchmarks/evaluation/steptrace.py", line 27, in main
+    for t, dt, pf, pr, dc, dr, run, wait in rows[1:]:
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: too many values to unpack (expected 8)

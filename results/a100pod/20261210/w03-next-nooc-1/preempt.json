@@ -1,0 +1,157 @@
+{
+ "events": [
+  {
+   "t": 49.19,
+   "step": 505,
+   "before": {
+    "free": 3,
+    "part": 1,
+    "pf_out": 26,
+    "credit": 242,
+    "run": 4,
+    "wait": 41,
+    "dec_req": 3,
+    "pf_tok": 89,
+    "held": 5
+   },
+   "after": {
+    "free": 53,
+    "part": 0,
+    "pf_out": 0,
+    "credit": 270,
+    "run": 3,
+    "wait": 42,
+    "dec_req": 3,
+    "pf_tok": 0
+   },
+   "blocks_freed": 50,
+   "tokens_lost_est": 54400,
+   "last_admission": {
+    "t": 41.76,
+    "dt_before_preempt": 7.43,
+    "free": 13,
+    "part": 7,
+    "pf_out": 62,
+    "credit": 125,
+    "dec_req": 2,
+    "run": 9
+   }
+  },
+  {
+   "t": 81.41,
+   "step": 1093,
+   "before": {
+    "free": 3,
+    "part": 2,
+    "pf_out": 93,
+    "credit": 112,
+    "run": 5,
+    "wait": 34,
+    "dec_req": 3,
+    "pf_tok": 878,
+    "held": 10
+   },
+   "after": {
+    "free": 21,
+    "part": 1,
+    "pf_out": 8,
+    "credit": 199,
+    "run": 4,
+    "wait": 35,
+    "dec_req": 3,
+    "pf_tok": 405
+   },
+   "blocks_freed": 18,
+   "tokens_lost_est": 19584,
+   "last_admission": {
+    "t": 67.02,
+    "dt_before_preempt": 14.39,
+    "free": 97,
+    "part": 2,
+    "pf_out": 183,
+    "credit": 21,
+    "dec_req": 3,
+    "run": 5
+   }
+  },
+  {
+   "t": 142.56,
+   "step": 2230,
+   "before": {
+    "free": 0,
+    "part": 1,
+    "pf_out": 4,
+    "credit": 203,
+    "run": 3,
+    "wait": 17,
+    "dec_req": 2,
+    "pf_tok": 5440,
+    "held": 4
+   },
+   "after": {
+    "free": 116,
+    "part": 0,
+    "pf_out": 0,
+    "credit": 209,
+    "run": 2,
+    "wait": 18,
+    "dec_req": 2,
+    "pf_tok": 0
+   },
+   "blocks_freed": 116,
+   "tokens_lost_est": 126208,
+   "last_admission": {
+    "t": 128.82,
+    "dt_before_preempt": 13.73,
+    "free": 106,
+    "part": 1,
+    "pf_out": 107,
+    "credit": 100,
+    "dec_req": 2,
+    "run": 3
+   }
+  }
+ ],
+ "victims": [
+  {
+   "id": "cmpl-ae17262251304f15-0-827f807d",
+   "arrival": 1796830576.1002,
+   "s0": 1938718.183227075,
+   "ft": 1938757.862257962,
+   "end": 1938803.063847431,
+   "prompt": 76139,
+   "out": 941,
+   "hit_gpu": 0,
+   "hit_host": 0,
+   "preempt": 1,
+   "max_tokens": 1200
+  },
+  {
+   "id": "cmpl-9b535a629660e9a8-0-90fabf1e",
+   "arrival": 1796830576.1326,
+   "s0": 1938758.468348472,
+   "ft": 1938794.536306918,
+   "end": 1938838.509254554,
+   "prompt": 105032,
+   "out": 914,
+   "hit_gpu": 0,
+   "hit_host": 0,
+   "preempt": 1,
+   "max_tokens": 1200
+  },
+  {
+   "id": "cmpl-9c4523009360465b-0-b4b4c563",
+   "arrival": 1796830577.4633,
+   "s0": 1938820.369539505,
+   "ft": 1938839.815486255,
+   "end": 1938880.187925453,
+   "prompt": 120648,
+   "out": 865,
+   "hit_gpu": 0,
+   "hit_host": 0,
+   "preempt": 1,
+   "max_tokens": 1200
+  }
+ ],
+ "tokens_lost_est": 200192
+}

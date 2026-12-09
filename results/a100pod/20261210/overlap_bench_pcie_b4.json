@@ -1,0 +1,19 @@
+{
+ "gpu": "NVIDIA A100 80GB PCIe",
+ "chunk": 7616,
+ "batch": 4,
+ "prefill_alone_ms": 496.2161865234375,
+ "decode_eager_ms": 10.31763219833374,
+ "decode_graph_ms": 9.855119705200195,
+ "concurrent": [
+  {
+   "mode": "decode-high-priority",
+   "prefill_concurrent_ms": 652.341796875,
+   "decode_steps_during_prefill": 22,
+   "decode_step_concurrent_ms": 28.711584091186523,
+   "serial_equivalent_ms": 713.0288200378418,
+   "time_saved_frac": 0.08511159921925882,
+   "prefill_slowdown": 1.314632240123808
+  }
+ ]
+}

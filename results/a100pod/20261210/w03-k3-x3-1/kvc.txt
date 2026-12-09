@@ -1,0 +1,25 @@
+[hermes] (pid 38164) kvc: trigger pressure (a waiting request does not fit, first 8 probed; or running prefills need more than the free blocks), min drop 0.25
+[hermes] (pid 38164) kvc: installed on Triton (int8 per-token-head KV, persistent decode view) (min prompt 32768, min max_tokens 512, keep max(65536, 0.50 x prompt), mix 0.5, recent 2 blocks, window 64, block 1088, free True)
+[hermes] (pid 38475) kvc: trigger pressure (a waiting request does not fit, first 8 probed; or running prefills need more than the free blocks), min drop 0.25
+[hermes] (pid 38475) kvc: installed on Triton (int8 per-token-head KV, persistent decode view) (min prompt 32768, min max_tokens 512, keep max(65536, 0.50 x prompt), mix 0.5, recent 2 blocks, window 64, block 1088, free True)
+[hermes] (pid 38158) kvc: trigger pressure (a waiting request does not fit, first 8 probed; or running prefills need more than the free blocks), min drop 0.25
+[hermes] (pid 38158) kvc: installed on Triton (int8 per-token-head KV, persistent decode view) (min prompt 32768, min max_tokens 512, keep max(65536, 0.50 x prompt), mix 0.5, recent 2 blocks, window 64, block 1088, free True)
+[hermes] (pid 39337) kvc: trigger pressure (a waiting request does not fit, first 8 probed; or running prefills need more than the free blocks), min drop 0.25
+[hermes] (pid 39337) kvc: installed on Triton (int8 per-token-head KV, persistent decode view) (min prompt 32768, min max_tokens 512, keep max(65536, 0.50 x prompt), mix 0.5, recent 2 blocks, window 64, block 1088, free True)
+[hermes] (pid 39337) kvc: persistent decode view allocated (64 x 242 block ids)
+[hermes] (pid 39337) kvc: stats {'scored_layers': 8}
+[hermes] (pid 39337) kvc: cmpl-aac83d6df44 prompt 144436 keeps 64 + tail of 132 prompt blocks
+[hermes] (pid 39337) kvc: freed 66 blocks (71808 tokens) of cmpl-aac83d6df44; free blocks now 145
+[hermes] (pid 39337) kvc: cmpl-8799167a82c prompt 100010 keeps 58 + tail of 91 prompt blocks
+[hermes] (pid 39337) kvc: freed 31 blocks (33728 tokens) of cmpl-8799167a82c; free blocks now 87
+[hermes] (pid 39337) kvc: stats {'scored_layers': 40, 'padded_batches': 487, 'pressure_onsets': 3, 'requests_compacted': 2, 'compacted_rows': 666, 'blocks_freed': 97}
+[hermes] (pid 39337) kvc: cmpl-a49b0e84b30 prompt 105032 keeps 58 + tail of 96 prompt blocks
+[hermes] (pid 39337) kvc: freed 36 blocks (39168 tokens) of cmpl-a49b0e84b30; free blocks now 94
+[hermes] (pid 39337) kvc: cmpl-ab5326f53fa prompt 117536 keeps 58 + tail of 108 prompt blocks
+[hermes] (pid 39337) kvc: freed 48 blocks (52224 tokens) of cmpl-ab5326f53fa; free blocks now 98
+[hermes] (pid 39337) kvc: cmpl-bd75f85beb9 prompt 120648 keeps 58 + tail of 110 prompt blocks
+[hermes] (pid 39337) kvc: freed 50 blocks (54400 tokens) of cmpl-bd75f85beb9; free blocks now 110
+[hermes] (pid 39337) kvc: stats {'scored_layers': 64, 'padded_batches': 1194, 'pressure_onsets': 5, 'requests_compacted': 5, 'compacted_rows': 2906, 'blocks_freed': 231, 'scored_short_window': 16}
+[hermes] (pid 39337) kvc: cmpl-bd124046a3e prompt 179868 keeps 80 + tail of 165 prompt blocks
+[hermes] (pid 39337) kvc: freed 83 blocks (90304 tokens) of cmpl-bd124046a3e; free blocks now 92
+[hermes] (pid 39337) kvc: stats {'scored_layers': 80, 'padded_batches': 1355, 'pressure_onsets': 5, 'requests_compacted': 6, 'compacted_rows': 4710, 'blocks_freed': 314, 'scored_short_window': 16}

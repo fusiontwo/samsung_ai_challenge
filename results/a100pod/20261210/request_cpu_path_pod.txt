@@ -1,0 +1,23 @@
+W1209 14:34:14.756000 2293 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1209 14:34:14.756000 2293 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1209 14:34:14.757000 2293 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+cpus: os.cpu_count 252 affinity 252
+request en_sum_blank/147/1 chars 507905
+tokens 120730; HF tokenizer 324.1 ms (2.68 us/token)
+FE-TOK encode_ids (8 pieces): 91.1 ms; ids identical: True
+json.loads body (512643 B): 1.04 ms
+pydantic CompletionRequest: 0.05 ms
+pydantic validate_json: 1.41 ms
+list -> np.int32: 4.16 ms
+list -> np.asarray (int64): 4.71 ms
+max(list): 1.44 ms
+np -> list: 2.72 ms
+msgpack encode: 0.00 ms (120859 B in 2 bufs)
+msgpack decode: 0.01 ms; type ndarray
+Request + block hashes (block 1088, 110 hashes): 4.29 ms
+Request + block hashes (block 64, 1886 hashes): 8.10 ms
+Request without hasher: 0.06 ms
+DecodeStream(full prompt) + first step: 40.9 ms -> '\n\n'
+  ctor only: 2.26 ms
+DecodeStream(24-token suffix) + first step: 0.01 ms -> '\n\n'
+full decode of the prompt: 20.9 ms

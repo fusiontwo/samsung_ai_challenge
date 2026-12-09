@@ -1,0 +1,80 @@
+gpu: NVIDIA A100 80GB PCIe SMs 108
+USDT:2026-12-09 16:42:50 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:42:51 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gemm-mlp c=7616", "wall_ms": 9.6735, "busy_ms": 9.5335, "idle_frac": 0.0145, "kernels": 4.0, "mean_kernel_us": 2383.3727, "host_syncs": 0.6667, "tflops": 237.7593}
+   top: ampere_bf16_s16816gemm_bf16_128x256_ldg8_f2f_stages_64x3_tn 5.813 ms; ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_64x3_tn 2.837 ms; void at::native::elementwise_kernel<128, 4, at::native::gpu_ 0.884 ms
+USDT:2026-12-09 16:42:51 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:42:51 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gemm-mlp c=256", "wall_ms": 0.4913, "busy_ms": 0.4306, "idle_frac": 0.1237, "kernels": 5.0, "mean_kernel_us": 86.1162, "host_syncs": 0.6667, "tflops": 157.3445}
+   top: ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_64x3_tn 0.391 ms; void at::native::elementwise_kernel<128, 4, at::native::gpu_ 0.038 ms; Memset (Device) 0.001 ms
+USDT:2026-12-09 16:42:51 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:42:51 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gemm-mlp c=8 (decode)", "wall_ms": 0.2805, "busy_ms": 0.2063, "idle_frac": 0.2646, "kernels": 4.0, "mean_kernel_us": 51.5783, "host_syncs": 0.6667, "tflops": 8.6119}
+   top: ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_64x3_tn 0.124 ms; ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_ 0.071 ms; void at::native::elementwise_kernel<128, 4, at::native::gpu_ 0.011 ms
+W1209 16:42:51.233000 30580 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1209 16:42:51.234000 30580 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1209 16:42:51.234000 30580 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+USDT:2026-12-09 16:43:10 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:10 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gdn T=7616", "wall_ms": 1.6193, "busy_ms": 1.2441, "idle_frac": 0.2317, "kernels": 7.0, "mean_kernel_us": 177.7287, "host_syncs": 0.6667, "tflops": 29.5912}
+   top: chunk_gated_delta_rule_fwd_kernel_h_blockdim64 0.351 ms; merge_16x16_to_64x64_inverse_kernel 0.317 ms; chunk_fwd_kernel_o 0.292 ms; recompute_w_u_fwd_kernel 0.177 ms; chunk_scaled_dot_kkt_fwd_kernel 0.078 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.018 ms
+USDT:2026-12-09 16:43:29 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:29 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gdn-flashinfer T=7616", "wall_ms": 1.4387, "busy_ms": 1.0557, "idle_frac": 0.2662, "kernels": 3.0, "mean_kernel_us": 351.895, "host_syncs": 0.6667, "tflops": 33.3044}
+   top: kernel_cutlass_kernel_flashinfergdn_kernelsdelta_rule_dsldel 1.046 ms; void at::native::unrolled_elementwise_kernel<at::native::dir 0.006 ms; Memcpy DtoD (Device -> Device) 0.004 ms
+USDT:2026-12-09 16:43:29 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:29 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gdn T=1024", "wall_ms": 1.0173, "busy_ms": 0.1957, "idle_frac": 0.8076, "kernels": 7.0, "mean_kernel_us": 27.9622, "host_syncs": 0.6667, "tflops": 6.3327}
+   top: chunk_gated_delta_rule_fwd_kernel_h_blockdim64 0.054 ms; chunk_fwd_kernel_o 0.049 ms; merge_16x16_to_64x64_inverse_kernel 0.049 ms; recompute_w_u_fwd_kernel 0.024 ms; chunk_scaled_dot_kkt_fwd_kernel 0.012 ms; chunk_local_cumsum_scalar_kernel 0.004 ms
+USDT:2026-12-09 16:43:29 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:29 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gdn-flashinfer T=1024", "wall_ms": 0.4368, "busy_ms": 0.1713, "idle_frac": 0.608, "kernels": 3.0, "mean_kernel_us": 57.0834, "host_syncs": 0.6667, "tflops": 14.7478}
+   top: kernel_cutlass_kernel_flashinfergdn_kernelsdelta_rule_dsldel 0.162 ms; void at::native::unrolled_elementwise_kernel<at::native::dir 0.005 ms; Memcpy DtoD (Device -> Device) 0.004 ms
+USDT:2026-12-09 16:43:29 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:29 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-dense c=7616 P=65536", "wall_ms": 46.6611, "busy_ms": 46.3734, "idle_frac": 0.0062, "kernels": 21.0, "mean_kernel_us": 2208.2554, "host_syncs": 0.6667, "tflops": 185.4389}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 45.043 ms; _merge_kernel 0.869 ms; _gather_dequant_kernel 0.348 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.113 ms
+USDT:2026-12-09 16:43:29 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:29 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-qtail c=256 P=65536", "wall_ms": 3.0482, "busy_ms": 2.4119, "idle_frac": 0.2087, "kernels": 45.0, "mean_kernel_us": 53.5983, "host_syncs": 0.6667, "tflops": 90.3522}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 1.940 ms; _gather_dequant_kernel 0.303 ms; _merge_kernel 0.139 ms; Memcpy DtoD (Device -> Device) 0.026 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.004 ms
+USDT:2026-12-09 16:43:29 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:29 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-qtail c=1024 P=65536", "wall_ms": 7.5069, "busy_ms": 7.2027, "idle_frac": 0.0405, "kernels": 27.0, "mean_kernel_us": 266.7649, "host_syncs": 0.6667, "tflops": 147.6117}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 6.693 ms; _gather_dequant_kernel 0.312 ms; _merge_kernel 0.169 ms; Memcpy DtoD (Device -> Device) 0.020 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.009 ms
+USDT:2026-12-09 16:43:38 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:38 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-spa r20 G1 c=6592 P=65536", "wall_ms": 16.5429, "busy_ms": 15.9487, "idle_frac": 0.0359, "kernels": 37.0, "mean_kernel_us": 431.0464, "host_syncs": 4.6667, "tflops": null}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 11.125 ms; _score_kernel 4.024 ms; _merge_kernel 0.432 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.116 ms; _gather_sel_kernel 0.066 ms; _gather_dequant_kernel 0.064 ms
+USDT:2026-12-09 16:43:40 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:41 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-spa r20 G1 delta c=6592 P=65536", "wall_ms": 14.1873, "busy_ms": 13.8401, "idle_frac": 0.0245, "kernels": 67.0, "mean_kernel_us": 206.5683, "host_syncs": 4.6667, "tflops": null}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 11.044 ms; _far_dense_kernel 1.744 ms; _merge_kernel 0.432 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.150 ms; _add_rows_kernel 0.129 ms; _gather_sel_kernel 0.062 ms
+USDT:2026-12-09 16:43:41 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:41 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-spa r20 G8 delta c=6592 P=65536", "wall_ms": 26.0334, "busy_ms": 25.641, "idle_frac": 0.0151, "kernels": 187.0, "mean_kernel_us": 137.1178, "host_syncs": 4.6667, "tflops": null}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 21.942 ms; _far_dense_kernel 1.764 ms; _gather_sel_kernel 0.520 ms; _gather_dequant_kernel 0.397 ms; _merge_kernel 0.372 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.150 ms
+USDT:2026-12-09 16:43:41 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:41 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-dense c=7616 P=196608", "wall_ms": 133.8213, "busy_ms": 133.475, "idle_frac": 0.0026, "kernels": 53.0, "mean_kernel_us": 2518.3957, "host_syncs": 0.6667, "tflops": 186.8762}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 130.031 ms; _merge_kernel 2.365 ms; _gather_dequant_kernel 0.965 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.113 ms
+USDT:2026-12-09 16:43:41 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:41 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-qtail c=256 P=196608", "wall_ms": 8.3111, "busy_ms": 6.887, "idle_frac": 0.1713, "kernels": 109.0, "mean_kernel_us": 63.1838, "host_syncs": 0.6667, "tflops": 99.286}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 5.595 ms; _gather_dequant_kernel 0.871 ms; _merge_kernel 0.391 ms; Memcpy DtoD (Device -> Device) 0.025 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.004 ms
+USDT:2026-12-09 16:43:41 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:42 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-qtail c=1024 P=196608", "wall_ms": 21.8084, "busy_ms": 21.2976, "idle_frac": 0.0234, "kernels": 67.0, "mean_kernel_us": 317.8748, "host_syncs": 0.6667, "tflops": 151.6444}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 19.886 ms; _gather_dequant_kernel 0.909 ms; _merge_kernel 0.474 ms; Memcpy DtoD (Device -> Device) 0.020 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.009 ms
+USDT:2026-12-09 16:43:42 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:42 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-spa r20 G1 c=6592 P=196608", "wall_ms": 39.489, "busy_ms": 39.2156, "idle_frac": 0.0069, "kernels": 45.0, "mean_kernel_us": 871.4576, "host_syncs": 4.6667, "tflops": null}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 25.607 ms; _score_kernel 12.277 ms; _merge_kernel 0.761 ms; _gather_sel_kernel 0.197 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.127 ms; _gather_dequant_kernel 0.065 ms
+USDT:2026-12-09 16:43:42 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:42 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-spa r20 G1 delta c=6592 P=196608", "wall_ms": 33.6773, "busy_ms": 33.3263, "idle_frac": 0.0104, "kernels": 75.0, "mean_kernel_us": 444.3512, "host_syncs": 4.6667, "tflops": null}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 26.268 ms; _far_dense_kernel 5.462 ms; _merge_kernel 0.760 ms; _gather_sel_kernel 0.198 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.163 ms; _add_rows_kernel 0.128 ms
+USDT:2026-12-09 16:43:42 30580:30580 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:43:42 30580:30580 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-spa r20 G8 delta c=6592 P=196608", "wall_ms": 58.3154, "busy_ms": 57.7605, "idle_frac": 0.0095, "kernels": 251.0, "mean_kernel_us": 230.1216, "host_syncs": 4.6667, "tflops": null}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 49.264 ms; _far_dense_kernel 5.208 ms; _gather_sel_kernel 1.562 ms; _merge_kernel 0.627 ms; _gather_dequant_kernel 0.396 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.159 ms

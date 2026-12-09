@@ -1,0 +1,1 @@
+results/a100pod/20261210/w03-v122-next-1/critical_path: 3588/4265 steps; step = 12.541 ms + 1.7424 ms/100K ctx + -0.183 ms/seq (resid p50 0.229 ms); KV read 955.0 GB/s; fixed - weight floor (2.039 TB/s) = 4.76 ms

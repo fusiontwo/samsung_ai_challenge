@@ -1,0 +1,75 @@
+[hermes] jit prewarm: no prewarm marker for this build in the JIT cache, running the profiling pass once
+[hermes] (pid 24214) jit prewarm: engine will exit after the memory profiling pass
+[hermes] (pid 24214) prefix_defer: junction pin on (max 30s, max 15% of the pool)
+[hermes] (pid 24214) slo: installed (kappa=9.0, kappa_max=9.5, ttft_target=6.0, safety=0.85, min_prefill=64, ready_max_tokens=4096, t_max=0.0, backfill=False, uniform=False, sprint=32/1.0s/short<=128, overcommit=True, sib_reserve=True, oc_pace_idle=True)
+[hermes] (pid 24527) jit prewarm: engine will exit after the memory profiling pass
+[hermes] (pid 24527) prefix_defer: junction pin on (max 30s, max 15% of the pool)
+[hermes] (pid 24527) slo: installed (kappa=9.0, kappa_max=9.5, ttft_target=6.0, safety=0.85, min_prefill=64, ready_max_tokens=4096, t_max=0.0, backfill=False, uniform=False, sprint=32/1.0s/short<=128, overcommit=True, sib_reserve=True, oc_pace_idle=True)
+[hermes] (pid 24527) jit prewarm: profiling pass done, JIT caches written; engine exits (rc 0)
+[hermes] jit prewarm: done in 61 s (rc -9)
+[hermes] (pid 24208) prefix_defer: junction pin on (max 30s, max 15% of the pool)
+[hermes] (pid 24208) slo: installed (kappa=9.0, kappa_max=9.5, ttft_target=6.0, safety=0.85, min_prefill=64, ready_max_tokens=4096, t_max=0.0, backfill=False, uniform=False, sprint=32/1.0s/short<=128, overcommit=True, sib_reserve=True, oc_pace_idle=True)
+[hermes] (pid 25388) prefix_defer: junction pin on (max 30s, max 15% of the pool)
+[hermes] (pid 25388) slo: installed (kappa=9.0, kappa_max=9.5, ttft_target=6.0, safety=0.85, min_prefill=64, ready_max_tokens=4096, t_max=0.0, backfill=False, uniform=False, sprint=32/1.0s/short<=128, overcommit=True, sib_reserve=True, oc_pace_idle=True)
+[hermes] (pid 25388) prefix_defer: pins waiting: cmpl-8cdfd8a 0s hit 143616, cmpl-9b44543 0s hit 143616, cmpl-9d53a13 0s hit 143616, cmpl-8016bbf 0s hit 143616, cmpl-bd342e4 0s hit 143616; free pages 184/330; running 2; waiting head cmpl-8cdfd8a:144499/0P cmpl-8016bbf:144517/0P cmpl-9b44543:144667/0P cmpl-9d53a13:144667/0P
+[hermes] (pid 25388) prefix_defer: pin released cmpl-8cdfd8a: scheduled after 1.2s with 144499 computed (pinned hit 143616, pages 135, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-9b44543: scheduled after 1.2s with 144667 computed (pinned hit 143616, pages 135, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-9d53a13: scheduled after 1.2s with 144667 computed (pinned hit 143616, pages 135, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-8016bbf: scheduled after 1.2s with 144517 computed (pinned hit 143616, pages 135, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-bd342e4: scheduled after 1.2s with 144704 computed (pinned hit 143616, pages 135, extra 0)
+[hermes] (pid 25388) prefix_defer: pins waiting: cmpl-b73ba81 0s hit 70720, cmpl-bf0e614 0s hit 70720, cmpl-9e7271a 0s hit 70720, cmpl-89310d0 0s hit 70720, cmpl-95d9e23 0s hit 70720; free pages 112/330; running 3; waiting head cmpl-b73ba81:71155/0P cmpl-bf0e614:71155/0P cmpl-9e7271a:71248/0P cmpl-89310d0:71291/0P
+[hermes] (pid 25388) prefix_defer: pin released cmpl-b73ba81: scheduled after 0.2s with 71155 computed (pinned hit 70720, pages 68, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-bf0e614: scheduled after 0.2s with 71011 computed (pinned hit 70720, pages 68, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-9e7271a: scheduled after 0.6s with 71166 computed (pinned hit 70720, pages 68, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-89310d0: scheduled after 0.8s with 70723 computed (pinned hit 70720, pages 68, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-95d9e23: scheduled after 1.3s with 70808 computed (pinned hit 70720, pages 68, extra 0)
+[hermes] (pid 25388) prefix_defer: pins waiting: cmpl-8e39602 0s hit 72896, cmpl-9a624c0 0s hit 72896, cmpl-a74daa5 0s hit 72896, cmpl-b3720be 0s hit 72896, cmpl-9a78d3a 0s hit 72896; free pages 100/330; running 6; waiting head cmpl-8e39602:73791/0P cmpl-9a624c0:73797/0P cmpl-a74daa5:73923/0P cmpl-b3720be:73937/0P
+[hermes] (pid 25388) prefix_defer: pin released cmpl-8e39602: scheduled after 0.4s with 73412 computed (pinned hit 72896, pages 70, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-9a624c0: scheduled after 0.6s with 72929 computed (pinned hit 72896, pages 70, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-a74daa5: scheduled after 1.1s with 73192 computed (pinned hit 72896, pages 70, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-b3720be: scheduled after 1.4s with 72926 computed (pinned hit 72896, pages 70, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-9a78d3a: scheduled after 2.1s with 73099 computed (pinned hit 72896, pages 70, extra 0)
+[hermes] (pid 25388) prefix_defer: pins waiting: cmpl-84e02ab 0s hit 75072, cmpl-a46372c 0s hit 75072, cmpl-808a90d 0s hit 75072, cmpl-892dd35 0s hit 75072, cmpl-9ac7154 0s hit 75072; free pages 12/330; running 6; waiting head cmpl-84e02ab:76215/0P cmpl-a46372c:76221/0P cmpl-808a90d:76308/0P cmpl-892dd35:76339/0P
+[hermes] (pid 25388) prefix_defer: pins waiting: cmpl-84e02ab 5s hit 75072, cmpl-a46372c 5s hit 75072, cmpl-808a90d 5s hit 75072, cmpl-892dd35 5s hit 75072, cmpl-9ac7154 5s hit 75072; free pages 7/330; running 6; waiting head cmpl-84e02ab:76215/0P cmpl-a46372c:76221/0P cmpl-808a90d:76308/0P cmpl-892dd35:76339/0P
+[hermes] (pid 25388) prefix_defer: pins waiting: cmpl-84e02ab 10s hit 75072, cmpl-a46372c 10s hit 75072, cmpl-808a90d 10s hit 75072, cmpl-892dd35 10s hit 75072, cmpl-9ac7154 10s hit 75072; free pages 8/330; running 6; waiting head cmpl-84e02ab:76215/0P cmpl-a46372c:76221/0P cmpl-808a90d:76308/0P cmpl-892dd35:76339/0P
+[hermes] (pid 25388) prefix_defer: pin released cmpl-84e02ab: scheduled after 10.2s with 76160 computed (pinned hit 75072, pages 72, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-a46372c: scheduled after 10.2s with 76160 computed (pinned hit 75072, pages 72, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-808a90d: scheduled after 10.2s with 76160 computed (pinned hit 75072, pages 72, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-892dd35: scheduled after 10.2s with 76160 computed (pinned hit 75072, pages 72, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-9ac7154: scheduled after 10.2s with 76160 computed (pinned hit 75072, pages 72, extra 0)
+[hermes] (pid 25388) prefix_defer: pins waiting: cmpl-84cff85 0s hit 99008, cmpl-808b48c 0s hit 99008, cmpl-aba1473 0s hit 99008, cmpl-918d28f 0s hit 99008, cmpl-9ec4a3e 0s hit 99008; free pages 70/330; running 4; waiting head cmpl-84cff85:100089/0P cmpl-808b48c:100086/0P cmpl-aba1473:100210/0P cmpl-918d28f:100205/0P
+[hermes] (pid 25388) prefix_defer: pin released cmpl-84cff85: scheduled after 0.4s with 100089 computed (pinned hit 99008, pages 94, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-808b48c: scheduled after 0.4s with 100086 computed (pinned hit 99008, pages 94, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-aba1473: scheduled after 0.4s with 100096 computed (pinned hit 99008, pages 94, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-918d28f: scheduled after 0.4s with 100096 computed (pinned hit 99008, pages 94, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-9ec4a3e: scheduled after 0.4s with 100096 computed (pinned hit 99008, pages 94, extra 0)
+[hermes] (pid 25388) prefix_defer: pins waiting: cmpl-9afb33c 0s hit 104448, cmpl-9bdd436 0s hit 104448, cmpl-bb0a0a7 0s hit 104448, cmpl-9026f81 0s hit 104448, cmpl-a637d2b 0s hit 104448; free pages 62/330; running 5; waiting head cmpl-9afb33c:105110/0P cmpl-9bdd436:105211/0P cmpl-bb0a0a7:105118/0P cmpl-9026f81:105259/0P
+[hermes] (pid 25388) prefix_defer: pin released cmpl-9afb33c: scheduled after 0.2s with 105110 computed (pinned hit 104448, pages 99, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-9bdd436: scheduled after 0.2s with 105211 computed (pinned hit 104448, pages 99, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-bb0a0a7: scheduled after 1.0s with 104681 computed (pinned hit 104448, pages 99, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-9026f81: scheduled after 1.2s with 104785 computed (pinned hit 104448, pages 99, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-a637d2b: scheduled after 1.7s with 105283 computed (pinned hit 104448, pages 99, extra 0)
+[hermes] (pid 25388) prefix_defer: pins waiting: cmpl-9e34a61 0s hit 117504, cmpl-9d8fe47 0s hit 117504, cmpl-bf28603 0s hit 117504, cmpl-a02d881 0s hit 117504, cmpl-87043f9 0s hit 117504; free pages 54/330; running 4; waiting head cmpl-9e34a61:117603/0P cmpl-9d8fe47:117603/0P cmpl-bf28603:117733/0P cmpl-a02d881:117758/0P
+[hermes] (pid 25388) prefix_defer: pin released cmpl-9e34a61: scheduled after 1.1s with 117603 computed (pinned hit 117504, pages 111, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-9d8fe47: scheduled after 1.1s with 117603 computed (pinned hit 117504, pages 111, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-bf28603: scheduled after 1.1s with 117733 computed (pinned hit 117504, pages 111, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-a02d881: scheduled after 1.1s with 117758 computed (pinned hit 117504, pages 111, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-87043f9: scheduled after 1.1s with 117763 computed (pinned hit 117504, pages 111, extra 0)
+[hermes] (pid 25388) prefix_defer: pins waiting: cmpl-a062ead 0s hit 119680, cmpl-b6b0d04 0s hit 119680, cmpl-a24bbc0 0s hit 119680, cmpl-97be53c 0s hit 119680, cmpl-b1d4811 0s hit 119680; free pages 55/330; running 4; waiting head cmpl-a062ead:120824/0P cmpl-b6b0d04:120930/0P cmpl-a24bbc0:120832/0P cmpl-97be53c:120720/0P
+[hermes] (pid 25388) prefix_defer: pin released cmpl-a062ead: scheduled after 1.2s with 120768 computed (pinned hit 119680, pages 113, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-b6b0d04: scheduled after 1.2s with 120768 computed (pinned hit 119680, pages 113, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-a24bbc0: scheduled after 1.2s with 120768 computed (pinned hit 119680, pages 113, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-97be53c: scheduled after 1.2s with 120720 computed (pinned hit 119680, pages 113, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-b1d4811: scheduled after 1.2s with 120716 computed (pinned hit 119680, pages 113, extra 0)
+[hermes] (pid 25388) prefix_defer: pins waiting: cmpl-877a641 0s hit 179520, cmpl-9221627 0s hit 179520, cmpl-a8e209b 0s hit 179520, cmpl-8ed3c8a 0s hit 179520, cmpl-8df06d0 0s hit 179520; free pages 26/330; running 3; waiting head cmpl-877a641:179936/0P cmpl-9221627:179946/0P cmpl-a8e209b:180084/0P cmpl-8ed3c8a:180117/0P
+[hermes] (pid 25388) prefix_defer: pin released cmpl-877a641: scheduled after 1.3s with 179936 computed (pinned hit 179520, pages 168, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-9221627: scheduled after 1.3s with 179946 computed (pinned hit 179520, pages 168, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-a8e209b: scheduled after 1.3s with 180084 computed (pinned hit 179520, pages 168, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-8ed3c8a: scheduled after 1.3s with 180117 computed (pinned hit 179520, pages 168, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-8df06d0: scheduled after 1.3s with 180141 computed (pinned hit 179520, pages 168, extra 0)
+[hermes] (pid 25388) prefix_defer: pins waiting: cmpl-ba999cf 0s hit 207808, cmpl-8c3f4bf 0s hit 207808, cmpl-81f3ffe 0s hit 207808, cmpl-8e092b5 0s hit 207808, cmpl-930ca24 0s hit 207808; free pages 43/330; running 2; waiting head cmpl-ba999cf:208542/0P cmpl-8c3f4bf:208564/0P cmpl-81f3ffe:208682/0P cmpl-8e092b5:208696/0P
+[hermes] (pid 25388) prefix_defer: pin released cmpl-ba999cf: scheduled after 1.6s with 208542 computed (pinned hit 207808, pages 194, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-8c3f4bf: scheduled after 1.6s with 208564 computed (pinned hit 207808, pages 194, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-81f3ffe: scheduled after 1.6s with 208682 computed (pinned hit 207808, pages 194, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-8e092b5: scheduled after 1.6s with 208696 computed (pinned hit 207808, pages 194, extra 0)
+[hermes] (pid 25388) prefix_defer: pin released cmpl-930ca24: scheduled after 1.6s with 208723 computed (pinned hit 207808, pages 194, extra 0)

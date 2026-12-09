@@ -1,0 +1,120 @@
+{
+ "events": [
+  {
+   "t": 110.76,
+   "step": 2118,
+   "before": {
+    "free": 3,
+    "part": 4,
+    "pf_out": 193,
+    "credit": -33,
+    "run": 7,
+    "wait": 26,
+    "dec_req": 3,
+    "pf_tok": 0,
+    "held": 12
+   },
+   "after": {
+    "free": 13,
+    "part": 3,
+    "pf_out": 89,
+    "credit": 77,
+    "run": 6,
+    "wait": 27,
+    "dec_req": 3,
+    "pf_tok": 0
+   },
+   "blocks_freed": 10,
+   "tokens_lost_est": 10880,
+   "last_admission": {
+    "t": 102.19,
+    "dt_before_preempt": 8.57,
+    "free": 3,
+    "part": 4,
+    "pf_out": 193,
+    "credit": -33,
+    "dec_req": 3,
+    "run": 7
+   }
+  },
+  {
+   "t": 234.96,
+   "step": 4374,
+   "before": {
+    "free": 3,
+    "part": 1,
+    "pf_out": 45,
+    "credit": -47,
+    "run": 1,
+    "wait": 5,
+    "dec_req": 1,
+    "pf_tok": 0,
+    "held": 5
+   },
+   "after": {
+    "free": 329,
+    "part": 0,
+    "pf_out": 0,
+    "credit": 0,
+    "run": 0,
+    "wait": 6,
+    "dec_req": 1,
+    "pf_tok": 0
+   },
+   "blocks_freed": 326,
+   "tokens_lost_est": 354688,
+   "last_admission": {
+    "t": 193.65,
+    "dt_before_preempt": 41.3,
+    "free": 44,
+    "part": 1,
+    "pf_out": 194,
+    "credit": 81,
+    "dec_req": 2,
+    "run": 3
+   }
+  }
+ ],
+ "victims": [
+  {
+   "id": "cmpl-bc9e8410040168ed-0-9bc56ba9",
+   "arrival": 1796827160.0782,
+   "s0": 1935295.189843601,
+   "ft": 1935403.051808094,
+   "end": 1935453.806535341,
+   "prompt": 120648,
+   "out": 949,
+   "hit_gpu": 0,
+   "hit_host": 0,
+   "preempt": 1,
+   "max_tokens": 1200
+  },
+  {
+   "id": "cmpl-886713b98a6eb4a9-0-84064cb0",
+   "arrival": 1796827160.0433,
+   "s0": 1935295.189843601,
+   "ft": 1935428.037590797,
+   "end": 1935472.826400557,
+   "prompt": 117536,
+   "out": 810,
+   "hit_gpu": 0,
+   "hit_host": 0,
+   "preempt": 1,
+   "max_tokens": 1200
+  },
+  {
+   "id": "cmpl-b3b18acf7f598ceb-0-bf095b36",
+   "arrival": 1796827159.9749,
+   "s0": 1935469.305861678,
+   "ft": 1935541.948583336,
+   "end": 1935561.744776609,
+   "prompt": 208473,
+   "out": 1178,
+   "hit_gpu": 0,
+   "hit_host": 0,
+   "preempt": 1,
+   "max_tokens": 1200
+  }
+ ],
+ "tokens_lost_est": 365568
+}

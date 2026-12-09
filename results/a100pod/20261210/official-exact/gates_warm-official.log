@@ -1,0 +1,119 @@
+{
+ "candidate": "results/a100pod/20261210/official-exact",
+ "reference": "results/a100pod/20261208/ref-single",
+ "single_run": "results/a100pod/20261208/ref-single",
+ "thresholds": {
+  "mean_ratio": 0.95,
+  "min_ratio": 0.6,
+  "slo_factor": 10.0,
+  "mem_cap_gib": 24.0
+ },
+ "req_throughput": 0.1082,
+ "output_tok_throughput": 17.2,
+ "num_errors": 0,
+ "mean_ratio": 1.0022,
+ "min_ratio": 0.9464,
+ "min_ratio_id": "en_sum/147/0",
+ "peak_gpu_GiB": 23.16,
+ "peak_gpu_excl_foreign_GiB": 22.771,
+ "foreign_events": 1,
+ "slo": {
+  "status": "FAIL",
+  "violations": [
+   {
+    "id": "en_sum_blank/134/0",
+    "metric": "tpot",
+    "value": 7.9,
+    "limit": 4.0
+   },
+   {
+    "id": "en_sum_blank/134/1",
+    "metric": "tpot",
+    "value": 7.9,
+    "limit": 7.0
+   },
+   {
+    "id": "en_sum_blank/14/0",
+    "metric": "ttft",
+    "value": 13814.2,
+    "limit": 9909.0
+   },
+   {
+    "id": "en_sum_blank/14/1",
+    "metric": "ttft",
+    "value": 10023.9,
+    "limit": 9780.0
+   },
+   {
+    "id": "en_sum_blank/32/1",
+    "metric": "tpot",
+    "value": 7.6,
+    "limit": 6.0
+   },
+   {
+    "id": "en_sum_next/114/0",
+    "metric": "ttft",
+    "value": 6071.1,
+    "limit": 4949.0
+   },
+   {
+    "id": "en_sum_next/14/0",
+    "metric": "ttft",
+    "value": 24437.1,
+    "limit": 10452.0
+   },
+   {
+    "id": "en_sum_next/14/1",
+    "metric": "ttft",
+    "value": 15180.1,
+    "limit": 10285.0
+   },
+   {
+    "id": "en_sum_next/14/2",
+    "metric": "ttft",
+    "value": 14526.3,
+    "limit": 10291.0
+   },
+   {
+    "id": "en_sum_next/32/0",
+    "metric": "ttft",
+    "value": 12478.4,
+    "limit": 4077.0
+   },
+   {
+    "id": "en_sum_next/32/1",
+    "metric": "ttft",
+    "value": 8324.2,
+    "limit": 3295.0
+   },
+   {
+    "id": "en_sum_next/5/0",
+    "metric": "ttft",
+    "value": 18228.5,
+    "limit": 7190.0
+   },
+   {
+    "id": "en_sum_next/5/1",
+    "metric": "ttft",
+    "value": 11896.5,
+    "limit": 7025.0
+   }
+  ]
+ },
+ "worst_ttft_ratio": [
+  30.607,
+  "en_sum_next/32/0"
+ ],
+ "worst_tpot_ratio": [
+  19.75,
+  "en_sum_blank/134/0"
+ ],
+ "checks": {
+  "errors": true,
+  "mean_accuracy": true,
+  "min_accuracy": true,
+  "slo": false,
+  "memory": true
+ },
+ "verdict": "INVALID"
+}

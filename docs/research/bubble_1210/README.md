@@ -337,7 +337,7 @@ violations). Classes overlap where noted; "removable" = what the staged v1.3.0 (
 | B12 | Serving | - | none found (SSE per step, zero errors) | 0 | - | - |
 | hardware | 300 W power cap | whole run | SM clock 1,233-1,266 of 1,410 MHz | ~11% of the compute-bound time (~16 s) | PCIe card, throttle reason 0x4 in 93% of the active samples | not removable |
 
-**Build waterfall** (W03 burst, same pod, same night; one run each except X5 = 3 runs; verdict = SXM4 ref / same-pod ref).
+**Build waterfall** (W03 burst, same pod, same night; one run each except X5 = 3 runs and Build 9 = 2 runs; verdict = SXM4 ref / same-pod ref).
 Runs differ by a few percent run to run (X5: 237.2-241.7 s), so single-run differences below ~4% are not resolved.
 
 | Build | Optimization | Makespan s | Saved vs Build 0 s | Raw QPS | Valid QPS (same-pod ref; own memory) | Mean acc. | Worst acc. | SLO viol (SXM4 / same-pod) | Peak memory GiB (own) |
@@ -351,7 +351,7 @@ Runs differ by a few percent run to run (X5: 237.2-241.7 s), so single-run diffe
 | 6 | + I-19 full-chunk banking (X3) | 236.3 | 50.2 | 0.2539 | 0.2539 | 1.0028 | 0.9144 | 0 / 0 | 23.798 |
 | **7** | **+ memory margin 1.7 GiB (X5 = staged v1.3.0), 3 runs** | **240.1 / 237.2 / 241.7** | **46.4 / 49.3 / 44.8** | **0.2499 / 0.2529 / 0.2482** | **0.2503 mean, VALID under both references in all 3** | 1.0012-1.0026 | 0.8715-0.9342 | 0 / 0 (x3) | 22.766-22.799 |
 | 8 | Build 6 + K3 (NOT exact, research) | 221.9 | 64.6 | 0.2704 | 0.2704 | 1.0027 | 0.9474 | 0 / 0 | 23.851 |
-| 9 | Build 7 + K3 (NOT exact, research) | 225.3 | 61.2 | 0.2663 | 0.2663 | 1.0022 | 0.9051 | 0 / 0 | 22.846 |
+| 9 | Build 7 + K3 (NOT exact, research), 2 runs | 225.3 / 222.0 | 61.2 / 64.6 | 0.2663 / 0.2703 | 0.2683 mean, VALID under both references in both | 1.0022 / 0.9991 | 0.9051 / 0.8643 | 0 / 0 (x2) | 22.846 / 22.789 |
 
 Build 1 removed the recomputation of Build 0 by timing (2,240 tokens left), not by construction: with overcommit off
 it came back (67,456 tokens); Build 2 removes it by construction and exposes the two hazards that Builds 3-5 fix.
@@ -396,3 +396,63 @@ gate fails on the device number with the foreign blip; held-out borderline flip 
 classes of exceptions the user accepted explicitly for v1.2.2, so the decision is the user's again; v1.2.2 stays the
 submitted version until then. What v1.3.0 changes for a PCIe evaluator: own memory 23.76 -> 22.77 GiB, no
 recomputation, no prefix-family stall, W03 0.2094 INVALID -> 0.2503 VALID on the same card.
+
+## 10. K3 at the release margin, cause of the borderline flips, end of the pod session (A100 80GB PCIe 03:22-03:56 KST; dev GPU where marked)
+
+**K3 + banking at margin 1.7** (`exp_v131_k3_rc_bank.yaml`; K3 is NOT exact, compliance row 5a; research).
+
+| run | QPS | verdict SXM4 / same-pod ref | mean / min acc | SLO viol | worst TTFT x | own peak GiB | mixed s | prefill-only s | decode-only s (rows / step) | K3 compaction |
+|---|---:|---|---|---|---|---:|---:|---:|---|---|
+| w03-x5-1 (exact, for comparison) | 0.2499 | VALID / VALID | 1.0012 / 0.8715 | 0 / 0 | 9.569 / 8.311 | 22.768 | 99.0 | 44.6 | 96.0 (1.75) | - |
+| w03-k3-x5-1 | 0.2663 | VALID / VALID | 1.0022 / 0.9051 | 0 / 0 | 9.247 / 8.031 | 22.846 | 115.4 | 24.7 | 84.7 (2.13) | 6 requests, 4,787 rows, 314 blocks |
+| w03-k3-x5-r2 | 0.2703 | VALID / VALID | 0.9991 / 0.8643 | 0 / 0 | 9.237 / 8.022 | 22.789 | 119.2 | 24.7 | 77.2 (2.20) | 6 requests, 4,782 rows, 314 blocks |
+| h10-k3-x5 (held-out burst, 54 requests) | 0.1895 (exact: 0.1758) | INVALID (min accuracy; SLO vs the warm reference) | 0.9997 / **0.2** (en_sum_next/1/0, as the exact arm) | 45 | - | 22.768 | - | - | - | 8 requests, 6,211 rows, 533 blocks |
+
+K3 mean 0.2683 = +7.2% over the exact arm at the same margin (0.2503): the released blocks let the next book's
+prefill overlap the summaries (prefill-only time 44.6 -> 24.7 s, 2.13-2.20 rows per decode-only step). It stays a
+research track. One of the 7 K3 W03 runs of the night (`w03-v124-k3-1`) answered the borderline question
+en_sum_next/134/1 wrongly (ratio 0.09: the run is INVALID by the per-request rule); 0 of 22 exact int8 runs did. Two
+W03 runs of the final K3 config cannot exclude a failure of that frequency (P(0 of 2 | 1/7) = 73%), and at 1 in 7 the
+expected valid QPS (0.2683 x 6/7 = 0.230) is below the exact arm's 0.2503.
+
+**Cause of the held-out flip (en_sum_next/1/0: A in the BF16 reference, D in most int8-KV bursts).** Book 1 of the
+held-out set alone, staged v1.3.0 config, on the pod:
+
+| run | how | en_sum_next/1/0 | the book's other 5 answers |
+|---|---|---|---|
+| h10b1-burst | the book's 6 requests in one burst, nothing else in flight (first tokens of the 5 siblings in one step, as in the full burst) | A (correct) | as the reference |
+| h10b1-seq | the same requests one at a time | A (correct) | as the reference |
+| h10b1-c4096 | the burst with a 4,096-token step budget (another prefill chunk grid) | A (correct) | as the reference |
+| h10-exact, h10-k3-x5 | full held-out burst (9 books in flight) | D | as the reference |
+| h10-next (bundle, margin 0.8) | full held-out burst | A (correct) | as the reference |
+| history: 5 builds up to v1.2.0-cand-i14 (12-08) | full held-out burst | A | |
+| history: v1.2.1, v1.2.2, v1.2.2oc x2 (12-09) | full held-out burst | D | |
+
+The flip needs other books in flight: it is not the chunk grid of the book, not the batching of the siblings and not
+the single-request numerics of the server. First-token logprobs of the same prompts, one request at a time
+(**dev GPU RTX 5080, diagnostic only**, `results/dev-rtx5080/exp062-borderline-logprob-margin`,
+`benchmarks/analysis/logprob_margin.py`, dev config with `max_logprobs 20`):
+
+| request | answer | top-2 first-token logprobs | margin |
+|---|---|---|---:|
+| en_sum_next/1/0, first request (prefix computed) | A | A -0.7099, D -0.7099 | **0.000** |
+| en_sum_next/1/0, same prompt again (prefix from the cache) | **D** | D -0.5903, A -0.8403 | 0.250 |
+| en_sum_next/1/1, en_sum_next/1/2 (same book) | A, B (both requests) | | 3.25, 3.00 |
+| en_sum_next/134/1 (official set; the question K3 flipped once) | D (correct) | D -0.6703, A -0.7953 | **0.125** |
+| en_sum_next/134/0 (official set) | B | | 5.75 |
+
+Every margin is a multiple of 0.125, the spacing of BF16 values in [16, 32). The two questions that flip are ties
+within 0-2 BF16 steps of the final logit; the stable ones are 24-46 steps apart. One server gave both answers to one
+prompt, depending only on whether the prefix came from the cache. So the flips are a property of prompt + model: any
+change of floating-point summation order decides them (batch composition, cache hit or miss, KV quantization, K3),
+and the BF16/BF16 baseline is exposed to the same tie under a different batching. No exact change can pin them. What
+the record says for the official set's tie (en_sum_next/134/1): correct in 22 of 22 exact int8 runs on the A100 pods
+(13 tonight, 9 on 12-08/09); wrong once in 7 K3 runs.
+
+**End of the pod session.** The pod disappeared between 03:55:31 and 03:56:31 KST during the last queued diagnostic
+(`h10-exact-r2`, a repeat of the held-out burst: INCOMPLETE, in the ledger). Not our watcher (no terminate call
+before 04:05), not the deadman (05:54), not the pod's self-termination (~06:10): provider side; the account's pod list
+was empty at 04:00 and the watcher's own termination call then confirmed 0 pods. Every result up to
+`h10b1-c4096` had been pulled. Pod time 23:24:35 -> 03:56 KST = 4.52 h at 2.09 $/h = ~9.45 $ (+ ~0.45 $ for the
+first, unreachable pod of the night). The cause is not verified (no balance query with this key); an on-demand pod
+ending without a request is what an exhausted balance looks like.

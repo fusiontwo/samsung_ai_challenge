@@ -1,0 +1,9 @@
+# w03-x5-1: qps 0.2499 VALID own peak 22.768 robust True violations(both refs) 0
+# w03-x3-1: qps 0.2539 VALID-xf own peak 23.798 robust False violations(both refs) 0
+# w03-next-i18-sib-pin-1: qps 0.251 VALID-xf own peak 23.799 robust False violations(both refs) 0
+# w03-v122-next-1: qps 0.2531 VALID own peak 23.859 robust False violations(both refs) 4
+# w03-next-nooc-1: qps 0.2477 VALID own peak 23.857 robust False violations(both refs) 6
+# w03-x1-1: qps 0.2315 VALID own peak 23.701 robust False violations(both refs) 6
+# w03-next-i18-sib-1: qps 0.2437 VALID own peak 23.799 robust False violations(both refs) 7
+# w03-next-i18-sib-pin-c4096-1: qps 0.2385 VALID own peak 23.768 robust False violations(both refs) 7
+# w03-next-i18-1: qps 0.2409 INVALID own peak 23.808 robust False violations(both refs) 9

@@ -1,0 +1,103 @@
+{
+  "seed": 303,
+  "units": {
+    "ttft_ms": "ms",
+    "e2e_ms": "ms",
+    "tpot_ms": "ms"
+  },
+  "stages": [
+    {
+      "name": "sample",
+      "type": "poisson",
+      "num_requests": 6,
+      "num_errors": 0,
+      "req_throughput": 0.2481,
+      "requests": [
+        {
+          "seq": 0,
+          "id": "en_sum/1/0",
+          "stage": "extended",
+          "kind": "en_sum",
+          "ref": 1,
+          "input_tokens": 88449,
+          "output_tokens": 924,
+          "ttft_ms": 10905.3,
+          "e2e_ms": 24180.1,
+          "tpot_ms": 14.4,
+          "accuracy": 0.3838,
+          "error": null
+        },
+        {
+          "seq": 1,
+          "id": "en_sum_next/1/0",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 1,
+          "input_tokens": 88745,
+          "output_tokens": 33,
+          "ttft_ms": 10903.9,
+          "e2e_ms": 11230.1,
+          "tpot_ms": 10.2,
+          "accuracy": 1.0,
+          "error": null
+        },
+        {
+          "seq": 2,
+          "id": "en_sum_next/1/1",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 1,
+          "input_tokens": 88620,
+          "output_tokens": 29,
+          "ttft_ms": 10902.9,
+          "e2e_ms": 11176.4,
+          "tpot_ms": 9.8,
+          "accuracy": 1.0,
+          "error": null
+        },
+        {
+          "seq": 3,
+          "id": "en_sum_next/1/2",
+          "stage": "extended",
+          "kind": "en_sum_next",
+          "ref": 1,
+          "input_tokens": 88661,
+          "output_tokens": 31,
+          "ttft_ms": 10901.7,
+          "e2e_ms": 11199.5,
+          "tpot_ms": 9.9,
+          "accuracy": 1.0,
+          "error": null
+        },
+        {
+          "seq": 4,
+          "id": "en_sum_blank/1/0",
+          "stage": "extended",
+          "kind": "en_sum_blank",
+          "ref": 1,
+          "input_tokens": 88516,
+          "output_tokens": 5,
+          "ttft_ms": 10900.4,
+          "e2e_ms": 10904.6,
+          "tpot_ms": 1.0,
+          "accuracy": 1.0,
+          "error": null
+        },
+        {
+          "seq": 5,
+          "id": "en_sum_blank/1/1",
+          "stage": "extended",
+          "kind": "en_sum_blank",
+          "ref": 1,
+          "input_tokens": 88511,
+          "output_tokens": 5,
+          "ttft_ms": 10898.7,
+          "e2e_ms": 10901.9,
+          "tpot_ms": 0.8,
+          "accuracy": 1.0,
+          "error": null
+        }
+      ]
+    }
+  ]
+}

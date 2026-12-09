@@ -1,0 +1,8 @@
+.............................                                            [100%]
+=============================== warnings summary ===============================
+tests/correctness/test_emb_so.py::test_refused_during_capture
+  /usr/local/lib/python3.12/dist-packages/torch/cuda/graphs.py:630: UserWarning: The CUDA Graph is empty. This usually means that the graph was attempted to be captured on wrong device or stream. (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/cuda/CUDAGraph.cpp:249.)
+    super().capture_end_pre()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+29 passed, 1 warning in 31.21s

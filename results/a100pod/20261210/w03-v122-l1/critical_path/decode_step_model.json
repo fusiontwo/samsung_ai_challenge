@@ -1,0 +1,35 @@
+{
+ "dir": "results/a100pod/20261210/w03-v122-l1/critical_path",
+ "steps_used": 3924,
+ "decode_only_steps": 4721,
+ "fixed_ms": 11.838,
+ "ms_per_100k_ctx": 2.2169,
+ "ms_per_seq": -0.358,
+ "resid_ms_p50": 0.216,
+ "resid_ms_p90": 0.628,
+ "kv_read_GBps": 750.6,
+ "weight_floor_ms_at_2039GBps": 7.78,
+ "fixed_minus_floor_ms": 4.06,
+ "by_n": {
+  "1": {
+   "steps": 1771,
+   "mean_ctx_k": 196.3,
+   "mean_ms": 15.946
+  },
+  "2": {
+   "steps": 913,
+   "mean_ctx_k": 233.4,
+   "mean_ms": 15.856
+  },
+  "3": {
+   "steps": 1238,
+   "mean_ctx_k": 275.7,
+   "mean_ms": 17.039
+  },
+  "4": {
+   "steps": 2,
+   "mean_ctx_k": 351.4,
+   "mean_ms": 17.85
+  }
+ }
+}

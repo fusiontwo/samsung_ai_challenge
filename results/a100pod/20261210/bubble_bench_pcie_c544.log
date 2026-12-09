@@ -1,0 +1,83 @@
+gpu: NVIDIA A100 80GB PCIe SMs 108
+USDT:2026-12-09 16:44:18 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:18 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gemm-mlp c=544", "wall_ms": 0.9899, "busy_ms": 0.8456, "idle_frac": 0.1458, "kernels": 5.0, "mean_kernel_us": 169.1251, "host_syncs": 0.6667, "tflops": 165.9535}
+   top: ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_64x3_tn 0.778 ms; void at::native::elementwise_kernel<128, 4, at::native::gpu_ 0.067 ms; Memset (Device) 0.001 ms
+USDT:2026-12-09 16:44:18 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:18 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gemm-mlp c=256", "wall_ms": 0.4422, "busy_ms": 0.3856, "idle_frac": 0.128, "kernels": 5.0, "mean_kernel_us": 77.1195, "host_syncs": 0.6667, "tflops": 174.8217}
+   top: ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_64x3_tn 0.350 ms; void at::native::elementwise_kernel<128, 4, at::native::gpu_ 0.035 ms; Memset (Device) 0.001 ms
+USDT:2026-12-09 16:44:18 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:18 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gemm-mlp c=8 (decode)", "wall_ms": 0.2619, "busy_ms": 0.2012, "idle_frac": 0.2315, "kernels": 4.0, "mean_kernel_us": 50.3116, "host_syncs": 0.6667, "tflops": 9.2261}
+   top: ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_64x3_tn 0.123 ms; ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_ 0.069 ms; void at::native::elementwise_kernel<128, 4, at::native::gpu_ 0.010 ms
+W1209 16:44:18.915000 31136 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1209 16:44:18.916000 31136 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1209 16:44:18.917000 31136 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+USDT:2026-12-09 16:44:19 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:19 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gdn T=544", "wall_ms": 1.1746, "busy_ms": 0.1248, "idle_frac": 0.8938, "kernels": 7.0, "mean_kernel_us": 17.8245, "host_syncs": 0.6667, "tflops": 2.9139}
+   top: merge_16x16_to_64x64_inverse_kernel 0.034 ms; chunk_gated_delta_rule_fwd_kernel_h_blockdim64 0.031 ms; chunk_fwd_kernel_o 0.031 ms; recompute_w_u_fwd_kernel 0.014 ms; chunk_scaled_dot_kkt_fwd_kernel 0.009 ms; chunk_local_cumsum_scalar_kernel 0.004 ms
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gdn-flashinfer T=544", "wall_ms": 0.6019, "busy_ms": 0.0974, "idle_frac": 0.8382, "kernels": 3.0, "mean_kernel_us": 32.4653, "host_syncs": 0.6667, "tflops": 5.6864}
+   top: kernel_cutlass_kernel_flashinfergdn_kernelsdelta_rule_dsldel 0.090 ms; void at::native::unrolled_elementwise_kernel<at::native::dir 0.004 ms; Memcpy DtoD (Device -> Device) 0.003 ms
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gdn T=1024", "wall_ms": 0.9936, "busy_ms": 0.1989, "idle_frac": 0.7998, "kernels": 7.0, "mean_kernel_us": 28.4137, "host_syncs": 0.6667, "tflops": 6.4837}
+   top: chunk_gated_delta_rule_fwd_kernel_h_blockdim64 0.055 ms; merge_16x16_to_64x64_inverse_kernel 0.050 ms; chunk_fwd_kernel_o 0.050 ms; recompute_w_u_fwd_kernel 0.023 ms; chunk_scaled_dot_kkt_fwd_kernel 0.012 ms; chunk_local_cumsum_scalar_kernel 0.005 ms
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "gdn-flashinfer T=1024", "wall_ms": 0.4418, "busy_ms": 0.1708, "idle_frac": 0.6133, "kernels": 3.0, "mean_kernel_us": 56.9371, "host_syncs": 0.6667, "tflops": 14.5832}
+   top: kernel_cutlass_kernel_flashinfergdn_kernelsdelta_rule_dsldel 0.161 ms; void at::native::unrolled_elementwise_kernel<at::native::dir 0.005 ms; Memcpy DtoD (Device -> Device) 0.004 ms
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-dense c=544 P=65536", "wall_ms": 5.2729, "busy_ms": 4.8768, "idle_frac": 0.0751, "kernels": 32.0, "mean_kernel_us": 152.401, "host_syncs": 0.6667, "tflops": 111.2374}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 4.406 ms; _gather_dequant_kernel 0.301 ms; _merge_kernel 0.148 ms; Memcpy DtoD (Device -> Device) 0.016 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.005 ms
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-qtail c=256 P=65536", "wall_ms": 3.171, "busy_ms": 2.2881, "idle_frac": 0.2784, "kernels": 45.0, "mean_kernel_us": 50.8462, "host_syncs": 0.6667, "tflops": 86.854}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 1.829 ms; _gather_dequant_kernel 0.295 ms; _merge_kernel 0.135 ms; Memcpy DtoD (Device -> Device) 0.025 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.004 ms
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-qtail c=1024 P=65536", "wall_ms": 5.0318, "busy_ms": 4.7443, "idle_frac": 0.0571, "kernels": 21.0, "mean_kernel_us": 225.9184, "host_syncs": 0.6667, "tflops": 220.2203}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 4.380 ms; _gather_dequant_kernel 0.305 ms; _merge_kernel 0.053 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.006 ms
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-spa r20 G1 c=-480 P=65536", "wall_ms": 5.7223, "busy_ms": 5.3812, "idle_frac": 0.0596, "kernels": 37.0, "mean_kernel_us": 145.4384, "host_syncs": 4.6667, "tflops": null}
+   top: _score_kernel 3.994 ms; void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 1.138 ms; _gather_sel_kernel 0.064 ms; void at::native::radixSortKVInPlace<2, -1, 32, 32, long, lon 0.037 ms; _gather_dequant_kernel 0.033 ms; void at::native::sbtopk::gatherTopK<float, unsigned int, 2,  0.021 ms
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:39 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-spa r20 G1 delta c=-480 P=65536", "wall_ms": 3.6641, "busy_ms": 3.2461, "idle_frac": 0.1141, "kernels": 67.0, "mean_kernel_us": 48.4495, "host_syncs": 4.6667, "tflops": null}
+   top: _far_dense_kernel 1.745 ms; void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 1.136 ms; _gather_sel_kernel 0.061 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.050 ms; void at::native::elementwise_kernel<128, 2, at::native::gpu_ 0.045 ms; void at::native::radixSortKVInPlace<2, -1, 32, 32, long, lon 0.038 ms
+USDT:2026-12-09 16:44:40 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:40 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-spa r20 G8 delta c=-480 P=65536", "wall_ms": 12.6863, "busy_ms": 12.0314, "idle_frac": 0.0516, "kernels": 187.0, "mean_kernel_us": 64.3392, "host_syncs": 4.6667, "tflops": null}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 9.076 ms; _far_dense_kernel 1.745 ms; _gather_sel_kernel 0.493 ms; _gather_dequant_kernel 0.260 ms; void at::native::(anonymous namespace)::indexSelectSmallInde 0.098 ms; void at::native::elementwise_kernel<128, 2, at::native::gpu_ 0.067 ms
+USDT:2026-12-09 16:44:40 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:40 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-dense c=544 P=196608", "wall_ms": 15.2575, "busy_ms": 14.5139, "idle_frac": 0.0487, "kernels": 80.0, "mean_kernel_us": 181.4242, "host_syncs": 0.6667, "tflops": 115.0101}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 13.190 ms; _gather_dequant_kernel 0.876 ms; _merge_kernel 0.426 ms; Memcpy DtoD (Device -> Device) 0.017 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.005 ms
+USDT:2026-12-09 16:44:40 31136:31136 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-09 16:44:40 31136:31136 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{"piece": "attn-qtail c=256 P=196608", "wall_ms": 8.2246, "busy_ms": 6.7894, "idle_frac": 0.1745, "kernels": 109.0, "mean_kernel_us": 62.288, "host_syncs": 0.6667, "tflops": 100.3297}
+   top: void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12 5.505 ms; _gather_dequant_kernel 0.855 ms; _merge_kernel 0.400 ms; Memcpy DtoD (Device -> Device) 0.025 ms; void at::native::vectorized_elementwise_kernel<4, at::native 0.004 ms
+Traceback (most recent call last):
+  File "/root/hermes/benchmarks/kernels/bubble_bench.py", line 172, in <module>
+    main()
+  File "/root/hermes/benchmarks/kernels/bubble_bench.py", line 152, in main
+    res["rows"].append(observe("attn-qtail c=%d P=%d" % (qt, P), lambda: seg.run_one(
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/hermes/benchmarks/kernels/bubble_bench.py", line 45, in observe
+    torch.cuda.synchronize()
+  File "/usr/local/lib/python3.12/dist-packages/torch/cuda/__init__.py", line 1281, in synchronize
+    return torch._C._cuda_synchronize()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.AcceleratorError: CUDA error: an illegal memory access was encountered
+Search for `cudaErrorIllegalAddress' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+The CUDA driver logged these messages, which may provide useful details:
+Returning 700 (CUDA_ERROR_ILLEGAL_ADDRESS) from cuCtxSynchronize_v2
+
+

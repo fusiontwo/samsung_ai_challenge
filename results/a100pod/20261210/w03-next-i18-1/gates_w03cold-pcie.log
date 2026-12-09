@@ -1,0 +1,47 @@
+{
+ "candidate": "results/a100pod/20261210/w03-next-i18-1",
+ "reference": "results/a100pod/20261208/w03-ref",
+ "single_run": "results/a100pod/20261210/ref-single-cold",
+ "thresholds": {
+  "mean_ratio": 0.95,
+  "min_ratio": 0.6,
+  "slo_factor": 10.0,
+  "mem_cap_gib": 24.0
+ },
+ "req_throughput": 0.2409,
+ "output_tok_throughput": 36.0,
+ "num_errors": 0,
+ "mean_ratio": 0.9993,
+ "min_ratio": 0.8815,
+ "min_ratio_id": "en_sum/5/0",
+ "peak_gpu_GiB": 24.191,
+ "peak_gpu_excl_foreign_GiB": 23.808,
+ "foreign_events": 1,
+ "slo": {
+  "status": "FAIL",
+  "violations": [
+   {
+    "id": "en_sum_next/48/0",
+    "metric": "tpot",
+    "value": 128.9,
+    "limit": 107.0
+   }
+  ]
+ },
+ "worst_ttft_ratio": [
+  8.863,
+  "en_sum_next/147/0"
+ ],
+ "worst_tpot_ratio": [
+  12.047,
+  "en_sum_next/48/0"
+ ],
+ "checks": {
+  "errors": true,
+  "mean_accuracy": true,
+  "min_accuracy": true,
+  "slo": false,
+  "memory": false
+ },
+ "verdict": "INVALID"
+}

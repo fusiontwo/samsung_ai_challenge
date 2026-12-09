@@ -1,0 +1,12 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (281330 > 262144). Running this sequence through the model will result in indexing errors
+[loadgen] dropped 6 tasks longer than 262144 (prompt+max_tokens)
+[margin] en_sum_next/1/0 rep 0: text='A.' gold='A.' top=[['A', -0.7099], ['D', -0.7099], ['C', -5.0849], ['B', -5.2099], ['[D', -6.5849]] margin=0.0
+[margin] en_sum_next/1/0 rep 1: text='D.' gold='A.' top=[['D', -0.5903], ['A', -0.8403], ['C', -5.2153], ['B', -5.3403], ['[D', -6.7153]] margin=0.25
+[margin] en_sum_next/1/1 rep 0: text='A.' gold='A.' top=[['A', -0.0521], ['C', -3.3021], ['B', -5.0521], ['D', -5.3021], ['[A', -6.6771]] margin=3.25
+[margin] en_sum_next/1/1 rep 1: text='A.' gold='A.' top=[['A', -0.0521], ['C', -3.3021], ['B', -5.0521], ['D', -5.3021], ['[A', -6.6771]] margin=3.25
+[margin] en_sum_next/1/2 rep 0: text='B.' gold='B.' top=[['B', -0.1003], ['D', -3.1003], ['C', -3.7253], ['A', -3.9753], ['[B', -5.4753]] margin=3.0
+[margin] en_sum_next/1/2 rep 1: text='B.' gold='B.' top=[['B', -0.1003], ['D', -3.1003], ['C', -3.7253], ['A', -3.9753], ['[B', -5.4753]] margin=3.0
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[margin] en_sum_next/134/1 rep 0: text='D.' gold='D.' top=[['D', -0.6703], ['A', -0.7953], ['B', -4.0453], ['C', -4.6703], ['[D', -5.7953]] margin=0.125
+[margin] en_sum_next/134/0 rep 0: text='B.' gold='B.' top=[['B', -0.0081], ['[B', -5.7581], ['A', -5.8831], ['C', -6.6331], ['D', -8.2581]] margin=5.75

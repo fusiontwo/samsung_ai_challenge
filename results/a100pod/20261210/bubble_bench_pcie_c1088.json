@@ -1,0 +1,599 @@
+{
+ "gpu": "NVIDIA A100 80GB PCIe",
+ "sms": 108,
+ "chunk": 1088,
+ "rows": [
+  {
+   "piece": "gemm-mlp c=1088",
+   "wall_ms": 1.6036906242370605,
+   "busy_ms": 1.4811336666666666,
+   "idle_frac": 0.07642182084134785,
+   "kernels": 5.0,
+   "mean_kernel_us": 296.2267333333333,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 204.8805381650912,
+   "top": [
+    [
+     "ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_64x3_tn",
+     1.345
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     0.136
+    ],
+    [
+     "Memset (Device)",
+     0.001
+    ]
+   ]
+  },
+  {
+   "piece": "gemm-mlp c=256",
+   "wall_ms": 0.4519999821980794,
+   "busy_ms": 0.37729799999999947,
+   "idle_frac": 0.16526987862876363,
+   "kernels": 5.0,
+   "mean_kernel_us": 75.4595999999999,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 171.03852737348294,
+   "top": [
+    [
+     "ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_64x3_tn",
+     0.342
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     0.034
+    ],
+    [
+     "Memset (Device)",
+     0.001
+    ]
+   ]
+  },
+  {
+   "piece": "gemm-mlp c=8 (decode)",
+   "wall_ms": 0.2629653414090474,
+   "busy_ms": 0.20097933333333307,
+   "idle_frac": 0.23571930712836398,
+   "kernels": 4.0,
+   "mean_kernel_us": 50.24483333333327,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 9.187214904651611,
+   "top": [
+    [
+     "ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_64x3_tn",
+     0.123
+    ],
+    [
+     "ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_",
+     0.068
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     0.01
+    ]
+   ]
+  },
+  {
+   "piece": "gdn T=1088",
+   "wall_ms": 1.0864746570587158,
+   "busy_ms": 0.20823900000000048,
+   "idle_frac": 0.80833515200093,
+   "kernels": 7.0,
+   "mean_kernel_us": 29.74842857142864,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 6.300288813483179,
+   "top": [
+    [
+     "chunk_gated_delta_rule_fwd_kernel_h_blockdim64",
+     0.058
+    ],
+    [
+     "chunk_fwd_kernel_o",
+     0.052
+    ],
+    [
+     "merge_16x16_to_64x64_inverse_kernel",
+     0.05
+    ],
+    [
+     "recompute_w_u_fwd_kernel",
+     0.025
+    ],
+    [
+     "chunk_scaled_dot_kkt_fwd_kernel",
+     0.013
+    ],
+    [
+     "chunk_local_cumsum_scalar_kernel",
+     0.005
+    ]
+   ]
+  },
+  {
+   "piece": "gdn-flashinfer T=1088",
+   "wall_ms": 0.6300693353017172,
+   "busy_ms": 0.1790880000000001,
+   "idle_frac": 0.715764615152646,
+   "kernels": 3.0,
+   "mean_kernel_us": 59.69600000000003,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 10.864048993468522,
+   "top": [
+    [
+     "kernel_cutlass_kernel_flashinfergdn_kernelsdelta_rule_dsldel",
+     0.17
+    ],
+    [
+     "void at::native::unrolled_elementwise_kernel<at::native::dir",
+     0.005
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     0.004
+    ]
+   ]
+  },
+  {
+   "piece": "gdn T=1024",
+   "wall_ms": 0.9802986780802408,
+   "busy_ms": 0.19898600000000002,
+   "idle_frac": 0.7970149257064363,
+   "kernels": 7.0,
+   "mean_kernel_us": 28.42657142857143,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 6.57192658528982,
+   "top": [
+    [
+     "chunk_gated_delta_rule_fwd_kernel_h_blockdim64",
+     0.055
+    ],
+    [
+     "merge_16x16_to_64x64_inverse_kernel",
+     0.05
+    ],
+    [
+     "chunk_fwd_kernel_o",
+     0.049
+    ],
+    [
+     "recompute_w_u_fwd_kernel",
+     0.024
+    ],
+    [
+     "chunk_scaled_dot_kkt_fwd_kernel",
+     0.012
+    ],
+    [
+     "chunk_local_cumsum_scalar_kernel",
+     0.004
+    ]
+   ]
+  },
+  {
+   "piece": "gdn-flashinfer T=1024",
+   "wall_ms": 0.43537068367004395,
+   "busy_ms": 0.1708009999999999,
+   "idle_frac": 0.6076883299532279,
+   "kernels": 3.0,
+   "mean_kernel_us": 56.93366666666663,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 14.797622315062824,
+   "top": [
+    [
+     "kernel_cutlass_kernel_flashinfergdn_kernelsdelta_rule_dsldel",
+     0.161
+    ],
+    [
+     "void at::native::unrolled_elementwise_kernel<at::native::dir",
+     0.005
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     0.004
+    ]
+   ]
+  },
+  {
+   "piece": "attn-dense c=1088 P=65536",
+   "wall_ms": 9.521141052246094,
+   "busy_ms": 9.087327000000002,
+   "idle_frac": 0.04556324182843119,
+   "kernels": 21.0,
+   "mean_kernel_us": 432.7298571428572,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 123.71713945799803,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     8.656
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.323
+    ],
+    [
+     "_merge_kernel",
+     0.099
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.009
+    ]
+   ]
+  },
+  {
+   "piece": "attn-qtail c=256 P=65536",
+   "wall_ms": 3.1665172576904297,
+   "busy_ms": 2.279719666666669,
+   "idle_frac": 0.2800545580069146,
+   "kernels": 45.0,
+   "mean_kernel_us": 50.66043703703709,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 86.97719148288488,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     1.828
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.292
+    ],
+    [
+     "_merge_kernel",
+     0.131
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     0.025
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.004
+    ]
+   ]
+  },
+  {
+   "piece": "attn-qtail c=1024 P=65536",
+   "wall_ms": 7.45909309387207,
+   "busy_ms": 7.066239000000001,
+   "idle_frac": 0.05266780946799199,
+   "kernels": 27.0,
+   "mean_kernel_us": 261.7125555555556,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 148.55714339835063,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     6.561
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.31
+    ],
+    [
+     "_merge_kernel",
+     0.168
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     0.019
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.008
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G1 c=64 P=65536",
+   "wall_ms": 5.678101221720378,
+   "busy_ms": 5.376925333333335,
+   "idle_frac": 0.053041655410255406,
+   "kernels": 37.0,
+   "mean_kernel_us": 145.32230630630636,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "_score_kernel",
+     3.991
+    ],
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     1.138
+    ],
+    [
+     "_gather_sel_kernel",
+     0.064
+    ],
+    [
+     "void at::native::radixSortKVInPlace<2, -1, 32, 32, long, lon",
+     0.037
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.033
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.02
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G1 delta c=64 P=65536",
+   "wall_ms": 3.777525266011556,
+   "busy_ms": 3.244494333333335,
+   "idle_frac": 0.14110585506182827,
+   "kernels": 67.0,
+   "mean_kernel_us": 48.42528855721396,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "_far_dense_kernel",
+     1.745
+    ],
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     1.136
+    ],
+    [
+     "_gather_sel_kernel",
+     0.061
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.05
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 2, at::native::gpu_",
+     0.045
+    ],
+    [
+     "void at::native::radixSortKVInPlace<2, -1, 32, 32, long, lon",
+     0.037
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G8 delta c=64 P=65536",
+   "wall_ms": 12.541739145914713,
+   "busy_ms": 12.024880666666672,
+   "idle_frac": 0.04121106915354722,
+   "kernels": 187.0,
+   "mean_kernel_us": 64.30417468805706,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     9.075
+    ],
+    [
+     "_far_dense_kernel",
+     1.745
+    ],
+    [
+     "_gather_sel_kernel",
+     0.493
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.257
+    ],
+    [
+     "void at::native::(anonymous namespace)::indexSelectSmallInde",
+     0.098
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 2, at::native::gpu_",
+     0.067
+    ]
+   ]
+  },
+  {
+   "piece": "attn-dense c=1088 P=196608",
+   "wall_ms": 27.472320556640625,
+   "busy_ms": 27.03147600000001,
+   "idle_frac": 0.016046862722488675,
+   "kernels": 53.0,
+   "mean_kernel_us": 510.02784905660394,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 127.92477931153506,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     25.834
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.918
+    ],
+    [
+     "_merge_kernel",
+     0.27
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.009
+    ]
+   ]
+  },
+  {
+   "piece": "attn-qtail c=256 P=196608",
+   "wall_ms": 7.573749542236328,
+   "busy_ms": 6.780425333333335,
+   "idle_frac": 0.10474655974281732,
+   "kernels": 109.0,
+   "mean_kernel_us": 62.205737003058125,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 108.95139681373051,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     5.504
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.859
+    ],
+    [
+     "_merge_kernel",
+     0.388
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     0.025
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.004
+    ]
+   ]
+  },
+  {
+   "piece": "attn-qtail c=1024 P=196608",
+   "wall_ms": 21.71020762125651,
+   "busy_ms": 21.294977000000017,
+   "idle_frac": 0.019126054826391514,
+   "kernels": 67.0,
+   "mean_kernel_us": 317.8354776119406,
+   "host_syncs": 0.6666666666666666,
+   "tflops": 152.33040952966232,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     19.878
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.91
+    ],
+    [
+     "_merge_kernel",
+     0.479
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     0.02
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.009
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G1 c=64 P=196608",
+   "wall_ms": 15.817515055338541,
+   "busy_ms": 15.459117333333342,
+   "idle_frac": 0.022658282337732705,
+   "kernels": 45.0,
+   "mean_kernel_us": 343.53594074074095,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "_score_kernel",
+     12.11
+    ],
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     2.901
+    ],
+    [
+     "_gather_sel_kernel",
+     0.187
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 2, at::native::gpu_",
+     0.041
+    ],
+    [
+     "void at::native::radixSortKVInPlace<2, -1, 32, 32, long, lon",
+     0.039
+    ],
+    [
+     "void at::native::sbtopk::gatherTopK<float, unsigned int, 2, ",
+     0.037
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G1 delta c=64 P=196608",
+   "wall_ms": 8.942517598470053,
+   "busy_ms": 8.576419333333341,
+   "idle_frac": 0.040939060069543176,
+   "kernels": 75.0,
+   "mean_kernel_us": 114.35225777777788,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "_far_dense_kernel",
+     5.171
+    ],
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     2.846
+    ],
+    [
+     "_gather_sel_kernel",
+     0.186
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 2, at::native::gpu_",
+     0.062
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.059
+    ],
+    [
+     "void at::native::radixSortKVInPlace<2, -1, 32, 32, long, lon",
+     0.038
+    ]
+   ]
+  },
+  {
+   "piece": "attn-spa r20 G8 delta c=64 P=196608",
+   "wall_ms": 30.69293975830078,
+   "busy_ms": 30.171473999999986,
+   "idle_frac": 0.016989762544976306,
+   "kernels": 251.0,
+   "mean_kernel_us": 120.2050756972111,
+   "host_syncs": 4.666666666666667,
+   "tflops": null,
+   "top": [
+    [
+     "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 12",
+     22.725
+    ],
+    [
+     "_far_dense_kernel",
+     5.158
+    ],
+    [
+     "_gather_sel_kernel",
+     1.451
+    ],
+    [
+     "_gather_dequant_kernel",
+     0.27
+    ],
+    [
+     "_merge_kernel",
+     0.107
+    ],
+    [
+     "void at::native::(anonymous namespace)::indexSelectSmallInde",
+     0.096
+    ]
+   ]
+  }
+ ]
+}

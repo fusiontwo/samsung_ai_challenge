@@ -1,0 +1,19 @@
+{
+ "events": [],
+ "victims": [
+  {
+   "id": "cmpl-a90fd2a0b2e87651-0-902793c9",
+   "arrival": 1796831028.2647,
+   "s0": 1939160.27693546,
+   "ft": 1939288.219642874,
+   "end": 1939312.295081938,
+   "prompt": 120648,
+   "out": 660,
+   "hit_gpu": 0,
+   "hit_host": 0,
+   "preempt": 1,
+   "max_tokens": 1200
+  }
+ ],
+ "tokens_lost_est": 0
+}

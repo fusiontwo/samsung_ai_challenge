@@ -1,0 +1,7 @@
+# Diagnostic only (dev GPU, never a candidate): the dev variant of the production config with sample logprobs
+# enabled, for benchmarks/analysis/logprob_margin.py (first-token top-k of a borderline multiple-choice question).
+# Production keeps max_logprobs 0; logits are computed the same way either way.
+extends: dev_submission.yaml
+name: dev-diag-logprobs
+vllm_args:
+  max_logprobs: 20

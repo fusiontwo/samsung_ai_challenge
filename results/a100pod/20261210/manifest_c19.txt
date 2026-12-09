@@ -1,0 +1,167 @@
+Wed Dec  9 14:33:05 UTC 2026
+Linux cdc08e6a8227 6.8.0-138-generic #138~22.04.1-Ubuntu SMP PREEMPT_DYNAMIC Fri Aug  7 13:43:15 UTC  x86_64 x86_64 x86_64 GNU/Linux
+PRETTY_NAME="Ubuntu 24.04.3 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+Wed Dec  9 14:33:05 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 595.112.07             Driver Version: 595.112.07     CUDA Version: 13.2     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A100 80GB PCIe          On  |   00000000:00:09.0 Off |                    0 |
+| N/A   28C    P0             45W /  300W |       0MiB /  81920MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+    Product Name                                       : NVIDIA A100 80GB PCIe
+    Persistence Mode                                   : Enabled
+    MIG Mode
+        Current                                        : Disabled
+        Current                                        : N/A
+        ECC Object                                     : 6.16
+        Current                                        : N/A
+        Bus Id                                         : 00000000:00:09.0
+        GPU Link Info
+                Max                                    : 4
+                Current                                : 4
+                Device Current                         : 4
+                Device Max                             : 4
+                Host Max                               : N/A
+            Link Width
+                Max                                    : 16x
+                Current                                : 16x
+    Clocks Event Reasons
+        Applications Clocks Setting                    : Not Active
+    Clocks Event Reasons Counters
+        Current                                        : N/A
+    ECC Mode
+        Current                                        : Enabled
+    ECC Errors
+        Single Bit ECC                                 : N/A
+        Double Bit ECC                                 : N/A
+            Max                                        : 640 bank(s)
+        GPU Current Temp                               : 29 C
+        GPU Max Operating Temp                         : 85 C
+        Memory Current Temp                            : 31 C
+        Memory Max Operating Temp                      : 95 C
+        Current Power Limit                            : 300.00 W
+        Requested Power Limit                          : 300.00 W
+        Default Power Limit                            : 300.00 W
+        Min Power Limit                                : 150.00 W
+        Max Power Limit                                : 300.00 W
+        Current Power Limit                            : N/A
+        Requested Power Limit                          : N/A
+        Default Power Limit                            : N/A
+        Min Power Limit                                : N/A
+        Max Power Limit                                : N/A
+    Clocks
+    Applications Clocks
+    Default Applications Clocks
+    Deferred Clocks
+    Max Clocks
+    Max Customer Boost Clocks
+	[4mGPU0	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 	0-251	0		N/A
+
+Legend:
+
+  X    = Self
+  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)
+  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
+  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)
+  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)
+  PIX  = Connection traversing at most a single PCIe bridge
+  NV#  = Connection traversing a bonded set of # NVLinks
+Architecture:                            x86_64
+CPU op-mode(s):                          32-bit, 64-bit
+Address sizes:                           48 bits physical, 48 bits virtual
+Byte Order:                              Little Endian
+CPU(s):                                  252
+On-line CPU(s) list:                     0-251
+Vendor ID:                               AuthenticAMD
+Model name:                              AMD EPYC 7763 64-Core Processor
+CPU family:                              25
+Model:                                   1
+Thread(s) per core:                      1
+Core(s) per socket:                      126
+Socket(s):                               2
+Stepping:                                1
+BogoMIPS:                                4890.80
+Flags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm rep_good nopl cpuid extd_apicid tsc_known_freq pni pclmulqdq ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw perfctr_core ssbd ibrs ibpb stibp vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves clzero xsaveerptr wbnoinvd arat umip pku ospke vaes vpclmulqdq rdpid fsrm arch_capabilities
+Hypervisor vendor:                       KVM
+Virtualization type:                     full
+L1d cache:                               15.8 MiB (252 instances)
+L1i cache:                               15.8 MiB (252 instances)
+L2 cache:                                126 MiB (252 instances)
+L3 cache:                                3.9 GiB (252 instances)
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0-251
+Vulnerability Gather data sampling:      Not affected
+Vulnerability Indirect target selection: Not affected
+Vulnerability Itlb multihit:             Not affected
+Vulnerability L1tf:                      Not affected
+Vulnerability Mds:                       Not affected
+Vulnerability Meltdown:                  Not affected
+Vulnerability Mmio stale data:           Not affected
+Vulnerability Reg file data sampling:    Not affected
+Vulnerability Retbleed:                  Not affected
+Vulnerability Spec rstack overflow:      Vulnerable: Safe RET, no microcode
+Vulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl
+Vulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization
+Vulnerability Spectre v2:                Mitigation; Retpolines; IBPB conditional; IBRS_FW; STIBP disabled; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected
+Vulnerability Srbds:                     Not affected
+Vulnerability Tsa:                       Vulnerable: Clear CPU buffers attempted, no microcode
+Vulnerability Tsx async abort:           Not affected
+Vulnerability Vmscape:                   Not affected
+252
+               total        used        free      shared  buff/cache   available
+Mem:             944          56         448           0         444         887
+Swap:              0           0           0
+available: 1 nodes (0)
+node 0 cpus: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95 96 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124 125 126 127 128 129 130 131 132 133 134 135 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150 151 152 153 154 155 156 157 158 159 160 161 162 163 164 165 166 167 168 169 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 190 191 192 193 194 195 196 197 198 199 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 248 249 250 251
+node 0 size: 967090 MB
+node 0 free: 459706 MB
+node distances:
+node   0 
+  0:  10 
+torch 2.14.0+cu130 cuda 13.0 cudnn 92400 triton 3.8.0 vllm 0.34.0
+flashinfer-cubin                         0.7.3
+flashinfer-jit-cache                     0.7.3+cu130
+flashinfer-jit-cache-sm100a              0.7.3+cu130
+flashinfer-jit-cache-sm103a              0.7.3+cu130
+flashinfer-jit-cache-sm120f              0.7.3+cu130
+flashinfer-jit-cache-sm80                0.7.3+cu130
+flashinfer-jit-cache-sm89                0.7.3+cu130
+flashinfer-jit-cache-sm90a               0.7.3+cu130
+flashinfer-python                        0.7.3
+nvidia-cublas                            13.1.1.3
+nvidia-cuda-cccl                         13.3.5.0.6
+nvidia-cuda-crt                          13.5.37
+nvidia-cuda-cupti                        13.0.85
+nvidia-cuda-nvcc                         13.5.37
+nvidia-cuda-nvrtc                        13.0.88
+nvidia-cuda-runtime                      13.0.96
+nvidia-cutlass-dsl                       4.8.0
+nvidia-cutlass-dsl-libs-base             4.8.0
+nvidia-cutlass-dsl-libs-core             4.8.0
+nvidia-cutlass-dsl-libs-cu12             4.8.0
+nvidia-cutlass-dsl-libs-cu13             4.8.0
+tokenspeed-triton                        3.9.10.post20261028
+torch                                    2.14.0
+torch_c_dlpack_ext                       0.1.5
+torchaudio                               2.11.0
+torchcodec                               0.17.0
+torchvision                              0.29.0
+triton                                   3.8.0
+vllm                                     0.34.0
+3f4ef653eb3b85781ba2cdaff56f49127b9139b7 dirty=0 2026-12-09T14:32:44Z

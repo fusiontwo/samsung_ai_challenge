@@ -1,0 +1,222 @@
+{
+ "run": "results/a100pod/20261210/w03-v122-next-1",
+ "anchor": {
+  "t0_mono": 1935772.9024,
+  "epoch_offset": 1794891884.6979,
+  "note": "t0 = start of the first prefill step of the burst; client send time is earlier by the API tokenization of the first request (NOT MEASURED, est. < 1 s)"
+ },
+ "span_s": 236.26,
+ "client_makespan_s": 237.053,
+ "classes": {
+  "prefill-only": {
+   "steps": 28,
+   "s": 29.177,
+   "pf_tok": 206075,
+   "dec_tok": 0,
+   "s_short": 0.0,
+   "frac": 0.1235
+  },
+  "decode-only, blocked, policy (S6 budget/sprint, other)": {
+   "steps": 709,
+   "s": 13.658,
+   "pf_tok": 0,
+   "dec_tok": 1362,
+   "s_short": 3.14,
+   "frac": 0.0578
+  },
+  "mixed": {
+   "steps": 467,
+   "s": 128.462,
+   "pf_tok": 1034506,
+   "dec_tok": 1080,
+   "s_short": 10.484,
+   "frac": 0.5437
+  },
+  "decode-only, blocked, kv-paced (admitted prefill waits for blocks)": {
+   "steps": 1853,
+   "s": 36.56,
+   "pf_tok": 0,
+   "dec_tok": 4930,
+   "s_short": 2.27,
+   "frac": 0.1547
+  },
+  "decode-only, blocked, kv-admission (head prompt does not fit)": {
+   "steps": 29,
+   "s": 0.555,
+   "pf_tok": 0,
+   "dec_tok": 72,
+   "s_short": 0.0,
+   "frac": 0.0023
+  },
+  "decode-only, blocked, held (S3, all waiting)": {
+   "steps": 682,
+   "s": 11.601,
+   "pf_tok": 0,
+   "dec_tok": 1045,
+   "s_short": 0.0,
+   "frac": 0.0491
+  },
+  "decode-only, nothing waiting": {
+   "steps": 992,
+   "s": 16.247,
+   "pf_tok": 0,
+   "dec_tok": 1072,
+   "s_short": 0.484,
+   "frac": 0.0688
+  },
+  "empty/idle": {
+   "steps": 1,
+   "s": 0.0,
+   "pf_tok": 0,
+   "dec_tok": 0,
+   "s_short": 0.0,
+   "frac": 0.0
+  }
+ },
+ "decode_step_model": {
+  "1": {
+   "steps": 1582,
+   "mean_ms": 16.3,
+   "p50_ms": 16.1,
+   "p95_ms": 16.4
+  },
+  "2": {
+   "steps": 1195,
+   "mean_ms": 18.79,
+   "p50_ms": 15.9,
+   "p95_ms": 18.5
+  },
+  "3": {
+   "steps": 1457,
+   "mean_ms": 19.69,
+   "p50_ms": 17.2,
+   "p95_ms": 18.6
+  },
+  "4": {
+   "steps": 13,
+   "mean_ms": 18.51,
+   "p50_ms": 17.5,
+   "p95_ms": 23.4
+  },
+  "5": {
+   "steps": 17,
+   "mean_ms": 33.07,
+   "p50_ms": 26.1,
+   "p95_ms": 88.6
+  }
+ },
+ "idle_gaps": {
+  "n": 0,
+  "s": 0
+ },
+ "books": [
+  {
+   "book": 5,
+   "prompt_tok": 144713,
+   "leader_first": 21.3797,
+   "leader_done": 53.3966,
+   "leader_out": 579,
+   "sib_first_min": 19.34,
+   "sib_first_max": 21.874,
+   "gap_s": 0.49
+  },
+  {
+   "book": 134,
+   "prompt_tok": 71317,
+   "leader_first": 30.7497,
+   "leader_done": 91.0797,
+   "leader_out": 1023,
+   "sib_first_min": 31.2152,
+   "sib_first_max": 31.7595,
+   "gap_s": 1.01
+  },
+  {
+   "book": 32,
+   "prompt_tok": 73946,
+   "leader_first": 42.1982,
+   "leader_done": 77.7032,
+   "leader_out": 834,
+   "sib_first_min": 42.6089,
+   "sib_first_max": 43.7083,
+   "gap_s": 1.51
+  },
+  {
+   "book": 39,
+   "prompt_tok": 76354,
+   "leader_first": 59.4842,
+   "leader_done": 110.8622,
+   "leader_out": 1001,
+   "sib_first_min": 59.7558,
+   "sib_first_max": 60.0214,
+   "gap_s": 0.54
+  },
+  {
+   "book": 114,
+   "prompt_tok": 100237,
+   "leader_first": 81.5624,
+   "leader_done": 139.3503,
+   "leader_out": 941,
+   "sib_first_min": 81.55,
+   "sib_first_max": 83.5375,
+   "gap_s": 1.98
+  },
+  {
+   "book": 48,
+   "prompt_tok": 105283,
+   "leader_first": 98.6839,
+   "leader_done": 125.616,
+   "leader_out": 701,
+   "sib_first_min": 98.6755,
+   "sib_first_max": 99.9164,
+   "gap_s": 1.23
+  },
+  {
+   "book": 86,
+   "prompt_tok": 117763,
+   "leader_first": 120.6379,
+   "leader_done": 150.6878,
+   "leader_out": 870,
+   "sib_first_min": 121.6337,
+   "sib_first_max": 155.5523,
+   "gap_s": 34.91
+  },
+  {
+   "book": 147,
+   "prompt_tok": 120930,
+   "leader_first": 141.6726,
+   "leader_done": 187.056,
+   "leader_out": 943,
+   "sib_first_min": 141.6605,
+   "sib_first_max": 141.9637,
+   "gap_s": 0.29
+  },
+  {
+   "book": 43,
+   "prompt_tok": 180141,
+   "leader_first": 177.5489,
+   "leader_done": 209.8003,
+   "leader_out": 728,
+   "sib_first_min": 177.5309,
+   "sib_first_max": 177.5447,
+   "gap_s": -0.0
+  },
+  {
+   "book": 14,
+   "prompt_tok": 208723,
+   "leader_first": 221.424,
+   "leader_done": 237.0525,
+   "leader_out": 960,
+   "sib_first_min": 221.4066,
+   "sib_first_max": 221.4212,
+   "gap_s": -0.0
+  }
+ ],
+ "engine_requests": {
+  "n": 61,
+  "prompt": 7189702,
+  "hit_gpu": 5833856,
+  "hit_host": 117504,
+  "computed": 1238342,
+  "preemptions": 1
+ }
+}

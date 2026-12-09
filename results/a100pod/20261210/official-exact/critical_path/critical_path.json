@@ -1,0 +1,206 @@
+{
+ "run": "results/a100pod/20261210/official-exact",
+ "anchor": {
+  "t0_mono": 1945987.2053,
+  "epoch_offset": 1794891884.6979,
+  "note": "t0 = start of the first prefill step of the burst; client send time is earlier by the API tokenization of the first request (NOT MEASURED, est. < 1 s)"
+ },
+ "span_s": 549.609,
+ "client_makespan_s": 54.31,
+ "classes": {
+  "prefill-only": {
+   "steps": 187,
+   "s": 402.098,
+   "pf_tok": 1160699,
+   "dec_tok": 0,
+   "s_short": 0.0,
+   "frac": 0.7316
+  },
+  "decode-only, nothing waiting": {
+   "steps": 8658,
+   "s": 127.485,
+   "pf_tok": 0,
+   "dec_tok": 8777,
+   "s_short": 0.0,
+   "frac": 0.232
+  },
+  "mixed": {
+   "steps": 30,
+   "s": 6.749,
+   "pf_tok": 77618,
+   "dec_tok": 30,
+   "s_short": 0.0,
+   "frac": 0.0123
+  },
+  "empty/idle": {
+   "steps": 31,
+   "s": 0.219,
+   "pf_tok": 0,
+   "dec_tok": 0,
+   "s_short": 0.0,
+   "frac": 0.0004
+  },
+  "decode-only, blocked, policy (S6 budget/sprint, other)": {
+   "steps": 812,
+   "s": 13.017,
+   "pf_tok": 0,
+   "dec_tok": 812,
+   "s_short": 0.0,
+   "frac": 0.0237
+  },
+  "decode-only, blocked, kv-paced (admitted prefill waits for blocks)": {
+   "steps": 2,
+   "s": 0.033,
+   "pf_tok": 0,
+   "dec_tok": 2,
+   "s_short": 0.0,
+   "frac": 0.0001
+  }
+ },
+ "decode_step_model": {
+  "1": {
+   "steps": 9396,
+   "mean_ms": 14.81,
+   "p50_ms": 14.4,
+   "p95_ms": 16.1
+  },
+  "2": {
+   "steps": 44,
+   "mean_ms": 16.99,
+   "p50_ms": 16.45,
+   "p95_ms": 18.5
+  },
+  "3": {
+   "steps": 26,
+   "mean_ms": 18.96,
+   "p50_ms": 21.65,
+   "p95_ms": 22.2
+  },
+  "4": {
+   "steps": 1,
+   "mean_ms": 25.5,
+   "p50_ms": 25.5,
+   "p95_ms": 25.5
+  },
+  "5": {
+   "steps": 5,
+   "mean_ms": 26.56,
+   "p50_ms": 27.6,
+   "p95_ms": 27.8
+  }
+ },
+ "idle_gaps": {
+  "n": 1,
+  "s": 0.208
+ },
+ "books": [
+  {
+   "book": 134,
+   "prompt_tok": 71337,
+   "leader_first": 7.1692,
+   "leader_done": 21.568,
+   "leader_out": 932,
+   "sib_first_min": 0.1766,
+   "sib_first_max": 2.7347,
+   "gap_s": -4.43
+  },
+  {
+   "book": 39,
+   "prompt_tok": 76396,
+   "leader_first": 7.72,
+   "leader_done": 21.5611,
+   "leader_out": 943,
+   "sib_first_min": 0.3447,
+   "sib_first_max": 0.4085,
+   "gap_s": -7.31
+  },
+  {
+   "book": 114,
+   "prompt_tok": 100256,
+   "leader_first": 11.1479,
+   "leader_done": 25.5518,
+   "leader_out": 896,
+   "sib_first_min": 0.3263,
+   "sib_first_max": 6.0711,
+   "gap_s": -5.08
+  },
+  {
+   "book": 48,
+   "prompt_tok": 105263,
+   "leader_first": 11.588,
+   "leader_done": 21.407,
+   "leader_out": 689,
+   "sib_first_min": 0.2594,
+   "sib_first_max": 0.3798,
+   "gap_s": -11.21
+  },
+  {
+   "book": 86,
+   "prompt_tok": 117791,
+   "leader_first": 13.4128,
+   "leader_done": 28.2496,
+   "leader_out": 894,
+   "sib_first_min": 0.2594,
+   "sib_first_max": 0.5938,
+   "gap_s": -12.82
+  },
+  {
+   "book": 147,
+   "prompt_tok": 120873,
+   "leader_first": 14.1849,
+   "leader_done": 25.4878,
+   "leader_out": 763,
+   "sib_first_min": 0.3726,
+   "sib_first_max": 3.5104,
+   "gap_s": -10.67
+  },
+  {
+   "book": 5,
+   "prompt_tok": 144726,
+   "leader_first": 18.9252,
+   "leader_done": 31.8891,
+   "leader_out": 782,
+   "sib_first_min": 0.3812,
+   "sib_first_max": 18.2285,
+   "gap_s": -0.7
+  },
+  {
+   "book": 43,
+   "prompt_tok": 180116,
+   "leader_first": 24.6364,
+   "leader_done": 38.7745,
+   "leader_out": 789,
+   "sib_first_min": 0.3838,
+   "sib_first_max": 1.9928,
+   "gap_s": -22.64
+  },
+  {
+   "book": 32,
+   "prompt_tok": 73922,
+   "leader_first": 28.5143,
+   "leader_done": 42.0285,
+   "leader_out": 921,
+   "sib_first_min": 0.2776,
+   "sib_first_max": 12.4784,
+   "gap_s": -16.04
+  },
+  {
+   "book": 14,
+   "prompt_tok": 208710,
+   "leader_first": 31.9569,
+   "leader_done": 54.3103,
+   "leader_out": 953,
+   "sib_first_min": 10.0239,
+   "sib_first_max": 24.4371,
+   "gap_s": -7.52
+  }
+ ],
+ "engine_requests": {
+  "n": 61,
+  "prompt": 7189678,
+  "hit_gpu": 5951360,
+  "hit_host": 0,
+  "computed": 1238318,
+  "preemptions": 0
+ }
+}

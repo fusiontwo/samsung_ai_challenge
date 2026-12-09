@@ -1,0 +1,9 @@
+[hermes] jit prewarm: no prewarm marker for this build in the JIT cache, running the profiling pass once
+[hermes] (pid 13825) jit prewarm: engine will exit after the memory profiling pass
+[hermes] (pid 13825) slo: installed (kappa=9.0, kappa_max=9.5, ttft_target=6.0, safety=0.85, min_prefill=64, ready_max_tokens=4096, t_max=0.0, backfill=False, uniform=False, sprint=32/1.0s/short<=128, overcommit=True, sib_reserve=False, oc_pace_idle=True)
+[hermes] (pid 14186) jit prewarm: engine will exit after the memory profiling pass
+[hermes] (pid 14186) slo: installed (kappa=9.0, kappa_max=9.5, ttft_target=6.0, safety=0.85, min_prefill=64, ready_max_tokens=4096, t_max=0.0, backfill=False, uniform=False, sprint=32/1.0s/short<=128, overcommit=True, sib_reserve=False, oc_pace_idle=True)
+[hermes] (pid 14186) jit prewarm: profiling pass done, JIT caches written; engine exits (rc 0)
+[hermes] jit prewarm: done in 62 s (rc -9)
+[hermes] (pid 13819) slo: installed (kappa=9.0, kappa_max=9.5, ttft_target=6.0, safety=0.85, min_prefill=64, ready_max_tokens=4096, t_max=0.0, backfill=False, uniform=False, sprint=32/1.0s/short<=128, overcommit=True, sib_reserve=False, oc_pace_idle=True)
+[hermes] (pid 15035) slo: installed (kappa=9.0, kappa_max=9.5, ttft_target=6.0, safety=0.85, min_prefill=64, ready_max_tokens=4096, t_max=0.0, backfill=False, uniform=False, sprint=32/1.0s/short<=128, overcommit=True, sib_reserve=False, oc_pace_idle=True)
