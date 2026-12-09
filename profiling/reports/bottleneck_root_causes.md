@@ -52,8 +52,13 @@ W03 targets (directive): 0.30 req/s = 200 s (-16.3 s), 0.35 = 171.4 s (-44.9 s),
   chunks per run, max error 0.06 s, five runs agree within 2 %); prefill-bearing wall time 140.2 s.
 * **Evidence:** context-independent part ~214 TFLOPS effective (69 % of the BF16 dense peak, GEMM + GDN + norms);
   prefix attention ~182 TFLOPS on 7 of 8 layers (58 %); prefill steps are 95 % GPU-busy (profiler trace).
-* **Status:** MEASURED as a whole. Split of the 0.49 s between cuBLAS GEMMs and GDN chunk kernels: NOT MEASURED
-  (`hw_ceiling.py gemm` and nsys pending). Root cause of the inefficiency, if any: NOT MEASURED.
+* **Status:** MEASURED as a whole. Split of the context-independent part, from the window-4 profiler trace
+  (`kernels_prof_prod_20261208.json`, prefill-bearing steps, kernels that do not depend on the attention config,
+  profiler on, shares only): cuBLAS GEMMs 85 %, GDN chunk kernels 7 %, norm / act / rope 5 %, other + copies 3 %.
+  Implied GEMM rate: 1.05e14 FLOP per 7616-token chunk in ~0.42 s = ~250 TFLOPS = **~80 % of the BF16 dense peak**,
+  i.e. close to cuBLAS's practical ceiling; the unprofiled GEMM ceiling (`hw_ceiling.py gemm`) is NOT MEASURED.
+  Consequence: the "prefill linear -10 %" what-if of the calibrated model is not reachable through the GEMMs (at most
+  a few %); the attention part (58 %) has more headroom.
 * **Alternatives:** SEG-FA2 / FA2 tile tuning for head_dim 256 on SM80 (ncu); GDN chunk kernel tuning (FLA
   `chunk_gated_delta_rule` at T=7616); larger chunks are capped by the activation budget (RCR-7).
 * **Ceiling:** every 10 % of attention efficiency is ~5 s; every 10 % of context-independent efficiency is ~7.7 s.
@@ -156,7 +161,7 @@ below are. Output: `profiling/analysis/sim_calibration.{json,txt}`.
 | decode-only step fixed part -1 ms / -2 ms | 211.9 / 207.0 s | +2.3 / +4.7 % | needs NSYS-dec attribution first |
 | decode KV-read slope -30 % (split-KV kernel at ~1.5 TB/s) | 211.2 s | +2.6 % | DEC-bucket (dec2 reached 1.47 TB/s but +0.6 ms fixed) |
 | prefill attention -15 % | 208.9 s | +3.8 % | kernel work, not started |
-| prefill linear -10 % | 208.9 s | +3.7 % | GEMM split NOT MEASURED (hw_ceiling) |
+| prefill linear -10 % | 208.9 s | +3.7 % | unlikely: GEMMs already ~80 % of peak (RCR-2); GDN is 7 % of the part |
 | prefill-step overhead -50 % (fused short-chunk path) | 213.0 s | +1.7 % | design only |
 | pool +27 pages at chunk 7616 / with chunk 4096 (POOL+8) | 216.7 / 218.9 s | 0.0 / -1.0 % | **POOL+8 dropped** |
 | pool x2 (int4 KV) | 199.8 s | +8.5 % | research only (accuracy risk) |

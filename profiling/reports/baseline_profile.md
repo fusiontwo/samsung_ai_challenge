@@ -56,8 +56,9 @@ First book's consecutive 7616-token chunks, nothing else running (16 chunks per 
 | prefill attention over the prefix (7 of 8 layers, LL-DCE) | 8.7e13 per 100K context | 0.475 s per 100K | ~182 TFLOPS | 58 % |
 
 For W03 (sum L = 1.199M, sum L^2 = 1.63e11 tokens^2): ~77 s context-independent + ~50 s attention = ~125-128 s.
-Split of the 0.49 s between cuBLAS GEMMs and GDN / small kernels: **NOT MEASURED** (hw_ceiling `gemm` section and
-nsys pending). Prefill steps are ~95 % GPU-busy in the profiler trace (`prof-v122/bubble.json`: idle 5.1 % within
+Split of the 0.49 s (window-4 profiler trace, config-independent kernels of prefill-bearing steps, shares only):
+cuBLAS GEMMs 85 %, GDN chunk kernels 7 %, norm / act / rope 5 %, other 3 %; the GEMMs therefore run at ~250 TFLOPS
+(~80 % of peak). The unprofiled GEMM ceiling (hw_ceiling `gemm` section) is NOT MEASURED. Prefill steps are ~95 % GPU-busy in the profiler trace (`prof-v122/bubble.json`: idle 5.1 % within
 prefill steps), so prefill is kernel-bound, not launch- or host-bound (MEASURED, profiler on).
 
 ## 4. Decode
