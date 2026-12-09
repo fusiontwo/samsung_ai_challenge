@@ -652,3 +652,21 @@ def test_sibling_step_backs_off_when_it_admits_nothing(monkeypatch):
     assert slo.sibling_step(sched, None)[0] == [other]
     sched.waiting = sibs[2:]
     assert slo.sibling_step(sched, None)[0] == [other] and slo._SIB_STEP["fails"] == 0
+
+
+def test_victim_is_the_prefill_with_the_least_recompute_debt(monkeypatch):
+    """vLLM preempts running[-1] on a failed allocation. With VICTIM_MIN_DEBT the last running request is the prefill
+    that has computed the least, not the one with the most tokens left."""
+    st = slo._State()
+    big = FakeReq("big", 208_000, 10, 0.0)      # 108K computed, 100K left
+    mid = FakeReq("mid", 100_000, 10, 0.0)      # 10K computed, 90K left
+    sib = FakeReq("sib", 74_000, 10, 0.0)       # 73.5K computed (prefix hit), 500 left
+    big.num_computed_tokens, mid.num_computed_tokens, sib.num_computed_tokens = 108_000, 10_000, 73_500
+    sched = types.SimpleNamespace(running=[mid, big, sib], waiting=[], max_num_scheduled_tokens=8192,
+                                  kv_cache_manager=None)
+    monkeypatch.setattr(slo, "VICTIM_MIN_DEBT", False)
+    slo.plan_step(st, sched, 0.0, 0.0)
+    assert [r.request_id for r in sched.running] == ["sib", "mid", "big"]       # by tokens left: victim = big
+    monkeypatch.setattr(slo, "VICTIM_MIN_DEBT", True)
+    slo.plan_step(st, sched, 0.0, 0.0)
+    assert [r.request_id for r in sched.running] == ["sib", "big", "mid"]       # victim = mid (10K tokens lost)

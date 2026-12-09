@@ -82,6 +82,8 @@ SHORT_MAX = int(os.environ.get("HERMES_SLO_SHORT_MAX", "128"))         # max_tok
 DEC_CAP_S = float(os.environ.get("HERMES_SLO_DEC_CAP_S", "0.04"))
 OVERCOMMIT = os.environ.get("HERMES_SLO_OVERCOMMIT", "0") == "1"
 OC_RESERVE = int(os.environ.get("HERMES_SLO_OC_RESERVE", "2"))         # blocks kept per running request
+# recompute-debt-aware victim: the running prefill with the fewest computed tokens is the last running request
+VICTIM_MIN_DEBT = os.environ.get("HERMES_SLO_VICTIM_MIN_DEBT", "0") == "1"
 # I-18: pace the prefill by the free blocks also when no decode is running (see oc_must_pace)
 OC_PACE_IDLE = os.environ.get("HERMES_SLO_OC_PACE_IDLE", "0") == "1"
 OC_IDLE_WAIT_S = float(os.environ.get("HERMES_SLO_OC_IDLE_WAIT_S", "2.0"))
@@ -696,6 +698,15 @@ def plan_step(st: _State, sched, now, wall_now):
     prefilling = [r for r in running if r.num_computed_tokens < r.num_prompt_tokens]
     if prefilling:
         prefilling.sort(key=lambda r: r.num_prompt_tokens - r.num_computed_tokens)
+        if VICTIM_MIN_DEBT and len(prefilling) > 1:
+            # recompute debt: vLLM's victim on a failed allocation is running[-1]. Keep the prefill that has computed
+            # the least there (it is also served last), not the one with the most tokens left: a 208K-token prompt
+            # 100K into its prefill must not be the victim while a prompt that has just started is running.
+            v = min(prefilling, key=lambda r: r.num_computed_tokens)
+            if v is not prefilling[-1]:
+                prefilling.remove(v)
+                prefilling.append(v)
+                STATS["victim_reordered"] += 1
         running[:] = decodes + prefilling
     budget0 = sched.max_num_scheduled_tokens
     model = st.model
