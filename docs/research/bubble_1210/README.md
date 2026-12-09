@@ -316,3 +316,43 @@ the GPU can do is advance the 2 summaries that hold the pool, at one weight pass
 3. Prefill kernels: GEMM is at 77-86% of the capped clock's peak (cuBLAS), dense attention at ~66%: <= ~15 s.
 4. Not removable by software: the 300 W cap (SM clock 1,233-1,266 of 1,410 MHz, ~11% of all compute-bound time).
 Even all of 1-3 together stay near 0.35-0.40 QPS on W03 with exact compute: 0.7 / 0.8 is not reachable (section 2).
+
+## 8. Bubble ranking and build waterfall (MEASURED on the A100 80GB PCIe pod unless marked)
+
+**Bubble ranking of v1.2.2 on this card** (run `w03-v122-l1`, makespan 286.5 s, 0.2094 QPS, INVALID: 10 / 4 SLO
+violations). Classes overlap where noted; "removable" = what the staged v1.3.0 (X5, three runs) removed.
+
+| Bubble ID | Bubble type | Count | Total time | Critical-path cost | Root cause | Removable time |
+|---|---|---:|---:|---:|---|---|
+| B07 + B04 + B08 | Intra-kernel / launch / wave tail: fixed cost of prefill-carrying steps | 889 prefill-carrying steps, 762 of 840 mixed steps < 2K tokens | 202.0 s for 1,409,399 tokens; full-chunk cost of the same tokens 162.8 s | **39 s** | the controller spends the TPOT allowance every step; each small chunk pays ~20 ms + 0.25 ms per 1000 cached tokens (eager forward ~1,000 launches, GDN chunk path 80-89% idle below 2K tokens, whole-context dequantization in 8 attention layers, attention at 124 vs 185 TFLOP/s) | **~38 s removed** (I-19: X5 143.6 s for 1,238,341 tokens = full-chunk cost) |
+| B11 | Redundant work (recomputation) | 171,058 tokens (160K from one self-preemption of the 208K prompt at +235 s) | 24.7 s at the run's prefill rate | **20-25 s** | overcommit admission lets a prefill outrun the free blocks; with no decode running stock vLLM preempts running[-1], the prefill itself | **all** (I-18: 0 tokens in 12 of 12 arms with it) |
+| B03 | Capacity | 3,445 decode-only steps with a blocked prefill | 63.6 s (KV-paced 53.4, family held 9.6, admission 0.6) | up to 63.6 s | KV pool of 350K tokens = 2.8 books; a summary holds its book for ~1,000 output tokens | **0** by exact scheduling (X5: 72.9 s with the 291K pool). K3 (not exact): -11 s. Out-of-core prefill: MODEL ESTIMATE up to -45 s, not built |
+| B09 | Resource complementarity loss (inside view of the decode-only steps) | 4,721 decode-only steps, 1.82 rows per step | 84.8 s, of which ~50 s is one pass over 15.86 GB of weights per step | overlaps B03 / B10 | a decode step is bandwidth-bound (84-88% of HBM read bandwidth) and carries <= 2 rows because the pool holds <= 2-3 books | not removed (X5: 5,413 steps, 96 s) |
+| B10 | End-of-workload tail | 1,209 steps | 19.8 s | 19.8 s | the last (largest) book's summary decodes alone | not removed (X5 16.1 s; floor ~ output tokens x 16 ms) |
+| B02 | Scheduling: prefix-family stall | 2 families (books 32 and 48) | siblings wait 90.1 s and 37.9 s after their leader's first token | 0 s of makespan, **10 / 4 SLO violations** (TTFT 18.65x / 16.05x) | ready siblings queue behind an unrelated long prefill; the family's junction page can be evicted meanwhile | **all** (I-17 + I-16: gaps <= 1.7 s, 0 / 0 violations in 5 of 5 runs with both) |
+| B02 | Scheduling: policy waits | 67 steps | 1.3 s | 1.3 s | sprint | grows to 7.0 s (the cost of banking) |
+| B01 | Arrival / front end | 60 prompts, 7.19M prompt tokens | HF tokenizer 324 ms per 120K-token prompt (microbench on this pod), ~19 s of serial CPU at the burst start | not separable in the run | one tokenizer call at a time in the API server | FE-TOK 91 ms per prompt + 4 renderer workers (bundle) |
+| B06 | Transfer | every prefill-carrying step | 3-9 ms per step (8.5 ms at 7,616 tokens), ~1.5-4 s per burst | ~2 s | CPU embedding gather between the token D2H and the embedding H2D | partly (EMB-SO, fewer steps) |
+| B05 | Synchronization | 0.67 host syncs per layer piece | < 0.1 s | ~0 | - | - |
+| B12 | Serving | - | none found (SSE per step, zero errors) | 0 | - | - |
+| hardware | 300 W power cap | whole run | SM clock 1,233-1,266 of 1,410 MHz | ~11% of the compute-bound time (~16 s) | PCIe card, throttle reason 0x4 in 93% of the active samples | not removable |
+
+**Build waterfall** (W03 burst, same pod, same night; one run each except X5 = 3 runs; verdict = SXM4 ref / same-pod ref).
+Runs differ by a few percent run to run (X5: 237.2-241.7 s), so single-run differences below ~4% are not resolved.
+
+| Build | Optimization | Makespan s | Saved vs Build 0 s | Raw QPS | Valid QPS (same-pod ref; own memory) | Mean acc. | Worst acc. | SLO viol (SXM4 / same-pod) | Peak memory GiB (own) |
+|---|---|---:|---:|---:|---:|---:|---:|---|---:|
+| 0 | v1.2.2 (submitted) | 286.5 | 0 | 0.2094 | INVALID | 1.0027 | 0.9409 | 10 / 4 | 23.764 |
+| 1 | + bundle (FE-TOK, EMB-SO, GDN-BV8, 4 renderer workers) | 237.1 | 49.5 | 0.2531 | 0.2531 | 1.0013 | 0.7890 | 4 / 0 | 23.859 |
+| 2 | + I-18 (no self-preemption) | 249.1 | 37.5 | 0.2409 | INVALID (1 TPOT violation, 12x) | 0.9993 | 0.8815 | 8 / 1 | 23.808 |
+| 3 | + I-17 (sibling reserve / step) | 246.2 | 40.3 | 0.2437 | 0.2437 | 0.9999 | 0.8590 | 7 / 0 | 23.799 |
+| 4 | + I-16 (junction pin) | 239.0 | 47.5 | 0.2510 | 0.2510 | 1.0020 | 0.9415 | 0 / 0 | 23.799 |
+| 5 | + whole-answer sprint (X1) | 259.2 | 27.4 | 0.2315 | 0.2315 | 1.0012 | 0.9490 | 6 / 0 | 23.701 |
+| 6 | + I-19 full-chunk banking (X3) | 236.3 | 50.2 | 0.2539 | 0.2539 | 1.0028 | 0.9144 | 0 / 0 | 23.798 |
+| **7** | **+ memory margin 1.7 GiB (X5 = staged v1.3.0), 3 runs** | **240.1 / 237.2 / 241.7** | **46.4 / 49.3 / 44.8** | **0.2499 / 0.2529 / 0.2482** | **0.2503 mean, VALID under both references in all 3** | 1.0012-1.0026 | 0.8715-0.9342 | 0 / 0 (x3) | 22.766-22.799 |
+| 8 | Build 6 + K3 (NOT exact, research) | 221.9 | 64.6 | 0.2704 | 0.2704 | 1.0027 | 0.9474 | 0 / 0 | 23.851 |
+| 9 | Build 7 + K3 (NOT exact, research) | 225.3 | 61.2 | 0.2663 | 0.2663 | 1.0022 | 0.9051 | 0 / 0 | 22.846 |
+
+Build 1 removed the recomputation of Build 0 by timing (2,240 tokens left), not by construction: with overcommit off
+it came back (67,456 tokens); Build 2 removes it by construction and exposes the two hazards that Builds 3-5 fix.
+Builds 2-5 trade throughput for validity; Build 6 buys the throughput back by removing the fixed-cost bubble.
