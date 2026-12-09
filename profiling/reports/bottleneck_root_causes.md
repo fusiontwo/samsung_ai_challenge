@@ -239,3 +239,27 @@ Reading: no single exact change is worth more than ~5 % on W03 at kappa 9; the d
 the KV read) and prefill kernel efficiency are the largest exact levers, and they need the nsys / hw-ceiling data of
 campaign 19 before implementation. KV capacity matters (pool x2: +8.5 %) but the only way to double it (int4 KV) is
 lossy.
+
+### Arrival-rate robustness of v1.2.2 (MODEL, 2026-12-09 evening)
+
+The private workload's rate is not published. `benchmarks/sim/rate_sweep.py` runs the calibrated model on the 60
+official-sample requests with Poisson arrivals (10 seeds per rate; seed 0 at 0.1 req/s is the official schedule and
+gives 0.1083, the arrival-bound maximum; the model leaves out the ~0.45 s of per-prompt CPU work of RCR-8, hence
+0.1083 instead of the measured 0.1082). Output `results/sim/rate_sweep_v122.json`.
+
+| rate (req/s) | QPS (10 seeds) | worst TTFT ratio, median / max | worst TPOT ratio, median / max | seeds over 10x |
+|---:|---|---:|---:|---:|
+| 0.10 | 0.082-0.123 (arrival-bound) | 1.01 / 1.18 | 2.33 / 2.83 | 0 / 10 |
+| 0.15 | 0.122-0.184 | 1.02 / 1.38 | 2.83 / 3.53 | 0 / 10 |
+| 0.20 | 0.160-0.241 | 1.56 / 4.26 | 2.85 / 3.32 | 0 / 10 |
+| 0.25 | 0.197-0.276 | 3.14 / 6.00 | 3.32 / 3.77 | 0 / 10 |
+| 0.30 | 0.231-0.280 | 5.53 / 7.16 | 3.58 / 3.83 | 0 / 10 |
+| 0.40 | 0.270-0.280 | 6.77 / 7.09 | 3.58 / 3.76 | 0 / 10 |
+| 0.50 | 0.272-0.283 | 6.91 / 7.30 | 3.71 / 3.82 | 0 / 10 |
+| 1.00 | 0.279-0.282 | 6.99 / 7.09 | 4.40 / 4.41 | 0 / 10 |
+| burst (W03, all at t = 0) | 0.277 | 10.23 (model) | 4.19 | measured: 9.992x VALID, 10.097x INVALID |
+
+Reading: with Poisson arrivals the model keeps every request under ~7.3x TTFT and ~4.4x TPOT at any rate, and the
+saturated QPS is ~0.28; only an all-at-once burst of whole books reaches the 10x line, and there the measured
+sibling stall (RCR-6, not in the model) decides VALID vs INVALID. The model does not include RCR-6 or the
+load-dependent accuracy flip, so it bounds the scheduling risk only.
