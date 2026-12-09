@@ -503,3 +503,17 @@ TB/s, so absolute times here are optimistic by up to ~20%). Same vLLM v0.34.0 im
   work for the 60 requests); v102-official 52% / 50.1% (278 GPU-s): same arrivals, **v1.0.4+fix needs 14% less
   GPU time** than v1.0.2. sample-burst-fix: 99% busy, mean util 96.9% (saturated; NVML util = any kernel running,
   not SM efficiency -> bubble bench / profiler for efficiency).
+
+## N10 — night of 2026-12-10: bubble-driven plan (A100 80GB PCIe pod + dev GPU)
+
+GPU labels: **pod = NVIDIA A100 80GB PCIe** (300 W, driver 595.112.07; not the evaluator's A100 40GB PCIe, not the
+SXM4 pod of 12-08/09); **dev = RTX 5080 16 GB with UVA weight offload (functional only)**. Ledger of the pod session:
+`results/a100pod/20261210/ledger.tsv` (every run, failed ones included). Analysis: `docs/research/bubble_1210/`.
+
+Dev runs (functional, graph mode, `hermes:v1.2.3-rc2` image with the working tree mounted):
+
+| run dir (results/dev-rtx5080/) | config | requests | errors | repeat identical | what it shows |
+|---|---|---:|---:|---|---|
+| exp056-k3i14-graph | dev_v124_k3_graph_audit | 25 | 0 | yes | K3-I14 in FULL CUDA graphs: 1,320 audited steps, 0 stale reads, 26 pages released |
+| exp057-k3i14-sib-graph | dev_v124_k3_sib_graph | 25 | 0 | yes | + I-17: 27 sibling steps served 87 sibling requests, K3 release deferred 44 steps for a waiting sibling |
+| exp058-k3i14-sib-i18-graph | dev_v124_k3_sib_i18_graph | 25 | 0 | yes | + I-18 flag on (no KV pressure in this workload: the idle-pacing path did not trigger) |

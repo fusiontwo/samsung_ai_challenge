@@ -97,3 +97,27 @@ or a scheduling decision. That is why kernel micro-tuning alone cannot move W03 
   0.27-0.30 QPS. With K3 (n ~ 3.6-7): 176-190 s => 0.32-0.34 QPS. **0.8 is not reachable by removing bubbles**;
   it needs >= 2x less prefill work, i.e. a different (non-exact) prefill algorithm, which stays in the research
   track (compliance row 13b: rare catastrophic drift measured for SPA, EXP-047).
+
+## 4. Hardware characterization (MEASURED on the pod, NVML only, no CUDA context: `hw_clock_power.csv`)
+
+| item | A100 80GB PCIe (this pod) | note |
+|---|---|---|
+| power limit / default | 300 W / 300 W | SXM4 pod of 12-08/09: 400 W; evaluator A100 40GB PCIe: 250 W (datasheet, NOT MEASURED) |
+| SM clock idle / under BF16 prefill | 1410 MHz / **1200-1215 MHz** | `clocks_throttle_reasons.active = 0x4` (software power cap) during prefill, power 270-310 W |
+| memory clock | 1512 MHz | constant |
+| temperature under load | 64 C GPU / 65 C memory | limits 85 / 95 C: no thermal throttle |
+| ECC | enabled | |
+| PCIe link | gen4 x16 | host KV tier restore, CPU embedding rows |
+| CPU | 252 vCPU AMD EPYC 7763 (container sees all) | FE-TOK: tokenizer 324 -> 91 ms per 120K-token prompt |
+
+**Observation 1 explained.** The PCIe card is power-capped: under tensor-core load the SM clock drops by 14-15%
+(1410 -> ~1205 MHz) with reason "SW power cap". Prefill is compute-bound, so it slows by the same amount (measured:
+dense -11.7..11.9%, attention -8.9%, full chunk 1.025 s vs 0.908 s on the 400 W SXM4 card). Decode is memory-bound
+(weights read at ~92% of HBM bandwidth) and loses only ~4%. The step from -13% kernel speed to -24% QPS in the
+control run is not hardware: it is the 171K-token recomputation (24.5 s) and a longer capacity stall, both
+event-driven (section 1). The bundle run on the same pod shows the pure hardware effect: 236 s vs 216 s (-9%).
+
+Consequence for the evaluator (A100 40GB PCIe, 250 W, 1,555 GB/s; **no measurement exists**): compute-bound
+prefill is likely slower again (lower power cap), memory-bound decode slower by up to the bandwidth ratio (0.80).
+Scale each regime separately, never the QPS as a whole; the single-run reference slows with the same factors, so
+SLO ratios move much less than absolute times. Nothing in HERMES depends on clock or power settings.
