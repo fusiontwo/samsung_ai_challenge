@@ -1,0 +1,7 @@
+# K3 track (NOT exact, accuracy-gated, compliance row 5a) at the release memory margin: exp_v131_k3_bank.yaml with
+# memory_margin_gib 1.7 (own peak ~22.8 GiB, as exp_v130_rc_bank.yaml). Research arm: w03-k3-x3-1 (margin 0.8) reached
+# 0.2704 on the A100 80GB PCIe pod (2026-12-10) with own peak 23.85 GiB, which fails the internal memory gate.
+extends: exp_v131_k3_bank.yaml
+name: exp-v131-k3-rc-bank
+hermes:
+  memory_margin_gib: 1.7
