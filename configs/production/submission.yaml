@@ -1,6 +1,6 @@
 # PRODUCTION = v1.3.0 (promoted 2026-12-10 on branch research/bubble-1210; staged copy: configs/candidates/release_v130.yaml,
-# identical resolved config; v1.2.2: configs/archive/v1.2.2_submission.yaml). NOT SUBMITTED: needs the user's explicit
-# approval (AGENTS.md, 2026-12-10). Standalone, everything explicit.
+# identical resolved config; v1.2.2: configs/archive/v1.2.2_submission.yaml). Release candidate: submission status and
+# approvals are in the AGENTS.md decisions log. Standalone, everything explicit.
 # v1.3.0 = v1.2.2 + exact changes only (same model, weights, tokens, kernels' numerics; scheduling, cache lifetime and
 # CPU-side work):
 #   bundle   FE-TOK (exact parallel tokenization, 4 renderer workers) + EMB-SO (stream-ordered CPU embedding gather)
