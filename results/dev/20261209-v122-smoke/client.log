@@ -1,0 +1,13 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] dropped 60 tasks longer than 60000 (prompt+max_tokens)
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147] requests=0 input_tokens_sum=0
+Traceback (most recent call last):
+  File "/home/yereum/proj/samsung_ai_challenge/benchmarks/stress/loadgen.py", line 189, in <module>
+    main()
+    ~~~~^^
+  File "/home/yereum/proj/samsung_ai_challenge/benchmarks/stress/loadgen.py", line 172, in main
+    st = bench.summarize(reqs, start)
+  File "/home/yereum/proj/samsung_ai_challenge/third_party/official_challenge/2627/client/bench.py", line 93, in summarize
+    duration = max(r["done"] for r in reqs) - start
+               ~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: max() iterable argument is empty
