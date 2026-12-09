@@ -68,6 +68,13 @@ def register() -> None:
         _patch_embed_on_cpu("copy")
     elif mode == "uva":
         _patch_embed_on_cpu("uva")
+    if os.environ.get("HERMES_FE_TOK", "0") == "1":
+        # FE-TOK: exact parallel tokenization of long prompts in the API server (src/hermes/engine/fe_tok.py)
+        try:
+            from hermes.engine import fe_tok
+            fe_tok.install(log=_log)
+        except Exception as e:  # noqa: BLE001
+            _log("plugin: fe_tok NOT installed (%s: %s)", type(e).__name__, e)
     if os.environ.get("HERMES_PREFIX_DEFER", "0") == "1":
         from hermes.scheduler import prefix_defer
         prefix_defer.install()

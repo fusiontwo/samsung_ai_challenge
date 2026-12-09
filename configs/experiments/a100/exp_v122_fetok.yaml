@@ -1,0 +1,13 @@
+# v1.2.2 + FE-TOK (exact parallel tokenization of long prompts, src/hermes/engine/fe_tok.py) + 4 renderer workers.
+# Why (A100 logs 2026-12-09, RCR-8): in the arrival-bound official sample the last request's latency (0.65 s) is
+# part of the measured duration and is dominated by per-prompt-token CPU work (fit 3.4 us/token; tokenization on the
+# dev CPU 0.95 us/token, pod EPYC 7742 NOT MEASURED); in a burst the engine sees one new request per ~0.28 s because
+# vLLM tokenizes on one renderer thread. Token ids are identical (tests/unit/test_fe_tok.py; 206 InfiniteBench texts).
+# Expected: last-request latency -0.15..-0.25 s on the pod (estimate), W03 unchanged (calibrated sim, MODEL).
+extends: ../../production/submission.yaml
+name: exp-v122-fetok
+vllm_args:
+  renderer_num_workers: 4
+hermes:
+  env:
+    HERMES_FE_TOK: "1"

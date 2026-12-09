@@ -128,6 +128,40 @@ W03 targets (directive): 0.30 req/s = 200 s (-16.3 s), 0.35 = 171.4 s (-44.9 s),
   cache 1.058 (transient activations, 0.98 GiB at 8192-token steps), KV 5.564, other device memory 1.064.
 * **Status:** "other 1.064 GiB" breakdown NOT MEASURED; fragmentation vs reuse in the allocator cache NOT MEASURED.
 
+## RCR-8 — Arrival-bound tail: per-prompt-token CPU work on the last request  (F), official sample
+
+* **Why it matters:** in the official sample QPS = 60 / (last done - start) and the last request arrives at 553.98 s
+  (Poisson schedule, seed 20261201, recomputed from the client code). v1.2.2: duration 554.64 s = 553.98 + **0.65 s**
+  latency of `en_sum_blank/147/1` (120,730 prompt tokens, 4 output tokens) -> 0.10818 (shown 0.1082). Every 0.5 s of
+  that latency is ~0.0001 QPS; <= 0.29 s would show 0.1083. All three A100 official runs end the same way (0.65-0.67 s).
+* **Evidence (MEASURED, existing A100 logs, `v122oc-official`):** clock offset engine-monotonic minus client time
+  fitted on 37 idle transitions (spread -0.046..+0.013 s). For the 27 cached-prefix requests that arrived at an idle
+  engine, send -> end of their first prefill step = -0.071 + 0.342 s per 100K prompt tokens + 0.224 s per 1000
+  recomputed tokens (least squares, rms 0.026 s; 71K prompt: 0.29 s, 180K: 0.64-0.66 s). Last request: 0.576 s to the
+  end of its 1050-token prefill step, then 4-5 decode steps (~0.07 s). The 1050 recomputed tokens come from the
+  1088-token page floor of the hybrid prefix cache (the summary request cached its GDN state at its last full block,
+  119,680; siblings recompute ~1,000-1,200 tokens).
+* **Root cause, tokenization part (MEASURED on the dev CPU, pod NOT MEASURED):** vLLM v0.34 tokenizes each prompt with
+  one `tokenizer(prompt)` call on one renderer thread (`renderer_num_workers` = 1): 0.113 s for this prompt on the
+  dev Ryzen 9800X3D (0.95 us/token; 0.154 s per sample prompt through vLLM's tokenizer wrapper inside the image);
+  the pod's EPYC 7742 is ~2-2.5x slower per thread (estimate) -> ~0.25 s of the 0.342 s/100K-token term. In the W03
+  burst the engine's waiting queue grows by one request per ~0.28 s for ~15 s (MEASURED, step trace) = serialized
+  tokenization of 60 prompts. vLLM's `arrival_time` is taken after tokenization, so the EDF deadlines do not see this.
+  The remaining ~1 us/token: NOT MEASURED (hashing is only 110 blocks of 1088 tokens; candidates: request
+  serialization, engine-side request setup).
+* **Effect of the burst drain on W03 (calibrated sim, MODEL):** none on the span (216.7 vs 216.8 s with 0.28 s vs
+  0.07 s per request) and on the worst TTFT ratio (10.27 vs 10.28 measured from the client send); the controller's own
+  view (from vLLM's arrival) understates the worst TTFT ratio by ~1.3 (8.92 vs 10.27).
+* **Alternative implemented (FE-TOK, flag `HERMES_FE_TOK`, dev/candidate):** exact parallel tokenization (split only
+  where the pre-tokenizer must start a new pre-token, one `encode_batch`, ids concatenated; `src/hermes/engine/fe_tok.py`)
+  + `--renderer-num-workers 4`. Exactness: unit tests (adversarial texts, all 60 sample prompts), 206 InfiniteBench
+  texts (0 mismatches), and the real vLLM v0.34 renderer hook inside the image (60/60 identical prompts, also through
+  the thread-pool tokenizer). Dev CPU: 0.154 -> 0.032 s per sample prompt (4.8x). Expected on the pod: -0.15..-0.25 s
+  on the last request (estimate; with the unexplained ~1 us/token left the latency stays above the 0.29 s needed for
+  0.1083). A100 check scripted (campaign 19 step 7b).
+* **Status:** ROOT CAUSE CONFIRMED for the tokenization share on the dev CPU; pod split NOT MEASURED; FE-TOK effect on
+  the pod NOT MEASURED.
+
 ---
 
 ## Amdahl ranking (W03, v1.2.2)
@@ -141,6 +175,7 @@ W03 targets (directive): 0.30 req/s = 200 s (-16.3 s), 0.35 = 171.4 s (-44.9 s),
 | 5 | RCR-4 mixed overhead | 15.1 s | 15.1 s | 2-4 s (MODEL: fused short-chunk path +1.7 %) | medium | HYPOTHESIS |
 | 6 | RCR-6 sibling stall | 7.1 s + validity | validity | 0-7 s, VALID margin | low (implemented) | HYPOTHESIS |
 | 7 | RCR-7 memory outside the pool | indirect | — | feeds RCR-1 | low | NOT MEASURED |
+| (official) | RCR-8 arrival-bound tail | 0.65 s of the official duration | 0.65 s (= 0.0001 QPS per 0.5 s) | 0.15-0.25 s (FE-TOK, estimate) | low (implemented) | tokenization share CONFIRMED (dev CPU), pod NOT MEASURED |
 
 Ranked backlog with owners, flags and measurement plans: `profiling/analysis/optimization_backlog.csv`.
 

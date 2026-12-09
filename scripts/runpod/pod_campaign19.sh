@@ -73,6 +73,14 @@ gate $OUT/h10-c19 $R0/h10-ref h10
 w03 w03-v122-pin-3 experiments/a100/exp_v122_pin.yaml
 w03 w03-v122-pineasy-3 experiments/a100/exp_v122_pin_easy.yaml
 
+# 7b. FE-TOK (exact parallel tokenization + 4 renderer workers): official sample (last-request latency in the
+#     arrival-bound regime; the server log has the [hermes] req lines for the send -> arrival -> schedule split) and one
+#     W03 run (validity / QPS must not drop; the calibrated sim predicts no change)
+run official-fetok $OUT/official-fetok experiments/a100/exp_v122_fetok.yaml official
+gate $OUT/official-fetok $R0/ref-single-cold cold-official
+_l analyse official-fetok - - OK "$(grep -h 'fe_tok' $OUT/official-fetok/server.log | head -2 | tr '\n' ' ' | cut -c1-200)"
+w03 w03-v122-fetok-1 experiments/a100/exp_v122_fetok.yaml
+
 # 8. hardware ceilings
 timeout 900 python3 benchmarks/micro/hw_ceiling.py --out $OUT/hw_ceiling.json > $OUT/hw_ceiling.txt 2>&1
 _l bench hw-ceiling - - "$( [[ -s $OUT/hw_ceiling.json ]] && echo OK || echo FAIL)" "$(python3 -c "
