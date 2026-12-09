@@ -163,8 +163,16 @@ W03 targets (directive): 0.30 req/s = 200 s (-16.3 s), 0.35 = 171.4 s (-44.9 s),
   the pod's EPYC 7742 is ~2-2.5x slower per thread (estimate) -> ~0.25 s of the 0.342 s/100K-token term. In the W03
   burst the engine's waiting queue grows by one request per ~0.28 s for ~15 s (MEASURED, step trace) = serialized
   tokenization of 60 prompts. vLLM's `arrival_time` is taken after tokenization, so the EDF deadlines do not see this.
-  The remaining ~1 us/token: NOT MEASURED (hashing is only 110 blocks of 1088 tokens; candidates: request
-  serialization, engine-side request setup).
+  The remaining ~1 us/token: NOT MEASURED on the pod. **Per-prompt CPU steps of vLLM v0.34 for this prompt (MEASURED on
+  the dev CPU inside hermes:v1.2.2, 120,730 tokens, medians):** HF tokenizer 101.6 ms (0.84 us/token);
+  JSON body 0.4 ms; pydantic 0.35 ms; list -> numpy 1.9 ms; msgpack encode + decode < 0.1 ms; `Request` + 110 block
+  hashes (sha256, 1088) 2.0 ms (1886 hashes at 64: 3.8 ms); detokenizer `DecodeStream(ids=prompt)` + first step
+  18.6 ms (24-token suffix: 0.01 ms; `benchmarks/analysis/request_cpu_path.py`). Besides tokenization these add ~25 ms (dev CPU), so most of the unexplained
+  ~1 us/token is elsewhere (pod CPU factor, renderer/async hand-offs, model-runner request setup: NOT MEASURED).
+  The detokenizer priming runs in the API process at the first output token: it overlaps the next decode steps (a
+  4-token answer ends ~0-5 ms later) and it is **not** a target: it bunches a short answer's first tokens into one
+  SSE chunk in the reference single run too (I-12), so removing it would raise our measured TPOT of short answers
+  against a reference that has it.
 * **Effect of the burst drain on W03 (calibrated sim, MODEL):** none on the span (216.7 vs 216.8 s with 0.28 s vs
   0.07 s per request) and on the worst TTFT ratio (10.27 vs 10.28 measured from the client send); the controller's own
   view (from vLLM's arrival) understates the worst TTFT ratio by ~1.3 (8.92 vs 10.27).
