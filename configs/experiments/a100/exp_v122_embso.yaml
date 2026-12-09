@@ -1,0 +1,12 @@
+# v1.2.2 + EMB-SO (stream-ordered CPU embedding gather, src/hermes/engine/emb_so.py + src/hermes/csrc/emb_gather.cpp).
+# Why (RCR-5): `embed_on_cpu: copy` does a blocking D2H of the token ids right before every graph replay, so the CPU
+# launches the step's H2D copy, input copies, rope kernel and graph replay onto an idle GPU (A100 prof-prod trace,
+# profiler on: ~0.8 ms GPU idle per decode-only step; prefill chunks add a single-thread gather of up to ~8 ms).
+# EMB-SO: async D2H ids -> host function (no CUDA calls) copies the rows -> async H2D; the CPU never waits.
+# Exact: byte copies of the same rows (tests/correctness/test_emb_so.py, 20/20 incl. GPU stream-order checks).
+# Expected: decode-only step -0.15..-0.5 ms unprofiled, W03 +1..3 % (estimate; nsys/W03 on the A100 decide).
+extends: ../../production/submission.yaml
+name: exp-v122-embso
+hermes:
+  env:
+    HERMES_EMB_SO: "1"

@@ -13,6 +13,9 @@ RUN python3 -m pip install --no-deps --no-build-isolation --no-cache-dir /opt/he
 RUN mkdir -p /opt/hermes/lib && g++ -O3 -mavx2 -mfma -mf16c -fPIC -shared -std=c++17 -I/usr/local/cuda/include \
       /opt/hermes/src-pkg/src/hermes/csrc/kvx_cpu_attn.cpp -L/usr/local/cuda/lib64 -lcudart -lpthread \
       -o /opt/hermes/lib/libkvx.so
+# EMB-SO stream-ordered embedding gather (src/hermes/csrc/emb_gather.cpp): plain C++ (memcpy), no ISA flags.
+RUN g++ -O3 -fPIC -shared -std=c++17 -I/usr/local/cuda/include /opt/hermes/src-pkg/src/hermes/csrc/emb_gather.cpp \
+      -L/usr/local/cuda/lib64 -lcudart -lpthread -o /opt/hermes/lib/libembso.so
 
 COPY configs/production /opt/hermes/configs/production
 COPY docker/hermes/entrypoint.sh /opt/hermes/entrypoint.sh

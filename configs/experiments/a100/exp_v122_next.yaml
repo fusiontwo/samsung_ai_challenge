@@ -1,0 +1,9 @@
+# v1.2.2 + FE-TOK + EMB-SO (both exact, both flags; candidate for the next release if each is measured alone first).
+extends: ../../production/submission.yaml
+name: exp-v122-next
+vllm_args:
+  renderer_num_workers: 4
+hermes:
+  env:
+    HERMES_FE_TOK: "1"
+    HERMES_EMB_SO: "1"

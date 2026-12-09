@@ -9,6 +9,8 @@ Features
     Lookup = CPU index_select into a pinned staging buffer + one explicit async H2D copy. Requires
     `--enable-prompt-embeds --language-model-only` so the runner computes embeddings outside the CUDA graph.
     Cost: one D2H copy of the step's token ids (a stream sync) per step.
+- HERMES_EMB_SO=1           (with HERMES_EMBED_ON_CPU=copy) EMB-SO: the same gather made stream-ordered (async D2H ids
+    -> host function copying the rows, src/hermes/csrc/emb_gather.cpp -> async H2D): no CPU wait per step. Exact.
 - HERMES_EMBED_ON_CPU=uva   Same table, but the GPU reads the rows in place through a UVA view of pinned memory
     (zero-copy, inside CUDA graphs, no sync). Compliance UNCLEAR (docs/compliance_matrix.md row 9): dev/experiments only.
 - HERMES_KVC=1              (needs HERMES_SEG_FA2) decode-time KV block selection for long-output requests,
@@ -751,7 +753,17 @@ def _patch_embed_class(cls, mode: str) -> None:
         else:
             # Keep a parameter object (some code paths introspect it) but release its GPU storage.
             w.data = torch.empty((0, w.shape[1]), dtype=w.dtype, device=w.device)
-            self._hermes_ring = _PinnedRing(w.shape[1], w.dtype)
+            if os.environ.get("HERMES_EMB_SO", "0") == "1":
+                # EMB-SO: stream-ordered gather (no CPU wait before the graph replay); exact, same rows
+                try:
+                    from hermes.engine import emb_so
+                    self._hermes_emb_so = emb_so.Gatherer(cpu)
+                    _log("plugin: EMB-SO stream-ordered embedding gather active (%d pool threads)",
+                         emb_so.lib()._hermes_threads)
+                except Exception as e:  # noqa: BLE001
+                    _log("plugin: EMB-SO NOT active, synchronous gather kept (%s: %s)", type(e).__name__, e)
+            if getattr(self, "_hermes_emb_so", None) is None:
+                self._hermes_ring = _PinnedRing(w.shape[1], w.dtype)
         torch.cuda.empty_cache()
         _log("embed_tokens moved to pinned host memory (%.2f GiB, mode=%s)",
                        cpu.numel() * cpu.element_size() / 2**30, mode)
@@ -761,6 +773,9 @@ def _patch_embed_class(cls, mode: str) -> None:
         cpu = getattr(self, "_hermes_embed_cpu", None)
         if cpu is None or mode == "uva" or (multimodal_embeddings is not None and len(multimodal_embeddings) > 0):
             return orig_embed(self, input_ids, multimodal_embeddings, is_multimodal=is_multimodal)
+        so = getattr(self, "_hermes_emb_so", None)
+        if so is not None:
+            return so(input_ids)
         n = input_ids.shape[0]
         ids = input_ids.to("cpu", non_blocking=False).long()  # D2H + implicit stream sync
         slot, stage = self._hermes_ring.get(n)

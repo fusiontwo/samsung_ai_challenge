@@ -22,6 +22,7 @@ never a substitute for a measurement. Failed and slower variants are listed with
 | prefill attention -15 % / linear -10 % | (target) | MODEL | +3.8 / +3.7 % | needs the hw-ceiling GEMM numbers of campaign 19 |
 | pool x2 (int4 KV) | lossy | MODEL | +8.5 % | research only (accuracy risk); never in a submission without full accuracy gates |
 | FE-TOK | exact parallel tokenization of long prompts + 4 renderer workers (ids identical) | dev CPU + image hook (MEASURED: 0.154 -> 0.032 s per sample prompt; 0 mismatches on 206 texts); calibrated sim (MODEL) | official: last-request latency -0.15..-0.25 s expected (estimate; 0.65 s today); W03: no change (MODEL) | campaign 19 step 7b; candidate for the next release only if official + W03 are VALID and not slower |
+| EMB-SO | stream-ordered CPU embedding gather: async D2H ids -> C host function -> async H2D (exact: same rows, DMA only) | dev GPU tests 20/20 (exactness, stream order); A100 NOT MEASURED | EST: decode step -0.15..-0.5 ms, W03 +1..3 % (prof-prod idle chain 0.78 ms per decode step, profiler on) | implemented (flag `HERMES_EMB_SO`); campaign 19 step 7c |
 | DSP (pause a decoding summary, prefill, restore) | exact | MODEL | -2.3 s but worst TPOT 14x (INVALID in the model); with incremental admission +5.6 s | not pursued (same conclusion as hermes_v3_design.md section 7) |
 
 No exact change was validated on the A100 after v1.2.2 (the pod budget ran out during window 5; RunPod returns 402
