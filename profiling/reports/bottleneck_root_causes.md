@@ -164,7 +164,7 @@ W03 targets (directive): 0.30 req/s = 200 s (-16.3 s), 0.35 = 171.4 s (-44.9 s),
 * **Alternative implemented (FE-TOK, flag `HERMES_FE_TOK`, dev/candidate):** exact parallel tokenization (split only
   where the pre-tokenizer must start a new pre-token, one `encode_batch`, ids concatenated; `src/hermes/engine/fe_tok.py`)
   + `--renderer-num-workers 4`. Exactness: unit tests (adversarial texts, all 60 sample prompts), 206 InfiniteBench
-  texts (0 mismatches), and the real vLLM v0.34 renderer hook inside the image (60/60 identical prompts, also through
+  texts and a random-Unicode fuzz (8,081 texts, 24,243 split checks; all 0 mismatches), and the real vLLM v0.34 renderer hook inside the image (60/60 identical prompts, also through
   the thread-pool tokenizer). Dev CPU: 0.154 -> 0.032 s per sample prompt (4.8x). Expected on the pod: -0.15..-0.25 s
   on the last request (estimate; with the unexplained ~1 us/token left the latency stays above the 0.29 s needed for
   0.1083). A100 check scripted (campaign 19 step 7b).
