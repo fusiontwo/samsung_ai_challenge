@@ -99,3 +99,13 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   KST, with the internal memory gate (23.70 > 23.0 GiB; official 24 passes) and the held-out borderline flip accepted.
   Condition: validate-image (DEV_CONFIG) PASS, or not run only because another project holds the dev GPU; a real
   validation failure means no push. Log `artifacts/submissions/v1.2.2/push.log`.
+- 2026-12-09 22:55 KST: **v1.2.2** pushed as GHCR tag v1.2.2 under the ~13:00 approval (hermes:v1.2.2 =
+  sha256:1fd1ed17…, built from 7665adf; GHCR index digest = sha256:1fd1ed17…, linux/amd64 manifest sha256:65c93cf1…; submission workflow success (run 48317762976, release v1.2.2 22:55:46 KST)). Approval condition met:
+  `make validate-image` from the build commit, 18:00-18:04 KST, all 8 checks PASS (artifacts/validate/
+  hermes_v1.2.2-20261209-180052-src7665adf, f143243). Known and reported risks: W03 repeat INVALID (0.2742, TTFT
+  10.097x, reported 15:35 KST; run 1 VALID 9.992x), internal memory gate (23.76 > 23.0 GiB; official 24 passes),
+  held-out borderline MC flip (ratio 0.2), and (found 22:30, reported 22:35 KST) the official sample
+  is INVALID against the WARM single-run reference (7 TTFT violations, worst 22.6x; every build measured fails it; which
+  reference the evaluator uses is not published; cold reference VALID 1.43x). Not in this tag: FE-TOK / EMB-SO / GDN-BV8 (exact, A100 NOT MEASURED;
+  candidate hermes:v1.2.3-rc2 sha256:12a57f17…, commit 8440adb, local only). A100 unavailable since 17:02
+  (RunPod 400 no stock / 402 balance below the rent minimum, still 402 at 22:01).
