@@ -18,6 +18,14 @@ and layers of the attention group):
    exact; the new token's KV is written through the unchanged slot mapping. Prefill and GDN layers are untouched.
 Only requests with prompt >= MIN_PROMPT tokens and max_tokens >= MIN_MAX_TOKENS are affected (the summaries).
 Any error disables the feature for good and the step runs unmodified (zero-error rule).
+
+K3-I14 (2026-12-10): the same mechanism on the I-14 path (vLLM Triton backend, int8_per_token_head KV):
+`install_triton()`. Scoring runs in the pth_seg prefill wrapper (same SEG-FA2 row LSE, keys dequantized with their
+per-token-head scales). The decode view cannot be a per-step copy there: the Triton kernels (and our split-KV decode
+kernel) read the block table / seq_lens tensors by address and FULL CUDA graphs replay the captured addresses, so the
+attention group always reads through two K3-owned persistent buffers that every build refreshes from the runner's
+tensors and compacts in place (`compact_persistent`). The runner's own tensors are never modified (the GDN group and
+the slot mapping read them).
 """
 from __future__ import annotations
 
@@ -37,6 +45,8 @@ WINDOW = int(os.environ.get("HERMES_KVC_WINDOW", "64"))
 # A100 model: same QPS as "always" within 0.5% on burst scenarios, no request compressed at the official rate.
 TRIGGER = os.environ.get("HERMES_KVC_TRIGGER", "pressure")
 PRESSURE_PROBE = int(os.environ.get("HERMES_KVC_PRESSURE_PROBE", "8"))   # waiting requests examined per step
+# also pressure: running prefills (admitted by the I-13 overcommit credit) still need more blocks than are free
+PRESSURE_RUNNING = os.environ.get("HERMES_KVC_PRESSURE_RUNNING", "1") == "1"
 MIN_DROP_FRAC = float(os.environ.get("HERMES_KVC_MIN_DROP_FRAC", "0.25"))  # compress only if >= this is released
 MIX = float(os.environ.get("HERMES_KVC_MIX", "0"))     # fraction of the block budget spread uniformly (coverage)
 BLOCK = int(os.environ.get("HERMES_KVC_BLOCK", "1088"))                # manager block (hybrid align mode)
@@ -204,68 +214,81 @@ def _audit_plan(builder, cm):
     STATS["audit_plan_checked"] += 1
 
 
+def _plan(common, page_size):
+    """Rows to compact this step. Returns None when the batch cannot be mapped to requests (the step runs
+    unmodified; raises if a freed request is in it), else (changes, n, n_real) with changes = [(row, REQ entry)].
+    Decides the keep set of an eligible decode row once (first decode step, or the first one under pressure)."""
+    rows, qlens = STATE["rows"], STATE["qlens"]
+    n = common.num_reqs                     # FULL CUDA graphs: padded batch (inactive rows after the real ones)
+    n_real = len(rows)                      # rows the model runner scheduled this step (input_batch.num_reqs)
+    if qlens is None or n < n_real or not _rows_consistent(common, qlens, n_real):
+        if any(REQ.get(rid, {}).get("freed") for rid in rows):
+            raise RuntimeError("row mapping unavailable for a batch with freed requests")
+        STATS["skipped_unmapped"] += 1
+        return None
+    per = BLOCK // page_size
+    if per * page_size != BLOCK:
+        raise ValueError(f"block {BLOCK} not a multiple of kernel page {page_size}")
+    if n > n_real:
+        STATS["padded_batches"] += 1
+    changes = []
+    for i in range(n_real):
+        if qlens[i] != 1:
+            continue
+        r = eligible(rows[i])
+        if r is None:
+            continue
+        if r.get("keep") is None and KVX is not None:
+            # K3-exact: once triggered, the host copy proceeds regardless of later pressure changes
+            if not STATE["enabled"] or (r.get("kvx") is None and TRIGGER == "pressure"
+                                        and not STATE.get("pressure")):
+                continue
+            L = r["prompt_len"]
+            tail0 = max(1, L // BLOCK - RECENT)
+            if r.get("kvx") is None and (tail0 - 1) * BLOCK < MIN_DROP_FRAC * L:
+                r["keep"] = []
+                continue
+            k = KVX.select(rows[i], r, i, common, page_size, BLOCK, tail0)
+            if k is None:
+                continue                  # host copy pending / armed: full-context decode this step
+            r["keep"] = k
+            r.pop("scores", None)
+            if k:
+                import time
+                r["keep_t"] = time.monotonic()
+                STATS["requests_compacted"] += 1
+        elif r.get("keep") is None:
+            if r.get("scores") is None or not STATE["enabled"]:
+                continue
+            if TRIGGER == "pressure" and not STATE.get("pressure"):
+                continue
+            r["keep"] = _select(r)
+            r.pop("scores", None)
+            if r["keep"]:
+                import time
+                r["keep_t"] = time.monotonic()
+                STATS["requests_compacted"] += 1
+                STATE["log"](f"kvc: {rows[i][:16]} prompt {r['prompt_len']} keeps "
+                             f"{len(r['keep']) - 1} + tail of {r['prompt_len'] // BLOCK} prompt blocks")
+        if r["keep"]:
+            changes.append((i, r))
+    return changes, n, n_real
+
+
 def compact(common, page_size):
     """Return a CommonAttentionMetadata whose decode rows of compacted requests read only their kept blocks."""
     if KVX is not None:
         KVX.STATE["rows"] = []
     if not REQ:
         return common, False
-    rows, qlens = STATE["rows"], STATE["qlens"]
-    n = common.num_reqs                     # FULL CUDA graphs: padded batch (inactive rows after the real ones)
-    n_real = len(rows)                      # rows the model runner scheduled this step (input_batch.num_reqs)
+    rows = STATE["rows"]
     try:
         import torch
-        if qlens is None or n < n_real or not _rows_consistent(common, qlens, n_real):
-            if any(REQ.get(rid, {}).get("freed") for rid in rows):
-                raise RuntimeError("row mapping unavailable for a batch with freed requests")
-            STATS["skipped_unmapped"] += 1
+        plan = _plan(common, page_size)
+        if plan is None:
             return common, False
+        changes, n, n_real = plan
         per = BLOCK // page_size
-        if per * page_size != BLOCK:
-            raise ValueError(f"block {BLOCK} not a multiple of kernel page {page_size}")
-        if n > n_real:
-            STATS["padded_batches"] += 1
-        changes = []
-        for i in range(n_real):
-            if qlens[i] != 1:
-                continue
-            r = eligible(rows[i])
-            if r is None:
-                continue
-            if r.get("keep") is None and KVX is not None:
-                # K3-exact: once triggered, the host copy proceeds regardless of later pressure changes
-                if not STATE["enabled"] or (r.get("kvx") is None and TRIGGER == "pressure"
-                                            and not STATE.get("pressure")):
-                    continue
-                L = r["prompt_len"]
-                tail0 = max(1, L // BLOCK - RECENT)
-                if r.get("kvx") is None and (tail0 - 1) * BLOCK < MIN_DROP_FRAC * L:
-                    r["keep"] = []
-                    continue
-                k = KVX.select(rows[i], r, i, common, page_size, BLOCK, tail0)
-                if k is None:
-                    continue                  # host copy pending / armed: full-context decode this step
-                r["keep"] = k
-                r.pop("scores", None)
-                if k:
-                    import time
-                    r["keep_t"] = time.monotonic()
-                    STATS["requests_compacted"] += 1
-            elif r.get("keep") is None:
-                if r.get("scores") is None or not STATE["enabled"]:
-                    continue
-                if TRIGGER == "pressure" and not STATE.get("pressure"):
-                    continue
-                r["keep"] = _select(r)
-                r.pop("scores", None)
-                if r["keep"]:
-                    import time
-                    r["keep_t"] = time.monotonic()
-                    STATS["requests_compacted"] += 1
-                    STATE["log"](f"kvc: {rows[i][:16]} prompt {r['prompt_len']} keeps "
-                                 f"{len(r['keep']) - 1} + tail of {r['prompt_len'] // BLOCK} prompt blocks")
-            if r["keep"]:
-                changes.append((i, r))
         if not changes:
             if AUDIT:
                 _audit(common, common.block_table_tensor, common.seq_lens.cpu(), page_size, n_real, set())
@@ -299,6 +322,103 @@ def compact(common, page_size):
             if REQ.get(rid, {}).get("freed"):
                 STATE.setdefault("must_preempt", set()).add(rid)
         return common, False
+
+
+def compact_persistent(common, page_size, st, max_rows):
+    """Graph-safe decode view (vLLM Triton backend, K3-I14). The attention group reads the block table and seq_lens
+    through two persistent buffers owned by K3 (`st["bt"]`: [max_rows, max_blocks], `st["sl"]`: [max_rows]; allocated
+    once so the addresses captured by FULL CUDA graphs stay valid). Every call copies the step's rows from the
+    runner's tensors and then compacts the selected decode rows in the copies; the runner's tensors are untouched.
+    The buffers are substituted on EVERY call (also with K3 disabled or nothing to compact): a graph captured with
+    them must keep seeing the current step's tables. Returns (common', changed)."""
+    import torch
+    bt0, sl0 = common.block_table_tensor, common.seq_lens
+    n_rows = bt0.shape[0]
+    buf = st.get("bt")
+    if buf is None:
+        # Allocation is attempted on the builder's FIRST build only (before any CUDA graph is captured). If it
+        # fails, the group reads the runner's tensors for the life of the process and K3 stays off: a view that
+        # appears after graphs were captured would not be the one they replay.
+        if st.get("dead"):
+            return common, False
+        try:
+            rows = max(int(max_rows), n_rows, sl0.shape[0])
+            st["sl"] = torch.zeros(rows, dtype=sl0.dtype, device=sl0.device)
+            st["rm"] = torch.zeros(rows, dtype=sl0.dtype, device=sl0.device)
+            buf = st["bt"] = torch.zeros((rows, bt0.shape[1]), dtype=bt0.dtype, device=bt0.device)
+        except Exception as e:  # noqa: BLE001
+            st["dead"] = True
+            st.pop("bt", None)
+            _disable("persistent view allocation", e)
+            return common, False
+        STATE["log"](f"kvc: persistent decode view allocated ({rows} x {bt0.shape[1]} block ids)")
+    sl_buf = st["sl"]
+    if (n_rows > buf.shape[0] or bt0.shape[1] != buf.shape[1] or sl0.shape[0] > sl_buf.shape[0]
+            or bt0.dtype != buf.dtype or sl0.dtype != sl_buf.dtype):
+        # cannot happen with vLLM's persistent input tables (fixed [max_num_reqs, max_blocks]); never reallocate (a
+        # captured graph would keep the old address): serve this call from the runner's tensors, K3 off for good
+        _disable("persistent view", RuntimeError(
+            f"table {tuple(bt0.shape)}/{bt0.dtype}, seq_lens {tuple(sl0.shape)} vs buffers {tuple(buf.shape)}"))
+        for rid in STATE["rows"]:
+            if REQ.get(rid, {}).get("freed"):
+                STATE.setdefault("must_preempt", set()).add(rid)
+        return common, False
+    bt, sl = buf[:n_rows], sl_buf[:sl0.shape[0]]
+    bt.copy_(bt0)
+    sl.copy_(sl0)
+    out = dataclasses.replace(common, block_table_tensor=bt, seq_lens=sl)
+    if not REQ:
+        return out, False
+    rows = STATE["rows"]
+    try:
+        plan = _plan(common, page_size)
+        if plan is None:
+            return out, False
+        changes, n, n_real = plan
+        if not changes:
+            if AUDIT:
+                _audit(common, bt, sl.cpu(), page_size, n_real, set())
+            return out, False
+        per = BLOCK // page_size
+        ub = common.seq_lens_cpu_upper_bound
+        sl_ub = (ub if ub is not None else sl0.cpu())
+        removed = torch.zeros(sl0.shape[0], dtype=sl0.dtype)
+        for i, r in changes:
+            kept, tail0 = r["keep"][:-1], r["keep"][-1]
+            n_pages = (int(sl_ub[i]) + page_size - 1) // page_size
+            idx = r.get("_idx")
+            if idx is None or idx.device != bt.device:
+                # kept prompt blocks -> table columns: fixed for the request's life (cached on the device)
+                idx = r["_idx"] = torch.tensor([b * per + j for b in kept for j in range(per)], dtype=torch.long,
+                                               device=bt.device)
+            nk = idx.numel()
+            n_tail = n_pages - tail0 * per
+            if n_tail < 0 or nk + n_tail > bt.shape[1]:
+                raise RuntimeError(f"row {i}: {n_pages} pages, tail starts at page {tail0 * per}")
+            bt[i, :nk] = bt0[i].index_select(0, idx)
+            if n_tail:
+                bt[i, nk:nk + n_tail] = bt0[i, tail0 * per:n_pages]
+            removed[i] = (tail0 - len(kept)) * BLOCK
+            r["compacted_steps"] = r.get("compacted_steps", 0) + 1
+        STATS["compacted_rows"] += len(changes)
+        rm = st["rm"][:sl0.shape[0]]
+        rm.copy_(removed, non_blocking=True)
+        sl.sub_(rm)
+        kw = {}
+        if ub is not None:
+            kw["seq_lens_cpu_upper_bound"] = ub - removed.to(ub.dtype)
+        if AUDIT:
+            _audit(common, bt, sl.cpu(), page_size, n_real, {i for i, _ in changes})
+        return (dataclasses.replace(out, **kw) if kw else out), True
+    except Exception as e:  # noqa: BLE001
+        _disable("compact", e)
+        bt.copy_(bt0)                       # undo partial edits: full-context view for every row
+        sl.copy_(sl0)
+        # freed requests must not read their original table: the scheduler preempts them (recompute)
+        for rid in rows:
+            if REQ.get(rid, {}).get("freed"):
+                STATE.setdefault("must_preempt", set()).add(rid)
+        return out, False
 
 
 # ------------------------------------------------------------------------------------------------ phase 2: free
@@ -338,6 +458,19 @@ def _update_pressure(sched):
             if need > 0 and -(-need // BLOCK) + 1 > free:          # +1: the request's GDN state block
                 p = True
                 break
+        if not p and PRESSURE_RUNNING:
+            # I-13 overcommit admits a document before it fits and paces its prefill to the free blocks: the
+            # pressure then sits in a RUNNING prefill (it never shows up as a waiting request that does not fit)
+            try:
+                from hermes.scheduler.slo_controller import _outstanding_blocks
+                out = sum(_outstanding_blocks(sched, r) for r in sched.running
+                          if r.num_computed_tokens < r.num_prompt_tokens)
+                if out > 0:
+                    if free is None:
+                        free = sched.kv_cache_manager.block_pool.get_num_free_blocks()
+                    p = out > free
+            except Exception:  # noqa: BLE001
+                STATS["pressure_running_errors"] += 1
     if p and not STATE.get("pressure"):
         STATS["pressure_onsets"] += 1
     STATE["pressure"] = p
@@ -402,12 +535,14 @@ def free_dropped(sched):
 
 
 # ------------------------------------------------------------------------------------------------ install
-def install(log=print) -> None:
+def _install_model_state(log) -> None:
+    """Request bookkeeping shared by both backends: prompt length / max_tokens per request and the step's row order."""
     STATE["log"] = log
     from vllm.v1.worker.gpu.model_states import mamba_hybrid as mh
-    from vllm.v1.attention.backends import flashinfer as fib
 
     MS = mh.MambaHybridModelState
+    if getattr(MS.prepare_attn, "_hermes_kvc", False):
+        return
     orig_add, orig_prep = MS.add_request, MS.prepare_attn
 
     def add_request(self, req_index, new_req_data):
@@ -438,7 +573,48 @@ def install(log=print) -> None:
             _disable("prepare_attn", e)
         return orig_prep(self, input_batch, *a, **kw)
 
+    prepare_attn._hermes_kvc = True
     MS.add_request, MS.prepare_attn = add_request, prepare_attn
+
+
+def _install_scheduler(log) -> None:
+    """Phase 2 (HERMES_KVC_FREE=1): the scheduler frees the dropped blocks of compacted requests."""
+    if not FREE:
+        return
+    from vllm.v1.core.sched.scheduler import Scheduler
+    if getattr(Scheduler.schedule, "_hermes_kvc", False):
+        return
+    orig_sched = Scheduler.schedule
+
+    def schedule(self, *a, **kw):
+        free_dropped(self)
+        import time
+        now = time.monotonic()
+        if now - STATE.get("stats_t", 0) > 60 and STATS:
+            STATE["stats_t"] = now
+            STATE["log"](f"kvc: stats {dict(STATS)}")
+            if KVX is not None:
+                lib = KVX._RT.get("lib")
+                extra = (f", cpu jobs {lib.kvx_jobs()}, cpu busy {lib.kvx_busy_ns() / 1e9:.1f} s, "
+                         f"errors {lib.kvx_errors()}") if lib is not None else ""
+                STATE["log"](f"kvx: stats {dict(KVX.STATS)}, live {KVX.STATE['live']}{extra}")
+        return orig_sched(self, *a, **kw)
+
+    schedule._hermes_kvc = True
+    Scheduler.schedule = schedule
+
+
+def _log_installed(log, backend) -> None:
+    log(f"kvc: trigger {TRIGGER} (a waiting request does not fit, first {PRESSURE_PROBE} probed"
+        f"{'; or running prefills need more than the free blocks' if PRESSURE_RUNNING else ''}), "
+        f"min drop {MIN_DROP_FRAC}")
+    log(f"kvc: installed on {backend} (min prompt {MIN_PROMPT}, min max_tokens {MIN_MAX_TOKENS}, keep max({KEEP_MIN}, "
+        f"{KEEP_FRAC:.2f} x prompt), mix {MIX}, recent {RECENT} blocks, window {WINDOW}, block {BLOCK}, free {FREE})")
+
+
+def install(log=print) -> None:
+    _install_model_state(log)
+    from vllm.v1.attention.backends import flashinfer as fib
 
     B = fib.FlashInferMetadataBuilder
     orig_build = B.build
@@ -458,26 +634,52 @@ def install(log=print) -> None:
         return md
 
     B.build = build
-    if FREE:
-        from vllm.v1.core.sched.scheduler import Scheduler
-        orig_sched = Scheduler.schedule
+    _install_scheduler(log)
+    _log_installed(log, "FlashInfer")
 
-        def schedule(self, *a, **kw):
-            free_dropped(self)
-            import time
-            now = time.monotonic()
-            if now - STATE.get("stats_t", 0) > 60 and STATS:
-                STATE["stats_t"] = now
-                STATE["log"](f"kvc: stats {dict(STATS)}")
-                if KVX is not None:
-                    lib = KVX._RT.get("lib")
-                    extra = (f", cpu jobs {lib.kvx_jobs()}, cpu busy {lib.kvx_busy_ns() / 1e9:.1f} s, "
-                             f"errors {lib.kvx_errors()}") if lib is not None else ""
-                    STATE["log"](f"kvx: stats {dict(KVX.STATS)}, live {KVX.STATE['live']}{extra}")
-            return orig_sched(self, *a, **kw)
 
-        Scheduler.schedule = schedule
-    log(f"kvc: trigger {TRIGGER} (a waiting request does not fit, first {PRESSURE_PROBE} probed), "
-        f"min drop {MIN_DROP_FRAC}")
-    log(f"kvc: installed (min prompt {MIN_PROMPT}, min max_tokens {MIN_MAX_TOKENS}, keep max({KEEP_MIN}, "
-        f"{KEEP_FRAC:.2f} x prompt), recent {RECENT} blocks, window {WINDOW}, block {BLOCK}, free {FREE})")
+def install_triton(log=print) -> None:
+    """K3-I14: K3 on vLLM's Triton backend (int8_per_token_head KV, HERMES_PTH_SEG=1). Must be installed AFTER
+    pth_seg_patch (its build wrapper then receives the K3 view). Scoring is called from pth_seg_patch._split_forward
+    (pth_seg_patch._KVC = this module)."""
+    _install_model_state(log)
+    from vllm.v1.attention.backends import triton_attn as ta
+
+    B = ta.TritonAttentionMetadataBuilder
+    orig_build = B.build
+    if getattr(orig_build, "_hermes_kvc", False):
+        return
+    views: dict = {}     # one persistent view per builder (= per attention KV-cache group)
+
+    def build(self, common_prefix_len, common_attn_metadata, fast_build=False):
+        try:
+            st = views.setdefault(id(self), {})
+            try:
+                max_rows = int(self.vllm_config.scheduler_config.max_num_seqs)
+            except Exception:  # noqa: BLE001
+                max_rows = 64
+            cm, _ = compact_persistent(common_attn_metadata, self.block_size, st, max_rows)
+        except Exception as e:  # noqa: BLE001
+            _disable("triton build", e)
+            cm = common_attn_metadata
+            for rid in STATE["rows"]:
+                if REQ.get(rid, {}).get("freed"):
+                    STATE.setdefault("must_preempt", set()).add(rid)
+            st = views.get(id(self)) or {}
+            if "bt" in st:
+                # graphs captured with the persistent view keep replaying it: it must still carry this step's
+                # (uncompacted) tables
+                try:
+                    bt0, sl0 = cm.block_table_tensor, cm.seq_lens
+                    bt, sl = st["bt"][:bt0.shape[0]], st["sl"][:sl0.shape[0]]
+                    bt.copy_(bt0)
+                    sl.copy_(sl0)
+                    cm = dataclasses.replace(cm, block_table_tensor=bt, seq_lens=sl)
+                except Exception:  # noqa: BLE001
+                    cm = common_attn_metadata
+        return orig_build(self, common_prefix_len, cm, fast_build)
+
+    build._hermes_kvc = True
+    B.build = build
+    _install_scheduler(log)
+    _log_installed(log, "Triton (int8 per-token-head KV, persistent decode view)")

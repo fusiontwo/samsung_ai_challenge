@@ -37,8 +37,12 @@ Host a100
   ServerAliveInterval 30
 CFG
 ok=0
-for i in $(seq 1 36); do ssh -F ~/.runpod/ssh_config -o ConnectTimeout=10 a100 true 2>/dev/null && { ok=1; break; }; sleep 10; done
+# SSH_TRIES x (SSH_TIMEOUT + 10 s): default 36 x 20 s = 12 min (2026-12-09 23:10 KST: a SECURE pod whose public port
+# never answered cost 12 min); pod_retry_multi.sh passes a shorter wait and bans that request for a while
+for i in $(seq 1 ${SSH_TRIES:-36}); do ssh -F ~/.runpod/ssh_config -o ConnectTimeout=${SSH_TIMEOUT:-10} a100 true 2>/dev/null && { ok=1; break; }; sleep 10; done
 if [[ $ok != 1 ]]; then
+  curl -s -m 30 https://api.runpod.io/v2/pods/$P -H "Authorization: Bearer $K" | python3 -c "
+import json,sys; d=json.load(sys.stdin); print('unreachable pod:', {k: d.get(k) for k in ('status','machine','runtime','lastStatusChange','dataCenterId','uptimeSeconds')})" 2>/dev/null | cut -c1-600
   # public port unreachable from here (seen 2026-12-09 on a SECURE pod): do not pay for a pod we cannot use
   curl -s -m 60 -X POST "https://api.runpod.io/v2/pods/$P/action" -H "Authorization: Bearer $K" \
     -H 'Content-Type: application/json' -d '{"action":"terminate"}' > /dev/null

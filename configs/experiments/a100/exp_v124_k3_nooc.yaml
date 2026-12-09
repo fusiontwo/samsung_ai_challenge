@@ -1,0 +1,7 @@
+# K3-I14 without the I-13 overcommit admission (on the FP8 line K3 + overcommit was slower than K3 alone:
+# w03-oc 0.2953 vs v105all 0.3310): whole-ISL admission, pressure = the waiting document does not fit.
+extends: ../../candidates/v124_k3.yaml
+name: exp-v124-k3-nooc
+hermes:
+  env:
+    HERMES_SLO_OVERCOMMIT: "0"

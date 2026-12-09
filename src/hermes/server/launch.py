@@ -256,7 +256,7 @@ def feature_env(cfg: dict) -> dict:
            "HERMES_HOSTKV_PRIVATE": "1" if (h.get("host_kv_gib") and h.get("host_kv_private", True)) else "0",
            "HERMES_SEG_FA2": "1" if h.get("seg_fa2") else "0",
            "HERMES_PTH_SEG": "1" if h.get("pth_seg") else "0",
-           "HERMES_KVC": "1" if (h.get("kv_compress") and h.get("seg_fa2")) else "0",
+           "HERMES_KVC": "1" if (h.get("kv_compress") and (h.get("seg_fa2") or h.get("pth_seg"))) else "0",
            "HERMES_LLDCE": "1" if (h.get("lldce") and h.get("seg_fa2")) else "0",
            "HERMES_PTH_LLDCE": "1" if (h.get("lldce") and h.get("pth_seg")) else "0",
            "HERMES_KVX": "1" if (h.get("kv_exact") and h.get("kv_compress") and h.get("seg_fa2")) else "0",

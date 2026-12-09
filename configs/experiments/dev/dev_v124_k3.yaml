@@ -1,0 +1,10 @@
+# DEV ONLY: v1.2.2 dev config (int8 path, eager, prefetch weight offload) + K3-I14 with release and the per-step audit.
+extends: dev_v122.yaml
+name: dev-v124-k3
+hermes:
+  kv_compress: true
+  env:
+    HERMES_KVC_MIX: "0.5"
+    HERMES_KVC_FREE: "1"
+    HERMES_KVC_TRIGGER: "pressure"
+    HERMES_KVC_AUDIT: "1"

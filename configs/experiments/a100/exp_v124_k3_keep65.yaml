@@ -1,0 +1,6 @@
+# K3-I14 keeping 65 % of the prompt blocks (accuracy margin arm; default 50 %).
+extends: ../../candidates/v124_k3.yaml
+name: exp-v124-k3-keep65
+hermes:
+  env:
+    HERMES_KVC_KEEP_FRAC: "0.65"

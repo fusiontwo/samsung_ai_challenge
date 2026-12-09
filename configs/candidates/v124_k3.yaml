@@ -1,0 +1,15 @@
+# CANDIDATE v1.2.4 = v1.2.2 + K3-I14: decode-time KV block selection for long-output requests (summaries) on the I-14
+# path (int8_per_token_head KV, Triton backend). Target: RCR-1, the KV-capacity stall (W03: 57.8 s of 216 s are
+# decode-only steps while the next book waits for a summary's pages). Under memory pressure a decoding summary keeps
+# max(64K tokens, 50 %) of its prompt blocks (block 0, the prompt tail, half by attention mass of the final prompt
+# chunk, half spread uniformly) and the rest returns to the pool. Short answers always read the full context.
+# Compliance row 5a (KV eviction, allowed under the accuracy condition): NOT exact -> release only with its own A100
+# accuracy gates (W03 + official + held-out). FP8-line evidence (A100 2026-12-08): W03 0.2508 -> 0.3179-0.3314 raw.
+extends: ../production/submission.yaml
+name: v1.2.4-k3
+hermes:
+  kv_compress: true
+  env:
+    HERMES_KVC_MIX: "0.5"
+    HERMES_KVC_FREE: "1"
+    HERMES_KVC_TRIGGER: "pressure"

@@ -22,6 +22,8 @@ Features
     long cached context (block selection per chunk and KV head, dense tail rows), src/hermes/engine/spa_patch.py.
 - HERMES_PTH_SEG=1          I-14: per-token-head (int8) KV on the Triton backend with SEG-FA2 prefill rows
     (src/hermes/engine/pth_seg_patch.py). Decode rows and pure-decode CUDA graphs: stock Triton kernel.
+- HERMES_KVC=1 + HERMES_PTH_SEG=1   K3-I14: K3 on the I-14 path (kv_compress.install_triton: persistent, CUDA-graph
+    safe decode view; scores from the pth_seg prefill rows). Accuracy-gated.
 - HERMES_SEG_FA2=1          FP8 KV storage, BF16 prefill attention: dequantize cached context per segment and run
     FlashAttention-2's non-paged kernel, exact LSE merge (src/hermes/engine/seg_fa2_patch.py). Decode unchanged.
 """
@@ -106,6 +108,15 @@ def register() -> None:
             pth_seg_patch._LLDCE = last_layer_dce
         except Exception as e:  # noqa: BLE001
             _log("plugin: pth LL-DCE NOT installed (%s: %s)", type(e).__name__, e)
+    if os.environ.get("HERMES_PTH_SEG", "0") == "1" and os.environ.get("HERMES_KVC", "0") == "1":
+        # K3-I14: decode-time KV block selection for long-output requests on the I-14 path (after pth_seg: its build
+        # wrapper must receive the K3 decode view). Accuracy-gated (compliance row 5a).
+        try:
+            from hermes.engine import kv_compress, pth_seg_patch
+            kv_compress.install_triton(log=_log)
+            pth_seg_patch._KVC = kv_compress
+        except Exception as e:  # noqa: BLE001
+            _log("plugin: K3-I14 NOT installed (%s: %s)", type(e).__name__, e)
     if os.environ.get("HERMES_SEG_FA2", "0") == "1":
         from hermes.engine import seg_fa2_patch
         seg_fa2_patch.install(log=_log)

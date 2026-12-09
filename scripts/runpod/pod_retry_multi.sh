@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# pod_retry_campaign.sh for several pod requests (stock is scarce: community / secure, SXM4 / PCIe A100 80GB): cycle the
+# request files until one creates a pod (failed creations cost nothing), then run the campaign as a chained session
+# (pod_chain.sh: more campaign scripts can be queued in /root/queue while it runs) under pod_watch.sh. Budget guards
+# as in pod_retry_campaign.sh (deadman at creation + CAP + 90 min; any failure after creation terminates the pod).
+# Usage: pod_retry_multi.sh "REQ1.json REQ2.json ..." "YYYY-mm-dd HH:MM" CAMPAIGN_SCRIPT SESSION_NAME OUT_DIR HARD_CAP_MIN
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
+REQS=($1); UNTIL=$(date -d "$2" +%s) SCRIPT=$3 NAME=$4 OUTD=$5 CAP=$6 RETRY_S=${RETRY_S:-120}
+TRY=$(mktemp); i=0
+declare -A BAN    # request file -> epoch until which it is skipped (its pod came up with an unreachable SSH port)
+while :; do
+  REQ=${REQS[$(( i % ${#REQS[@]} ))]}; i=$(( i + 1 ))
+  if (( ${BAN[$REQ]:-0} > $(date +%s) )); then
+    (( i % ${#REQS[@]} == 0 )) && sleep "$RETRY_S"
+    (( $(date +%s) >= UNTIL )) && { echo "$(date +%T) gave up (no pod created)"; exit 3; }
+    continue
+  fi
+  SSH_TRIES=${SSH_TRIES:-18} SSH_TIMEOUT=${SSH_TIMEOUT:-5} DEADMAN_MIN=$(( CAP + 90 )) scripts/runpod/pod_up.sh "$REQ" > "$TRY" 2>&1; rc=$?
+  if grep -q "^create failed" "$TRY"; then
+    echo "$(date '+%F %T') $(basename "$REQ"): $(head -c 160 "$TRY" | tr '\n' ' ')"
+    (( $(date +%s) >= UNTIL )) && { echo "$(date +%T) gave up (no pod created)"; exit 3; }
+    (( i % ${#REQS[@]} == 0 )) && sleep "$RETRY_S" || sleep 5
+    continue
+  fi
+  cat "$TRY"
+  if (( rc == 2 )); then
+    BAN[$REQ]=$(( $(date +%s) + ${BAN_MIN:-45} * 60 ))
+    echo "$(date +%T) pod_up terminated an unreachable pod; $(basename "$REQ") skipped for ${BAN_MIN:-45} min"; sleep 20; continue
+  fi
+  if (( rc != 0 )); then echo "$(date +%T) setup failed after creation: pod_down"; scripts/runpod/pod_down.sh "$OUTD"; exit 4; fi
+  echo "$(date '+%F %T') pod created with $(basename "$REQ")"
+  break
+done
+if ! ssh -F ~/.runpod/ssh_config a100 'grep -q "exit 0" /root/fetch_model.done && test -f /root/models/Qwen3.5-9B/config.json'; then
+  echo "$(date +%T) model fetch failed on the pod: pod_down"; scripts/runpod/pod_down.sh "$OUTD"; exit 5
+fi
+ssh -F ~/.runpod/ssh_config a100 "cd /root/hermes && (C19_OUT=$OUTD nohup scripts/runpod/pod_chain.sh $NAME $SCRIPT > /root/$NAME.log 2>&1 &)"
+echo "$(date '+%F %T') session $NAME started on the pod (first $SCRIPT, out $OUTD, hard cap $CAP min)"
+exec scripts/runpod/pod_watch.sh "$NAME" "/root/$NAME.log" "$OUTD" "$CAP"

@@ -40,6 +40,9 @@ DEC_EARLY_V = os.environ.get("HERMES_PTH_DEC_EARLY_V", "0") == "1"           # K
 # last LLDCE_ROWS rows of each prefill request are attended (the other rows' outputs are never read); set by the plugin
 _LLDCE = None
 LLDCE_ROWS = int(os.environ.get("HERMES_LLDCE_ROWS", "2"))
+# K3-I14: hermes.engine.kv_compress when HERMES_KVC=1 on this path (block scores of a summary's final prompt chunk come
+# from the SEG-FA2 row LSE; the decode view and the block release live in kv_compress.install_triton)
+_KVC = None
 
 
 def install(log=print) -> None:
@@ -47,7 +50,7 @@ def install(log=print) -> None:
     from vllm.v1.attention.backends import triton_attn as ta
 
     from hermes.engine.seg_fa2_patch import MAX_CHUNK, Q_CHUNK, SEG_TOKENS
-    from hermes.kernels.seg_fa2 import SegFA2
+    from hermes.kernels.seg_fa2 import SegFA2, gather_dequant
 
     shared: dict = {"broken": False}
     Builder, Impl = ta.TritonAttentionMetadataBuilder, ta.TritonAttentionImpl
@@ -269,18 +272,27 @@ def install(log=print) -> None:
             a, b = qsl[i], qsl[i + 1]
             C = b - a
             L = lens[i]
-            if dce and C > LLDCE_ROWS:
-                # last layer: only the last rows are ever read (vLLM samples the last scheduled row); same key
-                # segmentation and merge order as the full call (run_one keeps the sub-chunk boundaries)
-                r = LLDCE_ROWS
+            kvc = _KVC if (_KVC is not None and C <= seg.QC and L - C > 0) else None
+            # last layer: only the last rows are ever read (vLLM samples the last scheduled row); with K3 the last
+            # WINDOW rows are computed so the final chunk's block scores cover all 8 attention layers
+            r = max(LLDCE_ROWS, _KVC.WINDOW) if _KVC is not None else LLDCE_ROWS
+            if dce and C > r:
+                # same key segmentation and merge order as the full call (run_one keeps the sub-chunk boundaries)
                 o3[a:b - r].zero_()
                 seg.run_one(q3[b - r:b], kc, vc, md.block_table[i], L - C, C, self.scale, ksc, vsc, o3[b - r:b],
                             acc=shared["acc"][:r], lse_acc=shared["lse"][:, :r], seg_out=shared["seg_out"][:r])
                 _STATS["dce_rows_skipped"] += C - r
+                if kvc is not None:
+                    kvc.score_final_chunk(i - nd, q3[b - r:b], kc, md.block_table[i], L, r, self.scale, ksc,
+                                          shared["lse"][:, :r], gather_dequant, seg._k, seg.S)
             else:
                 seg.run_one(q3[a:b], kc, vc, md.block_table[i], L - C, C, self.scale, ksc, vsc, o3[a:b],
                             acc=shared["acc"][:min(C, seg.QC)], lse_acc=shared["lse"][:, :min(C, seg.QC)],
                             seg_out=shared["seg_out"][:min(C, seg.QC)])
+                if kvc is not None:
+                    # K3: block scores of the request's final prompt chunk (the row LSE in shared["lse"] is final)
+                    kvc.score_final_chunk(i - nd, q3[a:b], kc, md.block_table[i], L, C, self.scale, ksc,
+                                          shared["lse"][:, :C], gather_dequant, seg._k, seg.S)
             _STATS["prefill_rows"] += 1
             _STATS["prefill_tokens"] += C
         if _STATS["calls"] % 2000 == 0:

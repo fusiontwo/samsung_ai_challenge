@@ -1,0 +1,26 @@
+# DEV ONLY: the A100 execution path of K3-I14 on the dev GPU: CUDA graphs ON (FULL decode graphs replay the captured
+# block-table / seq_lens addresses -> the persistent K3 view), Triton int8 path + split-KV decode kernel, release +
+# audit. UVA weight offload only because the dev GPU is too small (graph compatible, slow prefill: FAIL-0003), so
+# contexts are short and the K3 thresholds are scaled down; trigger "always" tests the compaction path itself.
+extends: ../../production/submission.yaml
+name: dev-v124-k3-graph-audit
+vllm_args:
+  cpu_offload_gb: 6
+  max_model_len: 32768
+  max_num_seqs: 16
+hermes:
+  dev_only: true
+  memory_cap_gib: 15.4
+  memory_margin_gib: 0.4
+  host_kv_gib: 4
+  host_kv_reserve_gib: 2
+  kv_compress: true
+  env:
+    HERMES_KVC_TRIGGER: "always"
+    HERMES_KVC_FREE: "1"
+    HERMES_KVC_AUDIT: "1"
+    HERMES_KVC_MIX: "0.5"
+    HERMES_KVC_MIN_PROMPT: "8192"
+    HERMES_KVC_MIN_MAX_TOKENS: "256"
+    HERMES_KVC_KEEP_FRAC: "0.3"
+    HERMES_KVC_KEEP_MIN: "4352"

@@ -78,6 +78,9 @@ else
   _l skip official-next - - SKIP "bundle W03 did not finish"
 fi
 
+# K. K3-I14 block (2026-12-10 night): sourced, so a newer copy rsynced before this point is the one that runs
+[[ -f scripts/runpod/pod_block_k3.sh ]] && source scripts/runpod/pod_block_k3.sh
+
 # 1-2. the two fixes for the sibling stall, first repeat each
 w03 w03-v122-pin-1 experiments/a100/exp_v122_pin.yaml
 w03 w03-v122-pineasy-1 experiments/a100/exp_v122_pin_easy.yaml

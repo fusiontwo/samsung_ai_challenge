@@ -329,3 +329,145 @@ def test_pressure_trigger_defers_selection_until_memory_is_short(monkeypatch):
     K._update_pressure(_Sched([], 0))
     _, changed = K.compact(common, BLOCK)
     assert changed, "a decided keep set must stay applied (its blocks may already be released)"
+
+
+# ------------------------------------------------------------------------------------------------ K3-I14 (Triton path)
+def _persistent_setup(monkeypatch, page=BLOCK):
+    monkeypatch.setattr(K, "KEEP_MIN", 10 * BLOCK)
+    monkeypatch.setattr(K, "KEEP_FRAC", 0.0)
+    monkeypatch.setattr(K, "MIN_PROMPT", 1000)
+    L0 = 100 * BLOCK + 37 + 1
+    common, per = _setup(monkeypatch, [L0, 5000, 70_000], [1, 1, 300], {0, 2}, page)
+    sc = torch.zeros(101)
+    sc[[3, 17, 50, 51, 52, 80, 90]] = 1.0
+    K.REQ["r0"]["scores"] = sc
+    K.REQ["r2"]["scores"] = torch.ones(65)
+    return common, per, L0
+
+
+@pytest.mark.parametrize("page", [BLOCK, 64])
+def test_persistent_view_matches_copy_view_and_keeps_addresses(monkeypatch, page):
+    """compact_persistent == compact (same rows, same kept blocks, same seq_lens), through buffers whose addresses
+    never change (FULL CUDA graphs replay the captured pointers), and the runner's tensors stay untouched."""
+    common, per, L0 = _persistent_setup(monkeypatch, page)
+    bt_orig, sl_orig = common.block_table_tensor.clone(), common.seq_lens.clone()
+    st = {}
+    cm, changed = K.compact_persistent(common, page, st, 8)
+    assert changed and st["bt"].shape == (8, common.block_table_tensor.shape[1])
+    assert torch.equal(common.block_table_tensor, bt_orig) and torch.equal(common.seq_lens, sl_orig)
+    keep = K.REQ["r0"]["keep"]
+    # reference: the copy-based view with the same keep set
+    K.REQ["r0"]["compacted_steps"] = 0
+    ref, changed_ref = K.compact(common, page)
+    assert changed_ref
+    n0 = int(ref.seq_lens[0])
+    npg = (n0 + page - 1) // page
+    assert torch.equal(cm.block_table_tensor[0, :npg], ref.block_table_tensor[0, :npg])
+    assert cm.seq_lens.tolist() == ref.seq_lens.tolist()
+    assert cm.seq_lens_cpu_upper_bound.tolist() == ref.seq_lens_cpu_upper_bound.tolist()
+    assert torch.equal(cm.block_table_tensor[1:], common.block_table_tensor[1:])      # other rows: plain copies
+    # second step (one more token): same buffers, same addresses, compaction applied again from the fresh tables
+    p_bt, p_sl = cm.block_table_tensor.data_ptr(), cm.seq_lens.data_ptr()
+    common.seq_lens[0] += 1
+    common.seq_lens_cpu_upper_bound[0] += 1
+    cm2, changed2 = K.compact_persistent(common, page, st, 8)
+    assert changed2 and cm2.block_table_tensor.data_ptr() == p_bt and cm2.seq_lens.data_ptr() == p_sl
+    assert int(cm2.seq_lens[0]) == n0 + 1 and K.REQ["r0"]["keep"] == keep
+    assert K.STATS["errors"] == 0 or K.STATE["enabled"]
+
+
+def test_persistent_view_is_substituted_even_when_nothing_is_compacted(monkeypatch):
+    """A graph captured with the view must see every later step's tables: the view is refreshed and returned on every
+    build, also with no request registered, K3 disabled, or a batch that cannot be mapped."""
+    common, per, L0 = _persistent_setup(monkeypatch)
+    st = {}
+    K.REQ.clear()
+    cm, changed = K.compact_persistent(common, BLOCK, st, 4)
+    assert not changed and cm.block_table_tensor.data_ptr() == st["bt"].data_ptr()
+    assert torch.equal(cm.block_table_tensor, common.block_table_tensor) and cm.seq_lens.tolist() == common.seq_lens.tolist()
+    common2, _, _ = _persistent_setup(monkeypatch)
+    common2.block_table_tensor += 7
+    K.STATE["enabled"] = False                       # disabled before any keep set was decided
+    cm2, changed2 = K.compact_persistent(common2, BLOCK, st, 4)
+    assert not changed2 and cm2.block_table_tensor.data_ptr() == st["bt"].data_ptr()
+    assert torch.equal(cm2.block_table_tensor, common2.block_table_tensor)
+    K.STATE["enabled"] = True
+    K.STATE["qlens"] = None                          # unmapped batch
+    cm3, changed3 = K.compact_persistent(common2, BLOCK, st, 4)
+    assert not changed3 and torch.equal(cm3.block_table_tensor, common2.block_table_tensor)
+
+
+def test_persistent_view_padded_batch_and_error_path(monkeypatch):
+    """FULL graphs pad the batch (rows after the real ones); an error while compacting restores the full-context view
+    and marks freed requests for preemption instead of letting them read their original table."""
+    common, per, L0 = _persistent_setup(monkeypatch)
+    pad = Common(5, torch.cat([common.block_table_tensor, torch.zeros(2, common.block_table_tensor.shape[1],
+                                                                       dtype=torch.int32)]),
+                 torch.cat([common.seq_lens, torch.zeros(2, dtype=torch.int32)]),
+                 torch.cat([common.seq_lens_cpu_upper_bound, torch.zeros(2, dtype=torch.int32)]),
+                 common.query_start_loc_cpu, common.slot_mapping)
+    st = {}
+    cm, changed = K.compact_persistent(pad, BLOCK, st, 8)
+    assert changed and cm.block_table_tensor.shape[0] == 5 and cm.seq_lens.shape[0] == 5
+    assert cm.seq_lens[3:].tolist() == [0, 0] and int(cm.seq_lens[0]) < L0
+    # error path: a keep set that no longer fits the table
+    K.REQ["r0"]["freed"] = True
+    K.REQ["r0"]["keep"] = [0, 5000]                  # tail beyond the row -> negative tail length
+    K.REQ["r0"].pop("_idx", None)
+    K.STATE.pop("must_preempt", None)
+    cm2, changed2 = K.compact_persistent(pad, BLOCK, st, 8)
+    assert not changed2 and not K.STATE["enabled"]
+    assert torch.equal(cm2.block_table_tensor, pad.block_table_tensor) and cm2.seq_lens.tolist() == pad.seq_lens.tolist()
+    assert "r0" in K.STATE["must_preempt"]
+    K.STATE["enabled"] = True
+    K.STATE.pop("must_preempt", None)
+
+
+def test_persistent_view_never_reallocates(monkeypatch):
+    """A table that does not fit the buffers (cannot happen with vLLM's fixed input tables) is served from the
+    runner's tensors with K3 off; the buffers keep their address."""
+    common, per, L0 = _persistent_setup(monkeypatch)
+    st = {}
+    K.compact_persistent(common, BLOCK, st, 2)       # buffers sized for max(2, 3 rows) = 3 rows
+    p = st["bt"].data_ptr()
+    big = Common(4, torch.zeros(4, common.block_table_tensor.shape[1], dtype=torch.int32),
+                 torch.zeros(4, dtype=torch.int32), torch.zeros(4, dtype=torch.int32),
+                 torch.zeros(5, dtype=torch.int32), None)
+    cm, changed = K.compact_persistent(big, BLOCK, st, 2)
+    assert not changed and cm is big and st["bt"].data_ptr() == p and not K.STATE["enabled"]
+    K.STATE["enabled"] = True
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU (Triton gather)")
+def test_scores_find_attended_blocks_per_token_head_int8(monkeypatch):
+    """K3-I14 scoring: int8 keys with one fp32 scale per token and KV head (vLLM int8_per_token_head layout:
+    cache [blocks, H, N, D], scales [blocks, N, H])."""
+    from hermes.kernels.seg_fa2 import gather_dequant
+    monkeypatch.setattr(K, "MIN_PROMPT", 1000)
+    HQ, HKV, D, PAGE = 16, 4, 256, BLOCK
+    L, c = 12 * BLOCK, 512
+    n_pages = L // PAGE
+    g = torch.Generator(device="cuda").manual_seed(1)
+    kf = torch.randn(n_pages, HKV, PAGE, D, device="cuda", generator=g) * 0.1
+    sc_ = kf.abs().amax(-1).clamp_min(1e-8) / 127.0                     # [blocks, H, N]
+    k_cache = torch.round(kf / sc_[..., None]).clamp(-127, 127).to(torch.int8)
+    scales = sc_.permute(0, 2, 1).contiguous()                          # [blocks, N, H]
+    kdq = k_cache.float() * sc_[..., None]
+    pages = torch.arange(n_pages, device="cuda", dtype=torch.int32)
+    q = torch.zeros(c, HQ, D, device="cuda", dtype=torch.bfloat16)
+    kb = kdq[7].permute(1, 0, 2)                                         # block 7: [N, H, D]
+    q[-K.WINDOW:] = (kb.mean(0).repeat_interleave(HQ // HKV, 0) * 400).to(torch.bfloat16)
+    scale = D ** -0.5
+    kfl = kdq.permute(0, 2, 1, 3).reshape(-1, HKV, D).repeat_interleave(HQ // HKV, 1)
+    logits = torch.einsum("qhd,khd->hqk", q.float(), kfl) * scale
+    lse = torch.logsumexp(logits, -1)
+    K.REQ.clear()
+    K.STATE.update(enabled=True, prefill_rows=["r0"])
+    K.REQ["r0"] = {"max_tokens": 1200, "prompt_len": L, "scores": None, "keep": None}
+    kbuf = torch.empty(L, HKV, D, device="cuda", dtype=torch.bfloat16)
+    errs = K.STATS["errors"]
+    K.score_final_chunk(0, q, k_cache, pages, L, c, scale, scales, lse, gather_dequant, kbuf, 4096)
+    sc = K.REQ["r0"]["scores"]
+    assert K.STATS["errors"] == errs and K.STATE["enabled"]
+    assert int(sc.argmax()) == 7
+    assert abs(float(sc.sum()) - HQ * K.WINDOW) / (HQ * K.WINDOW) < 0.03
