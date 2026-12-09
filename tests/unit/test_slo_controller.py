@@ -493,6 +493,8 @@ def _sib_world(monkeypatch, free_blocks, leader_computed, hits=None):
     monkeypatch.setitem(sys.modules, "vllm.v1.request", req_mod)
     monkeypatch.setattr(slo, "SIB_RESERVE", True)
     slo._SIB_SEEN.clear()
+    slo._SIB_STEP.update(ids=frozenset(), fails=0, until=0.0)
+    slo._SIB_CACHE[0] = None
     kv = _FakeKV(1000)
     hits = hits or {}
     kv.get_num_cached_tokens = lambda r: hits.get(r.request_id, 0)
@@ -563,6 +565,7 @@ def test_sibling_reserve_expires_for_released_requests(monkeypatch):
 def test_sibling_step_serves_ready_siblings_instead_of_the_long_prefill(monkeypatch):
     hits = {f"sib{i}": 73_000 for i in range(3)}
     sched, kv, leader, other, dec, sibs = _sib_world(monkeypatch, free_blocks=20, leader_computed=74_100, hits=hits)
+    monkeypatch.setattr(slo, "SIB_BACKOFF_S", 0.0)                # this test repeats the same step: no back-off
     per = 1 + slo.SIB_EXTRA
     # leader has 400 tokens left (finishes this step), "other" is a long prefill: it sits the step out
     skip, budget = slo.sibling_step(sched, 1 + 3000)
@@ -630,3 +633,22 @@ def test_sibling_reserve_is_evaluated_once_per_scheduler_step(monkeypatch):
     sched.current_step += 1
     assert slo.sibling_reserve(sched) == a and len(calls) == 2 * n               # next step: evaluated again
     slo._SIB_CACHE[0] = None
+
+
+def test_sibling_step_backs_off_when_it_admits_nothing(monkeypatch):
+    """vLLM stops admitting at the first waiting request that does not fit: a sibling step can admit nothing. The
+    long prefill must not sit out forever."""
+    hits = {f"sib{i}": 73_000 for i in range(3)}
+    sched, kv, leader, other, dec, sibs = _sib_world(monkeypatch, free_blocks=20, leader_computed=74_100, hits=hits)
+    before = slo.STATS["sib_backoff"]
+    assert slo.sibling_step(sched, None)[0] == [other]            # sibling step 1
+    assert slo.sibling_step(sched, None)[0] == [other]            # nothing was admitted: 1 failure, one more try
+    assert slo.sibling_step(sched, None) == ([], None)            # 2 failures: back off
+    assert slo.STATS["sib_backoff"] == before + 1
+    assert slo.sibling_step(sched, None) == ([], None)            # still backing off
+    slo._SIB_STEP["until"] = 0.0                                  # back-off over
+    assert slo.sibling_step(sched, None)[0] == [other]
+    sched.waiting = sibs[1:]                                      # progress: one sibling was admitted
+    assert slo.sibling_step(sched, None)[0] == [other]
+    sched.waiting = sibs[2:]
+    assert slo.sibling_step(sched, None)[0] == [other] and slo._SIB_STEP["fails"] == 0

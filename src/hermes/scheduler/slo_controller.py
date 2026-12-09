@@ -397,6 +397,8 @@ SIB_NEAR = int(os.environ.get("HERMES_SLO_SIB_NEAR", "16384"))               # l
 SIB_MAX_S = float(os.environ.get("HERMES_SLO_SIB_MAX_S", "8"))
 _SIB_SEEN: dict = {}                    # request_id -> monotonic time the request first counted
 _SIB_CACHE: list = [None, (0, {})]     # [(id(scheduler), current_step), result]
+SIB_BACKOFF_S = float(os.environ.get("HERMES_SLO_SIB_BACKOFF_S", "2.0"))
+_SIB_STEP: dict = {"ids": frozenset(), "fails": 0, "until": 0.0}   # last sibling step's ready set (livelock guard)
 
 
 def sibling_reserve(sched, now=None):
@@ -462,6 +464,21 @@ def sibling_step(sched, budget):
         return [], budget                      # nobody takes the budget away from the waiting requests
     ready = ready_remainders(sched)
     if not ready:
+        _SIB_STEP["fails"] = 0
+        return [], budget
+    # livelock guard: vLLM admits in queue order and stops at the first waiting request that does not fit, so a
+    # sibling step can admit nothing. Two such steps in a row (same ready set) -> no sibling steps for SIB_BACKOFF_S.
+    now = time.monotonic()
+    ids = frozenset(r.request_id for r, _ in ready)
+    if _SIB_STEP["ids"] and _SIB_STEP["ids"] <= ids:
+        _SIB_STEP["fails"] += 1
+        if _SIB_STEP["fails"] >= 2:
+            _SIB_STEP.update(ids=frozenset(), fails=0, until=now + SIB_BACKOFF_S)
+            STATS["sib_backoff"] += 1
+    elif _SIB_STEP["ids"]:
+        _SIB_STEP["fails"] = 0
+    _SIB_STEP["ids"] = frozenset()
+    if now < _SIB_STEP["until"]:
         return [], budget
     decodes = [r for r in sched.running if r.num_computed_tokens >= r.num_prompt_tokens]
     room = (budget if budget is not None else sched.max_num_scheduled_tokens) - len(decodes)
@@ -482,6 +499,7 @@ def sibling_step(sched, budget):
         return [], budget
     STATS["sib_steps"] += 1
     STATS["sib_requests"] += n
+    _SIB_STEP["ids"] = ids
     return long_pf, len(decodes) + min(tok, room)
 
 
