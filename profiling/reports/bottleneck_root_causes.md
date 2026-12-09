@@ -178,7 +178,11 @@ W03 targets (directive): 0.30 req/s = 200 s (-16.3 s), 0.35 = 171.4 s (-44.9 s),
 * **JCK (design, MODEL):** the last request recomputes 1,050 tokens because its book's GDN state exists only at the
   last 1088-token page (119,680). With 64-token junction checkpoints (vLLM v0.34 has them, gated on EAGLE) an earlier
   sibling leaves a state at the junction (120,640) and the last request recomputes 154 tokens: about -0.13..-0.20 s
-  (`benchmarks/analysis/junction_recompute.py`, real prompts; cache residency assumed).
+  (`benchmarks/analysis/junction_recompute.py`, real prompts; cache residency assumed). Stock v0.34 does not get
+  there: `prefix_match_unit: 64` alone only adds each request's own tail checkpoint, which every sibling's shared
+  prefix falls short of (last request: 120,621 vs tail 120,640): 1.5 % fewer recomputed tokens over the sample, none
+  for the last request. JCK needs interior 64-token registration of the attention tail block + the junction
+  checkpoint without EAGLE (docs/research/qps_deepdive5/README.md): deferred (accuracy risk).
 * **Status:** ROOT CAUSE CONFIRMED for the tokenization share on the dev CPU; pod split NOT MEASURED; FE-TOK effect on
   the pod NOT MEASURED.
 

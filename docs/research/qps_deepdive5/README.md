@@ -40,6 +40,18 @@ leaving in one chunk, so short answers would stream at decode pace and their TPO
   and only 41 gaps of 1-10 ms in a 35 s window (mostly prefill `index_select`), so the sync is not a ~2 ms per-step
   gap there. The exposed part after the sync is index_select + H2D + `cudaGraphLaunch` (profiler-inflated 0.43 ms
   per gap in prof-v122). Unprofiled size: NOT MEASURED (nsys).
+* **JCK does not trigger in our workload with stock v0.34 machinery (code read + real prompts, 2026-12-09).**
+  `shared_prefix_boundary` is set only when the attention hit runs past the Mamba hit. The attention group registers
+  fine-grained (64-token) entries only at each request's *final* prompt boundary (`FullAttentionManager.
+  _cache_partial_tail_block`: "intermediate hash boundaries inside the same cache block are intentionally skipped").
+  In the official sample every sibling diverges *before* the earlier requests' tails: the last request shares 120,621
+  tokens with en_sum/147/0 (tail 120,640) and 120,662 with en_sum_blank/147/0 (tail 120,704). So with
+  `prefix_match_unit: 64` alone the last request still recomputes 1,050 tokens, and the whole sample saves only 19K
+  of 1.24M recomputed tokens (1.5 %). A working JCK needs three changes: (1) register every 64-token boundary of the
+  attention group's partial tail block, (2) lift the EAGLE gate so the second sibling stops its chunk at the junction
+  and checkpoints the GDN state there, (3) `prefix_match_unit: 64`. Then the third and later siblings resume at the
+  junction (the 1,050 -> 154 figure above). This is a change inside vLLM's hybrid prefix cache: deferred until it can
+  be tested end to end (accuracy risk), not started.
 * **JCK gate.** Confirmed in `vllm/v1/core/kv_cache_manager.py`: `mamba_shared_prefix_checkpoint = enable and
   bool(eagle_group_ids) and enable_partial_hash_hits and num_reprefillable_tokens == 0`. Upstream PR #62278 states
   "No behavior change without EAGLE"; the reason for the gate is not documented. Lifting it is a code change with an
