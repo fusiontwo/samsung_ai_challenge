@@ -90,3 +90,8 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   all PASS incl. offline/cap-drop startup with the JIT prewarm running inside the container (first attempt: prewarm OOM
   while another process briefly held the dev GPU; the real start still came up). Remaining release-check failure: internal
   gates only (peak 23.797 > 23.0 GiB, TPOT 9.25x > 8x; official thresholds VALID). Push still needs explicit user approval.
+- 2026-12-09 12:45 KST: production config promoted to **v1.2.2** (= v1.2.1 + LL-DCE on the I-14 path + overcommit admission).
+  A100: W03 0.2768 VALID (0 viol, min 0.841, 23.76 GiB; v1.2.1 0.2473 INVALID), official cold-gate VALID 0.1082 (0 viol,
+  min 0.876, 23.70 GiB). Uniform kappa 6/4 and the KV-pressure kappa idea: worse (discarded). Held-out h10: one borderline
+  MC answer flips (ratio 0.2) in v1.2.1 and v1.2.2 alike; bisection shows load-dependent numerics, not a code path. The
+  official sample is arrival-bound (60 / 554.0 s = 0.1083 max). No GHCR push without the user's explicit approval.

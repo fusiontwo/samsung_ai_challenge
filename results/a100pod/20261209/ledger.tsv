@@ -1,0 +1,10 @@
+2026-12-09T03:13:24Z	run	h10-v121	archive/v1.2.1_submission.yaml	stress:--books heldout:10 --seed 303 --arrival burst --burst 60	OK	requests=54 lines=54 errors=0 qps=0.1814
+2026-12-09T03:13:24Z	gate	h10-v121	h10	INVALID	GATED	INVALID failed=min_accuracy,slo qps 0.1814 mean 1.0027 min 0.2 viol 46 ttft_x [268.678, 'en_sum_blank/139/1'] tpot_x [17.75, 'en_sum_blank/36/0'] peak 23.717
+2026-12-09T03:20:49Z	run	h10-v122	candidates/v122_lldce.yaml	stress:--books heldout:10 --seed 303 --arrival burst --burst 60	OK	requests=54 lines=54 errors=0 qps=0.1802
+2026-12-09T03:20:49Z	gate	h10-v122	h10	INVALID	GATED	INVALID failed=min_accuracy,slo qps 0.1802 mean 1.0018 min 0.2 viol 50 ttft_x [326.837, 'en_sum_blank/89/1'] tpot_x [14.247, 'en_sum_next/36/1'] peak 23.736
+2026-12-09T03:28:34Z	run	h10-v122oc-2	candidates/v122oc.yaml	stress:--books heldout:10 --seed 303 --arrival burst --burst 60	OK	requests=54 lines=54 errors=0 qps=0.1677
+2026-12-09T03:28:34Z	gate	h10-v122oc-2	h10	INVALID	GATED	INVALID failed=min_accuracy,slo qps 0.1677 mean 1.0038 min 0.2 viol 45 ttft_x [287.223, 'en_sum_blank/139/1'] tpot_x [4.27, 'en_sum_next/91/1'] peak 23.756
+2026-12-09T03:32:01Z	run	b2-v121	archive/v1.2.1_submission.yaml	stress:--books heldout:10 --seed 303 --id-prefix /1/,/50/ --arrival burst --burst 60	OK	requests=12 lines=12 errors=0 qps=0.2144
+2026-12-09T03:32:01Z	analyse	b2-v121-first	-	-	OK	en_sum_blank/1/0=Th en_sum_blank/1/1=Th en_sum_blank/50/0=Th en_sum_blank/50/1=Th en_sum_next/1/0=A. en_sum_next/1/1=A. en_sum_next/1/2=B. en_sum_next/50/0=B. en_sum_next/50/1=A. en_sum_next/50/2=C. tail1=0
+2026-12-09T03:35:42Z	run	b2-v121nodec	experiments/a100/exp_v121_nodec.yaml	stress:--books heldout:10 --seed 303 --id-prefix /1/,/50/ --arrival burst --burst 60	OK	requests=12 lines=12 errors=0 qps=0.1825
+2026-12-09T03:35:43Z	analyse	b2-v121nodec-first	-	-	OK	en_sum_blank/1/0=Th en_sum_blank/1/1=Th en_sum_blank/50/0=Th en_sum_blank/50/1=Th en_sum_next/1/0=A. en_sum_next/1/1=A. en_sum_next/1/2=B. en_sum_next/50/0=B. en_sum_next/50/1=A. en_sum_next/50/2=D. tail1=0

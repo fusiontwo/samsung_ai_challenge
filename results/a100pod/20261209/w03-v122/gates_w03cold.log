@@ -1,0 +1,113 @@
+{
+ "candidate": "results/a100pod/20261209/w03-v122",
+ "reference": "results/a100pod/20261208/w03-ref",
+ "single_run": "results/a100pod/20261208/ref-single-cold",
+ "thresholds": {
+  "mean_ratio": 0.95,
+  "min_ratio": 0.6,
+  "slo_factor": 10.0,
+  "mem_cap_gib": 24.0
+ },
+ "req_throughput": 0.256,
+ "output_tok_throughput": 41.8,
+ "num_errors": 0,
+ "mean_ratio": 1.0014,
+ "min_ratio": 0.9249,
+ "min_ratio_id": "en_sum/14/0",
+ "peak_gpu_GiB": 23.82,
+ "peak_gpu_excl_foreign_GiB": 23.82,
+ "foreign_events": 0,
+ "slo": {
+  "status": "FAIL",
+  "violations": [
+   {
+    "id": "en_sum/147/0",
+    "metric": "ttft",
+    "value": 150841.5,
+    "limit": 145812.0
+   },
+   {
+    "id": "en_sum/48/0",
+    "metric": "ttft",
+    "value": 131875.6,
+    "limit": 119770.0
+   },
+   {
+    "id": "en_sum_blank/147/0",
+    "metric": "ttft",
+    "value": 152075.2,
+    "limit": 145579.0
+   },
+   {
+    "id": "en_sum_blank/147/1",
+    "metric": "ttft",
+    "value": 152072.5,
+    "limit": 145688.0
+   },
+   {
+    "id": "en_sum_blank/48/0",
+    "metric": "ttft",
+    "value": 131870.2,
+    "limit": 119207.0
+   },
+   {
+    "id": "en_sum_blank/48/1",
+    "metric": "ttft",
+    "value": 131869.0,
+    "limit": 119428.0
+   },
+   {
+    "id": "en_sum_next/147/0",
+    "metric": "ttft",
+    "value": 152323.6,
+    "limit": 146830.0
+   },
+   {
+    "id": "en_sum_next/147/1",
+    "metric": "ttft",
+    "value": 152320.8,
+    "limit": 146435.0
+   },
+   {
+    "id": "en_sum_next/147/2",
+    "metric": "ttft",
+    "value": 152318.6,
+    "limit": 146814.0
+   },
+   {
+    "id": "en_sum_next/48/0",
+    "metric": "ttft",
+    "value": 132502.9,
+    "limit": 119851.0
+   },
+   {
+    "id": "en_sum_next/48/1",
+    "metric": "ttft",
+    "value": 131873.0,
+    "limit": 119558.0
+   },
+   {
+    "id": "en_sum_next/48/2",
+    "metric": "ttft",
+    "value": 132500.2,
+    "limit": 119434.0
+   }
+  ]
+ },
+ "worst_ttft_ratio": [
+  11.094,
+  "en_sum_next/48/2"
+ ],
+ "worst_tpot_ratio": [
+  5.425,
+  "en_sum_next/86/0"
+ ],
+ "checks": {
+  "errors": true,
+  "mean_accuracy": true,
+  "min_accuracy": true,
+  "slo": false,
+  "memory": true
+ },
+ "verdict": "INVALID"
+}

@@ -1,0 +1,4 @@
+[hermes] (pid 6377) pth_seg: split-KV decode kernel on (tile 64, warps 4, stages 2, waves 8, max seqs 64)
+[hermes] (pid 6377) pth_seg: SEG-FA2 scratch allocated for per-token-head KV (segment 16384, max chunk 8192)
+[hermes] (pid 6377) pth_seg: stats {'prefill_rows': 64, 'prefill_tokens': 128}
+[hermes] (pid 6377) pth_seg: stats {'prefill_rows': 7049, 'prefill_tokens': 8756024, 'calls': 2000, 'decode_rows': 4184, 'dce_rows_skipped': 1091789}

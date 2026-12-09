@@ -1,0 +1,317 @@
+{
+ "candidate": "results/a100pod/20261209/h10-v121",
+ "reference": "results/a100pod/20261208/h10-ref",
+ "single_run": "results/a100pod/20261208/h10-ref",
+ "thresholds": {
+  "mean_ratio": 0.95,
+  "min_ratio": 0.6,
+  "slo_factor": 10.0,
+  "mem_cap_gib": 24.0
+ },
+ "req_throughput": 0.1814,
+ "output_tok_throughput": 28.2,
+ "num_errors": 0,
+ "mean_ratio": 1.0027,
+ "min_ratio": 0.2,
+ "min_ratio_id": "en_sum_next/1/0",
+ "peak_gpu_GiB": 23.717,
+ "peak_gpu_excl_foreign_GiB": 23.717,
+ "foreign_events": 0,
+ "slo": {
+  "status": "FAIL",
+  "violations": [
+   {
+    "id": "en_sum_blank/1/0",
+    "metric": "ttft",
+    "value": 13533.1,
+    "limit": 3781.0
+   },
+   {
+    "id": "en_sum_blank/1/1",
+    "metric": "ttft",
+    "value": 13531.5,
+    "limit": 3386.0
+   },
+   {
+    "id": "en_sum_blank/139/0",
+    "metric": "ttft",
+    "value": 284076.8,
+    "limit": 10615.0
+   },
+   {
+    "id": "en_sum_blank/139/1",
+    "metric": "ttft",
+    "value": 284073.3,
+    "limit": 10573.0
+   },
+   {
+    "id": "en_sum_blank/19/0",
+    "metric": "ttft",
+    "value": 97012.0,
+    "limit": 5918.0
+   },
+   {
+    "id": "en_sum_blank/19/1",
+    "metric": "ttft",
+    "value": 97010.4,
+    "limit": 5652.0
+   },
+   {
+    "id": "en_sum_blank/30/0",
+    "metric": "ttft",
+    "value": 238700.1,
+    "limit": 9413.0
+   },
+   {
+    "id": "en_sum_blank/30/1",
+    "metric": "ttft",
+    "value": 238697.8,
+    "limit": 10193.0
+   },
+   {
+    "id": "en_sum_blank/35/0",
+    "metric": "ttft",
+    "value": 186969.6,
+    "limit": 10850.0
+   },
+   {
+    "id": "en_sum_blank/35/1",
+    "metric": "ttft",
+    "value": 186967.3,
+    "limit": 10539.0
+   },
+   {
+    "id": "en_sum_blank/36/0",
+    "metric": "ttft",
+    "value": 35973.2,
+    "limit": 5606.0
+   },
+   {
+    "id": "en_sum_blank/36/0",
+    "metric": "tpot",
+    "value": 7.1,
+    "limit": 4.0
+   },
+   {
+    "id": "en_sum_blank/36/1",
+    "metric": "ttft",
+    "value": 36204.5,
+    "limit": 5827.0
+   },
+   {
+    "id": "en_sum_blank/50/0",
+    "metric": "ttft",
+    "value": 143259.1,
+    "limit": 6854.0
+   },
+   {
+    "id": "en_sum_blank/50/1",
+    "metric": "ttft",
+    "value": 143257.3,
+    "limit": 6625.0
+   },
+   {
+    "id": "en_sum_blank/89/0",
+    "metric": "ttft",
+    "value": 115308.0,
+    "limit": 6191.0
+   },
+   {
+    "id": "en_sum_blank/89/1",
+    "metric": "ttft",
+    "value": 115306.2,
+    "limit": 5911.0
+   },
+   {
+    "id": "en_sum_blank/91/0",
+    "metric": "ttft",
+    "value": 122193.5,
+    "limit": 5271.0
+   },
+   {
+    "id": "en_sum_blank/91/1",
+    "metric": "ttft",
+    "value": 123136.7,
+    "limit": 5308.0
+   },
+   {
+    "id": "en_sum_next/1/0",
+    "metric": "ttft",
+    "value": 14196.5,
+    "limit": 4474.0
+   },
+   {
+    "id": "en_sum_next/1/1",
+    "metric": "ttft",
+    "value": 13535.8,
+    "limit": 3964.0
+   },
+   {
+    "id": "en_sum_next/1/2",
+    "metric": "ttft",
+    "value": 13534.6,
+    "limit": 3887.0
+   },
+   {
+    "id": "en_sum_next/139/0",
+    "metric": "ttft",
+    "value": 284086.7,
+    "limit": 10675.0
+   },
+   {
+    "id": "en_sum_next/139/1",
+    "metric": "ttft",
+    "value": 284083.5,
+    "limit": 10672.0
+   },
+   {
+    "id": "en_sum_next/139/2",
+    "metric": "ttft",
+    "value": 284080.2,
+    "limit": 10647.0
+   },
+   {
+    "id": "en_sum_next/19/0",
+    "metric": "ttft",
+    "value": 97019.0,
+    "limit": 6449.0
+   },
+   {
+    "id": "en_sum_next/19/1",
+    "metric": "ttft",
+    "value": 97015.7,
+    "limit": 6451.0
+   },
+   {
+    "id": "en_sum_next/19/2",
+    "metric": "ttft",
+    "value": 97013.6,
+    "limit": 6352.0
+   },
+   {
+    "id": "en_sum_next/30/0",
+    "metric": "ttft",
+    "value": 238707.8,
+    "limit": 10840.0
+   },
+   {
+    "id": "en_sum_next/30/1",
+    "metric": "ttft",
+    "value": 238705.3,
+    "limit": 10473.0
+   },
+   {
+    "id": "en_sum_next/30/2",
+    "metric": "ttft",
+    "value": 238702.7,
+    "limit": 10280.0
+   },
+   {
+    "id": "en_sum_next/35/0",
+    "metric": "ttft",
+    "value": 186977.1,
+    "limit": 10916.0
+   },
+   {
+    "id": "en_sum_next/35/1",
+    "metric": "ttft",
+    "value": 186974.7,
+    "limit": 10805.0
+   },
+   {
+    "id": "en_sum_next/35/2",
+    "metric": "ttft",
+    "value": 186972.1,
+    "limit": 10599.0
+   },
+   {
+    "id": "en_sum_next/36/0",
+    "metric": "ttft",
+    "value": 36531.0,
+    "limit": 6404.0
+   },
+   {
+    "id": "en_sum_next/36/1",
+    "metric": "ttft",
+    "value": 37648.0,
+    "limit": 6337.0
+   },
+   {
+    "id": "en_sum_next/36/2",
+    "metric": "ttft",
+    "value": 37019.5,
+    "limit": 6273.0
+   },
+   {
+    "id": "en_sum_next/50/0",
+    "metric": "ttft",
+    "value": 143264.6,
+    "limit": 6779.0
+   },
+   {
+    "id": "en_sum_next/50/1",
+    "metric": "ttft",
+    "value": 143262.8,
+    "limit": 6819.0
+   },
+   {
+    "id": "en_sum_next/50/2",
+    "metric": "ttft",
+    "value": 143261.2,
+    "limit": 6714.0
+   },
+   {
+    "id": "en_sum_next/89/0",
+    "metric": "ttft",
+    "value": 115313.6,
+    "limit": 6166.0
+   },
+   {
+    "id": "en_sum_next/89/1",
+    "metric": "ttft",
+    "value": 115311.8,
+    "limit": 5993.0
+   },
+   {
+    "id": "en_sum_next/89/2",
+    "metric": "ttft",
+    "value": 115309.9,
+    "limit": 5947.0
+   },
+   {
+    "id": "en_sum_next/91/0",
+    "metric": "ttft",
+    "value": 123143.8,
+    "limit": 5855.0
+   },
+   {
+    "id": "en_sum_next/91/1",
+    "metric": "ttft",
+    "value": 123141.4,
+    "limit": 5945.0
+   },
+   {
+    "id": "en_sum_next/91/2",
+    "metric": "ttft",
+    "value": 123139.8,
+    "limit": 5840.0
+   }
+  ]
+ },
+ "worst_ttft_ratio": [
+  268.678,
+  "en_sum_blank/139/1"
+ ],
+ "worst_tpot_ratio": [
+  17.75,
+  "en_sum_blank/36/0"
+ ],
+ "checks": {
+  "errors": true,
+  "mean_accuracy": true,
+  "min_accuracy": false,
+  "slo": false,
+  "memory": true
+ },
+ "verdict": "INVALID"
+}

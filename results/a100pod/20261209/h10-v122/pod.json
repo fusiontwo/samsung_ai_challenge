@@ -1,0 +1,7 @@
+{
+ "host": "runpod",
+ "config": "candidates/v122_lldce.yaml",
+ "base_image": "vllm/vllm-openai:v0.34.0@sha256:cf5b2fdd...",
+ "gpu": "NVIDIA A100-SXM4-80GB, 81920 MiB, 590.48.01",
+ "note": "process mode (no container isolation); A100-80GB is a proxy for the evaluator's A100 40GB PCIe"
+}

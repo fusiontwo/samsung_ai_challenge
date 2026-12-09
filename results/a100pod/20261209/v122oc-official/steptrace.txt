@@ -1,0 +1,5 @@
+results/a100pod/20261209/v122oc-official: 8691 steps, 270.3 s traced
+  prefill-only     193 steps    140.3 s (51.9%)  prefill   1154.0K tok (   8222 tok/s)  decode 0.0 tok  mean step 727.2 ms
+  decode-only     8426 steps    121.0 s (44.7%)  prefill      0.0K tok (      0 tok/s)  decode 9420.0 tok  mean step 14.4 ms
+  mixed             71 steps      9.0 s ( 3.3%)  prefill     84.4K tok (   9360 tok/s)  decode 76.0 tok  mean step 126.9 ms
+  time with requests waiting but no prefill scheduled: 1.1 s; idle gaps excluded: 307.6 s
