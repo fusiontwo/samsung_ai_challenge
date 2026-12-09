@@ -65,6 +65,12 @@ leaving in one chunk, so short answers would stream at decode pace and their TPO
   bool(eagle_group_ids) and enable_partial_hash_hits and num_reprefillable_tokens == 0`. Upstream PR #62278 states
   "No behavior change without EAGLE"; the reason for the gate is not documented. Lifting it is a code change with an
   accuracy risk (hybrid prefix bugs have collapsed accuracy before, e.g. upstream #61282), so it needs the tests above.
+  **Update (2026-12-09 evening):** upstream #66234 (merged 2026-11-20, in v0.35.0 of 2026-12-08, not in v0.34) drops
+  `bool(eagle_group_ids)` and `num_reprefillable_tokens == 0` from this predicate as part of the lookahead-hash refactor
+  (~8K diff lines), i.e. change (2) exists upstream. Change (1) does not: the attention group still registers only each
+  request's final 64-token tail, so in the official sample the second sibling's attention hit stops at the 1088 page
+  (119,680), never past the Mamba hit, and no junction is defined. JCK on v0.34 would mean backporting the gate part of
+  #66234 plus our own change (1).
 * **Hardware note carried from deep-dive 4.** Our pod is an A100-SXM4-80GB (2.04 TB/s, 400 W); the evaluator is an
   A100-40GB PCIe (1.56 TB/s, 250 W). Memory-bound savings are worth more there.
 
