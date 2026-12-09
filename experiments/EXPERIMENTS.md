@@ -520,3 +520,76 @@ Dev runs (functional, graph mode, `hermes:v1.2.3-rc2` image with the working tre
 | exp059-exact-sib-i18-pin-pressure | dev_v125_exact_pressure | 37 | 0 | yes | exact line + I-17 + I-18 + pin under KV pressure (6 docs x 28K tokens vs a ~115K-token pool): 0 preemptions, 18 sibling steps / 45 sibling requests |
 | exp060-stepprof-dev | dev_v125_exact_pressure + HERMES_STEP_PROF=30 | - | 0 | - | step profiler hook: 14 steps profiled, 0 errors (dev shares are GEMM-dominated by the weight offload; functional check of the tool only) |
 | exp061-exact-bank-pressure | dev_v126_exact_bank_pressure | 37 | 0 | yes | + whole-answer sprint + I-19 banking: 1,569 banking steps, 105 spend steps, 0 preemptions, 0 controller errors; outputs identical across the repeat pass |
+
+### N10 A100 arms (MEASURED, RunPod **NVIDIA A100 80GB PCIe**, 300 W cap, process mode, 24 GiB cap by the memory plan; 2026-12-09 23:24 - 2026-12-10 KST)
+
+Not the evaluator's A100 40GB PCIe and not the SXM4 pod of 12-08/09: QPS on this pod is ~10-25% below the SXM4 numbers
+of the same build (v1.2.2: 0.2768 on SXM4, 0.2094 here). Workload W03 = the 60 official requests in one burst.
+Two references, both kept: SXM4 (`results/a100pod/20261208/{w03-ref,ref-single-cold}`) and the same-pod cold single
+run (`results/a100pod/20261210/ref-single-cold`, BF16/BF16, uncapped). Thresholds unchanged. "own" peak = device peak
+minus what the sampler attributes to a foreign process (the host adds 0.414 GiB for ~1.5 s every 15 minutes).
+Every run of the session, failed and invalid ones included, is in `results/a100pod/20261210/ledger.tsv`.
+
+| run | config | makespan s | saved vs base s | raw QPS | valid QPS (same-pod ref, strict gate) | valid QPS (same-pod ref, own memory) | verdict SXM4 ref / same-pod ref | mean acc | worst acc | SLO viol (SXM4 / same-pod) | worst TTFT x (SXM4 / same-pod) | worst TPOT x (same-pod) | peak GiB (device / own) | recomputed tok |
+|---|---|---:|---:|---:|---:|---:|---|---:|---:|---|---|---:|---|---:|
+| w03-v122-l1 | submission | 286.5 | +0.0 | 0.2094 | - | - | INVALID / INVALID | 1.0027 | 0.9409 | 10 / 4 | 18.653 / 16.049 | 5.5 | 23.764 / 23.764 | 171058 |
+| w03-v122-next-1 | exp_v122_next | 237.1 | +49.5 | 0.2531 | 0.2531 | 0.2531 | INVALID / VALID | 1.0013 | 0.7890 | 4 / 0 | 11.08 / 9.606 | 7.092 | 23.859 / 23.859 | 2240 |
+| w03-next-nooc-1 | exp_v122_next_nooc | 242.2 | +44.3 | 0.2477 | 0.2477 | 0.2477 | INVALID / VALID | 1.0003 | 0.8525 | 6 / 0 | 10.235 / 8.889 | 6.557 | 23.857 / 23.857 | 67456 |
+| w03-next-i18-1 | exp_v122_next_i18 | 249.1 | +37.5 | 0.2409 | - | - | INVALID / INVALID | 0.9993 | 0.8815 | 8 / 1 | 10.178 / 8.863 | 12.047 | 24.191 / 23.808 | 1152 |
+| w03-next-i18-sib-1 | exp_v122_next_i18_sib | 246.2 | +40.3 | 0.2437 | 0.2437 | 0.2437 | INVALID / VALID | 0.9999 | 0.8590 | 7 / 0 | 10.07 / 8.746 | 4.993 | 23.799 / 23.799 | 0 |
+| w03-next-i18-sib-pin-1 | exp_v122_next_i18_sib_pin | 239.0 | +47.5 | 0.2510 | - | 0.2510 | INVALID / INVALID (memory: foreign blip) | 1.0020 | 0.9415 | 0 / 0 | 9.833 / 8.54 | 5.25 | 24.115 / 23.799 | 0 |
+| w03-next-i18-sib-pin-c4096-1 | exp_v122_next_i18_sib_pin_c4096 | 251.6 | +35.0 | 0.2385 | 0.2385 | 0.2385 | INVALID / VALID | 1.0031 | 0.9362 | 7 / 0 | 10.226 / 8.905 | 5.5 | 23.768 / 23.768 | 0 |
+| w03-k3-next-i18-sib-1 | exp_v124_k3_next_i18_sib | 252.3 | +34.2 | 0.2378 | - | 0.2378 | INVALID / INVALID (memory: foreign blip) | 1.0005 | 0.9293 | 7 / 0 | 10.31 / 8.954 | 7.092 | 24.076 / 23.803 | 0 |
+| w03-k3-next-i18-sib-pin-1 | exp_v124_k3_next_i18_sib_pin | 280.4 | +6.2 | 0.2140 | - | - | INVALID / INVALID | 1.0019 | 0.9043 | 20 / 6 | 11.99 / 10.413 | 8.535 | 23.824 / 23.824 | 0 |
+| w03-k3-keep32-next-i18-sib-pin-1 | exp_v124_k3_keep32_next_i18_sib_pin | 276.2 | +10.3 | 0.2172 | 0.2172 | 0.2172 | INVALID / VALID | 0.9984 | 0.8107 | 7 / 0 | 11.018 / 9.569 | 9.331 | 23.705 / 23.705 | 0 |
+| w03-v124-k3-1 | v124_k3 | 245.0 | +41.5 | 0.2449 | - | - | INVALID / INVALID | 0.9821 | 0.0909 | 7 / 0 | 10.137 / 8.813 | 8.667 | 23.744 / 23.744 | 0 |
+| w03-x1-1 | exp_v130_exact | 259.2 | +27.4 | 0.2315 | 0.2315 | 0.2315 | INVALID / VALID | 1.0012 | 0.9490 | 6 / 0 | 10.158 / 8.822 | 5.887 | 23.701 / 23.701 | 0 |
+| w03-x3-1 | exp_v130_exact_bank | 236.3 | +50.2 | 0.2539 | - | 0.2539 | INVALID / INVALID (memory: foreign blip) | 1.0028 | 0.9144 | 0 / 0 | 9.402 / 8.184 | 5.75 | 24.191 / 23.798 | 0 |
+| w03-x5-1 | exp_v130_rc_bank | 240.1 | +46.4 | 0.2499 | 0.2499 | 0.2499 | VALID / VALID | 1.0012 | 0.8715 | 0 / 0 | 9.569 / 8.311 | 6.0 | 22.768 / 22.768 | 0 |
+| w03-k3-x3-1 | exp_v131_k3_bank | 221.9 | +64.6 | 0.2704 | - | 0.2704 | INVALID / INVALID (memory: foreign blip) | 1.0027 | 0.9474 | 0 / 0 | 8.919 / 7.746 | 5.5 | 24.232 / 23.851 | 0 |
+| w03-x1-stepprof | exp_v130_exact.yaml | - | - | - | - | run OK: requests=60 lines=60 errors=0 qps=0.246 | - | - | - | - | - | - | - |
+| w03-k3-x5-1 | exp_v131_k3_rc_bank | 225.3 | +61.2 | 0.2663 | 0.2663 | 0.2663 | VALID / VALID | 1.0022 | 0.9051 | 0 / 0 | 9.247 / 8.031 | 5.5 | 22.846 / 22.846 | 0 |
+| w03-exact-r2 | exp_v130_rc_bank | 237.2 | +49.3 | 0.2529 | 0.2529 | 0.2529 | VALID / VALID | 1.0012 | 0.8994 | 0 / 0 | 9.699 / 8.423 | 6.0 | 22.766 / 22.766 | 0 |
+| w03-exact-r3 | exp_v130_rc_bank | 241.7 | +44.8 | 0.2482 | 0.2482 | 0.2482 | VALID / VALID | 1.0026 | 0.9342 | 0 / 0 | 9.623 / 8.358 | 5.25 | 23.179 / 22.799 | 0 |
+
+Reading (details and the kernel-level observation: `docs/research/bubble_1210/README.md` sections 5-8):
+- **Recomputation** (v1.2.2: 171,058 tokens in one burst, 94% from one self-preemption of a 208K prompt with no decode
+  running): removed by I-18 in every arm that has it (0 preemption steps). Overcommit OFF is not a fix (67,456 tokens).
+- **Prefix-family stall** (v1.2.2: siblings waiting 90 s / 38 s behind an unrelated long prefill, TTFT 18.65x): removed
+  by I-17 + junction pin (0 SLO violations under both references from `w03-next-i18-sib-pin-1` on).
+- **Whole-answer sprint**: removes the 12x short-answer TPOT case of `w03-next-i18-1`; alone it costs throughput (X1).
+- **I-19 full-chunk banking** (X1 -> X3, one flag): mixed steps 713 -> 152, prefill rate in mixed steps 6,925 -> 9,827
+  tok/s, makespan 259.2 -> 236.3 s. Prefill-carrying time of X5 = 143.6 s = the full-chunk cost of the workload.
+- **Memory margin 1.7 GiB** (X5 = staged v1.3.0): own peak 22.77-22.80 GiB (v1.2.2: 23.76), KV pool 290,799 tokens
+  (was 350,232); costs ~1.6% on W03 and one capacity stall on the official sample (below).
+- **Repeat stability of X5**: 0.2499 / 0.2529 / 0.2482 (mean 0.2503, +-1%), all VALID under both references, 0 SLO
+  violations, 0 recomputed tokens, min accuracy 0.8715-0.9342.
+- **Chunk cap 4096**: negative (0.2385). **Overcommit off**: negative. **K3 + junction pin**: negative (0.2140).
+- **K3 (NOT exact) + banking**: 0.2704 (margin 0.8) / 0.2663 (margin 1.7, VALID under both references): +6.6% over the
+  exact arm at the same margin, from decode concurrency (rows per decode-only step 2.13 vs 1.75). K3 alone on v1.2.2
+  flipped the borderline question en_sum_next/134/1 (ratio 0.09, run INVALID) once in 6 K3 runs; exact int8 runs: 0 of
+  18. By the pre-registered rule (>= 5% over the fastest valid exact arm, 0.2539) K3 was not validated: research track.
+
+Official sample and held-out of the staged v1.3.0 config (same pod):
+
+| run | QPS | gate | verdict | SLO viol | worst TTFT x | worst TPOT x | mean / min acc | peak GiB (device / own) |
+|---|---:|---|---|---:|---:|---:|---|---|
+| official-exact | 0.1082 (arrival-bound, max 0.1083) | cold, SXM4 ref | VALID | 0 | 3.876 | 9.778 | 1.0041 / 0.9537 | 23.160 / 22.771 |
+| | | cold, same-pod ref | VALID | 0 | 3.335 | 4.571 | 1.0041 / 0.9537 | |
+| | | warm, SXM4 ref (for the record) | INVALID (slo) | 13 | 30.607 | 19.75 | 1.0022 / 0.9464 | |
+| | | internal thresholds, SXM4 ref | INVALID (slo: TPOT 9.778 > 8; memory: device 23.16 > 23.0 by the foreign blip) | 1 | | | | |
+| | | internal thresholds, same-pod ref | INVALID (memory only: device 23.16 > 23.0 by the foreign blip, own 22.771) | 0 | | | | |
+| official-next (bundle only, margin 0.8) | 0.1082 | cold SXM4 / same-pod / warm SXM4 | memory-only INVALID (foreign blip, own 23.81) / same / INVALID 13 viol | 0 / 0 / 13 | 2.255 / 1.94 / 25.3 | 7.556 / 2.748 / 21.3 | 1.0021 / 0.9565 | 24.191 / 23.810 |
+| h10-exact (54 held-out requests, burst) | 0.1758 | h10 (reference is a warm sequential run: its SLO column is not a cold gate) | INVALID (min accuracy; slo vs warm ref) | 45 | - | - | 0.9804 / **0.2** | 22.766 |
+| h10-next (bundle only) | 0.1566 | h10 | INVALID (slo vs warm ref) | 47 | - | - | 0.9968 / 0.7246 | 23.8 |
+
+- The worst TPOT ratios of the official sample are 4-6-token answers: the client's TPOT is (time between the first
+  visible text and the end) / (tokens - 1), i.e. one or two decode steps divided by 3-5. The references themselves are
+  bimodal for these requests (en_sum_blank/134/0: 8.35 ms cold SXM4, 0.38 ms warm SXM4, 8.07 ms same-pod), so the
+  ratio is step-quantization noise: 9.778x = our 8.8 ms (two 17.5 ms steps / 4) over a 0.93 ms reference.
+- Margin 1.7 on the official sample: book 32 (73.7K tokens) arrives while book 14 (208K) decodes its summary; the pool
+  is 98.5% full (4-5 free blocks) and the last 831 prompt tokens of book 32 wait 14.4 s for the summary to finish
+  (summary TTFT 28.5 s vs 16.6 s in official-next; 3.3-3.9x single run, limit 10x). Capacity, not policy.
+- h10 min 0.2 = en_sum_next/1/0 (A -> D), the known borderline multiple-choice question: flipped in v1.2.1, v1.2.2 and
+  v1.2.2oc (4 of 4 held-out runs on 12-09), not in h10-next tonight. Load-dependent numerics of the int8-KV line, not a
+  v1.3.0 code path; the risk is unchanged from v1.2.2.
