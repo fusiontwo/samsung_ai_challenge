@@ -189,3 +189,51 @@ Two consequences:
 **K3 (first arm).** `w03-k3-next-i18-sib-1`: 0.2378 QPS, mean 1.0005 / min 0.9293, 6 requests compacted, 314 blocks
 freed, 0 preemptions; KV-blocked decode-only time 40 -> 27 s but mixed time 146 -> 173 s: with more decodes next to the
 prefill, more steps are TPOT-limited small chunks. K3 alone moves the bottleneck to the per-step fixed cost.
+
+## 6. Kernel-level observation on the PCIe card (MEASURED microbenchmarks, A100 80GB PCIe, 2026-12-10 01:44-01:46 KST)
+
+No server running; same tools as on the SXM4 pod of 12-08 (`benchmarks/kernels/bubble_bench.py`, `overlap_bench.py`,
+`benchmarks/micro/hw_ceiling.py`); files `results/a100pod/20261210/{bubble_bench_pcie_c*.json,overlap_bench_pcie_b4.json,
+hw_ceiling_pcie.json,hw_clock_power_kernel.csv}`. Microbenchmark numbers are per piece, not end-to-end gains.
+The card is power-capped during these benches as well (active samples: SM clock 1,266 MHz mean / 1,035 min of 1,410,
+277 W), so the reachable peak is ~280 TFLOP/s (312 x 1266/1410), not 312.
+
+**Hardware ceilings**
+
+| quantity | measured | note |
+|---|---:|---|
+| HBM read / copy bandwidth | 1,784 / 1,713 GB/s | 2 GiB tensors |
+| decode GEMVs, all weights once (M=1 / M=4) | 10.54 / 10.10 ms for 15.86 GB = 1,504 / 1,570 GB/s | 84-88% of the read bandwidth: the weight-read floor of a decode step |
+| engine decode-only step (controller fit, same pod) | 13.6 ms + 0.42 ms x rows + 10.1 ms x Mtok context | 3 ms above the GEMV floor (GDN decode, attention, norms, sampling) |
+| BF16 GEMM at prefill shapes, M=7616 | 217-240 TFLOP/s | 70-77% of nominal, 77-86% of the capped clock's peak |
+| BF16 GEMM, M=1088 | 139-211 TFLOP/s | small output dims (4096x4096) fall to 139 |
+| all GEMMs of one forward, M=7616 | 457.7 ms = 60.1 ms / 1000 tokens | engine token-linear part: 72.7 ms / 1000 tokens (GEMM = 83% of it) |
+| PCIe H2D / D2H pinned | 15.4 / 16.3 GB/s | host KV tier path |
+
+**Per piece of a prefill step (one layer)**
+
+| piece | chunk 7,616 | chunk 1,088 | chunk 544 |
+|---|---|---|---|
+| MLP GEMMs | 9.67 ms, 238 TFLOP/s, idle 1% | 1.60 ms, 205 TFLOP/s, idle 8% | 0.99 ms, 166 TFLOP/s, idle 15% |
+| GDN (FLA chunk rule, production path) | 1.62 ms wall / 1.24 busy (idle 23%) | 1.09 ms wall / 0.21 busy (**idle 81%**) | 1.17 ms wall / 0.12 busy (**idle 89%**) |
+| GDN (FlashInfer kernel, not in production) | 1.44 ms | 0.63 ms (0.44 ms at T=1024) | 0.60 ms |
+| dense attention, context 65,536 | 46.7 ms, 185 TFLOP/s | 9.52 ms, 124 TFLOP/s | 5.27 ms, 111 TFLOP/s |
+| dense attention, context 196,608 | 133.8 ms, 187 TFLOP/s | 27.5 ms, 128 TFLOP/s | 15.3 ms, 115 TFLOP/s |
+
+Reading (the bench stores KV as FP8; production int8 per-token-head has the same structure):
+- **B04 launch bubble in the GDN layers**: the FLA chunk path is 7 kernels of 18-30 us separated by Python; below
+  ~2K tokens the layer costs ~1.0-1.2 ms whatever the chunk (80-89% idle GPU). 24 GDN layers => ~24-28 ms per step.
+- **Context-linear fixed cost in the attention layers**: a 1,088-row chunk costs 9.52 ms where its share of the
+  7,616-row call is 6.67 ms (65K context), 27.5 vs 19.1 ms at 196K: +2.9 ms and +8.4 ms per layer and step
+  (dequantization of the whole cached context into the BF16 scratch, done once per step whatever the chunk). 8
+  attention layers => ~23 ms per step at 65K, ~67 ms at 196K (packed q-tail path for <= 2048 rows: ~12 / ~30 ms).
+- Sum: a small prefill-carrying step pays ~40 ms at 65K context and ~60-90 ms at 196K before any token-proportional
+  work. This is the fixed cost seen in the scheduler trace (section 5) and the reason for I-19.
+- **B09 (resource complementarity)**: prefill chunk and decode batch on two streams in one process: prefill slows
+  1.315x, 22 decode steps fit, net time saved 8.5% (`overlap_bench` b4). No free lunch from co-execution on this card:
+  the decode stream competes for the same bandwidth and SMs. Not pursued.
+- GEMM is at the practical limit of cuBLAS on this card; attention reaches ~66% of the capped peak at full chunks
+  (upper bound of a better attention kernel: ~15 s of the 53 s of W03 attention); decode steps are at 78% of the
+  weight-read floor (upper bound: ~15 s of the 70-85 s).
+- `bubble_bench --chunk 544` aborted in its SPA piece (CUDA illegal address, research-only kernel at a 64-row chunk);
+  the production pieces above had completed. SPA is not part of any candidate.
