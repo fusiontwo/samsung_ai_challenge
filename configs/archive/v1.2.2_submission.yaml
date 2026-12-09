@@ -1,0 +1,58 @@
+# ARCHIVE: the production config of v1.2.2 (GHCR tag v1.2.2, pushed 2026-12-09 22:55 KST), frozen. Experiments named v122 extend this file.
+# PRODUCTION = v1.2.2 (promoted 2026-12-09 from configs/candidates/v122oc.yaml; v1.2.1: configs/archive/v1.2.1_submission.yaml)
+# Held-out (h10, 10 unseen books, burst): en_sum_next/1/0 A -> D (ratio 0.2) in v1.2.1, v1.2.2, v1.2.2oc (x2) alike;
+#   books-1/50-only rerun of v1.2.1 answered A -> load-dependent BF16 GEMM numerics on a borderline question.
+# v1.2.2 = v1.2.1 + LL-DCE on the I-14 path (exact) + overcommit admission (I-13) + 2 online pth_seg checks.
+#   A100 2026-12-09: W03 0.2768 VALID (v1.2.1 0.2473 INVALID 10 viol), official VALID 0.1082 (0 viol, 23.70 GiB).
+# v1.2.1 (standalone, everything explicit) = v1.0.5 with I-14:
+#   KV cache int8_per_token_head (int8 + one fp32 scale per token and KV head; vLLM Triton backend) instead of FP8
+#   e4m3: FP8 flipped borderline answers (A100 W03 en_sum_next/134/1 F1 ratio 0.09, held-out min 0.635); int8 per
+#   token-head: W03 min 0.916, held-out min 0.908, official min 0.955 (A100, 2026-12-09)
+#   + pth_seg: prefill rows through SEG-FA2 with the per-token-head scales (8-9K tok/s vs 1.7K stock)
+#   + split-KV int8 decode kernel (hermes.kernels.pth_decode, HERMES_PTH_DEC) with aligned loads: A100 decode
+#     attention 2.9x the stock kernel; W03 decode-only step 16.7 ms (stock int8 24.3, FP8 16.1)
+#   + JIT prewarm for a fresh container (empty Triton cache), launch._jit_prewarm
+# FP8-only features (SEG-FA2 FlashInfer hook, K3 KV compression, LL-DCE) are off: they hook FlashInfer.
+# Launch config of the decode kernel = A100 microbench best (benchmarks/micro/pth_decode_bench.py, 2026-12-09).
+name: v1.2.2-i14-oc
+vllm_args:
+  dtype: bfloat16                 # weights stay BF16 (rule)
+  language_model_only: true
+  enable_prompt_embeds: true
+  enable_prefix_caching: true
+  kv_cache_dtype: int8_per_token_head
+  attention_backend: TRITON_ATTN
+  max_model_len: 262144
+  max_num_seqs: 64
+  max_num_batched_tokens: 8192
+  generation_config: vllm
+  max_logprobs: 0
+  cache_aware_admission_window: 64
+  cache_aware_admission_threshold: 0.0
+hermes:
+  memory_cap_gib: 24
+  memory_margin_gib: 0.8          # A100 steady peaks: 23.80 GiB (W03 burst, official sample); driver reservation counted separately
+  count_driver_reserved: true
+  expandable_segments: true
+  jit_prewarm: true               # fresh container: empty Triton cache -> profiling pass once, then the real start
+  embed_on_cpu: copy
+  slo_controller: true
+  prefix_defer: true
+  host_kv_gib: 32
+  seg_fa2: false
+  kv_compress: false
+  lldce: true                     # on the I-14 path (pth_seg): HERMES_PTH_LLDCE
+  pth_seg: true
+  env:
+    HERMES_SEG_FA2_PACK_ROWS: "2048"
+    HERMES_SLO_KAPPA: "9.0"
+    HERMES_SLO_KAPPA_MAX: "9.5"
+    HERMES_SLO_SPRINT: "32"
+    HERMES_SLO_SPRINT_T: "1.0"
+    HERMES_PTH_DEC: "1"
+    HERMES_PTH_DEC_TILE: "64"
+    HERMES_PTH_DEC_WARPS: "4"
+    HERMES_PTH_DEC_STAGES: "2"
+    HERMES_PTH_DEC_WAVES: "8"
+    HERMES_PTH_SEG_CHECKS: "2"      # online agreement checks vs the stock Triton prefill (all A100 runs agreed)
+    HERMES_SLO_OVERCOMMIT: "1"      # I-13 overcommit admission + prefill pacing

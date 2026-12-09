@@ -1,5 +1,5 @@
 # v1.2.2 + I-17 sibling reserve only (exact line, no K3): isolates the scheduler fix.
-extends: ../../production/submission.yaml
+extends: ../../archive/v1.2.2_submission.yaml
 name: exp-v122-sib
 hermes:
   env:

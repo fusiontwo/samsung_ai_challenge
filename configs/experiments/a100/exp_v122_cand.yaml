@@ -1,7 +1,7 @@
 # v1.2.3 candidate (A100 window 6): production v1.2.2 + I-16 junction pin (validity: sibling stall, W03 TTFT) +
 # split-KV decode launch config of pth_decode_bench2 (page-scalar tiles, early V, stages 3, waves 16; exact,
 # 10 correctness tests on the A100, kernel sum -13 %).
-extends: ../../production/submission.yaml
+extends: ../../archive/v1.2.2_submission.yaml
 name: exp-v122-cand
 hermes:
   env:

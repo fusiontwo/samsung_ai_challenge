@@ -2,7 +2,7 @@
 # block-table / seq_lens addresses -> the persistent K3 view), Triton int8 path + split-KV decode kernel, release +
 # audit. UVA weight offload only because the dev GPU is too small (graph compatible, slow prefill: FAIL-0003), so
 # contexts are short and the K3 thresholds are scaled down; trigger "always" tests the compaction path itself.
-extends: ../../production/submission.yaml
+extends: ../../archive/v1.2.2_submission.yaml
 name: dev-v124-k3-graph-audit
 vllm_args:
   cpu_offload_gb: 6

@@ -4,7 +4,7 @@
 #   (b) the siblings sit behind a cold head document whose whole prompt does not fit -> vLLM's admission loop stops
 #       at the head (EASY moves a request that fits now and finishes before the head's reservation ahead of it).
 # Scheduling only; outputs unchanged.
-extends: ../../production/submission.yaml
+extends: ../../archive/v1.2.2_submission.yaml
 name: exp-v122-pin-easy
 hermes:
   env:

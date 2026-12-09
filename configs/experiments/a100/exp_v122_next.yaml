@@ -3,7 +3,7 @@
 #   EMB-SO   stream-ordered CPU embedding gather (RCR-5, per-step host wait)                exp_v122_embso.yaml
 #   GDN-BV8  vLLM PR #68576 backport: SM80 FP32-state GDN decode tile 8 (RCR-5, bit-identical)
 # Release only after its own A100 gates (W03 + official + held-out), never on the strength of the single arms.
-extends: ../../production/submission.yaml
+extends: ../../archive/v1.2.2_submission.yaml
 name: exp-v122-next
 vllm_args:
   renderer_num_workers: 4
