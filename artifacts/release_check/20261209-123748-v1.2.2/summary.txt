@@ -1,0 +1,5 @@
+PASS tests
+PASS git clean @ 7665adf
+PASS image built from HEAD (7665adfba22a47b4c643bb245895b241708c9ef1)
+PASS gates (official): VALID {}
+FAIL gates (internal): INVALID {'memory': False}

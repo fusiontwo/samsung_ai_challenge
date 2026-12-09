@@ -1,0 +1,134 @@
+{
+ "files": [
+  "rank0.1796797564762194286.pt.trace.json.gz"
+ ],
+ "window_ms": 13551.15884375,
+ "gpu_busy_ms": 12917.131454101562,
+ "gpu_idle_frac": 0.04678768782500553,
+ "gpu_events": 154028,
+ "gap_classes": {
+  "<10us": {
+   "n": 70815,
+   "ms": 82.7829990234375
+  },
+  "10-100us": {
+   "n": 3472,
+   "ms": 177.7952333984375
+  },
+  "0.1-1ms": {
+   "n": 1161,
+   "ms": 219.46353125
+  },
+  "1-10ms": {
+   "n": 35,
+   "ms": 60.058640625
+  },
+  ">=10ms": {
+   "n": 6,
+   "ms": 93.9269853515625
+  }
+ },
+ "large_gap_cpu_attribution_ms": {
+  "aten::index_select": 147.66,
+  "cudaGraphLaunch": 92.83,
+  "vllm::qwen_gdn_attention_core": 24.4,
+  "ChunkGatedDeltaRuleFunction": 22.73,
+  "aten::select": 11.52,
+  "(no CPU event: idle CPU / other thread)": 11.42,
+  "aten::empty_strided": 10.44,
+  "vllm::unified_attention_with_output": 5.61,
+  "aten::empty": 4.31,
+  "aten::as_strided": 3.48,
+  "execute_context_1(1088)_generation_3(3)": 3.26,
+  "execute_context_1(1088)_generation_4(4)": 3.2,
+  "execute_context_0(0)_generation_3(3)": 3.13,
+  "execute_context_1(1088)_generation_5(5)": 3.04,
+  "cuLaunchKernelEx": 2.12
+ },
+ "large_gap_counts": {
+  "cudaGraphLaunch": 215,
+  "vllm::qwen_gdn_attention_core": 192,
+  "ChunkGatedDeltaRuleFunction": 165,
+  "aten::index_select": 136,
+  "aten::select": 98,
+  "aten::empty_strided": 79,
+  "vllm::unified_attention_with_output": 32,
+  "aten::empty": 30,
+  "aten::as_strided": 28,
+  "execute_context_0(0)_generation_3(3)": 23,
+  "(no CPU event: idle CPU / other thread)": 22,
+  "execute_context_1(1088)_generation_3(3)": 19,
+  "execute_context_1(1088)_generation_4(4)": 17,
+  "execute_context_0(0)_generation_1(1)": 13,
+  "_vllm_fa2_C::varlen_fwd": 9
+ },
+ "large_gap_next_kernel_category_ms": {
+  "copy/cache": 210.96,
+  "gemm": 97.64,
+  "gdn": 41.16,
+  "other": 17.77,
+  "seg-fa2 helpers": 5.41,
+  "norm/act": 0.51
+ },
+ "kernel_time_by_category_ms": {
+  "gemm": 10534.87,
+  "other": 1529.54,
+  "gdn": 535.51,
+  "norm/act": 185.44,
+  "copy/cache": 169.28,
+  "seg-fa2 helpers": 146.61,
+  "sampling/logits": 7.94
+ },
+ "kernel_count_by_category": {
+  "gemm": 74096,
+  "gdn": 29328,
+  "copy/cache": 17230,
+  "other": 14559,
+  "norm/act": 12300,
+  "seg-fa2 helpers": 5615,
+  "sampling/logits": 900
+ },
+ "top_kernels_ms": {
+  "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 128, 64, 8, false, fal": 3273.94,
+  "ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_64x3_tn": 2383.65,
+  "ampere_bf16_s16816gemm_bf16_128x256_ldg8_f2f_stages_64x3_tn": 1916.27,
+  "_pth_decode_split": 1389.61,
+  "ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_64x3_tn": 882.72,
+  "ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_64x6_tn": 779.59,
+  "ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_64x5_tn": 698.44,
+  "ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_32x6_tn": 248.15,
+  "kernel_cutlass_kernel_flashinfernormkernelsfused_add_rmsnormFusedAddRMSNormKerne": 161.68,
+  "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vll": 149.83,
+  "void cublasLt::splitKreduce_kernel<32, 16, int, float, __nv_bfloat16, float, __n": 100.71,
+  "chunk_gated_delta_rule_fwd_kernel_h_blockdim64": 90.43,
+  "merge_16x16_to_64x64_inverse_kernel": 87.06,
+  "_gather_dequant_kernel": 82.97,
+  "chunk_fwd_kernel_o": 78.56,
+  "fused_recurrent_gated_delta_rule_packed_decode_kernel": 64.25,
+  "_merge_kernel": 63.64,
+  "Memcpy DtoH (Device -> Pinned)": 61.83,
+  "_causal_conv1d_fwd_kernel": 54.59,
+  "_pth_decode_merge": 45.64
+ },
+ "annotation_names": {
+  "execute_context_0": 263,
+  "execute_context_1": 33,
+  "execute_context_2": 3,
+  "execute_context_6": 1
+ },
+ "steps": 300,
+ "steps_prefill": {
+  "n": 37,
+  "gpu_span_ms_mean": 255.14307482580236,
+  "gpu_idle_frac_within_steps": 0.0505333129489014,
+  "kernels_mean": 1206.054054054054,
+  "cpu_ms_mean": 235.4232996756757
+ },
+ "steps_decode_only": {
+  "n": 263,
+  "gpu_span_ms_mean": 34.1542795010991,
+  "gpu_idle_frac_within_steps": 0.0443805804525661,
+  "kernels_mean": 872.6958174904943,
+  "cpu_ms_mean": 14.2361896121673
+ }
+}

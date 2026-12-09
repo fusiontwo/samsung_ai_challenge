@@ -1,0 +1,35 @@
+{
+ "dir": "profiling/analysis/w03-v122oc",
+ "steps_used": 3778,
+ "decode_only_steps": 4393,
+ "fixed_ms": 12.164,
+ "ms_per_100k_ctx": 1.6128,
+ "ms_per_seq": -0.201,
+ "resid_ms_p50": 0.173,
+ "resid_ms_p90": 0.522,
+ "kv_read_GBps": 1031.8,
+ "weight_floor_ms_at_2039GBps": 7.78,
+ "fixed_minus_floor_ms": 4.38,
+ "by_n": {
+  "1": {
+   "steps": 1491,
+   "mean_ctx_k": 200.4,
+   "mean_ms": 15.366
+  },
+  "2": {
+   "steps": 988,
+   "mean_ctx_k": 251.9,
+   "mean_ms": 15.323
+  },
+  "3": {
+   "steps": 1293,
+   "mean_ctx_k": 280.3,
+   "mean_ms": 16.267
+  },
+  "4": {
+   "steps": 2,
+   "mean_ctx_k": 368.1,
+   "mean_ms": 17.6
+  }
+ }
+}

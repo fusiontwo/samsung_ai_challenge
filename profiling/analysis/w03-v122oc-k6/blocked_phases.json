@@ -1,0 +1,120 @@
+{
+ "phases": 110,
+ "blocked_s": 55.17,
+ "phases_ge_1s": 9,
+ "ge_1s_s": 34.55,
+ "clock_offset_s": 0.153,
+ "released_by_summary_s": 32.36,
+ "released_by_short_s": 0,
+ "unmatched_s": 2.18,
+ "detail": [
+  {
+   "t0": 42.2453,
+   "t1": 44.4232,
+   "cls": "kv-full",
+   "steps": 127,
+   "dur": 2.18,
+   "released_by": "en_sum_blank/134/1",
+   "kind": "en_sum_blank",
+   "book_tokens": 71155,
+   "delta": 0.45,
+   "matched": false
+  },
+  {
+   "t0": 46.5003,
+   "t1": 51.2516,
+   "cls": "kv-full",
+   "steps": 281,
+   "dur": 4.75,
+   "released_by": "en_sum/5/0",
+   "kind": "en_sum",
+   "book_tokens": 144436,
+   "delta": 0.078,
+   "matched": true
+  },
+  {
+   "t0": 71.8696,
+   "t1": 73.2328,
+   "cls": "kv-full",
+   "steps": 85,
+   "dur": 1.36,
+   "released_by": "en_sum/32/0",
+   "kind": "en_sum",
+   "book_tokens": 73727,
+   "delta": 0.023,
+   "matched": true
+  },
+  {
+   "t0": 85.4784,
+   "t1": 88.7206,
+   "cls": "kv-full",
+   "steps": 203,
+   "dur": 3.24,
+   "released_by": "en_sum/134/0",
+   "kind": "en_sum",
+   "book_tokens": 71051,
+   "delta": -0.019,
+   "matched": true
+  },
+  {
+   "t0": 98.9174,
+   "t1": 103.1413,
+   "cls": "kv-full",
+   "steps": 257,
+   "dur": 4.22,
+   "released_by": "en_sum/39/0",
+   "kind": "en_sum",
+   "book_tokens": 76139,
+   "delta": 0.014,
+   "matched": true
+  },
+  {
+   "t0": 111.6768,
+   "t1": 115.4661,
+   "cls": "kv-full",
+   "steps": 254,
+   "dur": 3.79,
+   "released_by": "en_sum/114/0",
+   "kind": "en_sum",
+   "book_tokens": 100010,
+   "delta": -0.022,
+   "matched": true
+  },
+  {
+   "t0": 157.9182,
+   "t1": 162.0515,
+   "cls": "kv-full",
+   "steps": 269,
+   "dur": 4.13,
+   "released_by": "en_sum/86/0",
+   "kind": "en_sum",
+   "book_tokens": 117536,
+   "delta": 0.0,
+   "matched": true
+  },
+  {
+   "t0": 178.5468,
+   "t1": 184.0354,
+   "cls": "kv-full",
+   "steps": 335,
+   "dur": 5.49,
+   "released_by": "en_sum/147/0",
+   "kind": "en_sum",
+   "book_tokens": 120648,
+   "delta": -0.021,
+   "matched": true
+  },
+  {
+   "t0": 199.5768,
+   "t1": 204.9533,
+   "cls": "kv-full",
+   "steps": 344,
+   "dur": 5.38,
+   "released_by": "en_sum/43/0",
+   "kind": "en_sum",
+   "book_tokens": 179868,
+   "delta": -0.112,
+   "matched": true
+  }
+ ]
+}

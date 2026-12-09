@@ -1,0 +1,7 @@
+item,GiB,source,status
+driver reservation counted by NVML,0.749,memory plan driver_reserved_GiB / NVML baseline,MEASURED
+torch live allocations at the peak sample (weights 15.07 + persistent buffers),15.325,memtrace live,MEASURED
+torch allocator cache (transient activations freed but reserved),1.058,memtrace reserved - live,MEASURED
+KV pool (330 pages x 1088 tokens x 16640 B),5.564,engine log + arithmetic,MEASURED
+other device memory (CUDA context / modules / library workspaces),1.064,memtrace device_used - reserved - KV,MEASURED (breakdown NOT MEASURED)
+NVML peak,23.760,gpu_mem.json (process 23.011 + driver 0.749),MEASURED

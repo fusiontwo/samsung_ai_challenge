@@ -1,0 +1,2536 @@
+{
+ "files": [
+  "rank0.1796797564762194286.pt.trace.json.gz"
+ ],
+ "window_ms": 13551.15884375,
+ "gpu_busy_ms": 12917.131454101562,
+ "gpu_idle_frac": 0.04678768782500553,
+ "gpu_events": 154028,
+ "gap_classes": {
+  "<10us": {
+   "n": 70815,
+   "ms": 82.7829990234375
+  },
+  "10-100us": {
+   "n": 3472,
+   "ms": 177.7952333984375
+  },
+  "0.1-1ms": {
+   "n": 1161,
+   "ms": 219.46353125
+  },
+  "1-10ms": {
+   "n": 35,
+   "ms": 60.058640625
+  },
+  ">=10ms": {
+   "n": 6,
+   "ms": 93.9269853515625
+  }
+ },
+ "large_gap_cpu_attribution_ms": {
+  "aten::index_select": 147.66,
+  "cudaGraphLaunch": 92.83,
+  "vllm::qwen_gdn_attention_core": 24.4,
+  "ChunkGatedDeltaRuleFunction": 22.73,
+  "aten::select": 11.52,
+  "(no CPU event: idle CPU / other thread)": 11.42,
+  "aten::empty_strided": 10.44,
+  "vllm::unified_attention_with_output": 5.61,
+  "aten::empty": 4.31,
+  "aten::as_strided": 3.48,
+  "execute_context_1(1088)_generation_3(3)": 3.26,
+  "execute_context_1(1088)_generation_4(4)": 3.2,
+  "execute_context_0(0)_generation_3(3)": 3.13,
+  "execute_context_1(1088)_generation_5(5)": 3.04,
+  "cuLaunchKernelEx": 2.12
+ },
+ "large_gap_counts": {
+  "cudaGraphLaunch": 215,
+  "vllm::qwen_gdn_attention_core": 192,
+  "ChunkGatedDeltaRuleFunction": 165,
+  "aten::index_select": 136,
+  "aten::select": 98,
+  "aten::empty_strided": 79,
+  "vllm::unified_attention_with_output": 32,
+  "aten::empty": 30,
+  "aten::as_strided": 28,
+  "execute_context_0(0)_generation_3(3)": 23,
+  "(no CPU event: idle CPU / other thread)": 22,
+  "execute_context_1(1088)_generation_3(3)": 19,
+  "execute_context_1(1088)_generation_4(4)": 17,
+  "execute_context_0(0)_generation_1(1)": 13,
+  "_vllm_fa2_C::varlen_fwd": 9
+ },
+ "large_gap_next_kernel_category_ms": {
+  "copy/cache": 210.96,
+  "gemm": 97.64,
+  "gdn": 41.16,
+  "other": 17.77,
+  "seg-fa2 helpers": 5.41,
+  "norm/act": 0.51
+ },
+ "kernel_time_by_category_ms": {
+  "gemm": 10534.87,
+  "other": 1529.54,
+  "gdn": 535.51,
+  "norm/act": 185.44,
+  "copy/cache": 169.28,
+  "seg-fa2 helpers": 146.61,
+  "sampling/logits": 7.94
+ },
+ "kernel_count_by_category": {
+  "gemm": 74096,
+  "gdn": 29328,
+  "copy/cache": 17230,
+  "other": 14559,
+  "norm/act": 12300,
+  "seg-fa2 helpers": 5615,
+  "sampling/logits": 900
+ },
+ "top_kernels_ms": {
+  "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 128, 64, 8, false, fal": 3273.94,
+  "ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_64x3_tn": 2383.65,
+  "ampere_bf16_s16816gemm_bf16_128x256_ldg8_f2f_stages_64x3_tn": 1916.27,
+  "_pth_decode_split": 1389.61,
+  "ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_64x3_tn": 882.72,
+  "ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_64x6_tn": 779.59,
+  "ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_64x5_tn": 698.44,
+  "ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_32x6_tn": 248.15,
+  "kernel_cutlass_kernel_flashinfernormkernelsfused_add_rmsnormFusedAddRMSNormKerne": 161.68,
+  "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vll": 149.83,
+  "void cublasLt::splitKreduce_kernel<32, 16, int, float, __nv_bfloat16, float, __n": 100.71,
+  "chunk_gated_delta_rule_fwd_kernel_h_blockdim64": 90.43,
+  "merge_16x16_to_64x64_inverse_kernel": 87.06,
+  "_gather_dequant_kernel": 82.97,
+  "chunk_fwd_kernel_o": 78.56,
+  "fused_recurrent_gated_delta_rule_packed_decode_kernel": 64.25,
+  "_merge_kernel": 63.64,
+  "Memcpy DtoH (Device -> Pinned)": 61.83,
+  "_causal_conv1d_fwd_kernel": 54.59,
+  "_pth_decode_merge": 45.64
+ },
+ "annotation_names": {
+  "execute_context_0": 263,
+  "execute_context_1": 33,
+  "execute_context_2": 3,
+  "execute_context_6": 1
+ },
+ "steps": 300,
+ "steps_prefill": {
+  "n": 37,
+  "gpu_span_ms_mean": 255.14307482580236,
+  "gpu_idle_frac_within_steps": 0.0505333129489014,
+  "kernels_mean": 1206.054054054054,
+  "cpu_ms_mean": 235.4232996756757
+ },
+ "steps_decode_only": {
+  "n": 263,
+  "gpu_span_ms_mean": 34.1542795010991,
+  "gpu_idle_frac_within_steps": 0.0443805804525661,
+  "kernels_mean": 872.6958174904943,
+  "cpu_ms_mean": 14.2361896121673
+ },
+ "step_rows": [
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 4.910144,
+   "gpu_span_ms": 23.5199375,
+   "gpu_busy_ms": 19.472611328125,
+   "kernels": 556,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.168427,
+   "gpu_span_ms": 31.14965625,
+   "gpu_busy_ms": 29.7034833984375,
+   "kernels": 813,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.276823,
+   "gpu_span_ms": 32.3136591796875,
+   "gpu_busy_ms": 30.889884765625,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.294195,
+   "gpu_span_ms": 32.27798046875,
+   "gpu_busy_ms": 30.8698466796875,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.267465,
+   "gpu_span_ms": 32.2812119140625,
+   "gpu_busy_ms": 30.80623046875,
+   "kernels": 834,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.067737,
+   "gpu_span_ms": 31.0716396484375,
+   "gpu_busy_ms": 29.6191591796875,
+   "kernels": 812,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.284246999999999,
+   "gpu_span_ms": 32.276701171875,
+   "gpu_busy_ms": 30.9028447265625,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.266474,
+   "gpu_span_ms": 32.2526357421875,
+   "gpu_busy_ms": 30.863736328125,
+   "kernels": 835,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.600995999999999,
+   "gpu_span_ms": 31.1126005859375,
+   "gpu_busy_ms": 29.69823046875,
+   "kernels": 813,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.340423000000001,
+   "gpu_span_ms": 32.3491796875,
+   "gpu_busy_ms": 30.9366689453125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.226769,
+   "gpu_span_ms": 32.2470029296875,
+   "gpu_busy_ms": 30.8648203125,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.257557,
+   "gpu_span_ms": 32.2911005859375,
+   "gpu_busy_ms": 30.902525390625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.259681,
+   "gpu_span_ms": 32.268060546875,
+   "gpu_busy_ms": 30.848666015625,
+   "kernels": 836,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.070793,
+   "gpu_span_ms": 31.133591796875,
+   "gpu_busy_ms": 29.66360546875,
+   "kernels": 809,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.295849,
+   "gpu_span_ms": 32.33215625,
+   "gpu_busy_ms": 30.8846435546875,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.251575999999998,
+   "gpu_span_ms": 32.2618525390625,
+   "gpu_busy_ms": 30.8725107421875,
+   "kernels": 837,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.287212,
+   "gpu_span_ms": 32.3456923828125,
+   "gpu_busy_ms": 30.979736328125,
+   "kernels": 840,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.247188,
+   "gpu_span_ms": 32.2998349609375,
+   "gpu_busy_ms": 30.9316748046875,
+   "kernels": 839,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.304756,
+   "gpu_span_ms": 32.327291015625,
+   "gpu_busy_ms": 30.9327041015625,
+   "kernels": 841,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.270491,
+   "gpu_span_ms": 32.31628515625,
+   "gpu_busy_ms": 30.9132412109375,
+   "kernels": 840,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.256615,
+   "gpu_span_ms": 32.308125,
+   "gpu_busy_ms": 30.9032509765625,
+   "kernels": 839,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.111279,
+   "gpu_span_ms": 31.1504892578125,
+   "gpu_busy_ms": 29.7470458984375,
+   "kernels": 816,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.273487,
+   "gpu_span_ms": 32.3063974609375,
+   "gpu_busy_ms": 30.9324912109375,
+   "kernels": 841,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.238652,
+   "gpu_span_ms": 32.254587890625,
+   "gpu_busy_ms": 30.823376953125,
+   "kernels": 834,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.352927,
+   "gpu_span_ms": 32.3618515625,
+   "gpu_busy_ms": 30.91419140625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.205599,
+   "gpu_span_ms": 32.2179482421875,
+   "gpu_busy_ms": 30.808208984375,
+   "kernels": 834,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.328942,
+   "gpu_span_ms": 32.2881240234375,
+   "gpu_busy_ms": 30.878298828125,
+   "kernels": 839,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.285900999999999,
+   "gpu_span_ms": 32.2776611328125,
+   "gpu_busy_ms": 30.89356640625,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.338269,
+   "gpu_span_ms": 32.309404296875,
+   "gpu_busy_ms": 30.879515625,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.276290999999999,
+   "gpu_span_ms": 31.1915126953125,
+   "gpu_busy_ms": 29.7662890625,
+   "kernels": 817,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.312871,
+   "gpu_span_ms": 32.3128916015625,
+   "gpu_busy_ms": 30.87822265625,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.506507,
+   "gpu_span_ms": 31.2029052734375,
+   "gpu_busy_ms": 29.7619697265625,
+   "kernels": 816,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.028593,
+   "gpu_span_ms": 32.0646669921875,
+   "gpu_busy_ms": 30.6440166015625,
+   "kernels": 831,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.287293,
+   "gpu_span_ms": 32.26153125,
+   "gpu_busy_ms": 30.8808779296875,
+   "kernels": 839,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.313663,
+   "gpu_span_ms": 32.3238037109375,
+   "gpu_busy_ms": 30.9436982421875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.274169,
+   "gpu_span_ms": 32.25737109375,
+   "gpu_busy_ms": 30.8797001953125,
+   "kernels": 839,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.310747,
+   "gpu_span_ms": 32.2920283203125,
+   "gpu_busy_ms": 30.8922744140625,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.184698000000001,
+   "gpu_span_ms": 31.1545537109375,
+   "gpu_busy_ms": 29.758927734375,
+   "kernels": 817,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.295378000000001,
+   "gpu_span_ms": 32.327099609375,
+   "gpu_busy_ms": 30.94850390625,
+   "kernels": 841,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.559667,
+   "gpu_span_ms": 31.1463291015625,
+   "gpu_busy_ms": 29.7737880859375,
+   "kernels": 817,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.279157999999999,
+   "gpu_span_ms": 32.24767578125,
+   "gpu_busy_ms": 29.768529296875,
+   "kernels": 818,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.45981,
+   "gpu_span_ms": 33.4568623046875,
+   "gpu_busy_ms": 30.8884580078125,
+   "kernels": 839,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.239632,
+   "gpu_span_ms": 31.1738798828125,
+   "gpu_busy_ms": 29.7617138671875,
+   "kernels": 817,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.267916999999999,
+   "gpu_span_ms": 32.28533984375,
+   "gpu_busy_ms": 30.9124755859375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.233771,
+   "gpu_span_ms": 32.2643486328125,
+   "gpu_busy_ms": 30.886119140625,
+   "kernels": 840,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.152237,
+   "gpu_span_ms": 31.079705078125,
+   "gpu_busy_ms": 29.6821142578125,
+   "kernels": 813,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.263147,
+   "gpu_span_ms": 32.2845078125,
+   "gpu_busy_ms": 30.818998046875,
+   "kernels": 834,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.334541999999999,
+   "gpu_span_ms": 32.3676123046875,
+   "gpu_busy_ms": 30.932046875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.264009,
+   "gpu_span_ms": 32.257275390625,
+   "gpu_busy_ms": 30.872267578125,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.323893,
+   "gpu_span_ms": 32.304443359375,
+   "gpu_busy_ms": 30.922892578125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.240153,
+   "gpu_span_ms": 32.277341796875,
+   "gpu_busy_ms": 30.9191689453125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.263137,
+   "gpu_span_ms": 32.2604140625,
+   "gpu_busy_ms": 30.8727109375,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.27016,
+   "gpu_span_ms": 32.305404296875,
+   "gpu_busy_ms": 30.8810537109375,
+   "kernels": 836,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.335814000000001,
+   "gpu_span_ms": 31.185048828125,
+   "gpu_busy_ms": 29.7888271484375,
+   "kernels": 816,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.290098,
+   "gpu_span_ms": 32.254779296875,
+   "gpu_busy_ms": 30.8573017578125,
+   "kernels": 836,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.419734,
+   "gpu_span_ms": 32.4227802734375,
+   "gpu_busy_ms": 30.99304296875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.884251,
+   "gpu_span_ms": 31.858587890625,
+   "gpu_busy_ms": 30.4461025390625,
+   "kernels": 824,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.244612,
+   "gpu_span_ms": 32.2851162109375,
+   "gpu_busy_ms": 30.89183203125,
+   "kernels": 840,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.325305,
+   "gpu_span_ms": 32.3383955078125,
+   "gpu_busy_ms": 30.9479287109375,
+   "kernels": 841,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.207852999999998,
+   "gpu_span_ms": 32.1307802734375,
+   "gpu_busy_ms": 30.724919921875,
+   "kernels": 832,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.302272,
+   "gpu_span_ms": 32.2979794921875,
+   "gpu_busy_ms": 30.8659091796875,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.170672,
+   "gpu_span_ms": 31.1493681640625,
+   "gpu_busy_ms": 29.7385859375,
+   "kernels": 817,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.275611000000001,
+   "gpu_span_ms": 32.320380859375,
+   "gpu_busy_ms": 30.918400390625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.299726,
+   "gpu_span_ms": 32.3129873046875,
+   "gpu_busy_ms": 30.884828125,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.248991,
+   "gpu_span_ms": 32.1739482421875,
+   "gpu_busy_ms": 30.4165673828125,
+   "kernels": 835,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_2(2)",
+   "cpu_ms": 12.097815,
+   "gpu_span_ms": 26.3684267578125,
+   "gpu_busy_ms": 25.21574609375,
+   "kernels": 716,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_1(7616)_generation_2(2)",
+   "cpu_ms": 107.099535,
+   "gpu_span_ms": 131.9652080078125,
+   "gpu_busy_ms": 117.330787109375,
+   "kernels": 416,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(7616)_generation_2(2)",
+   "cpu_ms": 851.5083510000001,
+   "gpu_span_ms": 864.69376171875,
+   "gpu_busy_ms": 848.918228515625,
+   "kernels": 1044,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(7616)_generation_2(2)",
+   "cpu_ms": 890.738608,
+   "gpu_span_ms": 905.88237890625,
+   "gpu_busy_ms": 887.7888779296875,
+   "kernels": 1044,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(7616)_generation_2(2)",
+   "cpu_ms": 918.297185,
+   "gpu_span_ms": 938.362728515625,
+   "gpu_busy_ms": 920.8490400390625,
+   "kernels": 1076,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_2(7616)_generation_2(2)",
+   "cpu_ms": 965.4530080000001,
+   "gpu_span_ms": 980.12460546875,
+   "gpu_busy_ms": 962.3646630859375,
+   "kernels": 1103,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_6(7842)_generation_2(2)",
+   "cpu_ms": 1298.209088,
+   "gpu_span_ms": 1318.1896181640625,
+   "gpu_busy_ms": 1295.42535546875,
+   "kernels": 2631,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_0(0)_generation_4(4)",
+   "cpu_ms": 379.770875,
+   "gpu_span_ms": 400.201986328125,
+   "gpu_busy_ms": 397.2067626953125,
+   "kernels": 1484,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_4(4)",
+   "cpu_ms": 13.949995999999999,
+   "gpu_span_ms": 34.2691533203125,
+   "gpu_busy_ms": 32.7974638671875,
+   "kernels": 761,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_4(4)",
+   "cpu_ms": 15.475642,
+   "gpu_span_ms": 34.906849609375,
+   "gpu_busy_ms": 33.5214716796875,
+   "kernels": 792,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_4(4)",
+   "cpu_ms": 15.565932,
+   "gpu_span_ms": 35.8307236328125,
+   "gpu_busy_ms": 34.404927734375,
+   "kernels": 797,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_4(4)",
+   "cpu_ms": 14.047540999999999,
+   "gpu_span_ms": 34.3726083984375,
+   "gpu_busy_ms": 32.9056357421875,
+   "kernels": 767,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_4(4)",
+   "cpu_ms": 14.207173000000001,
+   "gpu_span_ms": 34.27817578125,
+   "gpu_busy_ms": 32.816650390625,
+   "kernels": 774,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 15.362638,
+   "gpu_span_ms": 34.918337890625,
+   "gpu_busy_ms": 33.1152041015625,
+   "kernels": 841,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_2(2)",
+   "cpu_ms": 13.058682000000001,
+   "gpu_span_ms": 33.0815009765625,
+   "gpu_busy_ms": 31.2902578125,
+   "kernels": 876,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_2(2)",
+   "cpu_ms": 11.263787,
+   "gpu_span_ms": 31.3144873046875,
+   "gpu_busy_ms": 29.8438271484375,
+   "kernels": 876,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_2(2)",
+   "cpu_ms": 12.276603,
+   "gpu_span_ms": 32.0573369140625,
+   "gpu_busy_ms": 30.5922578125,
+   "kernels": 905,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_2(2)",
+   "cpu_ms": 12.271363,
+   "gpu_span_ms": 31.9996103515625,
+   "gpu_busy_ms": 30.5775341796875,
+   "kernels": 905,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_2(2)",
+   "cpu_ms": 12.226288,
+   "gpu_span_ms": 31.988986328125,
+   "gpu_busy_ms": 30.57334375,
+   "kernels": 905,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_2(2)",
+   "cpu_ms": 12.244142,
+   "gpu_span_ms": 32.0013388671875,
+   "gpu_busy_ms": 30.587388671875,
+   "kernels": 905,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_2(2)",
+   "cpu_ms": 10.990911,
+   "gpu_span_ms": 30.9267744140625,
+   "gpu_busy_ms": 29.5248515625,
+   "kernels": 864,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_2(2)",
+   "cpu_ms": 12.225446,
+   "gpu_span_ms": 31.9579140625,
+   "gpu_busy_ms": 30.5576962890625,
+   "kernels": 905,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_2(2)",
+   "cpu_ms": 12.226268,
+   "gpu_span_ms": 31.981017578125,
+   "gpu_busy_ms": 30.7287919921875,
+   "kernels": 949,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 12.745629000000001,
+   "gpu_span_ms": 32.6866181640625,
+   "gpu_busy_ms": 31.417451171875,
+   "kernels": 1057,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 10.943592,
+   "gpu_span_ms": 31.006966796875,
+   "gpu_busy_ms": 29.6040576171875,
+   "kernels": 1045,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.394635000000001,
+   "gpu_span_ms": 31.4198310546875,
+   "gpu_busy_ms": 29.9888720703125,
+   "kernels": 1062,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.555449000000001,
+   "gpu_span_ms": 31.5540400390625,
+   "gpu_busy_ms": 30.127046875,
+   "kernels": 1066,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.379717000000001,
+   "gpu_span_ms": 31.378935546875,
+   "gpu_busy_ms": 29.962728515625,
+   "kernels": 1062,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 10.283083000000001,
+   "gpu_span_ms": 30.32898046875,
+   "gpu_busy_ms": 28.9336865234375,
+   "kernels": 1026,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.472112,
+   "gpu_span_ms": 31.412568359375,
+   "gpu_busy_ms": 29.995,
+   "kernels": 1062,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.480426999999999,
+   "gpu_span_ms": 31.560697265625,
+   "gpu_busy_ms": 30.121388671875,
+   "kernels": 1065,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.502449,
+   "gpu_span_ms": 31.5551923828125,
+   "gpu_busy_ms": 30.111669921875,
+   "kernels": 1065,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.395177,
+   "gpu_span_ms": 31.421271484375,
+   "gpu_busy_ms": 29.988587890625,
+   "kernels": 1062,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.553025,
+   "gpu_span_ms": 31.5952255859375,
+   "gpu_busy_ms": 30.1574443359375,
+   "kernels": 1069,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.357014,
+   "gpu_span_ms": 31.304791015625,
+   "gpu_busy_ms": 29.824818359375,
+   "kernels": 1059,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.483574,
+   "gpu_span_ms": 31.4872548828125,
+   "gpu_busy_ms": 30.009072265625,
+   "kernels": 1062,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 10.347434999999999,
+   "gpu_span_ms": 30.3575244140625,
+   "gpu_busy_ms": 28.9500859375,
+   "kernels": 1015,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.720691,
+   "gpu_span_ms": 31.759130859375,
+   "gpu_busy_ms": 30.0124853515625,
+   "kernels": 977,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_4(4)",
+   "cpu_ms": 11.122781999999999,
+   "gpu_span_ms": 31.120439453125,
+   "gpu_busy_ms": 29.31666015625,
+   "kernels": 811,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_4(4)",
+   "cpu_ms": 15.367837999999999,
+   "gpu_span_ms": 35.3667548828125,
+   "gpu_busy_ms": 33.89621875,
+   "kernels": 802,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_4(4)",
+   "cpu_ms": 15.178259,
+   "gpu_span_ms": 35.28067578125,
+   "gpu_busy_ms": 33.659607421875,
+   "kernels": 795,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_4(4)",
+   "cpu_ms": 15.461895,
+   "gpu_span_ms": 35.4782119140625,
+   "gpu_busy_ms": 33.860515625,
+   "kernels": 801,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_4(4)",
+   "cpu_ms": 14.757083,
+   "gpu_span_ms": 34.3555849609375,
+   "gpu_busy_ms": 32.873017578125,
+   "kernels": 795,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_4(4)",
+   "cpu_ms": 15.272656999999999,
+   "gpu_span_ms": 35.119330078125,
+   "gpu_busy_ms": 32.80975,
+   "kernels": 776,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_2(128)_generation_4(4)",
+   "cpu_ms": 123.177254,
+   "gpu_span_ms": 143.85496484375,
+   "gpu_busy_ms": 69.8966953125,
+   "kernels": 2026,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(328)_generation_4(4)",
+   "cpu_ms": 88.141588,
+   "gpu_span_ms": 107.952302734375,
+   "gpu_busy_ms": 99.247939453125,
+   "kernels": 1222,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(380)_generation_4(4)",
+   "cpu_ms": 105.852807,
+   "gpu_span_ms": 125.2839345703125,
+   "gpu_busy_ms": 110.882240234375,
+   "kernels": 1369,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_2(466)_generation_4(4)",
+   "cpu_ms": 129.673599,
+   "gpu_span_ms": 149.686083984375,
+   "gpu_busy_ms": 98.775826171875,
+   "kernels": 2286,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 3.244034,
+   "gpu_span_ms": 22.975263671875,
+   "gpu_busy_ms": 20.02994140625,
+   "kernels": 735,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.332949000000001,
+   "gpu_span_ms": 31.3993203125,
+   "gpu_busy_ms": 29.917818359375,
+   "kernels": 1060,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.769674,
+   "gpu_span_ms": 31.7871298828125,
+   "gpu_busy_ms": 30.3074677734375,
+   "kernels": 1076,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.797156000000001,
+   "gpu_span_ms": 31.7802490234375,
+   "gpu_busy_ms": 30.3411201171875,
+   "kernels": 1076,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 10.256323,
+   "gpu_span_ms": 30.309396484375,
+   "gpu_busy_ms": 28.9156201171875,
+   "kernels": 1024,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.754365,
+   "gpu_span_ms": 31.72981640625,
+   "gpu_busy_ms": 30.314599609375,
+   "kernels": 1076,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.782699000000001,
+   "gpu_span_ms": 31.85480859375,
+   "gpu_busy_ms": 30.4277802734375,
+   "kernels": 1079,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.827644,
+   "gpu_span_ms": 31.8943623046875,
+   "gpu_busy_ms": 30.448591796875,
+   "kernels": 1081,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.786415000000002,
+   "gpu_span_ms": 31.8858173828125,
+   "gpu_busy_ms": 30.432439453125,
+   "kernels": 1079,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.799980999999999,
+   "gpu_span_ms": 31.84613671875,
+   "gpu_busy_ms": 30.4167451171875,
+   "kernels": 1079,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.79398,
+   "gpu_span_ms": 31.850841796875,
+   "gpu_busy_ms": 30.435048828125,
+   "kernels": 1081,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.796314,
+   "gpu_span_ms": 31.885279296875,
+   "gpu_busy_ms": 30.4492490234375,
+   "kernels": 1081,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 12.199566999999998,
+   "gpu_span_ms": 32.186529296875,
+   "gpu_busy_ms": 30.740474609375,
+   "kernels": 1082,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 7.913152,
+   "gpu_span_ms": 27.89281640625,
+   "gpu_busy_ms": 26.5635498046875,
+   "kernels": 936,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.698289,
+   "gpu_span_ms": 31.74153125,
+   "gpu_busy_ms": 30.307111328125,
+   "kernels": 1076,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.784642,
+   "gpu_span_ms": 31.8078671875,
+   "gpu_busy_ms": 30.1240263671875,
+   "kernels": 1065,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 12.099898999999999,
+   "gpu_span_ms": 32.0566357421875,
+   "gpu_busy_ms": 30.3801181640625,
+   "kernels": 1079,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.871607,
+   "gpu_span_ms": 31.938140625,
+   "gpu_busy_ms": 30.4974423828125,
+   "kernels": 1081,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.836581,
+   "gpu_span_ms": 31.8423642578125,
+   "gpu_busy_ms": 30.42255078125,
+   "kernels": 1078,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.74625,
+   "gpu_span_ms": 31.6969873046875,
+   "gpu_busy_ms": 30.2889296875,
+   "kernels": 1076,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 10.480015,
+   "gpu_span_ms": 30.3771748046875,
+   "gpu_busy_ms": 28.9895068359375,
+   "kernels": 1027,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.790113,
+   "gpu_span_ms": 31.87215625,
+   "gpu_busy_ms": 30.441009765625,
+   "kernels": 1079,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.765277,
+   "gpu_span_ms": 31.6532109375,
+   "gpu_busy_ms": 30.148513671875,
+   "kernels": 1069,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.956738,
+   "gpu_span_ms": 31.9790361328125,
+   "gpu_busy_ms": 30.4791533203125,
+   "kernels": 1081,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 12.098336,
+   "gpu_span_ms": 32.1022041015625,
+   "gpu_busy_ms": 30.62823828125,
+   "kernels": 1090,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.532915999999998,
+   "gpu_span_ms": 31.5793876953125,
+   "gpu_busy_ms": 30.1156689453125,
+   "kernels": 1065,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.782088,
+   "gpu_span_ms": 31.8562509765625,
+   "gpu_busy_ms": 30.4332685546875,
+   "kernels": 1079,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.808086999999999,
+   "gpu_span_ms": 31.89769140625,
+   "gpu_busy_ms": 30.4626708984375,
+   "kernels": 1081,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 10.695464,
+   "gpu_span_ms": 30.795927734375,
+   "gpu_busy_ms": 29.397130859375,
+   "kernels": 1034,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.812475000000001,
+   "gpu_span_ms": 31.8825556640625,
+   "gpu_busy_ms": 30.449546875,
+   "kernels": 1079,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_1(1)",
+   "cpu_ms": 11.816353,
+   "gpu_span_ms": 32.4702705078125,
+   "gpu_busy_ms": 30.5502275390625,
+   "kernels": 985,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_5(5)",
+   "cpu_ms": 11.642764999999999,
+   "gpu_span_ms": 31.69132421875,
+   "gpu_busy_ms": 29.7024267578125,
+   "kernels": 793,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_5(5)",
+   "cpu_ms": 17.260055,
+   "gpu_span_ms": 37.28903515625,
+   "gpu_busy_ms": 35.8261181640625,
+   "kernels": 784,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_5(5)",
+   "cpu_ms": 17.205382,
+   "gpu_span_ms": 37.3634033203125,
+   "gpu_busy_ms": 35.7381767578125,
+   "kernels": 777,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_1(621)_generation_5(5)",
+   "cpu_ms": 92.22499,
+   "gpu_span_ms": 112.2848994140625,
+   "gpu_busy_ms": 87.561158203125,
+   "kernels": 1471,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(468)_generation_5(5)",
+   "cpu_ms": 80.235379,
+   "gpu_span_ms": 100.68908984375,
+   "gpu_busy_ms": 62.173689453125,
+   "kernels": 1192,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(620)_generation_5(5)",
+   "cpu_ms": 80.550596,
+   "gpu_span_ms": 100.55612890625,
+   "gpu_busy_ms": 68.1991318359375,
+   "kernels": 1056,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_5(5)",
+   "cpu_ms": 81.979067,
+   "gpu_span_ms": 101.7897646484375,
+   "gpu_busy_ms": 90.901767578125,
+   "kernels": 834,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_5(5)",
+   "cpu_ms": 106.45037699999999,
+   "gpu_span_ms": 124.7320703125,
+   "gpu_busy_ms": 119.9932822265625,
+   "kernels": 1107,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_4(4)",
+   "cpu_ms": 108.03791899999999,
+   "gpu_span_ms": 128.45812890625,
+   "gpu_busy_ms": 123.7389453125,
+   "kernels": 1133,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(2176)_generation_4(4)",
+   "cpu_ms": 108.49512399999999,
+   "gpu_span_ms": 128.521201171875,
+   "gpu_busy_ms": 124.0321455078125,
+   "kernels": 757,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_4(4)",
+   "cpu_ms": 190.533994,
+   "gpu_span_ms": 210.878302734375,
+   "gpu_busy_ms": 206.6195078125,
+   "kernels": 1403,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_4(4)",
+   "cpu_ms": 111.463516,
+   "gpu_span_ms": 131.1315771484375,
+   "gpu_busy_ms": 126.5473642578125,
+   "kernels": 1127,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_4(4)",
+   "cpu_ms": 115.928538,
+   "gpu_span_ms": 136.600232421875,
+   "gpu_busy_ms": 131.9090791015625,
+   "kernels": 1139,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_4(4)",
+   "cpu_ms": 107.802384,
+   "gpu_span_ms": 127.605646484375,
+   "gpu_busy_ms": 122.95464453125,
+   "kernels": 1102,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(2176)_generation_4(4)",
+   "cpu_ms": 115.794265,
+   "gpu_span_ms": 138.6066708984375,
+   "gpu_busy_ms": 134.211669921875,
+   "kernels": 794,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_4(4)",
+   "cpu_ms": 202.262109,
+   "gpu_span_ms": 222.5907197265625,
+   "gpu_busy_ms": 217.9710439453125,
+   "kernels": 1394,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_4(4)",
+   "cpu_ms": 117.029451,
+   "gpu_span_ms": 136.1400400390625,
+   "gpu_busy_ms": 131.2796337890625,
+   "kernels": 1110,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_4(4)",
+   "cpu_ms": 118.906018,
+   "gpu_span_ms": 138.881583984375,
+   "gpu_busy_ms": 133.8528662109375,
+   "kernels": 1122,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_4(4)",
+   "cpu_ms": 129.078133,
+   "gpu_span_ms": 149.2074365234375,
+   "gpu_busy_ms": 144.2825625,
+   "kernels": 1197,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_4(4)",
+   "cpu_ms": 111.281382,
+   "gpu_span_ms": 130.2845986328125,
+   "gpu_busy_ms": 125.575302734375,
+   "kernels": 1039,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_3(3)",
+   "cpu_ms": 123.019216,
+   "gpu_span_ms": 142.9806357421875,
+   "gpu_busy_ms": 138.2902958984375,
+   "kernels": 1165,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_3(3)",
+   "cpu_ms": 119.616462,
+   "gpu_span_ms": 139.5910556640625,
+   "gpu_busy_ms": 134.9442333984375,
+   "kernels": 1127,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_3(3)",
+   "cpu_ms": 122.873401,
+   "gpu_span_ms": 142.857498046875,
+   "gpu_busy_ms": 137.0418603515625,
+   "kernels": 1133,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_3(3)",
+   "cpu_ms": 123.139343,
+   "gpu_span_ms": 143.1384287109375,
+   "gpu_busy_ms": 137.048525390625,
+   "kernels": 1127,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_3(3)",
+   "cpu_ms": 125.144615,
+   "gpu_span_ms": 145.390177734375,
+   "gpu_busy_ms": 139.4085986328125,
+   "kernels": 1136,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_3(3)",
+   "cpu_ms": 128.82948299999998,
+   "gpu_span_ms": 148.9238525390625,
+   "gpu_busy_ms": 139.9686640625,
+   "kernels": 1150,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_3(3)",
+   "cpu_ms": 127.46622500000001,
+   "gpu_span_ms": 147.4981533203125,
+   "gpu_busy_ms": 142.8379609375,
+   "kernels": 1151,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_3(3)",
+   "cpu_ms": 127.505208,
+   "gpu_span_ms": 147.2189189453125,
+   "gpu_busy_ms": 142.2637255859375,
+   "kernels": 1145,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_3(3)",
+   "cpu_ms": 129.09851,
+   "gpu_span_ms": 149.2522373046875,
+   "gpu_busy_ms": 144.408359375,
+   "kernels": 1151,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_1(1088)_generation_3(3)",
+   "cpu_ms": 127.76536,
+   "gpu_span_ms": 148.4891318359375,
+   "gpu_busy_ms": 143.74877734375,
+   "kernels": 1145,
+   "prefill": true
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 53.03025,
+   "gpu_span_ms": 73.44801953125,
+   "gpu_busy_ms": 71.4519521484375,
+   "kernels": 930,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.626405,
+   "gpu_span_ms": 33.7952021484375,
+   "gpu_busy_ms": 32.3635517578125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.662863999999999,
+   "gpu_span_ms": 33.6736640625,
+   "gpu_busy_ms": 32.2566943359375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.646122,
+   "gpu_span_ms": 33.5787197265625,
+   "gpu_busy_ms": 32.167888671875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.609483,
+   "gpu_span_ms": 33.5228486328125,
+   "gpu_busy_ms": 32.089111328125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.564007,
+   "gpu_span_ms": 33.532416015625,
+   "gpu_busy_ms": 32.1130146484375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.539952,
+   "gpu_span_ms": 33.559201171875,
+   "gpu_busy_ms": 32.1168447265625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.365630999999999,
+   "gpu_span_ms": 32.35875390625,
+   "gpu_busy_ms": 29.9148349609375,
+   "kernels": 782,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 14.505406,
+   "gpu_span_ms": 34.40387890625,
+   "gpu_busy_ms": 32.0117119140625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.108055,
+   "gpu_span_ms": 33.2307822265625,
+   "gpu_busy_ms": 31.81895703125,
+   "kernels": 837,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.61302,
+   "gpu_span_ms": 33.4563505859375,
+   "gpu_busy_ms": 32.020212890625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.552365,
+   "gpu_span_ms": 33.4671025390625,
+   "gpu_busy_ms": 32.03174609375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.589265,
+   "gpu_span_ms": 33.4425908203125,
+   "gpu_busy_ms": 32.0104287109375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.614072,
+   "gpu_span_ms": 33.4534384765625,
+   "gpu_busy_ms": 32.018642578125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.658225,
+   "gpu_span_ms": 33.406271484375,
+   "gpu_busy_ms": 31.9885,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.329012,
+   "gpu_span_ms": 32.4575,
+   "gpu_busy_ms": 31.060529296875,
+   "kernels": 805,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.585085999999999,
+   "gpu_span_ms": 33.4250869140625,
+   "gpu_busy_ms": 32.017271484375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.552045,
+   "gpu_span_ms": 33.440671875,
+   "gpu_busy_ms": 32.020869140625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.523560999999999,
+   "gpu_span_ms": 33.4105595703125,
+   "gpu_busy_ms": 31.9971201171875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.541934999999999,
+   "gpu_span_ms": 33.4643828125,
+   "gpu_busy_ms": 31.984669921875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 10.9689,
+   "gpu_span_ms": 31.1664248046875,
+   "gpu_busy_ms": 29.6061650390625,
+   "kernels": 774,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.512189000000001,
+   "gpu_span_ms": 33.536416015625,
+   "gpu_busy_ms": 31.9792783203125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.646092000000001,
+   "gpu_span_ms": 33.4799677734375,
+   "gpu_busy_ms": 31.967072265625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.151296,
+   "gpu_span_ms": 32.23570703125,
+   "gpu_busy_ms": 30.7781767578125,
+   "kernels": 797,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.481110000000001,
+   "gpu_span_ms": 33.4150068359375,
+   "gpu_busy_ms": 31.9944287109375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.541464,
+   "gpu_span_ms": 33.450015625,
+   "gpu_busy_ms": 31.9976630859375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.619332,
+   "gpu_span_ms": 33.4783994140625,
+   "gpu_busy_ms": 31.9999697265625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.397231,
+   "gpu_span_ms": 33.4417265625,
+   "gpu_busy_ms": 32.001279296875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.586821,
+   "gpu_span_ms": 33.4053427734375,
+   "gpu_busy_ms": 31.981560546875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.542466000000001,
+   "gpu_span_ms": 33.41222265625,
+   "gpu_busy_ms": 31.9750263671875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.550211,
+   "gpu_span_ms": 33.4543671875,
+   "gpu_busy_ms": 31.9904541015625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.369228,
+   "gpu_span_ms": 32.6205732421875,
+   "gpu_busy_ms": 31.0479052734375,
+   "kernels": 803,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.652364,
+   "gpu_span_ms": 33.551294921875,
+   "gpu_busy_ms": 32.0035234375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.434051,
+   "gpu_span_ms": 33.4379189453125,
+   "gpu_busy_ms": 32.010970703125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.458929,
+   "gpu_span_ms": 33.4088310546875,
+   "gpu_busy_ms": 31.9791181640625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.572253,
+   "gpu_span_ms": 33.467134765625,
+   "gpu_busy_ms": 31.9971630859375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.607158,
+   "gpu_span_ms": 33.44387109375,
+   "gpu_busy_ms": 31.9789287109375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.397331,
+   "gpu_span_ms": 33.409310546875,
+   "gpu_busy_ms": 31.9662236328125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.619612,
+   "gpu_span_ms": 33.4718388671875,
+   "gpu_busy_ms": 32.028599609375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.074371,
+   "gpu_span_ms": 31.6169228515625,
+   "gpu_busy_ms": 30.1557685546875,
+   "kernels": 794,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.535594,
+   "gpu_span_ms": 33.42118359375,
+   "gpu_busy_ms": 31.9514794921875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.397842,
+   "gpu_span_ms": 33.388607421875,
+   "gpu_busy_ms": 31.967357421875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.549339,
+   "gpu_span_ms": 33.4532802734375,
+   "gpu_busy_ms": 31.9819560546875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.528931,
+   "gpu_span_ms": 33.5057265625,
+   "gpu_busy_ms": 31.9787490234375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.637636,
+   "gpu_span_ms": 33.503966796875,
+   "gpu_busy_ms": 31.9999267578125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.119116,
+   "gpu_span_ms": 33.207998046875,
+   "gpu_busy_ms": 31.7481494140625,
+   "kernels": 835,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.468045,
+   "gpu_span_ms": 33.453439453125,
+   "gpu_busy_ms": 31.97298828125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.33349,
+   "gpu_span_ms": 32.4266845703125,
+   "gpu_busy_ms": 30.9110361328125,
+   "kernels": 801,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.456593000000002,
+   "gpu_span_ms": 33.3440947265625,
+   "gpu_busy_ms": 30.1254599609375,
+   "kernels": 794,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 15.168902,
+   "gpu_span_ms": 35.2116201171875,
+   "gpu_busy_ms": 31.9748642578125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 10.379786,
+   "gpu_span_ms": 30.6036396484375,
+   "gpu_busy_ms": 28.9811572265625,
+   "kernels": 751,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.664907999999999,
+   "gpu_span_ms": 33.6032314453125,
+   "gpu_busy_ms": 31.984376953125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.638247,
+   "gpu_span_ms": 33.4568955078125,
+   "gpu_busy_ms": 31.9823701171875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.465059,
+   "gpu_span_ms": 33.4043515625,
+   "gpu_busy_ms": 31.9675810546875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.619732,
+   "gpu_span_ms": 33.451134765625,
+   "gpu_busy_ms": 31.9705478515625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.315155,
+   "gpu_span_ms": 32.343515625,
+   "gpu_busy_ms": 30.889365234375,
+   "kernels": 801,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.568776,
+   "gpu_span_ms": 33.358974609375,
+   "gpu_busy_ms": 31.9553232421875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.64473,
+   "gpu_span_ms": 33.441087890625,
+   "gpu_busy_ms": 31.972720703125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.690025,
+   "gpu_span_ms": 33.5315517578125,
+   "gpu_busy_ms": 32.011185546875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.544831,
+   "gpu_span_ms": 33.4743037109375,
+   "gpu_busy_ms": 32.0297216796875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.521777,
+   "gpu_span_ms": 33.375615234375,
+   "gpu_busy_ms": 32.0105576171875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.621606,
+   "gpu_span_ms": 33.3756474609375,
+   "gpu_busy_ms": 32.0016875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.568185,
+   "gpu_span_ms": 33.4023681640625,
+   "gpu_busy_ms": 31.9929873046875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.290098,
+   "gpu_span_ms": 32.3197724609375,
+   "gpu_busy_ms": 30.8976591796875,
+   "kernels": 801,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.549669,
+   "gpu_span_ms": 33.4710712890625,
+   "gpu_busy_ms": 32.0043740234375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.578554,
+   "gpu_span_ms": 33.4864306640625,
+   "gpu_busy_ms": 32.01872265625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.593352000000001,
+   "gpu_span_ms": 33.46886328125,
+   "gpu_busy_ms": 32.0100849609375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.666360000000001,
+   "gpu_span_ms": 33.46585546875,
+   "gpu_busy_ms": 32.016802734375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.522608,
+   "gpu_span_ms": 33.4785908203125,
+   "gpu_busy_ms": 31.9921357421875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.628679,
+   "gpu_span_ms": 33.4864638671875,
+   "gpu_busy_ms": 31.9903662109375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.453818,
+   "gpu_span_ms": 33.43987109375,
+   "gpu_busy_ms": 32.000564453125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.365782,
+   "gpu_span_ms": 32.4727646484375,
+   "gpu_busy_ms": 31.0431142578125,
+   "kernels": 803,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.598091,
+   "gpu_span_ms": 33.40255859375,
+   "gpu_busy_ms": 31.995943359375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.582232,
+   "gpu_span_ms": 33.4298876953125,
+   "gpu_busy_ms": 31.995345703125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.640411,
+   "gpu_span_ms": 33.4173427734375,
+   "gpu_busy_ms": 31.9740498046875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.453709,
+   "gpu_span_ms": 33.36390234375,
+   "gpu_busy_ms": 31.9544970703125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.572033,
+   "gpu_span_ms": 33.3663662109375,
+   "gpu_busy_ms": 31.9472216796875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.5127,
+   "gpu_span_ms": 33.386142578125,
+   "gpu_busy_ms": 31.965013671875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.537908,
+   "gpu_span_ms": 33.4252470703125,
+   "gpu_busy_ms": 32.0060673828125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.3864,
+   "gpu_span_ms": 32.5678046875,
+   "gpu_busy_ms": 31.1056796875,
+   "kernels": 805,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.866938,
+   "gpu_span_ms": 32.952509765625,
+   "gpu_busy_ms": 31.495380859375,
+   "kernels": 823,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.507610000000001,
+   "gpu_span_ms": 33.4187509765625,
+   "gpu_busy_ms": 32.000666015625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.575258,
+   "gpu_span_ms": 33.3550390625,
+   "gpu_busy_ms": 31.9575224609375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.487903000000001,
+   "gpu_span_ms": 33.3213427734375,
+   "gpu_busy_ms": 31.9352763671875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.573565,
+   "gpu_span_ms": 33.387486328125,
+   "gpu_busy_ms": 31.9825771484375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.571812,
+   "gpu_span_ms": 33.5940791015625,
+   "gpu_busy_ms": 32.04584765625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.740551,
+   "gpu_span_ms": 33.5584951171875,
+   "gpu_busy_ms": 32.023580078125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.196461,
+   "gpu_span_ms": 32.332923828125,
+   "gpu_busy_ms": 30.946646484375,
+   "kernels": 801,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.554478999999999,
+   "gpu_span_ms": 33.419775390625,
+   "gpu_busy_ms": 31.991107421875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.624281000000002,
+   "gpu_span_ms": 33.382462890625,
+   "gpu_busy_ms": 30.12133984375,
+   "kernels": 794,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 15.344513999999998,
+   "gpu_span_ms": 35.2498916015625,
+   "gpu_busy_ms": 31.968572265625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 11.865024,
+   "gpu_span_ms": 31.5783291015625,
+   "gpu_busy_ms": 30.1334208984375,
+   "kernels": 794,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.536005,
+   "gpu_span_ms": 33.45203125,
+   "gpu_busy_ms": 31.9947783203125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.652915,
+   "gpu_span_ms": 33.523103515625,
+   "gpu_busy_ms": 32.00998828125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.532036,
+   "gpu_span_ms": 33.471134765625,
+   "gpu_busy_ms": 32.002306640625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.288525,
+   "gpu_span_ms": 32.2951630859375,
+   "gpu_busy_ms": 30.8798955078125,
+   "kernels": 801,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.544030000000001,
+   "gpu_span_ms": 33.39286328125,
+   "gpu_busy_ms": 31.9582666015625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.633038,
+   "gpu_span_ms": 33.461759765625,
+   "gpu_busy_ms": 32.012091796875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.601628,
+   "gpu_span_ms": 33.4928310546875,
+   "gpu_busy_ms": 32.0237958984375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.694934,
+   "gpu_span_ms": 33.436126953125,
+   "gpu_busy_ms": 32.003244140625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.500537,
+   "gpu_span_ms": 33.3777275390625,
+   "gpu_busy_ms": 31.9852041015625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.547355,
+   "gpu_span_ms": 33.4045751953125,
+   "gpu_busy_ms": 31.9947490234375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.593763000000001,
+   "gpu_span_ms": 33.38054296875,
+   "gpu_busy_ms": 31.986525390625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.221538,
+   "gpu_span_ms": 32.324283203125,
+   "gpu_busy_ms": 30.9267763671875,
+   "kernels": 801,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.517168,
+   "gpu_span_ms": 33.42652734375,
+   "gpu_busy_ms": 32.015357421875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.607119,
+   "gpu_span_ms": 33.4532158203125,
+   "gpu_busy_ms": 31.973087890625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.566822,
+   "gpu_span_ms": 33.511134765625,
+   "gpu_busy_ms": 31.9488583984375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.585077,
+   "gpu_span_ms": 33.49420703125,
+   "gpu_busy_ms": 31.974623046875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.564298,
+   "gpu_span_ms": 33.4036142578125,
+   "gpu_busy_ms": 31.97679296875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.607719999999999,
+   "gpu_span_ms": 33.3454384765625,
+   "gpu_busy_ms": 31.95762890625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.325434999999999,
+   "gpu_span_ms": 32.433275390625,
+   "gpu_busy_ms": 31.0335673828125,
+   "kernels": 803,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.355993,
+   "gpu_span_ms": 32.5001875,
+   "gpu_busy_ms": 31.056373046875,
+   "kernels": 803,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.624682,
+   "gpu_span_ms": 33.482751953125,
+   "gpu_busy_ms": 32.012626953125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.527648,
+   "gpu_span_ms": 33.427837890625,
+   "gpu_busy_ms": 31.981076171875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.574707,
+   "gpu_span_ms": 33.41209375,
+   "gpu_busy_ms": 31.979494140625,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.571200999999999,
+   "gpu_span_ms": 33.45356640625,
+   "gpu_busy_ms": 32.018689453125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.257187,
+   "gpu_span_ms": 33.3724462890625,
+   "gpu_busy_ms": 31.9555419921875,
+   "kernels": 838,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.546213,
+   "gpu_span_ms": 33.3825908203125,
+   "gpu_busy_ms": 31.986107421875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.507249,
+   "gpu_span_ms": 33.4354541015625,
+   "gpu_busy_ms": 31.9806669921875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 12.381371,
+   "gpu_span_ms": 32.5476767578125,
+   "gpu_busy_ms": 31.0502353515625,
+   "kernels": 802,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.466973,
+   "gpu_span_ms": 33.4368310546875,
+   "gpu_busy_ms": 31.997982421875,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.535634,
+   "gpu_span_ms": 33.42089453125,
+   "gpu_busy_ms": 31.969814453125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.374058000000002,
+   "gpu_span_ms": 33.4544619140625,
+   "gpu_busy_ms": 31.9835703125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.508803,
+   "gpu_span_ms": 33.403455078125,
+   "gpu_busy_ms": 31.9890751953125,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.508152,
+   "gpu_span_ms": 33.4165107421875,
+   "gpu_busy_ms": 31.974990234375,
+   "kernels": 842,
+   "prefill": false
+  },
+  {
+   "name": "execute_context_0(0)_generation_3(3)",
+   "cpu_ms": 13.519713,
+   "gpu_span_ms": 29.27102734375,
+   "gpu_busy_ms": 28.4947626953125,
+   "kernels": 732,
+   "prefill": false
+  }
+ ]
+}

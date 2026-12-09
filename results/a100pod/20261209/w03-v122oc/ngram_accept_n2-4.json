@@ -1,0 +1,52 @@
+{
+ "short/k1": {
+  "tokens": 921,
+  "target_forwards": 527,
+  "tokens_per_forward": 1.748
+ },
+ "short/k2": {
+  "tokens": 921,
+  "target_forwards": 404,
+  "tokens_per_forward": 2.28
+ },
+ "short/k3": {
+  "tokens": 921,
+  "target_forwards": 341,
+  "tokens_per_forward": 2.701
+ },
+ "short/k4": {
+  "tokens": 921,
+  "target_forwards": 302,
+  "tokens_per_forward": 3.05
+ },
+ "short/k6": {
+  "tokens": 921,
+  "target_forwards": 261,
+  "tokens_per_forward": 3.529
+ },
+ "sum/k1": {
+  "tokens": 8563,
+  "target_forwards": 7706,
+  "tokens_per_forward": 1.111
+ },
+ "sum/k2": {
+  "tokens": 8563,
+  "target_forwards": 7514,
+  "tokens_per_forward": 1.14
+ },
+ "sum/k3": {
+  "tokens": 8563,
+  "target_forwards": 7440,
+  "tokens_per_forward": 1.151
+ },
+ "sum/k4": {
+  "tokens": 8563,
+  "target_forwards": 7422,
+  "tokens_per_forward": 1.154
+ },
+ "sum/k6": {
+  "tokens": 8563,
+  "target_forwards": 7413,
+  "tokens_per_forward": 1.155
+ }
+}

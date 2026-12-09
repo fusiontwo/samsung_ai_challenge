@@ -1,0 +1,6 @@
+PASS tests
+PASS git clean @ dca7027
+PASS image built from HEAD (dca7027799ceebfcda130e6c1c77c5c1caf0656a)
+FAIL validate-image (see validate.txt)
+FAIL gates (official thresholds): INVALID
+FAIL gates (internal thresholds): INVALID
