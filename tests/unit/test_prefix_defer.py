@@ -49,6 +49,9 @@ class Pool:
     def __init__(self, n=100):
         self.num_gpu_blocks, self.free = n, set()
 
+    def get_num_free_blocks(self):
+        return 7
+
     def touch(self, blocks):
         for b in blocks:
             b.ref_cnt += 1
@@ -61,7 +64,7 @@ class Pool:
 def pin_sched(reqs, hit_blocks, hit=4352, n=100):
     pool = Pool(n)
     kvm = NS(block_pool=pool, get_computed_blocks=lambda r: (NS(blocks=hit_blocks), hit, 0))
-    return NS(requests={r.request_id: r for r in reqs}, running=[], kv_cache_manager=kvm,
+    return NS(requests={r.request_id: r for r in reqs}, running=[], waiting=list(reqs), kv_cache_manager=kvm,
               cache_config=NS(block_size=1088))
 
 

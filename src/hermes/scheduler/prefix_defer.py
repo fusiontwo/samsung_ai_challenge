@@ -37,6 +37,7 @@ PIN_MAX_S = float(os.environ.get("HERMES_PREFIX_PIN_MAX_S", "30"))
 PIN_MAX_FRAC = float(os.environ.get("HERMES_PREFIX_PIN_MAX_FRAC", "0.15"))
 _PINS: dict = {}   # request_id -> [request, blocks, extra_pages, hit_tokens, t0]
 _HELD: dict = {}   # request_id -> (request, owner R, junction): pinned right after R passes the junction
+_DIAG = {"t": 0.0}
 
 def _log(msg):
     import sys
@@ -149,6 +150,20 @@ def unpin_due(sched) -> None:
         else:
             STATS["unpin_timeout"] += 1
             _log(f"pin timeout {rid[:12]} after {now - t0:.0f}s (hit {hit}) stats={STATS}")
+    if _PINS and now - _DIAG["t"] > 5.0:
+        # who is in front of the pinned requests (vLLM stops admitting at the first waiting request whose
+        # allocation fails), and how many pages are free
+        _DIAG["t"] = now
+        try:
+            head = []
+            for r in list(sched.waiting)[:4]:
+                head.append(f"{r.request_id[:12]}:{r.num_prompt_tokens}/{r.num_computed_tokens}"
+                            f"{'P' if r.request_id in _PINS else ''}")
+            ages = ", ".join(f"{rid[:12]} {now - v[4]:.0f}s hit {v[3]}" for rid, v in list(_PINS.items())[:6])
+            _log(f"pins waiting: {ages}; free pages {pool.get_num_free_blocks()}/{pool.num_gpu_blocks}; "
+                 f"running {len(sched.running)}; waiting head {' '.join(head)}")
+        except Exception as e:  # noqa: BLE001
+            _log(f"pin diag failed: {type(e).__name__}: {e}")
 
 
 def install() -> None:
