@@ -1,0 +1,10 @@
+# DEV ONLY: dev_submission + FE-TOK + EMB-SO (functional / exactness A/B on the dev box; eager mode, CPU offload:
+# no timing claims). A100 arms: configs/experiments/a100/exp_v122_{fetok,embso,next}.yaml.
+extends: dev_submission.yaml
+name: dev-next
+vllm_args:
+  renderer_num_workers: 4
+hermes:
+  env:
+    HERMES_FE_TOK: "1"
+    HERMES_EMB_SO: "1"
