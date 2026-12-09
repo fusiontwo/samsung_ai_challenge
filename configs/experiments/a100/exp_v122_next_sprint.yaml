@@ -1,0 +1,14 @@
+# Bundle + whole-answer sprint for short requests (exact, scheduling only).
+# Finding (w03-next-i18-1, 2026-12-10, A100 80GB PCIe): en_sum_next/48/0 TPOT 128.9 ms vs limit 107 ms. The reference
+# TPOT of a short answer is BELOW the decode step time (the first SSE chunk carries several tokens: 13-token reference
+# = 10.73 ms where a summary at the same context takes 13.9 ms), and the answer length differs between engines (here
+# 50 tokens vs 13). With SPRINT 32 / 1.0 s the first 32 tokens run at single-run speed and bank slack at
+# kappa x (modelled step time), which the controller then spends on full prefill steps: mean TPOT lands on
+# kappa x step time = 12x the reference. Sprinting the whole short answer (max_tokens <= 128) removes the case:
+# cost <= max sibling answer length x ~14 ms per book.
+extends: exp_v122_next.yaml
+name: exp-v122-next-sprint
+hermes:
+  env:
+    HERMES_SLO_SPRINT: "128"
+    HERMES_SLO_SPRINT_T: "2.5"

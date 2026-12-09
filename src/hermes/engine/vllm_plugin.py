@@ -62,6 +62,10 @@ def register() -> None:
         _patch_step_trace()
     if os.environ.get("HERMES_STREAM_TRACE") == "1":
         _patch_stream_trace()
+    if int(os.environ.get("HERMES_STEP_PROF", "0") or 0) > 0:
+        # kernel-level observation of real steps (diagnostic runs only; refused by the launcher in release configs)
+        from hermes.engine import step_prof
+        step_prof.install(lambda m: _log("%s", m))
     if os.environ.get("HERMES_JIT_PREWARM") == "1":
         _patch_jit_prewarm_exit()
     if os.environ.get("HERMES_KV_K_SCALES"):

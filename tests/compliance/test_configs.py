@@ -77,3 +77,11 @@ def test_kv_fakequant_is_dev_only():
     assert any("FAKEQUANT" in e for e in check_compliance(cfg))
     cfg["hermes"]["dev_only"] = True
     assert not check_compliance(cfg)
+
+
+def test_step_profiler_is_not_releasable():
+    from hermes.server.launch import check_compliance
+    cfg = {"vllm_args": {"dtype": "bfloat16"}, "hermes": {"env": {"HERMES_STEP_PROF": "40"}}}
+    assert any("STEP_PROF" in e for e in check_compliance(cfg))
+    cfg["hermes"]["dev_only"] = True
+    assert not check_compliance(cfg)

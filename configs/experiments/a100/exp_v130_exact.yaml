@@ -1,0 +1,11 @@
+# v1.3.0 exact candidate (X1) = bundle (FE-TOK + EMB-SO + GDN-BV8 + 4 render workers) + I-18 (prefill paced by the
+# free KV blocks also without a running decode: no self-preemption, 0 recomputed tokens on the A100 80GB PCIe arms of
+# 2026-12-10) + I-17 (sibling reserve / sibling step) + I-16 (junction pin: the prefix-family state page stays
+# referenced while siblings wait) + whole-answer sprint for short requests (exp_v122_next_sprint.yaml).
+# Everything is scheduling / cache lifetime: same tokens, same kernels, same numerics as the bundle.
+extends: exp_v122_next_i18_sib_pin.yaml
+name: exp-v130-exact
+hermes:
+  env:
+    HERMES_SLO_SPRINT: "128"
+    HERMES_SLO_SPRINT_T: "2.5"
