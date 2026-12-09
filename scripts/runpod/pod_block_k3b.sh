@@ -3,6 +3,7 @@
 #   nooc      overcommit OFF                         (ablation B: no recomputation, less concurrency)
 #   i18       + I-18 pacing without a running decode (Build 2: the 160K-token self-preemption)
 #   i18-sib   + I-17 sibling reserve / sibling step  (Build 3: prefix-family admission)
+#   ...-pin   + I-16 junction pin                     (Build 3b: the junction state page cannot be evicted)
 #   k3-...    + K3-I14 decode-time KV block selection (Build 7, NOT exact, compliance row 5a)
 #   k3        K3-I14 alone on v1.2.2 (independent evaluation)
 # the source may have been re-synced since the campaign started (scripts/runpod/pod_sync.sh): install what is on disk
@@ -22,5 +23,6 @@ arm() {       # run name, config: W03 + both gates (SXM4 reference / same-pod re
 arm w03-next-nooc-1 experiments/a100/exp_v122_next_nooc.yaml
 arm w03-next-i18-1 experiments/a100/exp_v122_next_i18.yaml
 arm w03-next-i18-sib-1 experiments/a100/exp_v122_next_i18_sib.yaml
+arm w03-next-i18-sib-pin-1 experiments/a100/exp_v122_next_i18_sib_pin.yaml
 arm w03-k3-next-i18-sib-1 experiments/a100/exp_v124_k3_next_i18_sib.yaml; k3stats w03-k3-next-i18-sib-1
 arm w03-v124-k3-1 candidates/v124_k3.yaml;                                 k3stats w03-v124-k3-1

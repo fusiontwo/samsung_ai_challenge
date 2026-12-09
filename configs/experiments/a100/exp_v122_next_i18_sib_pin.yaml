@@ -1,0 +1,10 @@
+# Build 3b: + I-16 junction pin. Root cause of the sibling stall (w03-v122-next-1, book 86: 3 siblings +32 s, TTFT
+# 11.1x): the GDN state checkpoint at the junction is an unreferenced cached page once the leader has passed it; the
+# next prefill evicts it, the waiting siblings' hybrid hit drops to 0 although the leader still holds every KV page,
+# and they come back through the host tier after the leader finishes. The pin keeps the junction hit referenced for
+# the siblings that are already waiting (bounded: PIN_MAX_S, PIN_MAX_FRAC). Scheduling / cache lifetime only, exact.
+extends: exp_v122_next_i18_sib.yaml
+name: exp-v122-next-i18-sib-pin
+hermes:
+  env:
+    HERMES_PREFIX_PIN: "1"
