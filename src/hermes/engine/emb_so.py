@@ -103,6 +103,8 @@ class Gatherer:
         if torch.cuda.is_current_stream_capturing():
             raise RuntimeError("EMB-SO: embed_input_ids during CUDA graph capture (embeddings must stay outside graphs)")
         ids = input_ids.reshape(-1)
+        if ids.device.type != "cuda":      # not expected from vLLM's runner; keep the plain CPU lookup
+            return torch.index_select(self.table, 0, ids.long())
         if ids.dtype not in (torch.int32, torch.int64):
             ids = ids.long()
         n = ids.shape[0]

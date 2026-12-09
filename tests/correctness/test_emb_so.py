@@ -107,3 +107,11 @@ def test_refused_during_capture():
         with pytest.raises(RuntimeError, match="capture"):
             with torch.cuda.graph(graph, stream=s):
                 g(ids)
+
+
+@gpu
+def test_cpu_ids_fall_back_to_plain_lookup():
+    t = _table(pinned=True)
+    g = emb_so.Gatherer(t)
+    ids = torch.tensor([5, 0, V - 1], dtype=torch.int64)
+    assert _same(g(ids), t[ids])

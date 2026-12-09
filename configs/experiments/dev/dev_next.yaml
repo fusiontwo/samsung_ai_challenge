@@ -1,4 +1,4 @@
-# DEV ONLY: dev_submission + FE-TOK + EMB-SO (functional / exactness A/B on the dev box; eager mode, CPU offload:
+# DEV ONLY: dev_submission + FE-TOK + EMB-SO + GDN-BV8 (functional / exactness A/B on the dev box; eager mode, CPU offload:
 # no timing claims). A100 arms: configs/experiments/a100/exp_v122_{fetok,embso,next}.yaml.
 extends: dev_submission.yaml
 name: dev-next
@@ -8,3 +8,4 @@ hermes:
   env:
     HERMES_FE_TOK: "1"
     HERMES_EMB_SO: "1"
+    HERMES_GDN_BV8: "1"          # SM80-only branch: on the dev GPU this checks the install path only
