@@ -1,0 +1,8 @@
+# DEV ONLY: dev_submission + FE-TOK (exact parallel tokenization, src/hermes/engine/fe_tok.py) + 4 renderer workers.
+extends: dev_submission.yaml
+name: dev-fetok
+vllm_args:
+  renderer_num_workers: 4
+hermes:
+  env:
+    HERMES_FE_TOK: "1"

@@ -137,7 +137,11 @@ W03 targets (directive): 0.30 req/s = 200 s (-16.3 s), 0.35 = 171.4 s (-44.9 s),
 * **Evidence (MEASURED, existing A100 logs, `v122oc-official`):** clock offset engine-monotonic minus client time
   fitted on 37 idle transitions (spread -0.046..+0.013 s). For the 27 cached-prefix requests that arrived at an idle
   engine, send -> end of their first prefill step = -0.071 + 0.342 s per 100K prompt tokens + 0.224 s per 1000
-  recomputed tokens (least squares, rms 0.026 s; 71K prompt: 0.29 s, 180K: 0.64-0.66 s). Last request: 0.576 s to the
+  recomputed tokens (least squares, rms 0.026 s; 71K prompt: 0.29 s, 180K: 0.64-0.66 s; `benchmarks/analysis/
+  arrival_tail.py`, which also drops requests sent < 2 s after the previous one: -0.075 + 0.352 + 0.221, n 22, rms
+  0.019 s). The cold first requests of each book (first chunk 7616 tokens, no prefix, ~0.49 s of GPU work) show the
+  same per-prompt-token growth before their first chunk ends (76K: 0.80 s, 105K: 0.87 s, 121K: 0.94 s, 180K: 1.09 s),
+  so the ~3 us/token is CPU work before the first step, not attention. Last request: 0.576 s to the
   end of its 1050-token prefill step, then 4-5 decode steps (~0.07 s). The 1050 recomputed tokens come from the
   1088-token page floor of the hybrid prefix cache (the summary request cached its GDN state at its last full block,
   119,680; siblings recompute ~1,000-1,200 tokens).
