@@ -5,7 +5,7 @@ import os, random, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src"))
 import tokenizers
 from hermes.engine import fe_tok
-import os
+
 bt = tokenizers.Tokenizer.from_file(os.path.join(os.environ.get("MODEL_DIR", os.path.expanduser("~/models/Qwen3.5-9B")), "tokenizer.json"))
 assert fe_tok.supported(bt)[0]
 rng = random.Random(int(sys.argv[1]) if len(sys.argv) > 1 else 0)
