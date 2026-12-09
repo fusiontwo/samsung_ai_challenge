@@ -69,6 +69,9 @@ class CostX(Cost):
     # Dev check (RTX 5080, 84 SMs): predicted x1.25 / x1.14 at n = 256 / 1024, measured x1.17 / x1.14-1.25.
     attn_sms: int = 0
     attn_pack: bool = False
+    # per-step cost of each prefill piece proportional to its context (SEG-FA2 dequantizes the whole cached prefix
+    # of the request into BF16 segments every step, plus its per-segment launches): seconds per context token
+    pf_piece_s_per_ctx: float = 0.0
 
     def occ(self, s, n):
         if not self.attn_sms or n <= 0:
@@ -124,7 +127,8 @@ class CostX(Cost):
                            "gdn", "decode_kv"), 0.0)
         if n_tok == 0:
             return c
-        c["overhead"] = self.t0_prefill if n_pf else self.t0_decode
+        c["overhead"] = (self.t0_prefill if n_pf else self.t0_decode) + self.pf_piece_s_per_ctx * sum(
+            pc[0] for pc in prefill)
         lin_tok = n_tok - n_pf * self.p_lin_dead_frac
         c["linear"] = max(self.weight_bytes / self.bw, 2 * self.p_lin * lin_tok / self.f_gemm)
         attn = 0.0
@@ -146,6 +150,7 @@ class CostX(Cost):
         if n_tok == 0:
             return 0.0
         t = self.t0_prefill if n_pf else self.t0_decode
+        t += self.pf_piece_s_per_ctx * sum(pc[0] for pc in prefill)
         lin_tok = n_tok - n_pf * self.p_lin_dead_frac
         t += max(self.weight_bytes / self.bw, 2 * self.p_lin * lin_tok / self.f_gemm)
         attn = 0.0
@@ -316,6 +321,12 @@ class Policy:
     kvx_gbps: float = 120.0
     kvx_sync_s: float = 8 * 60e-6
     kvx_cap_tokens: int = 10**9     # max released tokens attended on the CPU at once (others are not compressed)
+    # short-tail sprint (I-12, HERMES_SLO_SPRINT / _SPRINT_T / _SHORT_MAX): while a short request (max_tokens <=
+    # sprint_short_max) has produced 1..sprint_n-1 tokens and started <= sprint_t s ago, steps decode ONLY the
+    # sprinting requests (no prefill, other decodes pause). 0 = off.
+    sprint_n: int = 0
+    sprint_t: float = 0.4
+    sprint_short_max: int = 128
 
 
 class Engine:
@@ -553,6 +564,12 @@ class Engine:
 
     def _plan(self):
         decs = [r for r in self.reqs if r.state == "decode"]
+        if self.p.sprint_n > 0 and decs:
+            sprint = [r for r in decs if r.max_tokens <= self.p.sprint_short_max
+                      and 1 <= r.produced < self.p.sprint_n and self.t - r.first <= self.p.sprint_t]
+            if sprint:
+                self.sprint_steps = getattr(self, "sprint_steps", 0) + 1
+                return [], sprint
         budget = self.p.chunk - (0 if self.p.spatial else len(decs))
         dec_ctx = [] if self.p.spatial else [self.dctx(r) for r in decs]
         allow = math.inf if self.p.spatial else self.decode_slack(decs)

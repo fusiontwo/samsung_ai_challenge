@@ -72,6 +72,22 @@ W03 targets (directive): 0.30 req/s = 200 s (-16.3 s), 0.35 = 171.4 s (-44.9 s),
 * **Status:** HYPOTHESIS: kv-paced chunks smaller than 7616 tokens, decode rows and their attention inside prefill
   steps, and ~50 sibling-suffix steps (each pays the weight read and a 70K-209K-token attention for a few hundred
   rows). Split NOT MEASURED (needs v2 `pf_out` / chunk sizes).
+* **Chunk sizes of the 448 mixed steps (MEASURED, `steps.csv` pf_tok, 2026-12-09 evening):**
+
+  | chunk tokens | steps | wall | median step |
+  |---|---:|---:|---:|
+  | <= 512 | 36 | 2.5 s | 62-66 ms |
+  | 513-1024 | 102 | 10.2 s | 91 ms |
+  | 1025-2048 | 165 | 22.2 s | 131 ms |
+  | 2049-4096 | 64 | 13.0 s | 188 ms |
+  | 4097-7615 | 11 | 5.8 s | 434 ms |
+  | 7616-8192 | 70 | 60.4 s | 844 ms |
+
+  The paced chunks are mostly 0.5-4K tokens, where prefill compute (linear ~60 us/token plus attention over the
+  prefix) dominates the step; the tiny-chunk steps that motivated a fused short-chunk int8 kernel (k4/k6 runs: 958-1256
+  steps under 2049 tokens) are rare at kappa 9 (36 steps). The kappa runs give the marginal cost of an extra
+  prefill-bearing step: k6 +578 steps / +19.1 s (33 ms per step), k4 +886 / +14.5 s (16 ms). A fused short-chunk path
+  is therefore worth ~1-2 % on v1.2.2 (MODEL, below), not the 7-10 s estimated from the k4/k6 steps.
 
 ## RCR-5 — Decode step above the weight floor  (B + E), cross-cutting
 
@@ -113,12 +129,41 @@ W03 targets (directive): 0.30 req/s = 200 s (-16.3 s), 0.35 = 171.4 s (-44.9 s),
 
 | rank | record | critical-path cost | max gain if removed | realistic exact gain (MODEL / estimate) | effort | status |
 |---:|---|---:|---:|---:|---|---|
-| 1 | RCR-1 KV blocking | 57.8 s | 57.8 s | 15-45 s (host-streamed prefill), 5-15 s (pool +8 %) | high / low | ROOT CAUSE CONFIRMED (release side) |
+| 1 | RCR-1 KV blocking | 57.8 s | 57.8 s | 15-45 s (host-streamed prefill, design estimate); pool +8 %: ~0 (MODEL, below) | high / low | ROOT CAUSE CONFIRMED (release side) |
 | 2 | RCR-2 prefill compute | 125 s | — | 5-15 s (kernel efficiency) | high | MEASURED, split NOT MEASURED |
 | 3 | RCR-5 decode step excess | (19-22 s inside 1 and 3) | ~20 s | 3-9 s | medium | HYPOTHESIS |
 | 4 | RCR-3 tail | 18.4 s | ~4 s (via RCR-5) | 1-4 s | — | ROOT CAUSE CONFIRMED |
-| 5 | RCR-4 mixed overhead | 15.1 s | 15.1 s | 3-8 s | medium | HYPOTHESIS |
+| 5 | RCR-4 mixed overhead | 15.1 s | 15.1 s | 2-4 s (MODEL: fused short-chunk path +1.7 %) | medium | HYPOTHESIS |
 | 6 | RCR-6 sibling stall | 7.1 s + validity | validity | 0-7 s, VALID margin | low (implemented) | HYPOTHESIS |
 | 7 | RCR-7 memory outside the pool | indirect | — | feeds RCR-1 | low | NOT MEASURED |
 
 Ranked backlog with owners, flags and measurement plans: `profiling/analysis/optimization_backlog.csv`.
+
+## Calibrated simulator what-ifs (MODEL, 2026-12-09 evening)
+
+`benchmarks/sim/calibrate_w03.py` replays the measured W03 requests (prompt and output lengths, books, burst order)
+in `hard_sim.py` with the measured chunk and decode-step models, S3 + EDF + TPOT guard (kappa 9) + the short-tail
+sprint, whole-ISL admission. Fitted on `w03-v122oc` (+ the kappa-6 span): effective pool 285 of 330 pages (GDN state
+pages and allocator slack are not modelled token by token), 5 ms + 1e-7 s per context token per prefill piece and
+step. Fit: span 216.7 s vs 216.3 s measured, prefill-bearing 141.3 vs 140.2 s, blocked 57.6 vs 57.8 s, tail 17.8 vs
+18.4 s. **Limitation:** the controller's kappa sensitivity is underestimated 5-7x (kappa 6: +2.1 s vs +14.4 s
+measured; kappa 4: +6.7 s vs +35.5 s), so what-ifs that change pacing are not trusted; the step-cost and pool what-ifs
+below are. Output: `profiling/analysis/sim_calibration.{json,txt}`.
+
+| change (one at a time, SLO reference fixed) | span | QPS change | status of the change |
+|---|---:|---:|---|
+| v1.2.2 (calibrated baseline) | 216.7 s | — | — |
+| decode-only step fixed part -1 ms / -2 ms | 211.9 / 207.0 s | +2.3 / +4.7 % | needs NSYS-dec attribution first |
+| decode KV-read slope -30 % (split-KV kernel at ~1.5 TB/s) | 211.2 s | +2.6 % | DEC-bucket (dec2 reached 1.47 TB/s but +0.6 ms fixed) |
+| prefill attention -15 % | 208.9 s | +3.8 % | kernel work, not started |
+| prefill linear -10 % | 208.9 s | +3.7 % | GEMM split NOT MEASURED (hw_ceiling) |
+| prefill-step overhead -50 % (fused short-chunk path) | 213.0 s | +1.7 % | design only |
+| pool +27 pages at chunk 7616 / with chunk 4096 (POOL+8) | 216.7 / 218.9 s | 0.0 / -1.0 % | **POOL+8 dropped** |
+| pool x2 (int4 KV) | 199.8 s | +8.5 % | research only (accuracy risk) |
+| no sprint | 206.8 s | +4.8 % | not an option: the sprint carries short-request TPOT validity |
+| decode -2 ms + pool +27 + attention -15 % | 199.1 s | +8.8 % | combination |
+
+Reading: no single exact change is worth more than ~5 % on W03 at kappa 9; the decode step (both its fixed part and
+the KV read) and prefill kernel efficiency are the largest exact levers, and they need the nsys / hw-ceiling data of
+campaign 19 before implementation. KV capacity matters (pool x2: +8.5 %) but the only way to double it (int4 KV) is
+lossy.

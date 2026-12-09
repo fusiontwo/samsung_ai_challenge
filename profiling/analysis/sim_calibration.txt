@@ -1,0 +1,113 @@
+fit inc=False pages=330 t0p=0.005 ctx=0e+00: span  211.6 pf  138.2 blk  55.6 tail  17.8 | k6 span  210.1 | score  30.1
+fit inc=False pages=330 t0p=0.005 ctx=5e-08: span  214.1 pf  140.6 blk  55.6 tail  17.8 | k6 span  213.6 | score  22.6
+fit inc=False pages=330 t0p=0.005 ctx=1e-07: span  216.6 pf  143.3 blk  55.5 tail  17.8 | k6 span  217.4 | score  19.5
+fit inc=False pages=330 t0p=0.005 ctx=2e-07: span  222.5 pf  149.5 blk  55.2 tail  17.8 | k6 span  226.2 | score  23.1
+fit inc=False pages=330 t0p=0.010 ctx=0e+00: span  214.9 pf  141.5 blk  55.6 tail  17.8 | k6 span  214.3 | score  22.0
+fit inc=False pages=330 t0p=0.010 ctx=5e-08: span  217.4 pf  144.1 blk  55.5 tail  17.8 | k6 span  218.1 | score  20.5
+fit inc=False pages=330 t0p=0.010 ctx=1e-07: span  220.4 pf  147.3 blk  55.3 tail  17.8 | k6 span  222.3 | score  22.6
+fit inc=False pages=330 t0p=0.010 ctx=2e-07: span  226.5 pf  153.8 blk  55.0 tail  17.8 | k6 span  231.2 | score  27.6
+fit inc=False pages=330 t0p=0.020 ctx=0e+00: span  222.1 pf  149.0 blk  55.3 tail  17.8 | k6 span  223.9 | score  24.5
+fit inc=False pages=330 t0p=0.020 ctx=5e-08: span  225.2 pf  152.3 blk  55.1 tail  17.8 | k6 span  228.0 | score  26.9
+fit inc=False pages=330 t0p=0.020 ctx=1e-07: span  228.5 pf  155.9 blk  54.8 tail  17.8 | k6 span  232.3 | score  32.9
+fit inc=False pages=330 t0p=0.020 ctx=2e-07: span  235.5 pf  163.3 blk  54.5 tail  17.7 | k6 span  242.3 | score  57.8
+fit inc=False pages=315 t0p=0.005 ctx=0e+00: span  210.7 pf  138.1 blk  54.8 tail  17.8 | k6 span  210.2 | score  31.8
+fit inc=False pages=315 t0p=0.005 ctx=5e-08: span  213.1 pf  140.5 blk  54.8 tail  17.8 | k6 span  213.6 | score  24.2
+fit inc=False pages=315 t0p=0.005 ctx=1e-07: span  215.5 pf  143.0 blk  54.7 tail  17.8 | k6 span  217.3 | score  20.7
+fit inc=False pages=315 t0p=0.005 ctx=2e-07: span  222.0 pf  149.2 blk  55.0 tail  17.8 | k6 span  226.0 | score  22.9
+fit inc=False pages=315 t0p=0.010 ctx=0e+00: span  213.9 pf  141.4 blk  54.7 tail  17.8 | k6 span  214.3 | score  23.6
+fit inc=False pages=315 t0p=0.010 ctx=5e-08: span  216.4 pf  143.9 blk  54.7 tail  17.8 | k6 span  218.1 | score  20.1
+fit inc=False pages=315 t0p=0.010 ctx=1e-07: span  219.2 pf  146.9 blk  54.5 tail  17.8 | k6 span  222.1 | score  22.0
+fit inc=False pages=315 t0p=0.010 ctx=2e-07: span  226.4 pf  153.5 blk  55.1 tail  17.8 | k6 span  230.8 | score  26.6
+fit inc=False pages=315 t0p=0.020 ctx=0e+00: span  222.2 pf  149.0 blk  55.4 tail  17.8 | k6 span  223.7 | score  24.6
+fit inc=False pages=315 t0p=0.020 ctx=5e-08: span  225.1 pf  152.1 blk  55.2 tail  17.8 | k6 span  227.8 | score  26.8
+fit inc=False pages=315 t0p=0.020 ctx=1e-07: span  228.4 pf  155.6 blk  54.9 tail  17.8 | k6 span  231.9 | score  32.0
+fit inc=False pages=315 t0p=0.020 ctx=2e-07: span  235.3 pf  162.9 blk  54.6 tail  17.7 | k6 span  241.7 | score  56.5
+fit inc=False pages=300 t0p=0.005 ctx=0e+00: span  212.4 pf  136.9 blk  57.6 tail  17.8 | k6 span  210.8 | score  27.9
+fit inc=False pages=300 t0p=0.005 ctx=5e-08: span  214.5 pf  139.0 blk  57.6 tail  17.8 | k6 span  213.9 | score  20.7
+fit inc=False pages=300 t0p=0.005 ctx=1e-07: span  216.7 pf  141.2 blk  57.6 tail  17.8 | k6 span  217.1 | score  15.8
+fit inc=False pages=300 t0p=0.005 ctx=2e-07: span  221.8 pf  146.7 blk  57.3 tail  17.8 | k6 span  224.8 | score  19.0
+fit inc=False pages=300 t0p=0.010 ctx=0e+00: span  215.2 pf  139.8 blk  57.6 tail  17.8 | k6 span  214.6 | score  18.5
+fit inc=False pages=300 t0p=0.010 ctx=5e-08: span  217.4 pf  142.0 blk  57.5 tail  17.8 | k6 span  217.8 | score  16.6
+fit inc=False pages=300 t0p=0.010 ctx=1e-07: span  219.9 pf  144.7 blk  57.4 tail  17.8 | k6 span  221.3 | score  18.5
+fit inc=False pages=300 t0p=0.010 ctx=2e-07: span  225.0 pf  150.0 blk  57.2 tail  17.8 | k6 span  230.0 | score  20.4
+fit inc=False pages=300 t0p=0.020 ctx=0e+00: span  221.3 pf  146.1 blk  57.4 tail  17.8 | k6 span  223.0 | score  19.5
+fit inc=False pages=300 t0p=0.020 ctx=5e-08: span  223.9 pf  148.8 blk  57.3 tail  17.8 | k6 span  227.1 | score  20.8
+fit inc=False pages=300 t0p=0.020 ctx=1e-07: span  226.5 pf  151.7 blk  57.1 tail  17.8 | k6 span  231.5 | score  23.7
+fit inc=False pages=300 t0p=0.020 ctx=2e-07: span  232.7 pf  158.5 blk  56.5 tail  17.7 | k6 span  241.7 | score  47.4
+fit inc=False pages=285 t0p=0.005 ctx=0e+00: span  212.5 pf  136.8 blk  57.9 tail  17.8 | k6 span  212.0 | score  26.7
+fit inc=False pages=285 t0p=0.005 ctx=5e-08: span  214.6 pf  139.0 blk  57.7 tail  17.8 | k6 span  215.3 | score  19.1
+fit inc=False pages=285 t0p=0.005 ctx=1e-07: span  216.7 pf  141.3 blk  57.6 tail  17.8 | k6 span  218.8 | score  14.1
+fit inc=False pages=285 t0p=0.005 ctx=2e-07: span  222.0 pf  146.8 blk  57.5 tail  17.8 | k6 span  227.2 | score  16.7
+fit inc=False pages=285 t0p=0.010 ctx=0e+00: span  215.2 pf  139.7 blk  57.7 tail  17.8 | k6 span  216.0 | score  17.0
+fit inc=False pages=285 t0p=0.010 ctx=5e-08: span  217.5 pf  142.1 blk  57.6 tail  17.8 | k6 span  219.6 | score  14.9
+fit inc=False pages=285 t0p=0.010 ctx=1e-07: span  220.0 pf  144.7 blk  57.5 tail  17.8 | k6 span  223.6 | score  16.2
+fit inc=False pages=285 t0p=0.010 ctx=2e-07: span  225.4 pf  150.2 blk  57.4 tail  17.8 | k6 span  233.0 | score  22.3
+fit inc=False pages=285 t0p=0.020 ctx=0e+00: span  221.6 pf  146.2 blk  57.6 tail  17.8 | k6 span  225.4 | score  17.3
+fit inc=False pages=285 t0p=0.020 ctx=5e-08: span  224.3 pf  148.9 blk  57.6 tail  17.8 | k6 span  229.5 | score  18.7
+fit inc=False pages=285 t0p=0.020 ctx=1e-07: span  227.1 pf  151.8 blk  57.4 tail  17.8 | k6 span  235.2 | score  27.7
+fit inc=False pages=285 t0p=0.020 ctx=2e-07: span  233.6 pf  158.8 blk  57.0 tail  17.7 | k6 span  250.4 | score  57.0
+fit inc=True  pages=330 t0p=0.005 ctx=0e+00: span  208.5 pf  138.1 blk  52.5 tail  17.8 | k6 span  206.0 | score  40.5
+fit inc=True  pages=330 t0p=0.005 ctx=5e-08: span  210.6 pf  140.6 blk  52.2 tail  17.8 | k6 span  209.5 | score  33.6
+fit inc=True  pages=330 t0p=0.005 ctx=1e-07: span  213.0 pf  143.2 blk  52.0 tail  17.8 | k6 span  213.5 | score  29.9
+fit inc=True  pages=330 t0p=0.005 ctx=2e-07: span  218.5 pf  149.3 blk  51.4 tail  17.8 | k6 span  226.2 | score  22.8
+fit inc=True  pages=330 t0p=0.010 ctx=0e+00: span  211.3 pf  141.4 blk  52.1 tail  17.8 | k6 span  210.7 | score  32.5
+fit inc=True  pages=330 t0p=0.010 ctx=5e-08: span  213.9 pf  144.3 blk  51.8 tail  17.8 | k6 span  214.9 | score  28.9
+fit inc=True  pages=330 t0p=0.010 ctx=1e-07: span  216.7 pf  147.4 blk  51.5 tail  17.8 | k6 span  220.3 | score  24.7
+fit inc=True  pages=330 t0p=0.010 ctx=2e-07: span  222.1 pf  153.3 blk  51.0 tail  17.8 | k6 span  238.0 | score  33.6
+fit inc=True  pages=330 t0p=0.020 ctx=0e+00: span  218.3 pf  149.0 blk  51.5 tail  17.8 | k6 span  223.5 | score  24.9
+fit inc=True  pages=330 t0p=0.020 ctx=5e-08: span  221.2 pf  152.3 blk  51.1 tail  17.8 | k6 span  230.9 | score  24.3
+fit inc=True  pages=330 t0p=0.020 ctx=1e-07: span  224.0 pf  155.4 blk  50.8 tail  17.8 | k6 span  240.3 | score  40.0
+fit inc=True  pages=330 t0p=0.020 ctx=2e-07: span  230.6 pf  162.7 blk  50.1 tail  17.7 | k6 span  274.7 | score  89.0
+fit inc=True  pages=315 t0p=0.005 ctx=0e+00: span  212.6 pf  139.2 blk  55.5 tail  17.8 | k6 span  210.6 | score  27.7
+fit inc=True  pages=315 t0p=0.005 ctx=5e-08: span  215.5 pf  142.8 blk  54.8 tail  17.8 | k6 span  215.7 | score  22.1
+fit inc=True  pages=315 t0p=0.005 ctx=1e-07: span  218.7 pf  146.4 blk  54.5 tail  17.8 | k6 span  217.7 | score  25.5
+fit inc=True  pages=315 t0p=0.005 ctx=2e-07: span  226.4 pf  154.8 blk  53.8 tail  17.8 | k6 span  231.1 | score  29.5
+fit inc=True  pages=315 t0p=0.010 ctx=0e+00: span  216.3 pf  143.3 blk  55.2 tail  17.8 | k6 span  216.7 | score  20.3
+fit inc=True  pages=315 t0p=0.010 ctx=5e-08: span  219.4 pf  146.7 blk  54.9 tail  17.8 | k6 span  222.3 | score  21.4
+fit inc=True  pages=315 t0p=0.010 ctx=1e-07: span  223.2 pf  151.3 blk  54.1 tail  17.8 | k6 span  228.9 | score  24.1
+fit inc=True  pages=315 t0p=0.010 ctx=2e-07: span  231.5 pf  160.4 blk  53.4 tail  17.8 | k6 span  243.7 | score  53.3
+fit inc=True  pages=315 t0p=0.020 ctx=0e+00: span  224.7 pf  153.0 blk  53.9 tail  17.8 | k6 span  232.5 | score  27.4
+fit inc=True  pages=315 t0p=0.020 ctx=5e-08: span  229.0 pf  157.7 blk  53.4 tail  17.8 | k6 span  236.0 | score  40.3
+fit inc=True  pages=315 t0p=0.020 ctx=1e-07: span  233.3 pf  162.5 blk  53.1 tail  17.8 | k6 span  246.0 | score  59.8
+fit inc=True  pages=315 t0p=0.020 ctx=2e-07: span  236.1 pf  168.4 blk  50.0 tail  17.7 | k6 span  276.9 | score 102.5
+fit inc=True  pages=300 t0p=0.005 ctx=0e+00: span  218.0 pf  139.4 blk  60.8 tail  17.8 | k6 span  214.7 | score  22.2
+fit inc=True  pages=300 t0p=0.005 ctx=5e-08: span  220.9 pf  142.6 blk  60.5 tail  17.8 | k6 span  219.7 | score  21.3
+fit inc=True  pages=300 t0p=0.005 ctx=1e-07: span  224.1 pf  146.3 blk  60.1 tail  17.8 | k6 span  225.2 | score  22.4
+fit inc=True  pages=300 t0p=0.005 ctx=2e-07: span  231.4 pf  154.5 blk  59.2 tail  17.8 | k6 span  238.6 | score  39.3
+fit inc=True  pages=300 t0p=0.010 ctx=0e+00: span  221.7 pf  143.4 blk  60.5 tail  17.8 | k6 span  220.7 | score  21.9
+fit inc=True  pages=300 t0p=0.010 ctx=5e-08: span  225.1 pf  147.3 blk  60.0 tail  17.8 | k6 span  226.3 | score  23.1
+fit inc=True  pages=300 t0p=0.010 ctx=1e-07: span  228.5 pf  151.3 blk  59.5 tail  17.8 | k6 span  232.6 | score  27.5
+fit inc=True  pages=300 t0p=0.010 ctx=2e-07: span  236.3 pf  160.0 blk  58.6 tail  17.8 | k6 span  249.3 | score  59.7
+fit inc=True  pages=300 t0p=0.020 ctx=0e+00: span  230.4 pf  153.3 blk  59.3 tail  17.8 | k6 span  236.0 | score  34.5
+fit inc=True  pages=300 t0p=0.020 ctx=5e-08: span  234.1 pf  157.5 blk  58.8 tail  17.8 | k6 span  243.9 | score  50.0
+fit inc=True  pages=300 t0p=0.020 ctx=1e-07: span  238.2 pf  162.1 blk  58.3 tail  17.8 | k6 span  252.6 | score  66.7
+fit inc=True  pages=300 t0p=0.020 ctx=2e-07: span  248.3 pf  173.6 blk  57.1 tail  17.7 | k6 span  276.8 | score 112.7
+fit inc=True  pages=285 t0p=0.005 ctx=0e+00: span  218.7 pf  138.2 blk  62.6 tail  17.8 | k6 span  215.7 | score  24.7
+fit inc=True  pages=285 t0p=0.005 ctx=5e-08: span  221.0 pf  140.8 blk  62.3 tail  17.8 | k6 span  219.8 | score  21.3
+fit inc=True  pages=285 t0p=0.005 ctx=1e-07: span  223.6 pf  143.7 blk  62.0 tail  17.8 | k6 span  224.3 | score  22.1
+fit inc=True  pages=285 t0p=0.005 ctx=2e-07: span  229.6 pf  150.5 blk  61.3 tail  17.8 | k6 span  235.1 | score  32.1
+fit inc=True  pages=285 t0p=0.010 ctx=0e+00: span  221.8 pf  141.7 blk  62.2 tail  17.8 | k6 span  221.0 | score  21.8
+fit inc=True  pages=285 t0p=0.010 ctx=5e-08: span  224.4 pf  144.6 blk  62.0 tail  17.8 | k6 span  225.6 | score  22.5
+fit inc=True  pages=285 t0p=0.010 ctx=1e-07: span  227.3 pf  147.9 blk  61.6 tail  17.8 | k6 span  230.7 | score  23.2
+fit inc=True  pages=285 t0p=0.010 ctx=2e-07: span  233.5 pf  154.7 blk  61.1 tail  17.8 | k6 span  243.8 | score  48.7
+fit inc=True  pages=285 t0p=0.020 ctx=0e+00: span  229.0 pf  149.7 blk  61.4 tail  17.8 | k6 span  233.9 | score  29.6
+fit inc=True  pages=285 t0p=0.020 ctx=5e-08: span  232.2 pf  153.3 blk  61.1 tail  17.8 | k6 span  240.4 | score  42.6
+fit inc=True  pages=285 t0p=0.020 ctx=1e-07: span  235.3 pf  156.6 blk  60.9 tail  17.8 | k6 span  246.9 | score  55.3
+fit inc=True  pages=285 t0p=0.020 ctx=2e-07: span  243.1 pf  165.5 blk  59.9 tail  17.7 | k6 span  265.2 | score  89.3
+
+measured v1.2.2: span 216.3, prefill steps 140.2, blocked 57.8, tail 18.4; kappa 6 span 230.7
+best fit: incremental=False pool=285 pages t0_prefill=0.005 ctx_s=1e-07: span 216.7, prefill steps 141.3, blocked 57.6, tail 17.8; kappa 6 span 218.8; book order [134, 32, 5, 39, 114, 48, 86, 147, 43, 14]
+check kappa 4: sim span 223.4 (meas 251.8), blocked 52.3 (meas 82.4)
+check repeat: measured 218.5 vs fit run 216.3 (run-to-run spread +2.2 s; the model is deterministic)
+what-if pool +27 pages + chunk 4096 (POOL+8)                : span  218.9 (  +2.2 s,  -1.0% qps) blocked  57.3 tail  17.8 ttft_x 10.30 tpot_x  4.12
+what-if pool +27 pages, chunk 7616 (memory only)            : span  216.7 (  -0.0 s,  +0.0% qps) blocked  57.6 tail  17.8 ttft_x 10.23 tpot_x  4.19
+what-if pool x2 (int4 KV: research only)                    : span  199.8 ( -16.9 s,  +8.5% qps) blocked  31.7 tail  18.1 ttft_x  9.32 tpot_x  6.59
+what-if decode fixed -1 ms                                  : span  211.9 (  -4.8 s,  +2.3% qps) blocked  54.0 tail  16.6 ttft_x 10.05 tpot_x  4.13
+what-if decode fixed -2 ms                                  : span  207.0 (  -9.7 s,  +4.7% qps) blocked  50.3 tail  15.5 ttft_x  9.87 tpot_x  4.07
+what-if decode KV slope -30%                                : span  211.2 (  -5.5 s,  +2.6% qps) blocked  53.7 tail  16.6 ttft_x 10.00 tpot_x  4.11
+what-if prefill-step overhead -50% (fused short-chunk path) : span  213.0 (  -3.7 s,  +1.7% qps) blocked  57.5 tail  17.8 ttft_x  9.97 tpot_x  4.16
+what-if prefill attention -15%                              : span  208.9 (  -7.8 s,  +3.8% qps) blocked  57.8 tail  17.8 ttft_x  9.88 tpot_x  4.15
+what-if prefill linear -10%                                 : span  208.9 (  -7.8 s,  +3.7% qps) blocked  57.8 tail  17.8 ttft_x  9.79 tpot_x  4.13
+what-if no sprint (validity cost unknown here)              : span  206.8 ( -10.0 s,  +4.8% qps) blocked  47.9 tail  17.7 ttft_x  9.59 tpot_x  8.76
+what-if decode -2 ms + pool +27 + attention -15%            : span  199.1 ( -17.6 s,  +8.8% qps) blocked  50.3 tail  15.5 ttft_x  9.51 tpot_x  4.04
+wrote profiling/analysis/sim_calibration.json
