@@ -25,4 +25,6 @@ arm w03-next-i18-1 experiments/a100/exp_v122_next_i18.yaml
 arm w03-next-i18-sib-1 experiments/a100/exp_v122_next_i18_sib.yaml
 arm w03-next-i18-sib-pin-1 experiments/a100/exp_v122_next_i18_sib_pin.yaml
 arm w03-k3-next-i18-sib-1 experiments/a100/exp_v124_k3_next_i18_sib.yaml; k3stats w03-k3-next-i18-sib-1
+arm w03-k3-next-i18-sib-pin-1 experiments/a100/exp_v124_k3_next_i18_sib_pin.yaml; k3stats w03-k3-next-i18-sib-pin-1
+arm w03-k3-keep32-next-i18-sib-pin-1 experiments/a100/exp_v124_k3_keep32_next_i18_sib_pin.yaml; k3stats w03-k3-keep32-next-i18-sib-pin-1
 arm w03-v124-k3-1 candidates/v124_k3.yaml;                                 k3stats w03-v124-k3-1

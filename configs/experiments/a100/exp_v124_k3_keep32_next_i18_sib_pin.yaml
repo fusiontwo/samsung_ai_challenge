@@ -1,0 +1,8 @@
+# As exp_v124_k3_next_i18_sib_pin with the smaller keep set (>= 32,768 tokens, 25% of the prompt blocks): more
+# concurrent summaries, more accuracy risk. Capacity arm of the K3 Pareto frontier.
+extends: exp_v124_k3_next_i18_sib_pin.yaml
+name: exp-v124-k3-keep32-next-i18-sib-pin
+hermes:
+  env:
+    HERMES_KVC_KEEP_MIN: "32768"
+    HERMES_KVC_KEEP_FRAC: "0.25"

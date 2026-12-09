@@ -1,0 +1,6 @@
+# K3-I14 (not exact, compliance row 5a) + bundle + I-17 + I-18 + I-16 pin.
+extends: exp_v124_k3_next_i18_sib.yaml
+name: exp-v124-k3-next-i18-sib-pin
+hermes:
+  env:
+    HERMES_PREFIX_PIN: "1"
