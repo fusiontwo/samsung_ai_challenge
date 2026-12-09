@@ -1,10 +1,11 @@
-# K3 track (NOT exact, accuracy-gated, compliance row 5a) + the exact scheduling of X3: K3-I14 + bundle + I-18 + I-17 +
-# pin + whole-answer sprint + I-19 full-chunk banking.
+# K3 track (NOT exact, accuracy-gated, compliance row 5a) + exact scheduling: K3-I14 + bundle + I-18 + I-17 +
+# whole-answer sprint + I-19 full-chunk banking. No junction pin: w03-k3-next-i18-sib-pin-1 was slower than the K3 arm
+# without it (0.2140, 6 SLO violations vs 0.2378).
 # Why: w03-k3-next-i18-sib-1 (A100 80GB PCIe, 2026-12-10) freed 314 KV blocks but was no faster than the exact arm
 # (0.2378): the KV-blocked decode-only time fell 40 -> 27 s while the mixed time rose 146 -> 173 s. With more decodes
 # running next to the prefill, more steps are TPOT-limited small chunks that pay the per-step fixed cost; banking
 # removes those.
-extends: exp_v124_k3_next_i18_sib_pin.yaml
+extends: exp_v124_k3_next_i18_sib.yaml
 name: exp-v131-k3-bank
 hermes:
   env:
