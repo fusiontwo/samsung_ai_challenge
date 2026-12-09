@@ -287,6 +287,12 @@ class Policy:
     tpot_kappa: float | None = None   # TPOT guard: shrink prefill so every decode keeps mean TPOT <= kappa*own step
     max_prefills: int = 64       # prefills per step (vLLM: as many as the budget allows)
     host_tier_tokens: int = 0    # host KV tier capacity (tokens of prefix incl. GDN checkpoints)
+    # I-16 junction pin (HERMES_PREFIX_PIN, src/hermes/scheduler/prefix_defer.py): a book prefix released while a
+    # sibling of the book still waits stays unevictable until a sibling is admitted, none waits, or pin_age s passed
+    # since the release; pins are taken in release order up to pin_cap of the pool
+    pin: bool = False
+    pin_cap: float = 0.15
+    pin_age: float = 30.0
     # spatial multiplexing (decode on its own stream/SM partition, concurrently with prefill steps). EST constants:
     spatial: bool = False
     sp_prefill_slow: float = 0.15   # prefill step slowdown while decodes run beside it
@@ -345,6 +351,7 @@ class Engine:
         self.host: dict[int, int] = {}         # book -> prefix tokens in the host tier
         self.host_lru: dict[int, float] = {}
         self.owner_of: dict[int, Req] = {}     # book -> request currently computing its prefix
+        self.released_at: dict[int, float] = {}   # book -> time its last running request finished (pin)
         self.pcie_free_at = 0.0
         self.prefill_tokens = 0
         self.recomputed = 0
@@ -365,7 +372,8 @@ class Engine:
     def kvc_pressure(self):
         """A waiting request does not fit: its uncached part (+ output) exceeds the free pool (idle prefixes count as
         free, they are evictable)."""
-        idle = sum(n for b, n in self.gpu_prefix.items() if self.refs.get(b, 0) == 0)
+        pinned = self.pinned()
+        idle = sum(n for b, n in self.gpu_prefix.items() if self.refs.get(b, 0) == 0 and b not in pinned)
         free = self.free() + idle
         for r in self.reqs:
             if r.state == "waiting":
@@ -404,9 +412,23 @@ class Engine:
     def free(self):
         return self.pool - self.used()
 
+    def pinned(self) -> set:
+        if not self.p.pin:
+            return set()
+        waiting = {r.book for r in self.reqs if r.state == "waiting"}
+        cand = [b for b in self.gpu_prefix if self.refs.get(b, 0) == 0 and b in waiting
+                and self.t - self.released_at.get(b, -math.inf) <= self.p.pin_age]
+        out, tot = set(), 0
+        for b in sorted(cand, key=lambda x: self.released_at[x]):
+            if tot + self.gpu_prefix[b] <= self.p.pin_cap * self.pool:
+                out.add(b)
+                tot += self.gpu_prefix[b]
+        return out
+
     def evict_for(self, need):
+        pinned = self.pinned()
         while self.free() < need:
-            idle = [b for b in self.gpu_prefix if self.refs.get(b, 0) == 0]
+            idle = [b for b in self.gpu_prefix if self.refs.get(b, 0) == 0 and b not in pinned]
             if not idle:
                 return False
             b = min(idle, key=lambda x: self.lru.get(x, 0))
@@ -734,6 +756,8 @@ class Engine:
                 if r.state == "decode" and r.produced >= r.out:
                     r.state, r.done = "done", getattr(r, "done_at", None) or self.t
                     self.refs[r.book] -= 1
+                    if self.refs[r.book] == 0:
+                        self.released_at[r.book] = self.t
                     self.lru[r.book] = self.t
                     r.reserved = 0
                     if self.owner_of.get(r.book) is r:

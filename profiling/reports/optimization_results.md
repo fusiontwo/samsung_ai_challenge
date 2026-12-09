@@ -13,7 +13,7 @@ never a substitute for a measurement. Failed and slower variants are listed with
 | kappa 6 | TPOT target 6 (exact) | W03 (MEASURED) | 0.2597, SLO PASS, makespan +14.4 s (1054 vs 476 prefill steps) | rejected (slower) |
 | kappa 4 | TPOT target 4 (exact) | W03 (MEASURED) | 0.2380 INVALID, makespan +35.4 s | rejected |
 | KV-pressure kappa (I-15) | kappa drops when the next document does not fit (exact) | W03 window 5 (MEASURED, earlier) | worse | discarded (AGENTS.md 2026-12-09 12:45) |
-| I-16 junction pin | released siblings keep a ref on their GPU hit pages (exact, scheduling) | unit tests only | NOT MEASURED (window-5 pin runs lost with the pod) | campaign 19, x3 |
+| I-16 junction pin | released siblings keep a ref on their GPU hit pages (exact, scheduling) | unit tests only; MODEL: no effect (the model has no RCR-6 stall, see §2) | NOT MEASURED (window-5 pin runs lost with the pod) | campaign 19, x3 |
 | EASY backfill | move a short request that fits ahead of a cold head that does not (exact, scheduling) | unit tests only | NOT MEASURED | campaign 19 (with the pin), x3 |
 | POOL+8 | max_num_batched_tokens 8192 -> 4096 for ~27 more KV pages (exact) | MODEL | -1.0 % (27 pages at chunk 7616 alone: 0.0 %) | dropped |
 | fused short-chunk int8 prefill | split-KV prefill kernel for small chunks instead of SEG-FA2's per-segment dequant (exact up to order) | MEASURED chunk sizes + MODEL | v1.2.2 runs only 36 mixed steps with chunks <= 512 tokens (2.5 s); MODEL +1.7 % for halving the per-step prefill overhead | deprioritized (the 7-10 s estimate came from the kappa-4/6 runs) |
@@ -42,8 +42,12 @@ No exact change was validated on the A100 after v1.2.2 (the pod budget ran out d
 Reading: on the arrival-bound official sample v1.2.2 has a wide margin (TTFT 1.45x, TPOT 3.57x). Under the W03
 burst the margin is structural: the late books' short requests wait for ~130-200 s of work ahead of them against a
 10x single-run TTFT of ~130-140 s for 117-121K-token books. Book 86's stall (RCR-6) takes it from ~8x to 9.99-10.10x;
-the pin targets exactly that, and after it the next request is at 8.9-9.0x (book 147). The calibrated model agrees
-(baseline worst TTFT 10.23x in the model).
+the pin targets exactly that, and after it the next request is at 8.9-9.0x (book 147). The calibrated model matches
+the size of the tail (worst 10.23x) but not its mechanism: its worst request is a book-147 sibling queued behind the
+burst (10.09-10.38x over a +-3 % cost grid; measured book 147: 8.87-8.99x), and it has no RCR-6 release/eviction
+stall, so the pin added to the model changes nothing (`benchmarks/sim/pin_whatif.py`, 27/27 cells identical,
+`results/sim/pin_whatif.json`). Correction 2026-12-09 21:00: an earlier version of this paragraph said the model
+"agrees"; it agrees on the number only. The pin can be ranked only by the A100 A/B (campaign 19 steps 1-2).
 
 ## 3. What the next A100 window decides (campaign 19, `scripts/runpod/pod_campaign19.sh`)
 
