@@ -31,3 +31,22 @@ def test_prewarm_runs_the_command_once_with_the_flag(tmp_path, monkeypatch):
 def test_prewarm_timeout_kills_the_group(tmp_path, monkeypatch):
     monkeypatch.setattr(L, "device_used_before_us", lambda: 0)
     L._jit_prewarm([sys.executable, "-c", "import time; time.sleep(60)"], {"PATH": "/usr/bin:/bin"}, timeout_s=1)
+
+
+def test_marker_is_build_specific(tmp_path):
+    env = {"TRITON_CACHE_DIR": str(tmp_path)}
+    cfg = L.load_config("configs/production/submission.yaml")
+    m1 = L._jit_prewarm_marker(env, cfg)
+    assert m1.parent == tmp_path and m1.name.startswith(".hermes_prewarm_")
+    cfg2 = dict(cfg, hermes={**cfg["hermes"], "env": {**cfg["hermes"].get("env", {}), "X": "1"}})
+    assert L._jit_prewarm_marker(env, cfg2) != m1
+    assert L._jit_prewarm_marker(env, cfg) == m1
+
+
+def test_non_empty_cache_without_marker_still_prewarms(tmp_path, monkeypatch):
+    """A100 2026-12-09: 307 unrelated cache entries skipped the prewarm and the 262K start failed."""
+    (tmp_path / "unrelated").mkdir()
+    env = {"TRITON_CACHE_DIR": str(tmp_path)}
+    cfg = L.load_config("configs/production/submission.yaml")
+    assert not L._jit_caches_empty(env)
+    assert not L._jit_prewarm_marker(env, cfg).exists()          # -> main() prewarms

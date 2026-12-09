@@ -288,10 +288,14 @@ def main(argv=None):
         sys.exit(2)
 
     h0 = cfg.get("hermes", {}) or {}
+    marker = _jit_prewarm_marker(os.environ, cfg)
     if (not args.dry_run and h0.get("jit_prewarm") and os.environ.get("HERMES_JIT_PREWARM") != "1"
-            and _jit_caches_empty(os.environ)):
-        # before this process touches CUDA (memory_plan creates a context that would stay alive during the prewarm)
-        _jit_prewarm([sys.executable, "-m", "hermes.server.launch", "--config", str(args.config)], dict(os.environ),
+            and (_jit_caches_empty(os.environ) or not marker.exists())):
+        # before this process touches CUDA (memory_plan creates a context that would stay alive during the prewarm).
+        # Not only for an empty cache: a cache filled by other kernels (A100 2026-12-09: 307 entries from kernel
+        # tests) skipped the prewarm and the start failed the same way -> the marker of THIS build's profiling pass
+        _jit_prewarm([sys.executable, "-m", "hermes.server.launch", "--config", str(args.config)],
+                     {**os.environ, "HERMES_JIT_PREWARM_MARKER": str(marker)},
                      float(h0.get("jit_prewarm_timeout_s", 900)))
     pre = None if args.dry_run else device_used_before_us()
     plan = None if args.dry_run else memory_plan(cfg)
@@ -338,6 +342,24 @@ def _jit_caches_empty(env) -> bool:
         return False
 
 
+def _jit_prewarm_marker(env, cfg) -> Path:
+    """Marker written by the prewarm engine after a successful profiling pass of this exact build (config incl. the
+    feature env, hermes and vLLM versions) into the Triton cache dir; its absence means the server's kernels may not
+    be in the cache, whatever else the cache holds."""
+    import hashlib
+    import importlib.metadata as md
+    import json as _json
+    vers = []
+    for pkg in ("hermes", "vllm", "triton"):
+        try:
+            vers.append(md.version(pkg))
+        except Exception:  # noqa: BLE001
+            vers.append("?")
+    key = hashlib.sha1((_json.dumps(cfg, sort_keys=True, default=str) + "|" + "|".join(vers)).encode()).hexdigest()
+    d = Path(env.get("TRITON_CACHE_DIR") or Path(env.get("HOME", str(Path.home()))) / ".triton" / "cache")
+    return d / (".hermes_prewarm_" + key[:16])
+
+
 def _jit_prewarm(cmd, env, timeout_s: float) -> None:
     """Fresh container (empty Triton cache): the first vLLM start compiles its kernels inside the memory profiling
     pass and then reports ~2.2 GiB more consumed memory (A100 2026-12-09, v1.0.5 and v1.2.0: 17.2-17.5 vs 15.0-15.3
@@ -350,7 +372,8 @@ def _jit_prewarm(cmd, env, timeout_s: float) -> None:
     import subprocess
     import time
     t0 = time.time()
-    print("[hermes] jit prewarm: empty JIT cache, running the profiling pass once", flush=True)
+    print("[hermes] jit prewarm: no prewarm marker for this build in the JIT cache, running the profiling pass once",
+          flush=True)
     p = subprocess.Popen(cmd, env={**env, "HERMES_JIT_PREWARM": "1"}, start_new_session=True)
     try:
         rc = p.wait(timeout=timeout_s)

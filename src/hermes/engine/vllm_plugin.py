@@ -277,6 +277,14 @@ def _patch_jit_prewarm_exit() -> None:
         except Exception as e:  # noqa: BLE001
             rc = 3
             _log("jit prewarm: profiling raised %s: %s" % (type(e).__name__, e))
+        marker = os.environ.get("HERMES_JIT_PREWARM_MARKER")
+        if rc == 0 and marker:
+            try:
+                os.makedirs(os.path.dirname(marker), exist_ok=True)
+                with open(marker, "w") as f:
+                    f.write("profiling pass completed\n")
+            except OSError as e:
+                _log("jit prewarm: marker not written (%s)" % e)
         _log("jit prewarm: profiling pass done, JIT caches written; engine exits (rc %d)" % rc)
         sys.stdout.flush()
         sys.stderr.flush()
