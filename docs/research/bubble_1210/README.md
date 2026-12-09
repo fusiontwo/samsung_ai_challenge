@@ -356,3 +356,43 @@ Runs differ by a few percent run to run (X5: 237.2-241.7 s), so single-run diffe
 Build 1 removed the recomputation of Build 0 by timing (2,240 tokens left), not by construction: with overcommit off
 it came back (67,456 tokens); Build 2 removes it by construction and exposes the two hazards that Builds 3-5 fix.
 Builds 2-5 trade throughput for validity; Build 6 buys the throughput back by removing the fixed-cost bubble.
+
+## 9. Validation of the staged v1.3.0 (X5) and release status (MEASURED, A100 80GB PCIe, 02:30-03:22 KST)
+
+| check | result |
+|---|---|
+| W03 burst, 3 runs | 0.2499 / 0.2529 / 0.2482 QPS (mean 0.2503, spread +-1%); VALID against the SXM4 and the same-pod reference in all 3; 0 SLO violations; 0 recomputed tokens; mean accuracy 1.0012-1.0026, min 0.8715-0.9342; own peak 22.766-22.799 GiB |
+| W03 internal thresholds | memory, accuracy pass; latency <= 8x fails (TTFT 8.31-8.42x same-pod, 9.57-9.70x SXM4): the last books of a 10-book burst wait behind the others by construction |
+| official sample, warm JIT cache (`official-exact`) | 0.1082 QPS (arrival-bound); cold gate VALID against both references (TTFT 3.876x / 3.335x, TPOT 9.778x / 4.571x); mean 1.0041, min 0.9537; device peak 23.160 (foreign blip), own 22.771 |
+| official sample from an empty JIT cache, the release config file itself (`official-v130-cold`) | 0.1082 QPS; same-pod reference VALID (TTFT 3.732x, TPOT 4.429x); **SXM4 reference INVALID: one TPOT violation, 14.75x on the 5-token answer en_sum_blank/48/1**; mean 1.0027, min 0.9505; device peak 23.156, own 22.769 |
+| internal thresholds on the official sample | same-pod reference: latency and accuracy pass, memory fails on the device number only (23.16 > 23.0 with the 0.414 GiB foreign blip; own 22.77); SXM4 reference: TPOT 9.78x / 14.75x > 8x |
+| warm single-run reference (SXM4), for the record | INVALID, 13 and 14 violations (official-next, margin 0.8: 13). Siblings that arrive during their book's prefill cannot be within 10x of a prefix-cached single run; every build measured fails this reference |
+| held-out burst (`h10-exact`, 54 requests) | 0 errors, mean 0.9804, **min 0.2** = en_sum_next/1/0 (A -> D), the known borderline question (4 of 4 held-out runs of v1.2.1 / v1.2.2 on 12-09; not in `h10-next` tonight) |
+| fresh-container start | empty Triton / vLLM / inductor caches: ready after 297 s (prewarm pass + real start), 290,799-token pool (>= one 262,144-token request) |
+
+**The tiny-answer TPOT ratio is measurement noise, shown with the references alone.** For the 20 official requests
+with 2-7 output tokens the client's TPOT is (first visible text -> end of stream) / (tokens - 1): at most two decode
+steps divided by 3-5. The gap first-text -> end, per run:
+
+| run | median gap ms | gaps < 5 ms (of 20) | worst TPOT ratio vs SXM4-cold ref | vs same-pod cold ref |
+|---|---:|---:|---:|---:|
+| BF16 reference, SXM4 pod, cold single run | 4.3 | 11 | 1.00 | - |
+| BF16 reference, SXM4 pod, warm single run | 2.2 | 17 | 1.62 | - |
+| **BF16 reference, this PCIe pod, cold single run** | 13.5 | 5 | **14.31** | 1.00 |
+| v1.2.2 official sample, SXM4 pod (12-09) | 2.3 | 14 | 3.74 | - |
+| bundle official sample, this pod | 11.0 | 6 | 7.38 | 2.56 |
+| v1.3.0 official sample, this pod (warm JIT) | 10.8 | 5 | 9.54 | 4.78 |
+| v1.3.0 official sample, this pod (empty JIT cache) | 11.9 | 5 | 14.69 | 4.52 |
+
+The BF16 reference server, one request at a time, measured against itself across the two pods is at 14.31x: on the
+SXM4 host the first text chunk and the last one usually reach the client together (gap < 5 ms in 11-17 of 20), on this
+host they arrive one or two decode steps apart for every server, the reference included. v1.3.0's gaps equal the
+bundle's and the reference's on this pod. The SXM4-reference verdict of a PCIe-pod run on this metric is therefore not
+a property of the build; both verdicts are kept as measured.
+
+**Release status.** v1.3.0 was built and validated as a candidate, and **not pushed**: the release gate did not pass
+cleanly under the pre-existing reference (official sample 1 of 2 runs INVALID on the tiny-answer TPOT; internal memory
+gate fails on the device number with the foreign blip; held-out borderline flip as in v1.2.2). These are the same
+classes of exceptions the user accepted explicitly for v1.2.2, so the decision is the user's again; v1.2.2 stays the
+submitted version until then. What v1.3.0 changes for a PCIe evaluator: own memory 23.76 -> 22.77 GiB, no
+recomputation, no prefix-family stall, W03 0.2094 INVALID -> 0.2503 VALID on the same card.
