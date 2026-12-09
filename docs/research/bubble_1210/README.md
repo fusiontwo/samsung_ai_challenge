@@ -121,3 +121,71 @@ Consequence for the evaluator (A100 40GB PCIe, 250 W, 1,555 GB/s; **no measureme
 prefill is likely slower again (lower power cap), memory-bound decode slower by up to the bandwidth ratio (0.80).
 Scale each regime separately, never the QPS as a whole; the single-run reference slows with the same factors, so
 SLO ratios move much less than absolute times. Nothing in HERMES depends on clock or power settings.
+
+## 5. Same-pod reference and the arms of block K (MEASURED, A100 80GB PCIe, 2026-12-10 00:35-01:45 KST)
+
+Table: `benchmarks/analysis/waterfall.py results/a100pod/20261210` (both gate references, recomputed tokens); raw lines
+in `results/a100pod/20261210/ledger.tsv`.
+
+**Same-pod BF16 cold single-run reference** (`ref-single-cold`, 60 requests one at a time, empty prefix cache):
+summaries' cold TTFT sums to 175.1 s (6,834 tok/s for the BF16 baseline engine), summary TPOT 13.3-16.0 ms
+(13.3 ms at 71K context, 16.0 ms at 208K), short answers 0.4-14.3 ms (median 11.5 ms; a short answer's reference TPOT
+is BELOW the decode step time because the first SSE chunk carries several tokens). Gates against this reference use the
+tag `w03cold-pcie`; the SXM4 reference of 2026-12-08 (`w03cold`) is kept next to it for every run. Thresholds unchanged.
+
+**Foreign memory blip (correction).** `official-next` was gated INVALID (memory, 24.191 GiB). The excess is a foreign
+process on the host, not ours and not my analysis command: +0.414 GiB for ~1.5 s at 00:00:07, 00:45:06, 01:00:05,
+01:15:05 KST (every 15 minutes, `gpu_mem.json: foreign_events`; our own peak 23.80-23.86 GiB, process sum 22.95 GiB).
+The gate keeps the device number (INVALID stays in the ledger); the candidate rule (`scripts/runpod/lib_pick.py`)
+treats a memory-only failure as valid only when the sampler attributes it to a foreign process, and prefers arms whose
+own peak + 0.414 GiB stays under 24 GiB (X2 / X4: memory margin 1.1 GiB).
+
+**Recomputation (B11) is gone with I-18, and overcommit OFF is not a fix.** `w03-next-nooc-1` (overcommit admission
+off): 3 preemptions, 67,456 tokens recomputed: stock vLLM admits chunk by chunk and preempts `running[-1]` when a decode
+crosses a block boundary with 0-3 free blocks. I-18 arms (prefill paced by the free blocks, also with no running
+decode): 0 preemptions, 0-1,152 recomputed tokens in 4 of 4 runs.
+
+**Prefix-family stall (O3) is gone with I-17 + I-16.** `w03-next-i18-sib-pin-1`: 0.2510 QPS, 0 SLO violations under
+BOTH references (TTFT 9.83x SXM4 / 8.54x same-pod, TPOT 5.25x), min accuracy 0.9415, 50 junction pins, 0 recomputed.
+
+**Short-answer TPOT (new finding).** `w03-next-i18-1`: en_sum_next/48/0 TPOT 128.9 ms vs limit 107 ms (12.05x). Its
+reference answer has 13 tokens (TPOT 10.73 ms), ours 50 tokens; the sprint covered the first 32 tokens, banked
+slack at kappa x (modelled step 13.9 ms) and the controller spent it on five ~1 s prefill steps: mean TPOT = kappa x the
+step time = 12x the reference. Fix: sprint the whole short answer (`HERMES_SLO_SPRINT=128`, X1).
+
+**Chunk cap 4096 is slower (Build 4, negative).** KV pool 350,232 -> 388,440 tokens (+10.9%) but 0.2385 vs 0.2510 QPS.
+The same first book in prefill-only steps: a 3,264-token step costs ~20 ms more than its share of a 7,616-token step
+at 60K context (16 ms at 26K, 26 ms at 98K). **A step that carries prefill tokens pays a fixed
+~20 ms + ~0.25 ms per 1000 tokens of cached context** (eager forward of 32 layers + SEG-FA2 dequantizes the request's
+whole int8 context in each of the 8 attention layers of every step); a decode-only step (CUDA graph) costs 14-18 ms.
+Controller fit of the same quantity: `mix[0]` = 34-69 ms.
+
+**Where the time goes (step classes, exclusive).**
+
+| run | steps | decode-only steps | their time | mean decode batch | mixed steps | their time | prefill tok/s in mixed |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| w03-v122-l1 | 5,612 | 4,721 | 84.8 s | 1.82 | 840 | 150.6 s | 6,939 |
+| w03-v122-next-1 | 4,761 | 4,265 | 78.6 s | 1.99 | 467 | 128.5 s | 8,053 |
+| w03-next-nooc-1 | 4,807 | 4,371 | 79.8 s | 2.06 | 385 | 112.1 s | 8,391 |
+| w03-next-i18-1 | 4,834 | 4,030 | 72.0 s | 1.88 | 775 | 147.6 s | 7,026 |
+| w03-next-i18-sib-1 | 4,635 | 3,857 | 70.0 s | 2.11 | 748 | 145.6 s | 7,104 |
+
+Prefill kernel rates from the first book alone (prefill-only 7,616-token steps, position 23K -> 114K):
+dt = 0.553 s + 4.99 us x start position, i.e. token-linear part 72.7 ms / 1000 tokens (13.8K tok/s, ~231 TFLOP/s =
+74% of the nominal 312 TFLOP/s peak, ~87% of the power-capped clock's peak) and dense attention 0.655 s per Gtok^2
+(~200 TFLOP/s = 64% / 75%). Over W03: linear 90 s + attention 53 s = 143 s of the 157.6 s of useful prefill; the
+remaining ~15 s is per-step fixed cost.
+
+Two consequences:
+1. **The decode-only time (70-85 s) is bandwidth work, not idle GPU**: 3,900-4,700 steps x 16-18 ms, each reading the
+   16.5 GiB of weights for ~2 tokens. It can only shrink with more summaries per step (KV capacity: the pool holds 2-3
+   books) or with decode tokens riding on prefill steps. Riding is expensive on this path because of the fixed cost.
+2. **Small mixed steps are the removable part.** The controller spent its TPOT allowance every step: 660 of 748 mixed
+   steps of w03-next-i18-sib-1 carried < 2K tokens (mean 0.11-0.14 s, 4.9-7.7K tok/s). I-19 (full-chunk banking,
+   `HERMES_SLO_BANK`): decode-only steps until the allowance covers the whole chunk, then one full step. Closed-loop
+   model with the measured costs (tests/unit/test_slo_controller.py): makespan -10..-19%, mixed steps -88%, mean-TPOT
+   bound kept (and tighter in the first uncalibrated steps). A100 arms X3 / X4: see section 6.
+
+**K3 (first arm).** `w03-k3-next-i18-sib-1`: 0.2378 QPS, mean 1.0005 / min 0.9293, 6 requests compacted, 314 blocks
+freed, 0 preemptions; KV-blocked decode-only time 40 -> 27 s but mixed time 146 -> 173 s: with more decodes next to the
+prefill, more steps are TPOT-limited small chunks. K3 alone moves the bottleneck to the per-step fixed cost.
