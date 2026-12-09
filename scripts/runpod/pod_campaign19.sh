@@ -2,7 +2,7 @@
 # Next A100 window (campaign 19, supersedes 18; ordered by value so a lost pod still leaves the decisive runs):
 #   0 manifest   1 W03 pin (I-16) #1   2 W03 pin + EASY backfill #1   3 W03 v1.2.2 with step trace v2 (baseline #3,
 #   blocked-step reasons)   4-5 pin #2, pin+EASY #2   6 official sample + held-out h10 with the better arm   7 pin #3, pin+EASY #3
-#   7b FE-TOK official + W03   7c EMB-SO W03   8 hardware ceilings   9 micro P01-P05, P08   10 Nsight Systems: a 10 s window inside a W03 run + a micro run
+#   7b FE-TOK official + W03   7c EMB-SO W03   7d bundle W03   8 hardware ceilings   9 micro P01-P05, P08   10 Nsight Systems: a 10 s window inside a W03 run + a micro run
 # Causal A/B for the sibling stall (profiling/reports/bottleneck_root_causes.md RCR-6): v1.2.2 x3 (2 on record +
 # step 3), pin x3, pin+EASY x3, all with step trace v2; failures stay in the record.
 # Every step leaves a LEDGER line; the local watcher pulls results after every line (window 5 lost a pod mid-run).
@@ -85,6 +85,14 @@ w03 w03-v122-embso-1 experiments/a100/exp_v122_embso.yaml
 _l analyse embso - - OK "$(grep -h 'EMB-SO' $OUT/w03-v122-embso-1/server.log | head -2 | tr '\n' ' ' | cut -c1-200)"
 .venv/bin/python benchmarks/analysis/decode_step_model.py $OUT/w03-v122-embso-1/critical_path > $OUT/w03-v122-embso-1/decode_step_model.txt 2>&1
 _l analyse embso-decode - - OK "$(tail -3 $OUT/w03-v122-embso-1/decode_step_model.txt | tr '\n' ' ' | cut -c1-240)"
+# 7d. the bundle (FE-TOK + EMB-SO + GDN-BV8), only if EMB-SO came up and finished its W03 run
+if grep -q "EMB-SO stream-ordered embedding gather active" $OUT/w03-v122-embso-1/server.log 2>/dev/null \
+   && [ -s $OUT/w03-v122-embso-1/summary.json ]; then
+  w03 w03-v122-next-1 experiments/a100/exp_v122_next.yaml
+  _l analyse next - - OK "$(grep -hE 'EMB-SO|GDN-BV8|fe_tok' $OUT/w03-v122-next-1/server.log | head -3 | tr '\n' ' ' | cut -c1-240)"
+else
+  _l skip w03-v122-next-1 - - SKIP "EMB-SO arm did not come up / finish"
+fi
 
 # 8. hardware ceilings
 timeout 900 python3 benchmarks/micro/hw_ceiling.py --out $OUT/hw_ceiling.json > $OUT/hw_ceiling.txt 2>&1

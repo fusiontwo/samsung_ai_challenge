@@ -9,6 +9,7 @@ Features
     Lookup = CPU index_select into a pinned staging buffer + one explicit async H2D copy. Requires
     `--enable-prompt-embeds --language-model-only` so the runner computes embeddings outside the CUDA graph.
     Cost: one D2H copy of the step's token ids (a stream sync) per step.
+- HERMES_GDN_BV8=1          vLLM PR #68576 backport: SM80 + FP32 GDN state -> packed decode value tile 8 (bit-identical).
 - HERMES_EMB_SO=1           (with HERMES_EMBED_ON_CPU=copy) EMB-SO: the same gather made stream-ordered (async D2H ids
     -> host function copying the rows, src/hermes/csrc/emb_gather.cpp -> async H2D): no CPU wait per step. Exact.
 - HERMES_EMBED_ON_CPU=uva   Same table, but the GPU reads the rows in place through a UVA view of pinned memory
@@ -70,6 +71,9 @@ def register() -> None:
         _patch_embed_on_cpu("copy")
     elif mode == "uva":
         _patch_embed_on_cpu("uva")
+    if os.environ.get("HERMES_GDN_BV8", "0") == "1":
+        from hermes.engine import gdn_bv8
+        gdn_bv8.install(log=_log)
     if os.environ.get("HERMES_FE_TOK", "0") == "1":
         # FE-TOK: exact parallel tokenization of long prompts in the API server (src/hermes/engine/fe_tok.py)
         try:
