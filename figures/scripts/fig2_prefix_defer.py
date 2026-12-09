@@ -4,17 +4,22 @@ Data: RTX 5080 dev GPU with dev-only weight offload. Relative evidence only, not
 import csv
 import json
 import re
+import sys
 from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import style  # noqa: E402
+style.apply()
+
 ROOT = Path(__file__).resolve().parents[2]
 RES = ROOT / "results/dev-rtx5080/ab-hol-2books-interleave"
 ARMS = [("base", "stock vLLM\n(8192 tok/step)"), ("lpt2048", "prefill cap\n2048"), ("lpt2048-defer", "prefill cap 2048\n+ S3 deferral")]
-COLORS = {"base": "#257de0", "lpt2048": "#f47230", "lpt2048-defer": "#00b894"}
-INK, MUTED, GRID = "#222222", "#555555", "#e6e6e6"
+COLORS = {"base": style.C["stock vLLM"], "lpt2048": style.C["prefill cap"], "lpt2048-defer": style.C["S3"]}
+INK = MUTED = "black"
 
 
 def prom(d):
@@ -47,41 +52,37 @@ for arm, label in ARMS:
 
 fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.2, 3.0), gridspec_kw={"width_ratios": [1, 1.25]})
 for ax in (a1, a2):
-    for s in ("top", "right"):
-        ax.spines[s].set_visible(False)
-    ax.tick_params(colors=MUTED, labelsize=7.5)
-    ax.grid(axis="y" if ax is a1 else "x", color=GRID, lw=0.6)
     ax.set_axisbelow(True)
 
 # (a) prefill work
 xs = range(len(data))
 for i, (arm, label, work, frac, _, pre) in enumerate(data):
-    a1.bar(i, work, width=0.55, color=COLORS[arm], edgecolor="white", linewidth=2)
-    a1.text(i, work + 8, f"{work:,.0f}K\n({frac:.0%} cached)", ha="center", va="bottom", fontsize=7, color=INK)
-a1.set_xticks(list(xs), [d[1] for d in data], fontsize=7)
-a1.set_ylabel("prompt tokens actually prefilled (K)", fontsize=8, color=INK)
+    a1.bar(i, work, width=0.5, color=COLORS[arm], edgecolor="black", linewidth=style.LW)
+    a1.text(i, work + 8, f"{work:,.0f}K\n({frac:.0%} cached)", ha="center", va="bottom", fontsize=style.FS - 1)
+a1.set_xticks(list(xs), [d[1] for d in data], fontsize=style.FS - 1)
+a1.set_ylabel("Prompt tokens actually prefilled (K)")
 a1.set_ylim(0, 640)
-a1.set_title("(a) prefill work, 12 requests / 2 books", fontsize=8.5, color=INK, loc="left")
+a1.set_title("(a) Prefill work, 12 requests / 2 books", fontsize=style.FS, loc="left")
 
 # (b) TTFT of the 10 short (cached-prefix) requests
 for i, (arm, label, _, _, short, _) in enumerate(data):
     y = len(data) - 1 - i
-    a2.scatter(short, [y] * len(short), s=26, color=COLORS[arm], edgecolor="white", linewidth=1.0, zorder=3)
+    a2.scatter(short, [y] * len(short), s=22, color=COLORS[arm], edgecolor="black", linewidth=style.LW, zorder=3)
     mean = sum(short) / len(short)
-    a2.plot([mean, mean], [y - 0.28, y + 0.28], color=INK, lw=1.4, zorder=4)
-    a2.text(max(short) + 2, y, f"mean {mean:.1f} s", va="center", fontsize=7, color=MUTED)
-a2.set_yticks(range(len(data)), [d[1].replace("\n", " ") for d in reversed(data)], fontsize=7)
-a2.set_xlabel("TTFT of short follow-up requests (s)", fontsize=8, color=INK)
+    a2.plot([mean, mean], [y - 0.28, y + 0.28], color="black", lw=1.4, zorder=4)
+    a2.text(max(short) + 2, y, f"mean {mean:.1f} s", va="center", fontsize=style.FS - 1)
+a2.set_yticks(range(len(data)), [d[1].replace("\n", " ") for d in reversed(data)], fontsize=style.FS - 1)
+a2.set_xlabel("TTFT of short follow-up requests (s)")
 a2.set_xlim(0, 100)
 a2.set_ylim(-0.6, len(data) - 0.4)
-a2.set_title("(b) head-of-line wait, 10 short requests", fontsize=8.5, color=INK, loc="left")
+a2.set_title("(b) Head-of-line wait, 10 short requests", fontsize=style.FS, loc="left")
 
 fig.text(0.01, 0.005, "RTX 5080 16GB dev GPU, dev-only weight offload, eager mode; one trace (seed 21). Not A100 numbers.",
-         fontsize=6.5, color=MUTED)
-fig.tight_layout(rect=(0, 0.03, 1, 1))
+         fontsize=style.FS - 1.5)
+fig.tight_layout(rect=(0, 0.03, 1, 1), w_pad=0.6)
 out = ROOT / "figures/fig2_prefix_defer"
 for ext in ("pdf", "svg", "png"):
-    fig.savefig(f"{out}.{ext}", dpi=200 if ext == "png" else None)
+    fig.savefig(f"{out}.{ext}", dpi=300 if ext == "png" else None)
 (ROOT / "figures/data").mkdir(exist_ok=True)
 with open(ROOT / "figures/data/fig2_prefix_defer.csv", "w", newline="") as f:
     w = csv.DictWriter(f, fieldnames=list(csv_rows[0]))

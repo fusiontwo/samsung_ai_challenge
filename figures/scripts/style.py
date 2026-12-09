@@ -24,9 +24,17 @@ C = {
     "decode-only, blocked, kv-free": "#E69F00",
     "decode-only, nothing waiting": "#009E73",
     "empty/idle": "#BBBBBB",
-    # systems (same color in every figure); black = the production build, distinct from every execution class
+    # systems (same color in every figure); black = the production build
     "v1.2.2": "#000000",
-    "dec2": "#CC79A7",
+    "dec2": "#882255",
+    "stock vLLM": "#E69F00",
+    "prefill cap": "#56B4E9",
+    "S3": "#009E73",
+    "S5": "#CC79A7",
+    "HERMES v2 (S6)": "#0072B2",
+    # memory configurations (fig. 1): one hue per KV dtype, darker = host embedding (rule 12)
+    "BF16 KV": "#56B4E9", "BF16 KV + host embedding": "#0072B2",
+    "FP8 KV": "#E69F00", "FP8 KV + host embedding": "#D55E00",
     "fail": "#C00000",          # failures (red bold text) and key reference lines
 }
 
