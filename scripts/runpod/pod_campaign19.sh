@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Next A100 window (campaign 19, supersedes 18; ordered by value so a lost pod still leaves the decisive runs):
-#   0 manifest   T SM80 kernel tests of the bundle   R release gates of candidate v1.2.3 first: W03 v1.2.2 baseline #3 (same-pod control, step trace v2),
+#   0 manifest   T SM80 kernel tests of the bundle   T2 CPU path (pod CPU)   R release gates of candidate v1.2.3 first: W03 v1.2.2 baseline #3 (same-pod control, step trace v2),
 #   bundle W03, bundle official sample + held-out h10   1 W03 pin (I-16) #1   2 W03 pin + EASY backfill #1
 #   4-5 pin #2, pin+EASY #2   6 official sample + held-out h10 with the better arm   7 pin #3, pin+EASY #3
 #   7b FE-TOK official + W03   7c EMB-SO W03   8 hardware ceilings   9 micro P01-P05, P08   10 Nsight Systems: a 10 s
@@ -46,6 +46,17 @@ if PYTHONPATH=src timeout 900 python3 -m pytest -q -p no:cacheprovider -rs tests
      tests/correctness/test_emb_so.py > $OUT/test_bundle_sm80.txt 2>&1
 then _l test bundle-sm80 - - OK "$(tail -1 $OUT/test_bundle_sm80.txt | cut -c1-200)"
 else _l test bundle-sm80 - - FAIL "$(tail -1 $OUT/test_bundle_sm80.txt | cut -c1-200)"; fi
+
+# T2. per-prompt CPU path of the official sample's last request on THIS pod's CPU (RCR-8; CPU only, ~1 min, before any
+#     NVML-sampled run): HF tokenizer vs FE-TOK (ids checked), JSON/pydantic/numpy/msgpack/block hashes/DecodeStream.
+#     The prompts file holds raw prompts: it stays in /root/tmp (never under results/, never pulled).
+mkdir -p /root/tmp
+if MODEL_DIR=/root/models/Qwen3.5-9B timeout 600 .venv/bin/python benchmarks/analysis/dump_official_prompts.py \
+     /root/tmp/prompts.jsonl > $OUT/dump_prompts.txt 2>&1 && \
+   MODEL_DIR=/root/models/Qwen3.5-9B PROMPTS=/root/tmp/prompts.jsonl timeout 600 python3 -I \
+     benchmarks/analysis/request_cpu_path.py > $OUT/request_cpu_path_pod.txt 2>&1
+then _l bench cpu-path-pod - - OK "$(grep -E '^cpus|HF tokenizer|FE-TOK' $OUT/request_cpu_path_pod.txt | tr '\n' ' ' | cut -c1-240)"
+else _l bench cpu-path-pod - - FAIL "$(tail -1 $OUT/dump_prompts.txt) $(tail -1 $OUT/request_cpu_path_pod.txt 2>/dev/null | cut -c1-160)"; fi
 
 # R. release gates of candidate v1.2.3 = v1.2.2 + FE-TOK + EMB-SO + GDN-BV8 (all exact) FIRST: they decide the next
 #    official submission. v1.2.2 W03 baseline #3 on the same pod (control; v2 step trace: blocked-step reasons), then

@@ -1,13 +1,16 @@
 """CPU cost of the per-prompt-token request path in vLLM v0.34 for one long prompt (CPU only; RCR-8).
 Run inside the hermes image: docker run --rm --network none -v MODEL_DIR:/model:ro -v DIR_WITH_ctr/prompts.jsonl:/w:ro
-  --entrypoint python3 hermes:v1.2.2 -I /w/request_cpu_path.py   (prompts.jsonl: {"id", "prompt"} lines, git-ignored)"""
+  --entrypoint python3 hermes:v1.2.2 -I /w/request_cpu_path.py   (prompts.jsonl: {"id", "prompt"} lines, git-ignored)
+On a pod (no container): MODEL_DIR=/root/models/Qwen3.5-9B PROMPTS=/root/tmp/prompts.jsonl python3 -I THIS
+(prompts from benchmarks/analysis/dump_official_prompts.py, written outside results/)."""
 import json, os, sys, time, statistics
 os.environ["HF_HUB_OFFLINE"] = "1"
 import numpy as np
 from transformers import AutoTokenizer
 
-tok = AutoTokenizer.from_pretrained("/model")
-P = [json.loads(l) for l in open("/w/ctr/prompts.jsonl")]
+tok = AutoTokenizer.from_pretrained(os.environ.get("MODEL_DIR", "/model"))
+P = [json.loads(l) for l in open(os.environ.get("PROMPTS", "/w/ctr/prompts.jsonl"))]
+print("cpus: os.cpu_count", os.cpu_count(), "affinity", len(os.sched_getaffinity(0)))
 r = [x for x in P if x["id"] == "en_sum_blank/147/1"][0]
 prompt = r["prompt"]
 print("request", r["id"], "chars", len(prompt))
@@ -24,6 +27,13 @@ ms, enc = t(lambda: tok(prompt)["input_ids"], 3)
 ids = enc
 N = len(ids)
 print(f"tokens {N}; HF tokenizer {ms:.1f} ms ({ms * 1e3 / N:.2f} us/token)")
+try:    # FE-TOK (HERMES_FE_TOK): the same ids from one encode_batch over split points
+    from hermes.engine import fe_tok
+    be = tok.backend_tokenizer
+    ms, fids = t(lambda: fe_tok.encode_ids(be, prompt, fe_tok.PIECES), 3)
+    print(f"FE-TOK encode_ids ({fe_tok.PIECES} pieces): {ms:.1f} ms; ids identical: {fids == ids}")
+except Exception as e:  # noqa: BLE001
+    print("FE-TOK not timed:", type(e).__name__, e)
 
 body = json.dumps({"model": "submission", "prompt": prompt, "max_tokens": r.get("max_tokens", 16), "temperature": 0,
                    "stream": True})

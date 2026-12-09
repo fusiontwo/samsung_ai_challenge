@@ -178,7 +178,9 @@ W03 targets (directive): 0.30 req/s = 200 s (-16.3 s), 0.35 = 171.4 s (-44.9 s),
   view (from vLLM's arrival) understates the worst TTFT ratio by ~1.3 (8.92 vs 10.27).
 * **Alternative implemented (FE-TOK, flag `HERMES_FE_TOK`, dev/candidate):** exact parallel tokenization (split only
   where the pre-tokenizer must start a new pre-token, one `encode_batch`, ids concatenated; `src/hermes/engine/fe_tok.py`)
-  + `--renderer-num-workers 4`. Exactness: unit tests (adversarial texts, all 60 sample prompts), 206 InfiniteBench
+  + `--renderer-num-workers 4`. Last request alone (dev CPU, hermes:v1.2.3-rc2, `request_cpu_path.py`, 16 CPUs):
+  HF tokenizer 108.1 ms -> FE-TOK 23.9 ms, ids identical (2026-12-09 21:45); the same measurement on the pod CPU is
+  campaign 19 step T2. Exactness: unit tests (adversarial texts, all 60 sample prompts), 206 InfiniteBench
   texts and a random-Unicode fuzz (8,081 texts, 24,243 split checks; all 0 mismatches), and the real vLLM v0.34 renderer hook inside the image (60/60 identical prompts, also through
   the thread-pool tokenizer). Dev CPU: 0.154 -> 0.032 s per sample prompt (4.8x). Expected on the pod: -0.15..-0.25 s
   on the last request (estimate; with the unexplained ~1 us/token left the latency stays above the 0.29 s needed for
