@@ -616,3 +616,17 @@ def test_prefill_is_paced_by_free_blocks_when_no_decode_runs(monkeypatch):
     st.oc_idle_t0 = 3.0
     assert slo.oc_must_pace(st, [dec], [pf], 99.0) is True and st.oc_idle_t0 is None
     assert slo.oc_must_pace(st, [dec], [], 99.0) is False
+
+
+def test_sibling_reserve_is_evaluated_once_per_scheduler_step(monkeypatch):
+    sched, kv, leader, other, dec, sibs = _sib_world(monkeypatch, free_blocks=40, leader_computed=68_000)
+    slo._SIB_CACHE[0] = None
+    calls = []
+    real = kv.get_num_cached_tokens
+    kv.get_num_cached_tokens = lambda r: (calls.append(r.request_id), real(r))[1]
+    a = slo.sibling_reserve(sched)
+    n = len(calls)
+    assert n == 3 and slo.sibling_reserve(sched) == a and len(calls) == n       # same step: cached
+    sched.current_step += 1
+    assert slo.sibling_reserve(sched) == a and len(calls) == 2 * n               # next step: evaluated again
+    slo._SIB_CACHE[0] = None

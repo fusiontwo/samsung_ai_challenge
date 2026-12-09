@@ -395,7 +395,8 @@ SIB_REST_MAX = int(os.environ.get("HERMES_SLO_SIB_REST_MAX", "4096"))        # t
 SIB_EXTRA = int(os.environ.get("HERMES_SLO_SIB_EXTRA", "2"))                 # state pages per sibling
 SIB_NEAR = int(os.environ.get("HERMES_SLO_SIB_NEAR", "16384"))               # leader within this many tokens of the junction
 SIB_MAX_S = float(os.environ.get("HERMES_SLO_SIB_MAX_S", "8"))
-_SIB_SEEN: dict = {}      # request_id -> monotonic time the request first counted towards the reserve
+_SIB_SEEN: dict = {}                    # request_id -> monotonic time the request first counted
+_SIB_CACHE: list = [None, (0, {})]     # [(id(scheduler), current_step), result]
 
 
 def sibling_reserve(sched, now=None):
@@ -403,6 +404,9 @@ def sibling_reserve(sched, now=None):
     prefix hit, or beyond the junction a running prefill (their owner) is about to leave. by_owner[id(owner)] is the
     part that belongs to that prefill's own siblings (never charged to the owner itself)."""
     from hermes.scheduler import prefix_defer
+    step = getattr(sched, "current_step", None) if now is None else None
+    if step is not None and _SIB_CACHE[0] == (id(sched), step):
+        return _SIB_CACHE[1]                   # pacing, credit and the step trace share one evaluation per step
     now = time.monotonic() if now is None else now
     blk = sched.cache_config.block_size
     probe = sched.kv_cache_manager.get_num_cached_tokens
@@ -440,6 +444,8 @@ def sibling_reserve(sched, now=None):
             by_owner[id(owner)] = by_owner.get(id(owner), 0) + need
     for rid in [k for k in _SIB_SEEN if k not in seen]:
         del _SIB_SEEN[rid]
+    if step is not None:
+        _SIB_CACHE[0], _SIB_CACHE[1] = (id(sched), step), (total, by_owner)
     return total, by_owner
 
 

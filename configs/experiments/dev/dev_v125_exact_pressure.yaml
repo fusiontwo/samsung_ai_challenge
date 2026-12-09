@@ -1,0 +1,11 @@
+# DEV ONLY: the exact line (no K3) with I-17 + I-18 + I-16 pin in graph mode under KV pressure (6 documents of ~28K
+# tokens against a ~115K-token pool): exercises overcommit admission, pacing with and without a running decode, the
+# sibling step and the junction pin on real vLLM. Functional only (RTX 5080, UVA offload).
+extends: dev_v124_k3_graph_audit.yaml
+name: dev-v125-exact-pressure
+hermes:
+  kv_compress: false
+  env:
+    HERMES_SLO_SIB_RESERVE: "1"
+    HERMES_SLO_OC_PACE_IDLE: "1"
+    HERMES_PREFIX_PIN: "1"
