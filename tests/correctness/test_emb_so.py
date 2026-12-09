@@ -115,3 +115,59 @@ def test_cpu_ids_fall_back_to_plain_lookup():
     g = emb_so.Gatherer(t)
     ids = torch.tensor([5, 0, V - 1], dtype=torch.int64)
     assert _same(g(ids), t[ids])
+
+
+@gpu
+def test_slot_fenced_when_a_call_fails_midway():
+    """A raise after the host function was queued (e.g. GPU OOM on the output) still fences the slot, so a later call
+    never regrows or rewrites its pinned buffers under the orphaned host function; later calls stay exact."""
+    t = _table(pinned=True)
+    g = emb_so.Gatherer(t, slots=2, init_tokens=16)
+    orig = g._to_device
+
+    def boom(*a, **k):
+        raise RuntimeError("injected failure after the enqueue")
+
+    torch.cuda._sleep(50_000_000)                # keep the stream busy: the orphaned work is still queued below
+    g._to_device = boom
+    with pytest.raises(RuntimeError, match="injected"):
+        g(torch.randint(0, V, (500,), dtype=torch.int64, device="cuda"))
+    assert g.events[0] is not None              # fenced behind the queued D2H + host function
+    g._to_device = orig
+    outs, refs = [], []
+    for k in range(6):                           # cycles through slot 0 again, with growth (n > 16)
+        ids = torch.randint(0, V, (100 + 300 * k,), dtype=torch.int32, device="cuda")
+        outs.append(g(ids))
+        refs.append(ids.cpu().long())
+    torch.cuda.synchronize()
+    for o, r in zip(outs, refs):
+        assert _same(o, t[r].cuda())
+
+
+@gpu
+def test_plugin_falls_back_to_sync_gather_on_runtime_error():
+    """vllm_plugin's embed_input_ids: an EMB-SO failure at run time serves the step (and the rest of the process) with
+    the synchronous gather, exactly; no exception reaches vLLM (zero-error rule)."""
+    from hermes.engine import vllm_plugin as vp
+
+    class Model:
+        def load_weights(self, weights):
+            return set()
+
+        def embed_input_ids(self, input_ids, multimodal_embeddings=None, *, is_multimodal=None):
+            raise AssertionError("the GPU embedding path must not be used in copy mode")
+
+    vp._patch_embed_class(Model, "copy")
+    m = Model()
+    t = _table(pinned=True)
+    m._hermes_embed_cpu = t
+    g = emb_so.Gatherer(t, slots=2, init_tokens=16)
+    m._hermes_emb_so = g
+    ids = torch.randint(0, V, (777,), dtype=torch.int32, device="cuda")
+    ref = t[ids.cpu().long()]
+    assert _same(m.embed_input_ids(ids).cpu(), ref)          # EMB-SO path
+    g._to_device = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("injected"))
+    out = m.embed_input_ids(ids)                              # fails inside EMB-SO -> synchronous gather
+    assert out.device.type == "cuda" and _same(out.cpu(), ref)
+    assert m._hermes_emb_so is None and m._hermes_emb_so_failed is g
+    assert _same(m.embed_input_ids(ids).cpu(), ref)          # stays on the synchronous path

@@ -11,8 +11,12 @@ chunks add the single-thread gather, up to ~8 ms for 7616 rows). Here the gather
 so the CPU thread returns at once and async scheduling keeps its one-step lead. Big gathers use a small private
 thread pool (src/hermes/csrc/emb_gather.cpp).
 
-Exactness: the rows are byte copies of the rows torch.index_select reads. Out-of-range ids (vLLM validates ids before
-the model, so this should never happen) are counted by the library and raise here, like index_select would.
+Exactness: the rows are byte copies of the rows torch.index_select reads. Out-of-range ids (vLLM validates prompt ids
+and the sampler stays below the vocabulary, so this should never happen) are replaced by row 0 in the host function,
+counted, and raise at a later call (the count is read before that call's host function has run).
+Failure handling: any exception leaves the slot fenced by an event recorded after everything already queued on it;
+the plugin (vllm_plugin `_patch_embed_class`) then drains the queued work and serves the step and the rest of the
+process with the synchronous gather (zero-error rule).
 Compliance: as `copy` (docs/compliance_matrix.md row 9): the table is reached only by the CPU and by explicit
 cudaMemcpyAsync DMA of pinned staging buffers; no GPU kernel dereferences host memory (no UVA), no managed memory.
 """
@@ -120,19 +124,33 @@ class Gatherer:
                                       pin_memory=True)
         ids_h, out_h = buf[:n], self.out[i][:n]
         stream = torch.cuda.current_stream(ids.device)
-        ids_h.copy_(ids, non_blocking=True)                              # D2H, stream-ordered
-        rc = self.L.emb_enqueue(ctypes.c_void_p(stream.cuda_stream), self.table.data_ptr(), self.vocab,
-                                self.row_bytes, ids_h.data_ptr(), 1 if ids.dtype == torch.int64 else 0,
-                                out_h.data_ptr(), n)                     # host function after the D2H
-        if rc != 0:
-            raise RuntimeError(f"EMB-SO: cudaLaunchHostFunc failed ({rc})")
-        out = torch.empty((n, self.hidden), dtype=self.table.dtype, device=ids.device)
-        out.copy_(out_h, non_blocking=True)                             # H2D after the host function
-        ev = torch.cuda.Event()
-        ev.record(stream)
-        self.events[i] = ev
+        try:
+            ids_h.copy_(ids, non_blocking=True)                          # D2H, stream-ordered
+            rc = self.L.emb_enqueue(ctypes.c_void_p(stream.cuda_stream), self.table.data_ptr(), self.vocab,
+                                    self.row_bytes, ids_h.data_ptr(), 1 if ids.dtype == torch.int64 else 0,
+                                    out_h.data_ptr(), n)                 # host function after the D2H
+            if rc != 0:
+                raise RuntimeError(f"EMB-SO: cudaLaunchHostFunc failed ({rc})")
+            out = self._to_device(out_h, n, ids.device)                 # H2D after the host function
+        finally:
+            # Always fence the slot behind everything queued on it so far (D2H, host function, H2D), also when a
+            # step above raised: a later call reuses or regrows this slot's pinned buffers only after that work.
+            ev = torch.cuda.Event()
+            ev.record(stream)
+            self.events[i] = ev
         e = self.L.emb_errors()    # counted by host functions of earlier steps
         if e != self.errors_seen:
             self.errors_seen = e
             raise RuntimeError(f"EMB-SO: out-of-range token id gathered (library error count {e})")
         return out
+
+    def _to_device(self, out_h: torch.Tensor, n: int, device) -> torch.Tensor:
+        out = torch.empty((n, self.hidden), dtype=self.table.dtype, device=device)
+        out.copy_(out_h, non_blocking=True)
+        return out
+
+    def drain(self) -> None:
+        """Wait for every slot's queued work (host functions write into this object's pinned buffers)."""
+        for ev in self.events:
+            if ev is not None:
+                ev.synchronize()

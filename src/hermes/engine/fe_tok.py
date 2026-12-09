@@ -45,7 +45,7 @@ _SAFE = re.compile(r"\n(?=[ \t]*[\w\"'\u201c\u2018(\[\-\u2014*])")
 # The tokenizer regex the exactness argument was made for (Qwen2 / Qwen3 / Qwen3.5 family).
 _QWEN_SPLIT = (r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?[\p{L}\p{M}]+|\p{N}| ?[^\s\p{L}\p{M}\p{N}]+[\r\n]*"
                r"|\s*[\r\n]+|\s+(?!\S)|\s+")
-STATS = {"fast": 0, "fallback": 0, "pieces": 0, "chars": 0}
+STATS = {"fast": 0, "fallback": 0, "pieces": 0, "chars": 0, "state_fallback": 0}
 _CHECKED: dict = {}
 
 
@@ -55,7 +55,14 @@ def _log(msg):
 
 
 def supported(backend) -> tuple[bool, str]:
-    """Whether the exactness argument applies to this `tokenizers.Tokenizer` (cached per object)."""
+    """Whether the exactness argument applies to this `tokenizers.Tokenizer` (static part cached per object; the padding
+    state is read on every call: encode_batch would pad the pieces. A truncation state is allowed: HF leaves vLLM's
+    max_length on the backend after each call; encode_ids falls back if it cut any piece)."""
+    try:
+        if backend.padding is not None:
+            return False, "padding configured on the tokenizer"
+    except Exception as e:  # noqa: BLE001
+        return False, f"{type(e).__name__}: {e}"
     key = id(backend)
     if key in _CHECKED:
         return _CHECKED[key]
@@ -117,6 +124,9 @@ def encode_ids(backend, text: str, pieces: int = PIECES) -> list[int] | None:
     parts = [text[a:b] for a, b in zip([0] + pts, pts + [len(text)])]
     ids: list[int] = []
     for e in backend.encode_batch(parts, add_special_tokens=False):
+        if e.overflowing:            # a (stale) truncation state on the backend cut this piece: fall back
+            STATS["state_fallback"] += 1
+            return None
         ids.extend(e.ids)
     STATS["pieces"] += len(parts)
     return ids

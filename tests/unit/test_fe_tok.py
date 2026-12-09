@@ -39,6 +39,23 @@ def test_qwen_tokenizer_is_supported(backend):
     assert ok, why
 
 
+def test_tokenizer_padding_or_truncation_state(backend):
+    tokenizers = pytest.importorskip("tokenizers")
+    b = tokenizers.Tokenizer.from_str(backend.to_str())
+    text = "Chapter One\nIt was a dark night.\n" * 4000
+    ref = b.encode(text, add_special_tokens=False).ids
+    b.enable_padding(length=64)              # encode_batch would pad every piece: not supported
+    assert not fe_tok.supported(b)[0]
+    b.no_padding()
+    assert fe_tok.supported(b)[0]
+    b.enable_truncation(128)                 # a stale small truncation would cut the pieces: fall back
+    assert fe_tok.encode_ids(b, text, 8) is None
+    b.enable_truncation(262145)              # what HF leaves after vLLM's calls: pieces stay whole, exact
+    assert fe_tok.encode_ids(b, text, 8) == ref
+    b.no_truncation()
+    assert fe_tok.encode_ids(b, text, 8) == ref
+
+
 def _adversarial_texts(seed=0, n=40):
     rng = random.Random(seed)
     atoms = ["\n", "\n\n", "\r\n", " \n", "\t\n", "\n ", "  ", " ", ".", ",", "'s", "'ll", "  \n\n", "...\n", "—",

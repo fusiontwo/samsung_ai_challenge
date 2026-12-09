@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Next A100 window (campaign 19, supersedes 18; ordered by value so a lost pod still leaves the decisive runs):
-#   0 manifest   R release gates of candidate v1.2.3 first: W03 v1.2.2 baseline #3 (same-pod control, step trace v2),
+#   0 manifest   T SM80 kernel tests of the bundle   R release gates of candidate v1.2.3 first: W03 v1.2.2 baseline #3 (same-pod control, step trace v2),
 #   bundle W03, bundle official sample + held-out h10   1 W03 pin (I-16) #1   2 W03 pin + EASY backfill #1
 #   4-5 pin #2, pin+EASY #2   6 official sample + held-out h10 with the better arm   7 pin #3, pin+EASY #3
 #   7b FE-TOK official + W03   7c EMB-SO W03   8 hardware ceilings   9 micro P01-P05, P08   10 Nsight Systems: a 10 s
@@ -38,6 +38,14 @@ w03() {   # name config
   python3 -m pip list 2>/dev/null | grep -iE "flash|torch|triton|vllm|nvidia-cublas|nvidia-cuda|cutlass|xformers"
   git -C /root/hermes log -1 --format=%H 2>/dev/null; cat /root/hermes/.commit 2>/dev/null; } > $OUT/manifest_c19.txt 2>&1
 _l manifest c19 - - OK "$(nvidia-smi --query-gpu=name,driver_version,clocks.max.sm,clocks.max.mem,power.limit --format=csv,noheader)"
+
+# T. SM80 checks of the bundle's kernels before any measurement (no server running yet; this CUDA context exits before
+#    the first NVML-sampled run): GDN-BV8 bit identity on the A100 itself (stock BV 32 vs the live BV 8 branch) and
+#    EMB-SO exactness / failure handling. A FAIL is recorded and blocks a release of the bundle; block R still runs.
+if PYTHONPATH=src timeout 900 python3 -m pytest -q -p no:cacheprovider -rs tests/correctness/test_gdn_bv8.py \
+     tests/correctness/test_emb_so.py > $OUT/test_bundle_sm80.txt 2>&1
+then _l test bundle-sm80 - - OK "$(tail -1 $OUT/test_bundle_sm80.txt | cut -c1-200)"
+else _l test bundle-sm80 - - FAIL "$(tail -1 $OUT/test_bundle_sm80.txt | cut -c1-200)"; fi
 
 # R. release gates of candidate v1.2.3 = v1.2.2 + FE-TOK + EMB-SO + GDN-BV8 (all exact) FIRST: they decide the next
 #    official submission. v1.2.2 W03 baseline #3 on the same pod (control; v2 step trace: blocked-step reasons), then

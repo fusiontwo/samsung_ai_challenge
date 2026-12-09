@@ -779,14 +779,34 @@ def _patch_embed_class(cls, mode: str) -> None:
             return orig_embed(self, input_ids, multimodal_embeddings, is_multimodal=is_multimodal)
         so = getattr(self, "_hermes_emb_so", None)
         if so is not None:
-            return so(input_ids)
+            try:
+                return so(input_ids)
+            except Exception as e:  # noqa: BLE001
+                if torch.cuda.is_current_stream_capturing():
+                    raise    # unchanged under capture (never reached: copy mode embeds outside the graph, see launch)
+                # Zero-error rule: EMB-SO never fails a step. Let the work it already queued finish (its host
+                # functions write into its pinned buffers; keep the object alive too), then serve this step and the
+                # rest of the process with the synchronous gather below (same rows).
+                self._hermes_emb_so = None
+                self._hermes_emb_so_failed = so
+                try:
+                    so.drain()
+                    torch.cuda.current_stream().synchronize()
+                except Exception as e2:  # noqa: BLE001
+                    _log("plugin: EMB-SO drain after failure: %s: %s", type(e2).__name__, e2)
+                _log("plugin: EMB-SO disabled after a runtime error, synchronous gather from now on (%s: %s)",
+                     type(e).__name__, e)
         n = input_ids.shape[0]
         ids = input_ids.to("cpu", non_blocking=False).long()  # D2H + implicit stream sync
-        slot, stage = self._hermes_ring.get(n)
+        ring = getattr(self, "_hermes_ring", None)
+        if ring is None:
+            # EMB-SO was active (no pinned ring allocated): pageable staging, synchronous H2D (exact, slower)
+            return torch.index_select(cpu, 0, ids).to(input_ids.device)
+        slot, stage = ring.get(n)
         torch.index_select(cpu, 0, ids, out=stage)
         out = torch.empty((n, cpu.shape[1]), dtype=cpu.dtype, device=input_ids.device)
         out.copy_(stage, non_blocking=True)
-        self._hermes_ring.mark(slot)
+        ring.mark(slot)
         return out
 
     cls.load_weights = load_weights
