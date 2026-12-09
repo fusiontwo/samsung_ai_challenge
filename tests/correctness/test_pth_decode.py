@@ -92,3 +92,19 @@ def test_pth_decode_cuda_graph_replay_with_padding():
         rel = ((out[:3].float() - ref.float()).norm() / ref.float().norm()).item()
         assert rel < 0.01, (new, rel)
         assert torch.isfinite(out[3].float()).all() and out[3].abs().max().item() == 0
+
+
+@pytest.mark.parametrize("page", [64, 1088])
+@pytest.mark.parametrize("variant", [(True, False), (False, True), (True, True)])
+def test_pth_decode_variants_match_unified(page, variant):
+    """Structural variants (one block-table read per tile; K and V loads issued together) and more splits."""
+    lens = [3000, 64, 129, 70000]
+    im, kc, vc, bt, sl, q = _setup(lens, page=page)
+    ref = _ref(im, kc, vc, bt, sl, q)
+    for tile, warps, stages, waves, ms in ((64, 4, 2, 32, 512), (32, 4, 3, 16, 256)):
+        dec = PthDecode(max_seqs=8, device=q.device, tile=tile, warps=warps, stages=stages, waves=waves,
+                        max_splits=ms, page_scalar=variant[0], early_v=variant[1])
+        out = torch.empty_like(q)
+        dec(q, kc, vc, im._k_scale_cache, im._v_scale_cache, bt, sl, out, D ** -0.5, len(lens))
+        rel = ((out.float() - ref.float()).norm() / ref.float().norm()).item()
+        assert rel < 0.01, (tile, warps, stages, waves, ms, rel)

@@ -1,0 +1,13 @@
+# A100 observation only: production v1.2.2 + torch profiler over 300 engine steps in the middle of a W03 burst
+# (delay 1500 steps: mixed prefill/decode steps, decode-only steps and KV stalls), kernel time by category.
+extends: ../../production/submission.yaml
+name: prof-v122
+vllm_args:
+  profiler_config:
+    profiler: torch
+    torch_profiler_dir: /root/hermes/results/a100pod/prof_trace
+    torch_profiler_with_stack: false
+    ignore_frontend: true
+    torch_profiler_record_shapes: true
+    delay_iterations: 1500
+    max_iterations: 300

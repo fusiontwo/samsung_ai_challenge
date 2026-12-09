@@ -33,6 +33,9 @@ DEC_WARPS = int(os.environ.get("HERMES_PTH_DEC_WARPS", "2"))
 DEC_STAGES = int(os.environ.get("HERMES_PTH_DEC_STAGES", "1"))
 DEC_WAVES = int(os.environ.get("HERMES_PTH_DEC_WAVES", "8"))
 DEC_MAX_SEQS = int(os.environ.get("HERMES_PTH_DEC_MAX_SEQS", "64"))   # = max_num_seqs of the configs
+DEC_MAX_SPLITS = int(os.environ.get("HERMES_PTH_DEC_MAX_SPLITS", "256"))
+DEC_PAGE_SCALAR = os.environ.get("HERMES_PTH_DEC_PAGE_SCALAR", "0") == "1"   # one block-table read per KV tile
+DEC_EARLY_V = os.environ.get("HERMES_PTH_DEC_EARLY_V", "0") == "1"           # K and V tile loads issued together
 # LL-DCE on the I-14 path (hermes.engine.last_layer_dce semantics): in the model's last layer (full attention) only the
 # last LLDCE_ROWS rows of each prefill request are attended (the other rows' outputs are never read); set by the plugin
 _LLDCE = None
@@ -106,9 +109,11 @@ def install(log=print) -> None:
         if DEC:
             from hermes.kernels.pth_decode import PthDecode
             shared["dec"] = PthDecode(DEC_MAX_SEQS, HQ, HKV, HEAD, device=dev, tile=DEC_TILE, warps=DEC_WARPS,
-                                      stages=DEC_STAGES, waves=DEC_WAVES)
-            log("pth_seg: split-KV decode kernel on (tile %d, warps %d, stages %d, waves %d, max seqs %d)" % (
-                DEC_TILE, DEC_WARPS, DEC_STAGES, DEC_WAVES, DEC_MAX_SEQS))
+                                      stages=DEC_STAGES, waves=DEC_WAVES, max_splits=DEC_MAX_SPLITS,
+                                      page_scalar=DEC_PAGE_SCALAR, early_v=DEC_EARLY_V)
+            log("pth_seg: split-KV decode kernel on (tile %d, warps %d, stages %d, waves %d, max seqs %d, max splits "
+                "%d, page scalar %s, early V %s)" % (DEC_TILE, DEC_WARPS, DEC_STAGES, DEC_WAVES, DEC_MAX_SEQS,
+                                                     DEC_MAX_SPLITS, DEC_PAGE_SCALAR, DEC_EARLY_V))
         log("pth_seg: SEG-FA2 scratch allocated for per-token-head KV (segment %d, max chunk %d)" % (SEG_TOKENS,
                                                                                                   MAX_CHUNK))
 

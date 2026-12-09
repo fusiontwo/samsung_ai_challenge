@@ -27,7 +27,8 @@ def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, p
                       s_bt,
                       PAGE: tl.constexpr, G: tl.constexpr, GP: tl.constexpr, D: tl.constexpr,
                       SPLITS: tl.constexpr, TILE: tl.constexpr, FP8_BITS: tl.constexpr,
-                      K_ALIGN: tl.constexpr, V_ALIGN: tl.constexpr):
+                      K_ALIGN: tl.constexpr, V_ALIGN: tl.constexpr,
+                      PAGE_SCALAR: tl.constexpr = False, EARLY_V: tl.constexpr = False):
     seq = tl.program_id(0)
     kvh = tl.program_id(1)
     sp = tl.program_id(2)
@@ -47,17 +48,33 @@ def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, p
     for a in range(start, end, TILE):
         tok = a + t
         tm = tok < end
-        page = tl.load(bt_ptr + seq * s_bt + tok // PAGE, mask=tm, other=0).to(tl.int64)
-        slot = (tok % PAGE).to(tl.int64)
-        ksc = tl.load(ks_ptr + page * s_s_b + slot * s_s_n + kvh * s_s_h, mask=tm, other=0.0)
-        vsc = tl.load(vs_ptr + page * s_s_b + slot * s_s_n + kvh * s_s_h, mask=tm, other=0.0)
-        # the per-token scales are folded into the score columns (K) and the probabilities (V): the [TILE, D]
-        # tiles are only converted (int8 -> bf16 is exact), never multiplied
-        # row starts are only 8 (K) / 4 (V) byte aligned (520-byte (head, slot) records): without the hint Triton
-        # loads int8 rows byte by byte
-        kp = tl.multiple_of(k_ptr + page[:, None] * s_k_b + slot[:, None] * s_k_n + kvh * s_k_h + d[None, :],
-                            [K_ALIGN, 1])
+        if PAGE_SCALAR:
+            # PAGE % TILE == 0 and every split starts on a TILE boundary: a tile never crosses a page -> one
+            # block-table read per tile, rows are consecutive slots of that page
+            page = tl.load(bt_ptr + seq * s_bt + a // PAGE).to(tl.int64)
+            slot = (a % PAGE + t).to(tl.int64)
+            kp = tl.multiple_of(k_ptr + page * s_k_b + slot[:, None] * s_k_n + kvh * s_k_h + d[None, :],
+                                [K_ALIGN, 1])
+            vp = tl.multiple_of(v_ptr + page * s_v_b + slot[:, None] * s_v_n + kvh * s_v_h + d[None, :],
+                                [V_ALIGN, 1])
+            ksc = tl.load(ks_ptr + page * s_s_b + slot * s_s_n + kvh * s_s_h, mask=tm, other=0.0)
+            vsc = tl.load(vs_ptr + page * s_s_b + slot * s_s_n + kvh * s_s_h, mask=tm, other=0.0)
+        else:
+            page = tl.load(bt_ptr + seq * s_bt + tok // PAGE, mask=tm, other=0).to(tl.int64)
+            slot = (tok % PAGE).to(tl.int64)
+            ksc = tl.load(ks_ptr + page * s_s_b + slot * s_s_n + kvh * s_s_h, mask=tm, other=0.0)
+            vsc = tl.load(vs_ptr + page * s_s_b + slot * s_s_n + kvh * s_s_h, mask=tm, other=0.0)
+            # the per-token scales are folded into the score columns (K) and the probabilities (V): the [TILE, D]
+            # tiles are only converted (int8 -> bf16 is exact), never multiplied
+            # row starts are only 8 (K) / 4 (V) byte aligned (520-byte (head, slot) records): without the hint
+            # Triton loads int8 rows byte by byte
+            kp = tl.multiple_of(k_ptr + page[:, None] * s_k_b + slot[:, None] * s_k_n + kvh * s_k_h + d[None, :],
+                                [K_ALIGN, 1])
+            vp = tl.multiple_of(v_ptr + page[:, None] * s_v_b + slot[:, None] * s_v_n + kvh * s_v_h + d[None, :],
+                                [V_ALIGN, 1])
         kx = tl.load(kp, mask=tm[:, None], other=0)
+        if EARLY_V:
+            vx = tl.load(vp, mask=tm[:, None], other=0)              # both tiles in flight before any math
         if FP8_BITS:
             kb = e4m3_to_f32(kx).to(tl.bfloat16)
         else:
@@ -68,9 +85,8 @@ def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, p
         alpha = tl.exp(m - m_new)
         p = tl.exp(s - m_new[:, None])
         lsum = lsum * alpha + tl.sum(p, 1)
-        vp = tl.multiple_of(v_ptr + page[:, None] * s_v_b + slot[:, None] * s_v_n + kvh * s_v_h + d[None, :],
-                            [V_ALIGN, 1])
-        vx = tl.load(vp, mask=tm[:, None], other=0)
+        if not EARLY_V:
+            vx = tl.load(vp, mask=tm[:, None], other=0)
         if FP8_BITS:
             vb = e4m3_to_f32(vx).to(tl.bfloat16)
         else:
@@ -119,8 +135,10 @@ class PthDecode:
     """Partial buffers sized once for max_seqs; call() is graph-capturable (fixed launch shapes per batch size)."""
 
     def __init__(self, max_seqs: int, hq: int = 16, hkv: int = 4, d: int = 256, max_splits: int = 256,
-                 device="cuda", tile: int = 64, warps: int = 2, stages: int = 1, waves: int = 8):
+                 device="cuda", tile: int = 64, warps: int = 2, stages: int = 1, waves: int = 8,
+                 page_scalar: bool = False, early_v: bool = False):
         self.HQ, self.HKV, self.D, self.max_splits, self.waves = hq, hkv, d, max_splits, waves
+        self.page_scalar, self.early_v = page_scalar, early_v
         self.tile, self.warps, self.stages = tile, warps, stages
         try:
             self.sms = torch.cuda.get_device_properties(device).multi_processor_count
@@ -158,8 +176,9 @@ class PthDecode:
             k_scale.stride(0), k_scale.stride(1), k_scale.stride(2),
             block_table.stride(0),
             PAGE=PAGE, G=G, GP=16, D=D, SPLITS=S, TILE=self.tile, FP8_BITS=bits,
-            K_ALIGN=row_align(kb), V_ALIGN=row_align(vb), num_warps=self.warps,
-            num_stages=self.stages)
+            K_ALIGN=row_align(kb), V_ALIGN=row_align(vb),
+            PAGE_SCALAR=bool(self.page_scalar and PAGE % self.tile == 0), EARLY_V=bool(self.early_v),
+            num_warps=self.warps, num_stages=self.stages)
         _pth_decode_merge[(nseq, HQ)](self.po, self.pm, self.pl, out, out.stride(0), out.stride(1),
                                       HQ=HQ, D=D, SPLITS=S, num_warps=4)
         return out
