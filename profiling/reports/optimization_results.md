@@ -47,7 +47,7 @@ the pin targets exactly that, and after it the next request is at 8.9-9.0x (book
 the size of the tail (worst 10.23x) but not its mechanism: its worst request is a book-147 sibling queued behind the
 burst (10.09-10.38x over a +-3 % cost grid; measured book 147: 8.87-8.99x), and it has no RCR-6 release/eviction
 stall, so the pin added to the model changes nothing (`benchmarks/sim/pin_whatif.py`, 27/27 cells identical,
-`results/sim/pin_whatif.json`). Correction 2026-12-09 21:00: an earlier version of this paragraph said the model
+`results/sim/pin_whatif.json`). Correction 2026-12-09 20:28 KST: an earlier version of this paragraph said the model
 "agrees"; it agrees on the number only. The pin can be ranked only by the A100 A/B (campaign 19 steps 1-2).
 
 ## 3. What the next A100 window decides (campaign 19, `scripts/runpod/pod_campaign19.sh`)

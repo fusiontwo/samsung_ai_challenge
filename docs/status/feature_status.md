@@ -1,4 +1,4 @@
-# Feature status matrix (updated 2026-12-09 21:00 KST; rows before 12-09 keep their 12-08 wording)
+# Feature status matrix (updated 2026-12-09 20:41 KST; rows before 12-09 keep their 12-08 wording)
 
 Levels: NI = not implemented, IMPL = implemented, UT = unit/correctness tests pass (CPU or dev GPU), A100-F = runs on
 the A100 and is verified active (log/instrumentation, no silent fallback), A100-ACC = accuracy gate vs BF16 on the
