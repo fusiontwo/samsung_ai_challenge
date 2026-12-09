@@ -1,0 +1,65 @@
+# STAGED RELEASE v1.3.0 (becomes configs/production/submission.yaml at release time; standalone, everything explicit).
+# v1.3.0 = v1.2.2 (configs/archive/v1.2.2_submission.yaml) + exact changes only: same model, same weights, same
+# tokens, same kernels' numerics; scheduling, cache lifetime and CPU-side work.
+#   bundle   FE-TOK (exact parallel tokenization, 4 renderer workers) + EMB-SO (stream-ordered CPU embedding gather)
+#            + GDN-BV8 (vLLM PR #68576 backport, bit-identical)
+#   I-18     prefill paced by the free KV blocks also when no decode runs: no self-preemption (A100 80GB PCIe
+#            2026-12-10: 0 preemptions in every I-18 arm; v1.2.2 recomputed 171,058 tokens in one W03 burst)
+#   I-17     sibling reserve / sibling step (prefix family admission)
+#   I-16     junction pin (the family's state checkpoint page stays referenced while siblings wait)
+#   sprint   whole short answer at single-run speed (max_tokens <= 128): removes the 12x short-answer TPOT case
+#   I-19     full-chunk banking: decode-only steps until the TPOT allowance covers a whole prefill chunk
+#   margin   memory_margin_gib 0.8 -> 1.7: own peak <= 23.0 GiB (internal gate), under the cap even with a 0.4 GiB
+#            foreign blip on the device (seen every 15 minutes on the RunPod host)
+# A100 evidence and the gates of this exact config: experiments/EXPERIMENTS.md section N10,
+# results/a100pod/20261210 (arms w03-x5-*, official-exact, h10-exact).
+name: v1.3.0-exact
+vllm_args:
+  dtype: bfloat16                 # weights stay BF16 (rule)
+  language_model_only: true
+  enable_prompt_embeds: true
+  enable_prefix_caching: true
+  kv_cache_dtype: int8_per_token_head
+  attention_backend: TRITON_ATTN
+  max_model_len: 262144
+  max_num_seqs: 64
+  max_num_batched_tokens: 8192
+  generation_config: vllm
+  max_logprobs: 0
+  renderer_num_workers: 4          # FE-TOK: parallel tokenization of the burst (exact)
+  cache_aware_admission_window: 64
+  cache_aware_admission_threshold: 0.0
+hermes:
+  memory_cap_gib: 24
+  memory_margin_gib: 1.7          # own peak ~22.9 GiB on the A100 80GB PCIe pod (2026-12-10); see header
+  count_driver_reserved: true
+  expandable_segments: true
+  jit_prewarm: true               # fresh container: empty Triton cache -> profiling pass once, then the real start
+  embed_on_cpu: copy
+  slo_controller: true
+  prefix_defer: true
+  host_kv_gib: 32
+  seg_fa2: false
+  kv_compress: false
+  lldce: true                     # on the I-14 path (pth_seg): HERMES_PTH_LLDCE
+  pth_seg: true
+  env:
+    HERMES_SEG_FA2_PACK_ROWS: "2048"
+    HERMES_SLO_KAPPA: "9.0"
+    HERMES_SLO_KAPPA_MAX: "9.5"
+    HERMES_SLO_SPRINT: "128"        # whole short answer (was 32 tokens / 1.0 s)
+    HERMES_SLO_SPRINT_T: "2.5"
+    HERMES_PTH_DEC: "1"
+    HERMES_PTH_DEC_TILE: "64"
+    HERMES_PTH_DEC_WARPS: "4"
+    HERMES_PTH_DEC_STAGES: "2"
+    HERMES_PTH_DEC_WAVES: "8"
+    HERMES_PTH_SEG_CHECKS: "2"      # online agreement checks vs the stock Triton prefill (all A100 runs agreed)
+    HERMES_SLO_OVERCOMMIT: "1"      # I-13 overcommit admission + prefill pacing
+    HERMES_FE_TOK: "1"              # bundle
+    HERMES_EMB_SO: "1"
+    HERMES_GDN_BV8: "1"
+    HERMES_SLO_OC_PACE_IDLE: "1"    # I-18
+    HERMES_SLO_SIB_RESERVE: "1"     # I-17
+    HERMES_PREFIX_PIN: "1"          # I-16
+    HERMES_SLO_BANK: "1"            # I-19
