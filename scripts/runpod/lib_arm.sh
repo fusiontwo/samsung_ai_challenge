@@ -13,3 +13,13 @@ reinstall() {   # the source may have been re-synced: install what is on disk, r
   python3 -m pip install -q --no-deps --no-build-isolation --root-user-action=ignore /root/hermes 2>&1 | tail -1
   _l note $1-src - - OK "$(tail -1 /root/hermes/.commit 2>/dev/null) slo $(md5sum src/hermes/scheduler/slo_controller.py | cut -c1-12)"
 }
+gate_internal() {   # result dir, reference, single-run reference, tag: gates.py --internal (peak <= 23 GiB, mean >= 0.98, min >= 0.80, latency <= 8x)
+  local c=$1 ref=$2 single=$3 tag=$4
+  .venv/bin/python benchmarks/evaluation/gates.py "$c" --ref "$ref" --single "$single" --internal --out "$c/gates_$tag.json" > "$c/gates_$tag.log" 2>&1
+  local v; v=$(.venv/bin/python -c "
+import json; d=json.load(open('$c/gates_$tag.json'))
+print(d['verdict'], 'failed=' + (','.join(k for k, x in d['checks'].items() if not x) or 'none'), 'qps', d['req_throughput'],
+      'mean', d['mean_ratio'], 'min', d['min_ratio'], 'viol', len(d['slo']['violations']), 'ttft_x', d.get('worst_ttft_ratio'),
+      'tpot_x', d.get('worst_tpot_ratio'), 'peak', d['peak_gpu_GiB'])" 2>&1 | tail -1)
+  _l gate "$(basename "$c")" "$tag" "$(echo "$v" | cut -d' ' -f1)" GATED "$v"
+}

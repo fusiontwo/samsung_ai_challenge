@@ -1,0 +1,6 @@
+# Release candidate without banking = X1 with memory margin 1.7 GiB (own peak ~22.9 GiB: internal gate <= 23.0 GiB,
+# and under the cap with the host's 0.414 GiB foreign blip). KV pool ~292K tokens (>= max_model_len 262,144).
+extends: exp_v130_exact.yaml
+name: exp-v130-rc
+hermes:
+  memory_margin_gib: 1.7

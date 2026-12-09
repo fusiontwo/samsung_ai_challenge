@@ -1,0 +1,5 @@
+# Release candidate with banking = X3 (X1 + I-19) with memory margin 1.7 GiB (see exp_v130_rc.yaml).
+extends: exp_v130_exact_bank.yaml
+name: exp-v130-rc-bank
+hermes:
+  memory_margin_gib: 1.7

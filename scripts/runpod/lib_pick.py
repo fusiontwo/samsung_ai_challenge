@@ -1,13 +1,14 @@
 """Candidate choice from a session ledger by a fixed rule (used by the queue scripts; no hand picking).
 
-usage: lib_pick.py SESSION_DIR name [name ...]   -> prints "name qps verdict" of the best arm ("" 0 NONE if none)
+usage: lib_pick.py [--by-qps] SESSION_DIR name [name ...] -> prints "name qps verdict" of the best arm ("" 0 NONE)
 
 Per arm (W03 run with gates against the SXM4 reference `w03cold` and the same-pod reference `w03cold-pcie`):
   valid    same-pod gate VALID, or its only failure is `memory` AND the sampler attributes the excess to a foreign
            process (gpu_mem.json foreign_events non-empty, peak without them <= 24 GiB)              -> "VALID-xf"
   robust   the arm's own peak (without foreign events) + 0.414 GiB (the host's periodic foreign blip) <= 24 GiB
   viol     SLO violations under the SXM4 reference + under the same-pod reference
-Order: valid, robust, fewest violations, highest QPS. Both raw gate verdicts stay in the ledger untouched.
+Order: valid, robust, fewest violations, highest QPS (--by-qps: valid, highest QPS). Both raw gate verdicts stay in
+the ledger untouched.
 """
 import json
 import pathlib
@@ -48,7 +49,12 @@ def arms(session, names):
 
 
 if __name__ == "__main__":
-    r = arms(sys.argv[1], sys.argv[2:])
+    args = sys.argv[1:]
+    by_qps = "--by-qps" in args            # valid first, then QPS (used for "is K3 faster than the best exact arm")
+    args = [a for a in args if a != "--by-qps"]
+    r = arms(args[0], args[1:])
+    if by_qps:
+        r = sorted(r, key=lambda x: (x[0][0], x[0][3]), reverse=True)
     for key, n, q, v, own in r:
         print(f"# {n}: qps {q} {v} own peak {own} robust {key[1]} violations(both refs) {-key[2]}", file=sys.stderr)
     print(*(r[0][1:4] if r else ("", "0", "NONE")))

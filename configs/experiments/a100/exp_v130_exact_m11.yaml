@@ -1,9 +1,0 @@
-# X2 = X1 with a larger memory margin (0.8 -> 1.1 GiB: ~18 KV pages fewer of 330).
-# Why: on the RunPod host a foreign process adds 0.414 GiB to the device for ~1.5 s every 15 minutes
-# (:00/:15/:30/:45 + 5 s; gpu_mem.json foreign_events of official-next, w03-next-i18-1, w03-next-i18-sib-pin-1). With
-# our own peak at 23.80-23.86 GiB the device number crosses 24 GiB during that blip and the gate says INVALID
-# (memory). The evaluator's host is unknown: a peak <= 23.58 GiB stays under the cap even with such a blip.
-extends: exp_v130_exact.yaml
-name: exp-v130-exact-m11
-hermes:
-  memory_margin_gib: 1.1
