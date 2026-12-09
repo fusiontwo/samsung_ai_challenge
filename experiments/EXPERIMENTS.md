@@ -579,6 +579,10 @@ Official sample and held-out of the staged v1.3.0 config (same pod):
 | | | warm, SXM4 ref (for the record) | INVALID (slo) | 13 | 30.607 | 19.75 | 1.0022 / 0.9464 | |
 | | | internal thresholds, SXM4 ref | INVALID (slo: TPOT 9.778 > 8; memory: device 23.16 > 23.0 by the foreign blip) | 1 | | | | |
 | | | internal thresholds, same-pod ref | INVALID (memory only: device 23.16 > 23.0 by the foreign blip, own 22.771) | 0 | | | | |
+| official-v130-cold (`configs/candidates/release_v130.yaml` itself, empty Triton / vLLM / inductor caches) | 0.1082 | cold, SXM4 ref | **INVALID (slo: 1 TPOT violation, 14.75x, en_sum_blank/48/1, 5 tokens)** | 1 | 4.337 | 14.75 | 1.0027 / 0.9505 | 23.156 / 22.769 |
+| | | cold, same-pod ref | VALID | 0 | 3.732 | 4.429 | 1.0027 / 0.9505 | |
+| | | warm, SXM4 ref (for the record) | INVALID (slo) | 14 | 38.929 | 20.667 | 1.0009 / 0.9264 | |
+| | | internal thresholds, SXM4 / same-pod ref | INVALID (slo, memory) / INVALID (memory only: device 23.156 with the foreign blip, own 22.769) | 1 / 0 | | | | |
 | official-next (bundle only, margin 0.8) | 0.1082 | cold SXM4 / same-pod / warm SXM4 | memory-only INVALID (foreign blip, own 23.81) / same / INVALID 13 viol | 0 / 0 / 13 | 2.255 / 1.94 / 25.3 | 7.556 / 2.748 / 21.3 | 1.0021 / 0.9565 | 24.191 / 23.810 |
 | h10-exact (54 held-out requests, burst) | 0.1758 | h10 (reference is a warm sequential run: its SLO column is not a cold gate) | INVALID (min accuracy; slo vs warm ref) | 45 | - | - | 0.9804 / **0.2** | 22.766 |
 | h10-next (bundle only) | 0.1566 | h10 | INVALID (slo vs warm ref) | 47 | - | - | 0.9968 / 0.7246 | 23.842 |
@@ -593,3 +597,8 @@ Official sample and held-out of the staged v1.3.0 config (same pod):
 - h10 min 0.2 = en_sum_next/1/0 (A -> D), the known borderline multiple-choice question: flipped in v1.2.1, v1.2.2 and
   v1.2.2oc (4 of 4 held-out runs on 12-09), not in h10-next tonight. Load-dependent numerics of the int8-KV line, not a
   v1.3.0 code path; the risk is unchanged from v1.2.2.
+- Fresh-container start of the staged release config on the pod (probe `v130-cold`, caches removed): ready after 297 s
+  (profiling-pass prewarm, then the real start), KV pool 290,799 tokens = 274 blocks, usage 15.26 GiB before the pool.
+- Tiny-answer TPOT is measurement noise across hosts: the BF16 reference server (single run) on this pod is at 14.31x
+  of the same server on the SXM4 pod for the 20 requests with 2-7 output tokens; v1.3.0 9.54x and 14.69x, bundle
+  7.38x; against the same-pod reference 4.78x / 4.52x / 2.56x (table in `docs/research/bubble_1210/README.md` section 9).
