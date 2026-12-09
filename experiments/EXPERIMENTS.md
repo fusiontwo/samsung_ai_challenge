@@ -517,3 +517,6 @@ Dev runs (functional, graph mode, `hermes:v1.2.3-rc2` image with the working tre
 | exp056-k3i14-graph | dev_v124_k3_graph_audit | 25 | 0 | yes | K3-I14 in FULL CUDA graphs: 1,320 audited steps, 0 stale reads, 26 pages released |
 | exp057-k3i14-sib-graph | dev_v124_k3_sib_graph | 25 | 0 | yes | + I-17: 27 sibling steps served 87 sibling requests, K3 release deferred 44 steps for a waiting sibling |
 | exp058-k3i14-sib-i18-graph | dev_v124_k3_sib_i18_graph | 25 | 0 | yes | + I-18 flag on (no KV pressure in this workload: the idle-pacing path did not trigger) |
+| exp059-exact-sib-i18-pin-pressure | dev_v125_exact_pressure | 37 | 0 | yes | exact line + I-17 + I-18 + pin under KV pressure (6 docs x 28K tokens vs a ~115K-token pool): 0 preemptions, 18 sibling steps / 45 sibling requests |
+| exp060-stepprof-dev | dev_v125_exact_pressure + HERMES_STEP_PROF=30 | - | 0 | - | step profiler hook: 14 steps profiled, 0 errors (dev shares are GEMM-dominated by the weight offload; functional check of the tool only) |
+| exp061-exact-bank-pressure | dev_v126_exact_bank_pressure | 37 | 0 | yes | + whole-answer sprint + I-19 banking: 1,569 banking steps, 105 spend steps, 0 preemptions, 0 controller errors; outputs identical across the repeat pass |
