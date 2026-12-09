@@ -2,7 +2,8 @@
 
 usage: python benchmarks/analysis/waterfall.py results/a100pod/20261210 [--md out.md] [--base w03-v122-l1]
 Columns follow docs/research/bubble_1210 (section 29 of the plan): makespan, saved time vs the base run, raw QPS,
-valid QPS (same-pod reference; '-' when INVALID), accuracy mean / worst, SLO violations and worst ratios under both
+valid QPS (same-pod reference; '-' when INVALID; a second column judges memory on our own peak when the sampler
+attributes the excess to a foreign process), accuracy mean / worst, SLO violations and worst ratios under both
 references, peak memory, recomputed prefill tokens. Failed and invalid runs stay in the table.
 """
 import argparse
@@ -16,8 +17,9 @@ def gate_fields(detail):
     m = re.search(r"qps ([0-9.]+) mean ([0-9.]+) min ([0-9.]+) viol (\d+) ttft_x \[([0-9.]+).*?tpot_x \[([0-9.]+).*?peak ([0-9.]+)", detail)
     if not m:
         return None
+    f = re.search(r"failed=(\S+)", detail)
     return dict(qps=float(m.group(1)), mean=float(m.group(2)), min=float(m.group(3)), viol=int(m.group(4)),
-                ttft=float(m.group(5)), tpot=float(m.group(6)), peak=float(m.group(7)))
+                ttft=float(m.group(5)), tpot=float(m.group(6)), peak=float(m.group(7)), failed=f.group(1) if f else "")
 
 
 def recomputed(run):
@@ -59,9 +61,11 @@ def main():
                 runs.setdefault(f[2], {})[f[3]] = g
     base = runs.get(a.base, {}).get("w03cold") or runs.get(a.base, {}).get("w03cold-pcie")
     base_ms = 60 / base["qps"] if base else None
-    out = ["| run | config | makespan s | saved vs base s | raw QPS | valid QPS (same-pod ref) | verdict SXM4 ref / same-pod ref | "
-           "mean acc | worst acc | SLO viol (SXM4 / same-pod) | worst TTFT x (SXM4 / same-pod) | worst TPOT x (same-pod) | peak GiB | recomputed tok |",
-           "|---|---|---:|---:|---:|---:|---|---:|---:|---|---|---:|---:|---:|"]
+    out = ["| run | config | makespan s | saved vs base s | raw QPS | valid QPS (same-pod ref, strict gate) | "
+           "valid QPS (same-pod ref, own memory) | verdict SXM4 ref / same-pod ref | "
+           "mean acc | worst acc | SLO viol (SXM4 / same-pod) | worst TTFT x (SXM4 / same-pod) | worst TPOT x (same-pod) | "
+           "peak GiB (device / own) | recomputed tok |",
+           "|---|---|---:|---:|---:|---:|---:|---|---:|---:|---|---|---:|---|---:|"]
     for name in order:
         r = runs[name]
         cfg, status, detail = r.get("run", ("?", "?", ""))
@@ -72,12 +76,24 @@ def main():
             continue
         ms = 60 / g["qps"]
         rec = recomputed(d / name)
+        # memory judged on our own peak: the device number minus what the sampler attributes to a foreign process
+        own, xf = g["peak"], False
+        try:
+            mem = json.loads((d / name / "gpu_mem.json").read_text())
+            if mem.get("foreign_events") and mem.get("peak_device_used_excl_foreign_GiB"):
+                own = mem["peak_device_used_excl_foreign_GiB"]
+                xf = bool(p) and p["verdict"] != "VALID" and p.get("failed") == "memory" and own <= 24.0
+        except Exception:  # noqa: BLE001
+            pass
+        strict = ("%.4f" % p["qps"]) if p and p["verdict"] == "VALID" else "-"
+        ownq = ("%.4f" % p["qps"]) if p and (p["verdict"] == "VALID" or xf) else "-"
+        pv = (p["verdict"] + (" (memory: foreign blip)" if xf else "")) if p else "-"
         out.append(
             f"| {name} | {cfg.split('/')[-1].replace('.yaml', '')} | {ms:.1f} | {(base_ms - ms):+.1f} | {g['qps']:.4f} | "
-            f"{(('%.4f' % p['qps']) if p and p['verdict'] == 'VALID' else '-')} | "
-            f"{s['verdict'] if s else '-'} / {p['verdict'] if p else '-'} | {g['mean']:.4f} | {g['min']:.4f} | "
+            f"{strict} | {ownq} | "
+            f"{s['verdict'] if s else '-'} / {pv} | {g['mean']:.4f} | {g['min']:.4f} | "
             f"{s['viol'] if s else '-'} / {p['viol'] if p else '-'} | {s['ttft'] if s else '-'} / {p['ttft'] if p else '-'} | "
-            f"{p['tpot'] if p else '-'} | {g['peak']:.3f} | {rec if rec is not None else '-'} |")
+            f"{p['tpot'] if p else '-'} | {g['peak']:.3f} / {own:.3f} | {rec if rec is not None else '-'} |")
     txt = "\n".join(out)
     print(txt)
     if a.md:
