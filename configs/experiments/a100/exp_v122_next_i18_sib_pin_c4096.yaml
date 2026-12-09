@@ -1,0 +1,11 @@
+# Build 4 (memory architecture, exact): prefill chunk cap 8192 -> 4096 tokens. vLLM sizes the KV pool after its
+# warmup profile, so the smaller step workspace (allocator cache 0.98 GiB active at 8192 tokens, SXM4 profile of
+# 2026-12-09) becomes KV pages inside the same 24 GiB plan. W03 mixed steps average ~1.1K prefill tokens (TPOT
+# pacing), so the cap only binds in prefill-only stretches (+1 step of ~12.5 ms fixed cost per 8192 tokens there).
+extends: exp_v122_next_i18_sib_pin.yaml
+name: exp-v122-next-i18-sib-pin-c4096
+vllm_args:
+  max_num_batched_tokens: 4096
+hermes:
+  env:
+    HERMES_SEG_FA2_QCHUNK: "4096"   # attention scratch (fp32 accumulator) sized for the 4096-row chunk

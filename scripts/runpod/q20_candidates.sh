@@ -13,6 +13,7 @@ declare -A CFG=(
   [w03-next-i18-1]=experiments/a100/exp_v122_next_i18.yaml
   [w03-next-i18-sib-1]=experiments/a100/exp_v122_next_i18_sib.yaml
   [w03-next-i18-sib-pin-1]=experiments/a100/exp_v122_next_i18_sib_pin.yaml
+  [w03-next-i18-sib-pin-c4096-1]=experiments/a100/exp_v122_next_i18_sib_pin_c4096.yaml
   [w03-k3-next-i18-sib-1]=experiments/a100/exp_v124_k3_next_i18_sib.yaml
   [w03-k3-next-i18-sib-pin-1]=experiments/a100/exp_v124_k3_next_i18_sib_pin.yaml
   [w03-k3-keep32-next-i18-sib-pin-1]=experiments/a100/exp_v124_k3_keep32_next_i18_sib_pin.yaml
@@ -56,7 +57,7 @@ validate() {   # tag, config: official sample + held-out + two W03 repeats
   gate $OUT/h10-$t $R0/h10-ref h10
   arm w03-$t-r3 $c
 }
-read -r EX EXQ EXV <<<"$(pick w03cold-pcie w03-v122-next-1 w03-next-nooc-1 w03-next-i18-1 w03-next-i18-sib-1 w03-next-i18-sib-pin-1)"
+read -r EX EXQ EXV <<<"$(pick w03cold-pcie w03-v122-next-1 w03-next-nooc-1 w03-next-i18-1 w03-next-i18-sib-1 w03-next-i18-sib-pin-1 w03-next-i18-sib-pin-c4096-1)"
 read -r K3 K3Q K3V <<<"$(pick w03cold-pcie w03-k3-next-i18-sib-1 w03-k3-next-i18-sib-pin-1 w03-k3-keep32-next-i18-sib-pin-1 w03-v124-k3-1)"
 _l note q20-pick - - OK "exact=$EX qps=$EXQ $EXV | k3=$K3 qps=$K3Q $K3V"
 if [[ -n "$EX" ]]; then
