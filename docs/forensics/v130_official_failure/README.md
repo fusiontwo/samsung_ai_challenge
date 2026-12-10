@@ -109,6 +109,22 @@ rule tolerates some violations. This is an inference, not a fact.
 
 The organizers' sentence "under high load" favours B or C over A, but it may be a template sentence.
 
+Added 2026-12-10 evening (HYPOTHESIS, arithmetic only; nothing here is measured):
+
+- 60 / 0.0383 = 1,566 s. Two readings fit that number equally: 60 sample-sized requests arriving at ~0.04 req/s
+  (arrival-bound: 60 / 0.04 = 1,500 s plus the last service), or 60 requests of ~26 s each served one after another
+  (a ~125K-token cold prefill at the 8.6K tokens/s of the W03 runs is 14-15 s, plus a 1,200-token answer). The second
+  reading is what the sample's books cost when NO request finds its prefix on the GPU.
+- The official client is built for several stages (`tasks.json` and the summary hold a `stages` list; the sample's
+  generator seed is `<seed>:<stage>:en_sum`, i.e. one task family of several). The hidden evaluation may therefore
+  contain task families, request orders and prefix-reuse patterns that the sample does not show.
+- **Validation gap (FACT):** every A100 run so far used a book-major order (the six requests of a book back to
+  back). No A100 run has used `--order interleave` / `revisit` or a no-reuse set, so the host KV tier under a
+  returning-book order (restores seen only twice, in v1.2.2 W03 runs after a preemption: 73K-117K tokens restored,
+  scheduling to first token 0.4-1.4 s) and the KV-capacity queue of concurrent summaries are NOT MEASURED on an A100.
+  These orders are in the measurement plan of the next pod session, for the v1.3.0 image as well (a result near
+  "0.04 req/s, ~57%" there would identify the scenario class; no result is predicted here).
+
 ## 4. Defects confirmed in v1.3.0 itself (independent of which scenario was run)
 
 **D1. TPOT pacing is relative to our own decode step, not to the reference's (ROOT CAUSE CONFIRMED for the latent
@@ -209,6 +225,26 @@ Update 2026-12-10 15:56 KST (EXP-069, dev GPU RTX 5080, FUNCTIONAL ONLY): the ca
 the smoke in CUDA-graph mode with all S7 options on: 25 / 25 requests, 0 errors, repeats identical, 24 / 24 requested
 features active. No latency, QPS or memory conclusion follows from it (UVA offload, 32K context); S7 on an A100
 remains NOT MEASURED.
+
+### 6.1 S8 / S9 (2026-12-10 evening; exact, scheduling only; candidate `configs/candidates/release_v132.yaml`)
+
+| option | effect | addresses |
+|---|---|---|
+| `HERMES_SLO_KAPPA_PARITY` 1 with `KAPPA` 3.0 / `KAPPA_MAX` 6.0 (S8) | kappa = clamp(projected worst TTFT ratio, 3.0, 6.0): the TPOT margin spent equals the TTFT margin it protects; worst TPOT by construction 6.0 x 0.85 = 5.1x our own step = 5.7-6.3x the BF16 reference measured on 2026-12-10 | D1, D2 |
+| `HERMES_SLO_DEFER_S` 0.1 (S9, arm `exp_v132_defer`) | vLLM plans step k+1 at the start of step k, so an arrival during k waits for k and k+1 (two chunks). While a step with more than 0.1 s left is in flight no step is planned (empty step, vLLM's own paused path); the next one is planned when it ends: at most one long step of waiting, and the plan sees every token of k | D3, D5 |
+| `HERMES_SLO_TMAX_S` 0.75 / 0.5 (arms `t075`, `t050`) | shorter longest step; A100 2026-12-10 (pre-banking build, one run each): 4,096- instead of 7,616-token chunks cost 5% of the W03 throughput (0.2385 vs 0.2510) | D3 |
+| `jit_prewarm_mode: full` (arm `exp_v132_fullwarm`; NOT in the candidate) | compiles the long-prefill / mixed-step kernels on a private loopback server before the port opens. Dev GPU: start 292 s instead of 167-171 s. The stall it removes is one-off and small (A100 cold starts: first long chunks 0.72-1.90 s instead of 0.51-0.69 s, one mixed step 0.34 s; warm starts still show 0.1-0.4 s for the same first uses), so the candidate keeps the start-up path that started on the official evaluator | start-up risk vs first-request stall |
+
+Why a step cap matters beyond the sample: a request whose own time to first token is r (0.35-0.7 s for a cached
+follow-up, 0.03-0.1 s for a short cold prompt) may wait at most (10 - 1) x r behind steps in flight under ANY
+reference that measures it alone. With the stock pipeline that is two steps: T_MAX 1.0 s -> up to 2.0 s (5.7x the
+warm reference of the fastest follow-up; a 0.06 s prompt would be at 35x). S9 halves it without shrinking chunks.
+
+EXP-070 (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-10 19:13-19:30 KST): `hermes:v1.3.2-rc1` with S8 and the full
+prewarm: 25 / 25 requests, 0 errors, repeats identical; the serve prewarm was INCOMPLETE (its 40,000-word prompt got
+HTTP 400 at the dev config's 32K context: fixed in a3bca88) and the feature check flagged it. vLLM's
+"JIT compilation during inference" warning turned out to fire on first use in the process, also on a disk-cache
+load; `feature_check.py` now judges by the growth of the on-disk cache (`jit_cache.json`).
 
 Tooling added: `slo_eval.py` (attainment against R1-R4, official accuracy rule), `slo_forensics.py` (violation
 classes), `feature_check.py` checks the S7 parameters the controller echoes (a v1.3.1 config on a build without S7 is
