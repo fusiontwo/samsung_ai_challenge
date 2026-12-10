@@ -38,3 +38,10 @@ r = json.load(open(sys.argv[1]))["references"]
 sys.exit(0 if r and all(v["joint_attainment"] >= 1.0 for v in r.values()) else 1)
 PY
 }
+# slo_att NAME: joint attainment of run NAME, the lowest over its references (0 without a verdict)
+slo_att() { .venv/bin/python - "$OUT/$1/slo_eval.json" <<'PY' 2>/dev/null || echo 0
+import json, sys
+r = json.load(open(sys.argv[1]))["references"]
+print(min(v["joint_attainment"] for v in r.values()) if r else 0)
+PY
+}

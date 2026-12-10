@@ -92,14 +92,24 @@ buildable by the deadline), B09 + B10 (decode-only time = 85 s: speculation), B0
 
 ## 5. Conservative prediction (specification section 17)
 
-The controller keeps a fraction (`SAFETY` 0.85) of every allowance and refits its step-time model online, but it has
-no term for the model's own under-prediction (a P95 of positive residuals). Whether one is needed is an empirical
-question: section 6 records the audit of the residuals on the A100 traces and the closed-loop simulation with
-injected mis-prediction. A guard is added only if that audit shows violations that it removes.
+The controller keeps a fraction (`SAFETY` 0.85) of every allowance and refits its step-time model online; it has no
+term for the model's own under-prediction (a P95 of positive residuals). The audit (section 6, first row) found the
+under-prediction real on full mixed chunks (P95 +39 ms, max +393 ms) and harmless for TPOT: the pacing target is
+kappa <= 6 of a 10x limit and a chunk is at most one step of an answer of many. **No residual guard was built.**
+What the audit did find is on the TTFT side (the overload order's hard boundary), which became S13.
 
 ## 6. Results of the night's dev-GPU and CPU work
 
-Filled in by `experiments/EXPERIMENTS.md` EXP-076 to EXP-078 and the audit; summary in `STATUS.md`.
+Records: `experiments/EXPERIMENTS.md` EXP-076 to EXP-079 and "S13"; raw tables under `results/sim/ctrl_sim/`.
+Everything here is dev GPU (RTX 5080, FUNCTIONAL ONLY), replay or MODEL. Nothing here is an A100 measurement.
+
+| Question | Answer | Evidence |
+|---|---|---|
+| Does the TPOT pacing need a guard against the step model's under-prediction? | No. Decode-only steps: MAE 1.3 ms (replay of the 12-10 v1.3.0 steps through the real model); full mixed chunks: MAE 83.5 ms, P95 +39 ms, max +393 ms. In the closed-loop simulator with injected mis-prediction every answer keeps its TPOT in all 76 cells; all loss is TTFT. Per-step error of v1.3.2 itself on an A100: NOT MEASURED (trace was off); session 2 runs the returning-books and burst runs with the trace on. Guard not built. | `results/sim/ctrl_sim/resid_probe.txt`, `benchmarks/analysis/step_model_error.py` |
+| Does the overload order (S11) lose requests it should keep? | Yes, at the boundary: with zero slack one document (6 requests) of the burst is moved back and ends at 15-16x TTFT in 2 of 10 seeds (588 / 600). Slack 0.02 or more: 600 / 600. The slack costs requests when the reference is faster than assumed (no reuse at 0.07 req/s, reference x0.9: 546 / 535 / 534 / 520 of 600 for slack 0 / 0.02 / 0.03 / 0.05). Candidate: 0.03. MODEL. | `s13_slack_stepcap.txt`, `s13_slack_fine.txt` |
+| Does the 1.0 s step cap cost anything? | In the model, yes on returning books: 598 / 600 and 597 / 600 with 18 / 27 preemptions against 600 / 600 with 1.5 s. Mechanism not understood (idle waits of the overcommit admission while the cap binds). Candidate: 1.5 s. MODEL; the A100 run `ilv-cand` decides. | `s13_slack_stepcap.txt` |
+| Does a request whose document left the device pool get its prefix from the host tier? | Yes on the dev GPU, in the candidate image: 7 / 7 follow-ups, 274,176 tokens from the host tier, 0 recomputed (EXP-078). Same answer as a device-served prefix: EXP-079. | EXP-078, EXP-079 |
+| What does speculation cost and give with the HERMES kernels? | Native MTP k=2: 2.28-2.31 tokens per verification step, acceptance 64-66%, summaries differ from the non-speculative text (accuracy-gated, not exact), pool 183 -> 113-117 blocks on the dev GPU. Prompt lookup k=4: 1.36-1.38 tokens per step (acceptance 9-10%), pool 183 -> 153-159. A speculator costs 3 x k state blocks per running request plus its own memory, not a fraction of the pool. On the A100 plan (274 blocks, 247 per 262,144-token request): MTP cannot start at the model's context length; prompt lookup is marginal. Not in the release; arms + capacity probes in session 2. | EXP-077 |
 
 ## 7. Decisions against building, with the reason (stop-loss)
 

@@ -46,7 +46,7 @@ def test_helpers_used_by_the_queues_are_defined():
         text = path.read_text()
         local = set(re.findall(r"^([a-z_0-9]+)\(\) *\{", text, flags=re.M))
         for name in ("irun", "slo", "slo_table", "started", "art", "jitstall", "kvsrc", "kvpool", "spec", "shed",
-                     "refline", "pod_within", "age", "bundle_id", "cpa", "slo_all", "ok_in_ledger", "elapsed_min", "_l", "cfg"):
+                     "refline", "pod_within", "age", "bundle_id", "cpa", "slo_all", "slo_att", "ok_in_ledger", "elapsed_min", "_l", "cfg"):
             if re.search(rf"(^|[ ;(\"]){name}( |$|\))", text, flags=re.M):
                 assert name in defined | local, (path.name, name)
 

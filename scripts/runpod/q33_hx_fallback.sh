@@ -48,5 +48,25 @@ for w in "${need[@]}"; do
     shed fb-w03s
   fi
 done
+# Which image the final-artifact queue (q31) measures: the fallback only if it is within the SLO for MORE requests
+# than the candidate, summed over the workloads both ran here; a tie keeps the candidate (it has the cold-start run
+# of this session). An operator's $OUT/FINAL_BUNDLE is never overwritten.
+c=0; f=0; cmp=()
+for pair in "ilv-cand fb-ilv" "w03s-cand fb-w03s"; do
+  set -- $pair
+  [[ -f $OUT/$2/slo_eval.json ]] || continue
+  a=$(slo_att "$1"); b=$(slo_att "$2"); cmp+=("$1 $a / $2 $b")
+  c=$(python3 -c "print($c + $a)"); f=$(python3 -c "print($f + $b)")
+done
+if [[ ${#cmp[@]} -eq 0 ]]; then
+  _l note q33 - - OK "no fallback run with a verdict: the candidate $SESS stays"
+elif [[ -f $OUT/FINAL_BUNDLE ]]; then
+  _l note q33 - - OK "FINAL_BUNDLE already set by the operator ($(cat $OUT/FINAL_BUNDLE)); ${cmp[*]}"
+elif python3 -c "import sys; sys.exit(0 if $f > $c else 1)"; then
+  echo "$FB" > $OUT/FINAL_BUNDLE
+  _l note q33 - - FALLBACK "FINAL_BUNDLE = $FB: more requests within the SLO than $SESS (${cmp[*]})"
+else
+  _l note q33 - - OK "the candidate $SESS stays (${cmp[*]})"
+fi
 slo_table
 _l note q33 - - OK "fallback runs finished after $(elapsed_min) min, pod age $(age) min"

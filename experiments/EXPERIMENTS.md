@@ -966,3 +966,25 @@ same question (their 48-token answers in EXP-076 differ), which is either the sa
 prefix; the block hashes key the tier by content, and the control run EXP-079 (same prompts, follow-up directly
 after the first request = device hit, then the repeat after eviction = restore) decides it. (2) Any timing on an
 A100: the returning-books order on an A100 stays NOT MEASURED (session 2, `ilv-cand`).
+
+### S13 — slack of the overload order and step cap, closed-loop simulator (CPU, **MODEL**, 2026-12-11 00:30-00:50 KST)
+
+Not a measurement: the real controller code against simulated A100 80GB PCIe step costs, 10 seeds per cell (600
+requests), reference line as measured on 12-10. Files: `results/sim/ctrl_sim/s13_slack_stepcap.txt` (17 scenarios x 6
+policies; `v132` there = slack 0.05), `s13_slack_fine.txt` (slack 0-0.05).
+
+| requests within the SLO, of 600 | rc8 (slack 0, cap 1.0 s) | slack 0, cap 1.5 s | **slack 0.03, cap 1.5 s (rc11)** | slack 0.05, cap 1.5 s (rc10) |
+|---|---:|---:|---:|---:|
+| burst of the 60 sample requests (T2) | 588 | 588 | **600** | 600 |
+| same, if the reference were 10% / 20% faster | 540 / 447 | 540 / 442 | 540 / 442 | 540 / 442 |
+| returning books 0.1 / 0.2 req/s | 598 / 597 | 600 / 600 | **600 / 600** | 600 / 600 |
+| no reuse, 0.04 / 0.05 / 0.07 req/s | 598 / 592 / 562 | 598 / 593 / 562 | 598 / 594 / 564 | 598 / 594 / 563 |
+| no reuse 0.07, if the reference were 10% faster | 545 | 546 | 534 | 520 |
+
+- **Slack.** S11 moves a waiting document back when the prediction puts it past its bound. With a hard boundary one
+  document (6 requests) of the burst is moved back in 2 of 10 seeds and ends at 15-16x TTFT. 0.02 is the smallest
+  tested value with 600 / 600; 0.03 was taken. Its price is the last row.
+- **Step cap.** 1.0 s costs 2-3 requests and more preemptions on returning books in the model. The mechanism is not
+  understood; `ilv-cand` of session 2 is the first A100 run of that order.
+- **The burst has no TTFT margin in any variant:** worst TTFT 9.9x of the 10x limit, and 60 of 600 requests fall out
+  if the reference is 10% faster. The internal target (worst ratio <= 7x) is NOT met under saturation.
