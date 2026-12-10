@@ -456,3 +456,10 @@ was empty at 04:00 and the watcher's own termination call then confirmed 0 pods.
 `h10b1-c4096` had been pulled. Pod time 23:24:35 -> 03:56 KST = 4.52 h at 2.09 $/h = ~9.45 $ (+ ~0.45 $ for the
 first, unreachable pod of the night). The cause is not verified (no balance query with this key); an on-demand pod
 ending without a request is what an exhausted balance looks like.
+
+**Functional stress of the candidate image (dev GPU, functional only; EXP-063..065).** `hermes:v1.3.0` with the dev
+config under two arrival orders the pod did not cover: one burst in round-robin order over the 10 books, and Poisson
+0.5 /s with every book revisited after the others. Both: 60 of 60 requests, 0 errors, accuracy ratio against the BF16
+reference 1.001 mean / 0.85-0.87 min, no server traceback, prefix cache hit rate 82.8% (the scheduler regroups the
+requests by book). The third pattern (held-out books, Poisson) is INCOMPLETE: the dev host ran out of memory and
+restarted at 05:21 KST (dev-only cause, see EXPERIMENTS EXP-065); the session ended there.

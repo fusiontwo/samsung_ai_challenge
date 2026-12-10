@@ -109,3 +109,21 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   reference the evaluator uses is not published; cold reference VALID 1.43x). Not in this tag: FE-TOK / EMB-SO / GDN-BV8 (exact, A100 NOT MEASURED;
   candidate hermes:v1.2.3-rc2 sha256:12a57f17…, commit 8440adb, local only). A100 unavailable since 17:02
   (RunPod 400 no stock / 402 balance below the rent minimum, still 402 at 22:01).
+- 2026-12-10 11:30 KST: night of the bubble-driven plan, on branch `research/bubble-1210` (`dev/hermes` untouched). Production
+  config on this branch = **v1.3.0** = v1.2.2 + bundle (FE-TOK, EMB-SO, GDN-BV8, 4 renderer workers) + I-18 (no
+  self-preemption) + I-17 (sibling reserve) + I-16 (junction pin) + whole-answer sprint + I-19 (full-chunk banking) +
+  memory margin 1.7 GiB; all exact, compliance row 12a. MEASURED on a RunPod **A100 80GB PCIe** pod (not the 40GB
+  evaluator card): W03 0.2499 / 0.2529 / 0.2482 VALID under the SXM4 and the same-pod reference (0 SLO violations,
+  0 recomputed tokens, own peak 22.77-22.80 GiB); v1.2.2 on the same pod 0.2094 INVALID (10 / 4 violations, 171K
+  recomputed tokens). Official sample 0.1082 (arrival-bound): same-pod reference VALID twice; SXM4 reference 1 of 2
+  INVALID (one TPOT ratio 14.75x on a 5-token answer; the BF16 reference of that pod is at 14.31x on the metric).
+  Held-out: min ratio 0.2 on en_sum_next/1/0 = a tie of the model (first-token logits of A and D equal, EXP-062), as
+  v1.2.x. hermes:v1.3.0 = sha256:62987ac7…, built from cb7169f; dev-host release check: tests, git, label,
+  validate-image (8/8) PASS, gates BLOCKED (DEV_CONFIG) -> NOT PASSED; A100 gates in
+  `artifacts/release_check/20261210-041915/a100_gates.md`. Dev functional stress (round-robin burst, revisit order):
+  60/60, 0 errors. **Not pushed to GHCR: the release gate is not cleanly passed, so the tag needs the user's explicit
+  approval** (12-10 slot free). Research only: K3 + banking 0.2663 / 0.2703 VALID (1 of 7 K3 runs of the night flipped a
+  tie question, so not a candidate). 0.7 / 0.8 not reached: prefill of the 1.24M unique tokens alone is 143.6 s.
+  Pod: 4.52 h at 2.09 $/h (~9.45 $) + ~0.45 $; it disappeared provider-side at 03:56 KST (cause not verified, no balance
+  query with the key); 0 pods confirmed 04:00, 04:05 and 11:18. The dev host ran out of RAM during my third chained dev
+  stress run and restarted at 05:21 KST; the session ended there and the 10:00 report was late.

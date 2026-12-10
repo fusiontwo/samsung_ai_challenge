@@ -616,6 +616,28 @@ Official sample and held-out of the staged v1.3.0 config (same pod):
   = one BF16 step; stable questions of the same books 3.0-5.75.
 - Pod session end: the pod disappeared at 03:56 KST (provider side, cause not verified; consistent with an exhausted
   balance) during `h10-exact-r2`; 0 pods confirmed at 04:00 and 04:05. Pod time 4.52 h at 2.09 $/h = ~9.45 $.
+
+### EXP-063..065 — functional stress of the candidate image under other arrival orders (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-10 04:23-05:21 KST)
+
+`hermes:v1.3.0` (sha256:62987ac7..., built from cb7169f) with `configs/experiments/dev/dev_submission.yaml` (3 of 4
+layers offloaded, eager, max_num_seqs 8), the 60 official requests, answers compared with the BF16 reference
+(`results/a100pod/20261208/w03-ref`). No performance claim; the question is completion, errors and accuracy under
+orders the pod runs did not cover.
+
+| run | arrival / order | requests | errors | accuracy ratio mean / min | server tracebacks | prefix cache hit rate | wall |
+|---|---|---:|---:|---|---:|---:|---:|
+| exp063 | one burst, `--order interleave` (round-robin over the 10 books) | 60 / 60 | 0 | 1.0011 / 0.8656 (en_sum/5/0) | 0 | 82.8% | 1,234 s |
+| exp064 | Poisson 0.5 /s, `--order revisit` (first halves of all books, then second halves) | 60 / 60 | 0 | 1.0009 / 0.8528 (en_sum/86/0) | 0 | 82.8% | 1,284 s |
+| exp065 | held-out books, Poisson 0.3 /s | INCOMPLETE | - | - | - | - | the dev host restarted at 05:21 KST, 14 minutes into the run |
+
+- Round-robin and revisit orders are regrouped by book (cache-aware admission + S3): the hit rate equals the
+  book-major one, no request starves, no error.
+- **The dev host crashed during exp065.** sysstat: MemAvailable 42-44 GB before the runs, 1.1-5.5 GB with the 8 GB swap
+  100% full from 04:30 on, restart at 05:21 (no OOM-killer / Xid / panic line). The dev config keeps ~40 GB of host
+  RAM (pinned offloaded weights, model page cache, host KV tier 4 GiB, shm) next to the desktop session on a 60 GB
+  machine: three chained 20-minute runs were too much. Inferred from the memory record, not logged. Dev-only (the
+  production config offloads no weights; its host KV tier is min(32 GiB, half of the usable memory - 16 GiB): 28 GiB
+  on the pod with a 117 GB cgroup limit). The session died with the host: the 10:00 KST report was not delivered on time.
 - Fresh-container start of the staged release config on the pod (probe `v130-cold`, caches removed): ready after 297 s
   (profiling-pass prewarm, then the real start), KV pool 290,799 tokens = 274 blocks, usage 15.26 GiB before the pool.
 - Tiny-answer TPOT is measurement noise across hosts: the BF16 reference server (single run) on this pod is at 14.31x
