@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/usr/local/lib/python3.12/dist-packages/flashinfer/__init__.py", line 24, in <module>
+    from . import jit as jit
+  File "/usr/local/lib/python3.12/dist-packages/flashinfer/jit/__init__.py", line 22, in <module>
+    from . import cubin_loader
+  File "/usr/local/lib/python3.12/dist-packages/flashinfer/jit/cubin_loader.py", line 34, in <module>
+    from .core import logger
+  File "/usr/local/lib/python3.12/dist-packages/flashinfer/jit/core.py", line 33, in <module>
+    os.makedirs(jit_env.FLASHINFER_WORKSPACE_DIR, exist_ok=True)
+  File "<frozen os>", line 215, in makedirs
+  File "<frozen os>", line 215, in makedirs
+  File "<frozen os>", line 225, in makedirs
+PermissionError: [Errno 13] Permission denied: '/.cache'
