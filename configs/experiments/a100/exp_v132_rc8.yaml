@@ -1,0 +1,9 @@
+# ARM of the v1.3.2 candidate: S13 off = the scheduling parameters baked into hermes:v1.3.2-rc8 (step cap 1.0 s,
+# overload order without slack). Control for the two changes of 2026-12-11; the rc8 image itself is the session's
+# fallback and runs in release mode, this file is for arm-mode runs of the candidate's files and for ctrl_sim.
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-rc8
+hermes:
+  env:
+    HERMES_SLO_TMAX_S: "1.0"
+    HERMES_SLO_SHED_SLACK: "0"

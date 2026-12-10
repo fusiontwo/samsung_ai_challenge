@@ -68,6 +68,12 @@ EDF_FACTOR = float(os.environ.get("HERMES_SLO_EDF_FACTOR", "10"))      # deadlin
 EDF_SHED = os.environ.get("HERMES_SLO_EDF_SHED", "0") == "1"
 SHED_FACTOR = float(os.environ.get("HERMES_SLO_SHED_FACTOR", "10"))
 SHED_MAX_WAIT_S = float(os.environ.get("HERMES_SLO_SHED_MAX_WAIT_S", "900"))
+# SHED_SLACK: a document is called late only when the prediction puts it beyond (1 + slack) x its bound. The
+# prediction is pessimistic on purpose (duty-cycle stretch, REF_PF_RATIO at the low end of the measured range), and a
+# document moved back is lost for certain: with zero slack the order gives up a document at the boundary that plain
+# EDF would have served in time (ctrl_sim, MODEL, burst of the 60 sample requests, 10 seeds: 588 / 600 with 15-16x
+# TTFT on the moved document, 600 / 600 at <= 9.9x without S11). 0 = the behaviour of hermes:v1.3.2-rc8.
+SHED_SLACK = float(os.environ.get("HERMES_SLO_SHED_SLACK", "0"))
 BACKFILL = os.environ.get("HERMES_SLO_BACKFILL", "0") == "1"          # EASY backfill past a head that does not fit
 BACKFILL_MAX = int(os.environ.get("HERMES_SLO_BACKFILL_MAX", "8"))     # requests moved ahead per step at most
 # Uniform (stall-free) mixing: no step may last longer than the tightest per-token target tau_i, so every step carries
@@ -469,7 +475,7 @@ def shed_order(st: _State, sched, head, order, now, wall_now):
             hit = expected_hit(sched, r)
             p0 = stretch * model.prefill_time(hit, r.num_prompt_tokens - hit, b)
             j = {"slots": [i], "p0": p0, "p": p0, "due": due, "arrival": r.arrival_time, "lead": h,
-                 "rid": r.request_id}
+                 "rid": r.request_id, "bound": SHED_FACTOR * single}
             jobs.append(j)
             if h:
                 by_doc[h[0]] = j
@@ -488,7 +494,7 @@ def shed_order(st: _State, sched, head, order, now, wall_now):
         kept.append(j)
         over = t + j["p0"] - j["due"]       # the document itself decides (its questions are short and arrive later)
         t += j["p"]
-        if over <= 0:
+        if over <= SHED_SLACK * j["bound"]:
             continue
         # one job leaves: among those whose removal puts this one back on time (this one always does), the one
         # that costs the most GPU time per request. Jobs that have waited SHED_MAX_WAIT_S stay.
@@ -1329,5 +1335,5 @@ def install() -> None:
          f"ref_step_ratio={REF_STEP_RATIO}, ready_first={READY_FIRST}, edf_factor={EDF_FACTOR}, "
          f"kappa_parity={KAPPA_PARITY}, parity_gain={PARITY_GAIN}, parity_duty={PARITY_DUTY}, defer={DEFER_S}, "
          f"dec_ref_q={DEC_REF_Q}, sprint_guard_next={SPRINT_GUARD_NEXT}, edf_shed={EDF_SHED}, "
-         f"shed_factor={SHED_FACTOR}, shed_max_wait={SHED_MAX_WAIT_S}, ref_dec0={REF_DEC0}, ref_dec_ctx={REF_DEC_CTX}, "
+         f"shed_factor={SHED_FACTOR}, shed_max_wait={SHED_MAX_WAIT_S}, shed_slack={SHED_SLACK}, ref_dec0={REF_DEC0}, ref_dec_ctx={REF_DEC_CTX}, "
          f"own_cal0={OWN_CAL0}, own_cal_ctx={OWN_CAL_CTX}, ref_pf_ratio={REF_PF_RATIO}, ref_abs={REF_ABS})")

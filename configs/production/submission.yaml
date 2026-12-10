@@ -31,9 +31,22 @@
 #                the PCIe pod, 1.03-1.14x on the SXM4 pod). ctrl_sim (MODEL, reference 1.10x): burst 180 / 180
 #                within the SLO instead of 162 / 180 with the belief 1.0 (S11 moved a book back that would have
 #                made it); overload rows within +-2 requests of 180.
+#   S13          (2026-12-11 00:30 KST, ctrl_sim, MODEL, 10 seeds per cell, reference line as measured; the image
+#                that carries it is hermes:v1.3.2-rc10; rc8 = the same without S13.) (a) SHED_SLACK 0.05: S11 calls
+#                a document late only when the prediction puts it beyond 1.05x its bound. The prediction is
+#                pessimistic on purpose and a document moved back is lost for certain: with zero slack the burst
+#                of the 60 sample requests is 588 / 600 (one document = 6 requests at 15-16x TTFT in 2 seeds of
+#                10) where plain EDF and slack >= 0.05 have 600 / 600 at <= 9.9x; no reuse at 0.04 / 0.05 / 0.07
+#                req/s: 597 / 593 / 560 of 600 against 598 / 592 / 562 (S11 off: 289 / 271 / 187 of 300, 5 seeds).
+#                (b) step cap 1.5 s instead of 1.0 s: with 1.0 the cap binds on most long chunks; returning books
+#                (round-robin over 10 books) 598 / 600 at 0.1 req/s and 597 / 600 at 0.2 req/s with 18 / 27
+#                preemptions, against 600 / 600 and 600 / 600 with 1.5 s or no cap (3 / 28 preemptions); every
+#                other scenario of the suite equal, worst TPOT <= 6.0x in all. 1.5 s still bounds every step
+#                (the longest uncapped step is 1.6-1.7 s). NOT MEASURED on an A100: both are for session 2.
 # Not in it (arms in configs/experiments/a100/exp_v132_*.yaml): S9 late binding (HERMES_SLO_DEFER_S), step cap
 # 0.75 / 0.5 s, ceiling 5.5 / 7 / 8, full JIT prewarm, memory margin 1.3. Arms that switch parts of it off: noshed
-# (S11 off), edf7, rc4 (the candidate as baked into hermes:v1.3.2-rc4: no S10, no S11, factor 7).
+# (S11 off), edf7, rc4 (the candidate as baked into hermes:v1.3.2-rc4: no S10, no S11, factor 7), rc8 (S13 off = what
+# hermes:v1.3.2-rc8 bakes).
 # Functional evidence only (dev GPU RTX 5080, CUDA-graph mode, image without a source mount): EXP-070 / 071 / 072.
 # v1.3.0's A100 measurements (W03 0.2499 / 0.2529 / 0.2482 QPS, official sample 0.1082) are NOT measurements of
 # this config: its TPOT pacing is tighter (MODEL: about -4% QPS on the W03 burst).
@@ -79,13 +92,14 @@ hermes:
     HERMES_SLO_OWN_CAL_CTX: "0.0126"
     HERMES_SLO_REF_PF_RATIO: "1.08"    # S12: reference cold TTFT / own cold prefill (low end of the measurements)
     HERMES_SLO_READY_FIRST: "1"        # S7 A2
-    HERMES_SLO_TMAX_S: "1.0"           # S7 A3
+    HERMES_SLO_TMAX_S: "1.5"           # S7 A3 step cap; S13: 1.5 s (rc8: 1.0)
     HERMES_SLO_TTFT_TARGET: "4.0"      # S7 A4
     HERMES_SLO_EDF_FACTOR: "10"        # deadline = arrival + 10 x own single-run prefill (v1.3.0's order; S7 had 7)
     HERMES_SLO_SPRINT_GUARD: "1"       # S7 A5
     HERMES_SLO_SPRINT_GUARD_NEXT: "1"  # S10: the guard also counts the step that decodes the paused request
     HERMES_SLO_DEC_REF_Q: "0.25"       # S10: TPOT target from the lower quartile of the decode-only steps
     HERMES_SLO_EDF_SHED: "1"           # S11: overload order (Moore-Hodgson); identical to EDF while every bound is reachable
+    HERMES_SLO_SHED_SLACK: "0.05"      # S13: a document is moved back only beyond 1.05x its bound (rc8: 0)
     HERMES_SLO_SPRINT: "128"        # whole short answer (was 32 tokens / 1.0 s)
     HERMES_SLO_SPRINT_T: "2.5"
     HERMES_PTH_DEC: "1"

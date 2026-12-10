@@ -12,3 +12,5 @@ hermes:
     HERMES_SLO_REF_DEC0: "0"           # no S12 either
     HERMES_SLO_REF_DEC_CTX: "0"
     HERMES_SLO_REF_PF_RATIO: "1.0"
+    HERMES_SLO_TMAX_S: "1.0"           # no S13 either (2026-12-11)
+    HERMES_SLO_SHED_SLACK: "0"

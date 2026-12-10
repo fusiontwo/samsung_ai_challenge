@@ -19,6 +19,8 @@
 #       (none of them = what hermes:v1.3.2-rc4 bakes), exp_v132_noshed, exp_v132_edf7.
 #   B6  (S12, after the official Q&A of 2026-12-10: reference = uncapped Baseline, per request, cold): see the
 #       production config. Arms: exp_v132_s7ref (S12 off = rc6), exp_v132_pf100 (TTFT deadlines on our own prefill).
+#   B7  (S13, 2026-12-11, ctrl_sim MODEL): slack of the overload order and step cap 1.5 s: see the production config.
+#       Arm: exp_v132_rc8 (S13 off = what hermes:v1.3.2-rc8 bakes).
 extends: release_v131.yaml
 name: v1.3.2-parity
 hermes:
@@ -35,3 +37,5 @@ hermes:
     HERMES_SLO_OWN_CAL0: "0.01344"
     HERMES_SLO_OWN_CAL_CTX: "0.0126"
     HERMES_SLO_REF_PF_RATIO: "1.08"   # B6 (S12): TTFT deadlines = multiples of 1.08 x own cold prefill (reference's cold TTFT)
+    HERMES_SLO_TMAX_S: "1.5"          # B7 (S13): step cap 1.5 s (v1.3.1 / rc8: 1.0); see the production config
+    HERMES_SLO_SHED_SLACK: "0.05"     # B7 (S13): S11 moves a document back only beyond 1.05x its bound (rc8: 0)

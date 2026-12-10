@@ -85,7 +85,7 @@ def test_overrides_reach_the_controller_and_do_not_leak():
 def test_policy_with_appended_options():
     pol = cs.resolve_policy("v132+T_MAX_S=0.5+KAPPA_MAX=5.5")
     assert pol["T_MAX_S"] == 0.5 and pol["KAPPA_MAX"] == 5.5 and pol["KAPPA_PARITY"] is True
-    assert cs.POLICIES["v132"]["T_MAX_S"] == 1.0                        # the preset itself is not changed
+    assert cs.POLICIES["v132"]["T_MAX_S"] == 1.5                        # the preset itself is not changed
 
 
 def test_pod_scenarios_are_loadgen_traces():

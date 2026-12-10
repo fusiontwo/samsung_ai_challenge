@@ -5,6 +5,8 @@
 # reconstructed) or MODEL (ctrl_sim: real controller code, simulated costs). Policy v132 = the hermes.env block of
 # configs/production/submission.yaml (S12 reference anchor, kappa 3.0-6.0, SAFETY 0.85, T_MAX 1.0 s, sprint 128 / 2.5 s).
 # Error = actual - predicted; positive = the model UNDER-predicted.
+# NOTE (2026-12-11 00:40 KST): the preset called v132 below is the one now named v132-rc8 (hermes:v1.3.2-rc8). The
+# candidate has since got S13 (slack of the overload order, step cap 1.5 s): results/sim/ctrl_sim/s13_slack_stepcap.txt.
 
 ########################################################################################################################
 ## 1. Real A100 runs

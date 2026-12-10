@@ -1206,6 +1206,21 @@ def test_shed_order_moves_a_document_that_has_lost_its_bound_behind_the_others(m
     assert order == ["lost", "y", "z"]
 
 
+def test_shed_slack_keeps_a_document_that_is_late_by_less_than_the_slack(monkeypatch):
+    """S13: EDF (a, b, c) ends at 10, 16, 22 s against bounds 10, 15.5, 100 s. b's own bound is 10 x 6 s = 60 s, so
+    it is predicted 0.5 s = 0.8% beyond it: with zero slack a goes behind the others (rc8), with 5% slack the
+    prediction is not trusted that far and the EDF order stays. Far beyond the bound the slack changes nothing."""
+    reqs = [_doc("a", 10_000, 10), _doc("b", 6_000, 15.5), _doc("c", 6_000, 100)]
+    monkeypatch.setattr(slo, "SHED_SLACK", 0.0)
+    assert _shed_world(monkeypatch, list(reqs))[0] == ["b", "c", "a"]
+    monkeypatch.setattr(slo, "SHED_SLACK", 0.05)
+    n0 = slo.STATS["shed_reorders"]
+    assert _shed_world(monkeypatch, list(reqs))[0] == ["a", "b", "c"]
+    assert slo.STATS["shed_reorders"] == n0
+    order, _ = _shed_world(monkeypatch, [_doc("lost", 60_000, 20), _doc("y", 20_000, 100), _doc("z", 20_000, 110)])
+    assert order == ["y", "z", "lost"]                               # 40 s late against a 600 s bound x 5% = 30 s
+
+
 def test_shed_order_counts_the_prefill_in_flight(monkeypatch):
     run = types.SimpleNamespace(request_id="run", num_prompt_tokens=50_000, num_computed_tokens=20_000,
                                 sampling_params=types.SimpleNamespace(max_tokens=1200))

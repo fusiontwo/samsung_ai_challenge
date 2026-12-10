@@ -84,8 +84,9 @@ def test_closed_loop_allowance_absorbs_a_30_percent_underprediction_of_the_mixed
 
 
 def test_over_requests_names_the_step_behind_the_gap():
-    base, _ = rp.run_one("T2", "v132", 0, "none")
-    res, sim = rp.run_one("T2", "v132", 0, "stallany", 0.4 * base["makespan"])
+    # v132-rc8 = the policy of the audit (step cap 1.0 s); the case is a fixed seed that has such an answer
+    base, _ = rp.run_one("T2", "v132-rc8", 0, "none")
+    res, sim = rp.run_one("T2", "v132-rc8", 0, "stallany", 0.4 * base["makespan"])
     over = rp.over_requests(res, sim)
     assert any(o["tpot_x"] > rp.OVER_X for o in over)
     assert all(o["stop_x"] > rp.OVER_X and o["stop_x"] >= o["tpot_x"] and o["stop_token"] <= o["out"] for o in over)

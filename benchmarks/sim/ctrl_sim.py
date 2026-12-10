@@ -445,7 +445,10 @@ _V132_RC4 = dict(_V131, KAPPA=3.0, KAPPA_MAX=6.0, KAPPA_PARITY=True)       # S7 
 # + deadline factor 10 (v1.3.0's), S10 (robust decode reference, sprint guard with the following step), S11 (overload order)
 _V132_RC6 = dict(_V132_RC4, EDF_FACTOR=10.0, DEC_REF_Q=0.25, SPRINT_GUARD_NEXT=True, EDF_SHED=True)
 # + S12: both limits anchored to the measured cold reference per request (official definition, 2026-12-10 21:30 KST)
-_V132 = dict(_V132_RC6, REF_DEC0=0.01186, REF_DEC_CTX=0.01986, OWN_CAL0=0.01344, OWN_CAL_CTX=0.0126, REF_PF_RATIO=1.08)
+_V132_RC8 = dict(_V132_RC6, REF_DEC0=0.01186, REF_DEC_CTX=0.01986, OWN_CAL0=0.01344, OWN_CAL_CTX=0.0126,
+                 REF_PF_RATIO=1.08)                                           # as baked into hermes:v1.3.2-rc8
+# + S13 (2026-12-11): slack of the overload order, step cap 1.5 s
+_V132 = dict(_V132_RC8, T_MAX_S=1.5, SHED_SLACK=0.05)
 POLICIES = {
     # configs/production/submission.yaml (= configs/candidates/release_v130.yaml)
     "v130": _V130,
@@ -465,6 +468,7 @@ POLICIES = {
     "v132-edf7": dict(_V132, EDF_FACTOR=7.0),             # exp_v132_edf7
     "v132-s7ref": _V132_RC6,                              # exp_v132_s7ref: S12 off (= hermes:v1.3.2-rc6)
     "v132-pf100": dict(_V132, REF_PF_RATIO=1.0),          # exp_v132_pf100: TTFT deadlines on our own prefill
+    "v132-rc8": _V132_RC8,                                # exp_v132_rc8: S13 off (= hermes:v1.3.2-rc8)
     # stock vLLM (no HERMES scheduler feature): contrast only
     "stock": dict(SLO=False, PREFIX_DEFER=False, PREFIX_PIN=False),
 }
@@ -480,6 +484,7 @@ POLICY_CONFIGS = {       # where each preset comes from (tests/unit/test_ctrl_si
     "v132-edf7": "configs/experiments/a100/exp_v132_edf7.yaml",
     "v132-s7ref": "configs/experiments/a100/exp_v132_s7ref.yaml",
     "v132-pf100": "configs/experiments/a100/exp_v132_pf100.yaml",
+    "v132-rc8": "configs/experiments/a100/exp_v132_rc8.yaml",
 }
 
 
