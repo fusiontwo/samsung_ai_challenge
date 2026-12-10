@@ -8,6 +8,9 @@
 #
 # Usage: scripts/runpod/image_overlay_apply.sh DIR [--allow-site-drift] [--quiet]
 #   DIR = bundle written on the dev host by scripts/release/image_manifest.py (manifest.json, layers/, files.sha256)
+#        scripts/runpod/image_overlay_apply.sh --remove [--quiet]
+#   take the applied image away again (back to the base): REQUIRED before a source-install run (pod_bench.sh) on the
+#   same pod, which would otherwise be served by the image's package and /opt/hermes/lib; prints OVERLAY REMOVED ...
 #
 # What it does, in this order (nothing is modified before the refusals):
 #   1. refuses a bundle whose layer tars are not the image's (sha256 != diff_id) and a root filesystem that is not the
@@ -25,18 +28,21 @@
 # Exit: 0 ok, 1 refused / verification failed, 2 usage.
 set -uo pipefail
 
-usage() { sed -n '9,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
-DIR=""; ARGS=()
+usage() { sed -n '9,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+DIR=""; ARGS=(); REMOVE=0
 for a in "$@"; do
   case "$a" in
     --allow-site-drift|--quiet) ARGS+=("$a") ;;
+    --remove) REMOVE=1 ;;
     -h|--help) usage; exit 0 ;;
     --*) echo "OVERLAY FAIL unknown option $a" >&2; usage >&2; exit 2 ;;
     *) [[ -z "$DIR" ]] || { echo "OVERLAY FAIL more than one DIR" >&2; exit 2; }; DIR="$a" ;;
   esac
 done
-[[ -n "$DIR" && -f "$DIR/manifest.json" ]] || { echo "OVERLAY FAIL no bundle at '${DIR}' (manifest.json missing)" >&2; usage >&2; exit 2; }
-DIR="$(cd "$DIR" && pwd)"
+if [[ $REMOVE -eq 0 ]]; then
+  [[ -n "$DIR" && -f "$DIR/manifest.json" ]] || { echo "OVERLAY FAIL no bundle at '${DIR}' (manifest.json missing)" >&2; usage >&2; exit 2; }
+  DIR="$(cd "$DIR" && pwd)"
+fi
 
 # Owners are part of the image (root:root) and the targets are below /usr and /opt: only root can reproduce them.
 [[ "$(id -u)" -eq 0 ]] || { echo "OVERLAY FAIL must run as root (writes below /, preserves owners)" >&2; exit 2; }
@@ -50,11 +56,16 @@ fi
 # The library: the repo checkout when this script runs from one (newest code), else the copy inside the bundle.
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LIB=""
-for cand in "$HERE/../release/image_overlay.py" "$HERE/image_overlay.py" "$DIR/tools/image_overlay.py"; do
+for cand in "$HERE/../release/image_overlay.py" "$HERE/image_overlay.py" ${DIR:+"$DIR/tools/image_overlay.py"}; do
   if [[ -f "$cand" ]]; then LIB="$cand"; break; fi
 done
 [[ -n "$LIB" ]] || { echo "OVERLAY FAIL image_overlay.py not found (repo scripts/release/ or DIR/tools/)" >&2; exit 2; }
 
 # -I -S: stdlib only. The system python of the base imports a CUDA package from a .pth file at every start, and
 # this run rewrites site-packages itself.
-python3 -I -S "$LIB" apply "$DIR" ${ARGS[@]+"${ARGS[@]}"}
+if [[ $REMOVE -eq 1 ]]; then
+  QUIET=(); [[ " ${ARGS[*]-} " == *" --quiet "* ]] && QUIET=(--quiet)
+  python3 -I -S "$LIB" remove ${QUIET[@]+"${QUIET[@]}"}
+else
+  python3 -I -S "$LIB" apply "$DIR" ${ARGS[@]+"${ARGS[@]}"}
+fi

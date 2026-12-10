@@ -528,18 +528,22 @@ def _read_state(root: str) -> dict | None:
         raise OverlayError(f"{STATE} unreadable ({e}): the previous overlay is unknown, use a fresh pod")
 
 
-def _plan_switch(prev: dict, man: dict, root: str) -> list[str]:
-    """Paths the previous overlay put there and this image lacks -> list to remove. Raises when the previous image
-    changed or deleted a BASE path that this image leaves alone: the base content is gone and cannot be restored."""
+def _plan_switch(prev: dict, man: dict, root: str) -> tuple[list[str], list[dict]]:
+    """Paths the previous overlay put there and this image lacks -> (paths to remove, base directories whose
+    mode / owner / mtime go back to the base's). Raises when the previous image changed or deleted a BASE path that
+    this image leaves alone: the base content is gone and cannot be restored."""
     own = {e["path"] for e in man["own_paths"]}
-    remove, lost = [], []
+    remove, lost, restore = [], [], []
     for e in prev.get("own_paths", []):
         p = e["path"]
         if p in own or p == "/":
             continue
         if not e.get("in_base"):
             remove.append(p)
-        elif e["kind"] != "dir":
+        elif e["kind"] == "dir":
+            if e.get("base_meta"):
+                restore.append(e)
+        else:
             cur = lstat_info(live(root, p))
             if not (cur and cur.get("sha256") and cur.get("sha256") == e.get("base_sha256")):
                 lost.append(p)
@@ -549,7 +553,20 @@ def _plan_switch(prev: dict, man: dict, root: str) -> list[str]:
     if lost:
         raise OverlayError(f"previous overlay ({prev.get('image_id')}) changed base paths that this image does not "
                            f"provide; they cannot be restored, use a fresh pod: {' '.join(sorted(lost)[:20])}")
-    return sorted(remove, key=lambda p: -p.count("/"))
+    return sorted(remove, key=lambda p: -p.count("/")), restore
+
+
+def _restore_base_dirs(restore: list[dict], root: str, owner: bool | None) -> None:
+    """A layer lists every parent directory of what it adds, with the image's metadata. When that image is taken
+    away, the directories that belong to the base get the base's mode, owner and mtime back (deepest first)."""
+    owner = (os.geteuid() == 0) if owner is None else owner
+    for e in sorted(restore, key=lambda e: -e["path"].count("/")):
+        p, m = live(root, e["path"]), e["base_meta"]
+        if os.path.isdir(p) and not os.path.islink(p):
+            if owner:
+                os.chown(p, m["uid"], m["gid"])
+            os.chmod(p, m["mode"])
+            os.utime(p, ns=(m["mtime_ns"], m["mtime_ns"]))
 
 
 def _clean_stale_dists(man: dict, root: str, protect: set) -> list[str]:
@@ -595,7 +612,7 @@ def apply_bundle(d: str, root: str = "/", allow_site_drift: bool = False, owner:
     prev = _read_state(root)
     # both checks may refuse, and nothing has been modified yet. The switch plan comes first: "the previous image
     # changed a base file" is the more precise reason than "this is not the base".
-    remove = _plan_switch(prev, man, root) if prev else []
+    remove, restore = _plan_switch(prev, man, root) if prev else ([], [])
     drift = check_base(d, man, root, allow_site_drift,
                        {e["path"] for e in prev.get("own_paths", [])} if prev else frozenset())
     for p in remove:
@@ -616,6 +633,7 @@ def apply_bundle(d: str, root: str = "/", allow_site_drift: bool = False, owner:
     for e in man["own_paths"]:
         if e["kind"] == "dir" and e["path"] != "/" and os.path.isdir(live(root, e["path"])):
             os.utime(live(root, e["path"]), ns=(e["mtime_ns"], e["mtime_ns"]))
+    _restore_base_dirs(restore, root, owner)  # base directories only the previous image had touched
     problems, nfiles = verify_bundle(d, man, root, owner)
     if problems:
         raise OverlayError(f"verification failed after apply ({len(problems)} problems):\n  "
@@ -628,7 +646,8 @@ def apply_bundle(d: str, root: str = "/", allow_site_drift: bool = False, owner:
              "manifest_sha256": man["_manifest_sha256"], "applied_at": time.strftime("%FT%TZ", time.gmtime()),
              "site_drift": drift, "line": line, "deleted": man["deleted"], "opaque": man["opaque"],
              "own_paths": [{"path": e["path"], "kind": e["kind"], "in_base": e["in_base"],
-                            "base_sha256": e.get("base_sha256")} for e in man["own_paths"]]}
+                            "base_sha256": e.get("base_sha256"), "base_meta": e.get("base_meta")}
+                           for e in man["own_paths"]]}
     sp = live(root, STATE)
     os.makedirs(os.path.dirname(sp), exist_ok=True)
     with open(sp + ".tmp", "w") as f:
@@ -639,6 +658,26 @@ def apply_bundle(d: str, root: str = "/", allow_site_drift: bool = False, owner:
         f.write(image_id + "\n")
     os.replace(mk + ".tmp", mk)
     return line
+
+
+def remove_overlay(root: str = "/", log=lambda s: None) -> str:
+    """Take the applied image's files away again: back to the base, e.g. before a source-install run (pod_bench.sh)
+    on the same pod. Without this the image's package and /opt/hermes/lib would silently serve that run."""
+    prev = _read_state(root)
+    if not prev:
+        if os.path.lexists(live(root, MARKER)):
+            raise OverlayError(f"{MARKER} exists but {STATE} does not: what was applied is unknown, use a fresh pod")
+        return "OVERLAY REMOVED image=none paths=0"
+    n = 0
+    remove, restore = _plan_switch(prev, {"own_paths": [], "deleted": [], "opaque": []}, root)  # may refuse
+    for p in remove:
+        if _rm(live(root, p)):
+            n += 1
+            log(f"removed: {p}")
+    _rm(live(root, MARKER))
+    os.unlink(live(root, STATE))
+    _restore_base_dirs(restore, root, None)
+    return f"OVERLAY REMOVED image={prev.get('image_id')} paths={n}"
 
 
 def verify_applied(d: str, root: str = "/", owner: bool | None = None) -> str:
@@ -855,6 +894,7 @@ def main(argv=None) -> int:
         s = sub.add_parser(name); s.add_argument("bundle"); s.add_argument("--root", default="/")
         s.add_argument("--allow-site-drift", action="store_true")
         s.add_argument("--quiet", action="store_true")
+    s = sub.add_parser("remove"); s.add_argument("--root", default="/"); s.add_argument("--quiet", action="store_true")
     s = sub.add_parser("env"); s.add_argument("bundle"); s.add_argument("--out", required=True)
     s.add_argument("--uid", type=int, default=0); s.add_argument("--hostname", required=True)
     s.add_argument("--config"); s.add_argument("--trace", action="store_true"); s.add_argument("--port", type=int)
@@ -876,6 +916,8 @@ def main(argv=None) -> int:
                                log=(lambda s: None) if a.quiet else (lambda s: print("  " + s))))
         elif a.cmd == "verify":
             print(verify_applied(a.bundle, a.root))
+        elif a.cmd == "remove":
+            print(remove_overlay(a.root, log=(lambda s: None) if a.quiet else (lambda s: print("  " + s))))
         elif a.cmd == "env":
             man = load_bundle(a.bundle)
             env, src = build_env(man, hostname=a.hostname, uid=a.uid, config=a.config, trace=a.trace, port=a.port)

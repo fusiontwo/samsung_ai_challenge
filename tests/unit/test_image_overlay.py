@@ -89,6 +89,8 @@ def make_bundle(tmp: Path, name: str, layers: list[list[tuple]], base_root: Path
         e["in_base"] = bp is not None
         if bp and bp["kind"] == "file":
             e["base_sha256"] = bp["sha256"]
+        if bp and bp["kind"] == "dir":
+            e["base_meta"] = {k: bp[k] for k in ("mode", "uid", "gid", "mtime_ns")}
     paths = sorted(state)
     roots = [p for p in paths if state[p]["kind"] == "dir" and not state[p]["in_base"]
              and (os.path.dirname(p) not in state or state[os.path.dirname(p)]["in_base"])]
@@ -257,6 +259,24 @@ def test_switching_a_b_a_leaves_exactly_each_images_files(tmp_path, base):
     ovl.apply_bundle(str(a), str(base))
     assert {t: tree(base, t) for t in ("/opt/hermes", SITE, "/usr/local/bin")} == snap_a
     assert not (base / "opt/hermes/only_in_b.so").exists()
+
+
+def test_remove_returns_to_the_base_and_refuses_when_base_files_were_changed(tmp_path, base):
+    before = {t: tree(base, t) for t in ("/opt", "/usr", "/etc")}
+    a = make_bundle(tmp_path, "A", image_layers("1.3.2", [("/usr/local/bin/hermes-a", "f", (b"#!/bin/sh\n", 0o755))]), base)
+    assert ovl.remove_overlay(str(base)) == "OVERLAY REMOVED image=none paths=0"       # nothing applied yet
+    ovl.apply_bundle(str(a), str(base))
+    line = ovl.remove_overlay(str(base))
+    assert line.startswith("OVERLAY REMOVED image=sha256:" + sha(b"A") + " paths=")
+    after = {t: tree(base, t) for t in ("/opt", "/usr", "/etc")}
+    after["/usr"].pop("/usr/local/bin", None)          # an empty directory the image created inside a base directory
+    assert after == before
+    assert not (base / ovl.STATE.lstrip("/")).exists()
+    # an image that overrides a base file cannot be taken away: the base content is gone
+    c = make_bundle(tmp_path, "C", image_layers("1.3.2", [(f"{SITE}/base.pth", "f", b"patched\n")]), base)
+    ovl.apply_bundle(str(c), str(base))
+    with pytest.raises(ovl.OverlayError, match="cannot be restored"):
+        ovl.remove_overlay(str(base))
 
 
 def test_switch_refuses_when_previous_image_changed_a_base_file(tmp_path, base):

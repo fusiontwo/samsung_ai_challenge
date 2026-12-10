@@ -17,7 +17,10 @@
 #   switch A->B->A    apply B (compare with real B), apply A again (compare with real A)
 #   pip-first         real `pip install` of this checkout's source + stale dist-info / console script / editable hook
 #                     / modified and extra files -> verify must FAIL -> apply A -> equals the real image
-#   refuse-nonbase    a modified vLLM file in the base -> apply must refuse and change nothing
+#   remove            image_overlay_apply.sh --remove -> the base again (docker diff: nothing added or deleted),
+#                     then apply A again
+#   refuse-nonbase    a modified vLLM file in the base -> apply must refuse and change nothing; a foreign module in
+#                     site-packages -> refused unless --allow-site-drift
 #   bundle-tools      apply with the copies in BUNDLE/tools (no repo checkout), as on a bare base container
 # Containers are named overlay-test-* and removed at exit. Exit 0 only when every case passes.
 set -uo pipefail
@@ -167,6 +170,16 @@ live_ep="$(docker exec "$C" python3 -c "$EP" 2>/dev/null | tail -1)"
 docker diff "$C" | grep -v '^. /ovl\|^. /var\|/opt/hermes/OVERLAY_IMAGE_ID\|^. /root\|^. /tmp' | sort > "$OUT/docker_diff_pip.txt"
 s="$(grep -v '^. /ovl\|^. /var\|/opt/hermes/OVERLAY_IMAGE_ID\|^. /root\|^. /tmp' "$OUT/docker_diff_A.txt" | sort | diff - "$OUT/docker_diff_pip.txt" | grep '^[<>]' | head -5)"
 [[ -z "$s" ]]; res pip-first.docker-diff $? "docker diff after pip + apply equals docker diff after A (outside /root, /tmp) ${s:+: $s}"
+
+# 7b. remove: back to the base (needed before a source-install run on the same pod), then apply again
+line="$(docker exec "$C" "$APPLY" --remove --quiet 2>&1)"; rc=$?
+[[ $rc -eq 0 && "$line" == "OVERLAY REMOVED image=$ID_A paths="* ]]; res remove.line $? "$line"
+s="$(docker diff "$C" | grep -v '^. /ovl\|^. /root\|^. /tmp\|^. /var' | grep -v '^C ' | head -5)"
+left="$(docker exec "$C" bash -c "ls -d /opt/hermes $SITE/hermes $SITE/hermes_serving* /var/lib/hermes-image-overlay/state.json 2>/dev/null | wc -l")"
+[[ -z "$s" && "$left" == "0" ]]; res remove.base-restored $? "docker diff: no added or deleted path outside /ovl /root /tmp /var; /opt/hermes, the package, its dist-info and the state file are gone ($left left) ${s:+: $s}"
+line="$(apply A 2>&1)"; rc=$?
+[[ $rc -eq 0 && "$line" == "OVERLAY OK image=$ID_A files="* ]]; res remove.reapply $? "$line"
+s="$(cmp_live A reapply_A)"; rc=$?; res remove.reapply-equal $rc "$s"
 
 # 8. the bundle's own tool copies (no repo checkout on the machine)
 line="$(docker exec "$C" /ovl/A/tools/image_overlay_apply.sh /ovl/A --quiet 2>&1)"; rc=$?

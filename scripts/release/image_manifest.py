@@ -290,6 +290,8 @@ def build(image: str, base: str, out: str, spool_mb: int) -> dict:
             state[p]["in_base"] = b is not None
             if b is not None and b["kind"] == "file":
                 state[p]["base_sha256"] = b["sha256"]
+            if b is not None and b["kind"] == "dir":  # what the directory looks like without this image (--remove)
+                state[p]["base_meta"] = {k: b[k] for k in ("mode", "uid", "gid", "mtime_ns")}
         owned_roots = [p for p in paths if state[p]["kind"] == "dir" and not state[p]["in_base"]
                        and (posixpath.dirname(p) not in state or state[posixpath.dirname(p)]["in_base"])]
         base_overrides = [{"path": p, "base_kind": bp["paths"][p]["kind"], "base_sha256": bp["paths"][p].get("sha256")}
