@@ -17,7 +17,8 @@ TTFT classes
                      (queueing, eviction + restore, banking, a long step in flight): the server's own doing.
   cold_queued        the first request of a book missed the limit: it waited behind other prefills / decodes.
 TPOT classes
-  tiny_answer        at most TINY_TOKENS output tokens: TPOT = (end - first text) / (n - 1) is one or two engine steps
+  tiny_answer        at most TINY_TOKENS output tokens (candidate or reference; the rule of slo_eval.py, 6 since
+                     2026-12-10, was 8): TPOT = (end - first text) / (n - 1) is one or two engine steps
                      divided by a handful of tokens; the reference value depends on how many tokens left in the first
                      SSE chunk (0.3-8 ms on an A100), so the ratio is dominated by chunking, not by speed.
   paced_long         a long answer whose mean TPOT exceeded the limit: decode steps shared with prefill work.
@@ -38,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "evaluation"))
 import gates  # noqa: E402
 import slo_eval  # noqa: E402
 
-TINY_TOKENS = 8
+TINY_TOKENS = slo_eval.TINY_TOKENS      # one definition of a tiny answer for the evaluation and the forensics
 SHORT_TOKENS = 128
 
 
@@ -105,7 +106,7 @@ def classify(cand: dict, ref: dict, arr: dict | None, factor: float = 10.0) -> d
                 row["stall_s"] = round(c["ttft_ms"] / 1e3 - (r.get("ttft_ms") or 0) / 1e3, 2)
         if x["tpot"] is not None and x["tpot"] > factor:
             n = c.get("output_tokens") or 0
-            row["causes"].append("tiny_answer" if n <= TINY_TOKENS else
+            row["causes"].append("tiny_answer" if x["tiny"] else
                                  "stalled_short" if n <= SHORT_TOKENS else "paced_long")
         if row["causes"]:
             rows.append(row)
