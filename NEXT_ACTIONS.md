@@ -1,32 +1,34 @@
-# NEXT_ACTIONS (ordered) — 2026-12-10 afternoon (after the official SLO failure of v1.3.0)
+# NEXT_ACTIONS (ordered) — 2026-12-10 evening (candidate v1.3.2 ready for its first A100 session)
 
 ## Needs the user
 
-1. **A100 pod session for the SLO recovery (budget).** Nothing of the v1.3.1 candidate is measured. Tier 1
-   `scripts/runpod/q24_slo_recovery.sh`: fidelity probe (stops unless every requested feature incl. the S7
-   parameters is active) -> references R2 / R4 / R1 on the pod -> official sample x2 (v1.3.1) + x1 (v1.3.0) ->
-   references for the load generator's requests -> Poisson 0.2 / 0.4 -> W03 (v1.3.1 x2, v1.3.0, arm e8).
-   ESTIMATE ~2.9 h queue + ~0.3 h setup = ~3.2 h, ~6.7 $ at 2.09 $/h (A100 80GB PCIe; an A100 40GB PCIe is preferred
-   if the provider has one). Tier 2 `q25_slo_arms.sh` (0.04 req/s, arms a1 / a2 / a3 / k5, bursts of 6, revisit /
-   interleave, held-out): ~2.7 h, ~5.6 $. The pod is created only on request.
-2. **Questions to the organizers** (draft in `docs/forensics/v130_official_failure/README.md` section 9: which
-   single-run reference, per-request or aggregate rule, tolerated share, TPOT of few-token answers, scenario
-   structure). Sent only with the user's approval; no hidden data is requested.
-3. **The next submission tag** (12-11 slot free). Gate: section 10 of the forensics record + `make release-check` +
-   explicit approval of that tag. An unmeasured candidate is not submitted.
+1. **RunPod balance / pod time.** The 13:40 KST creation attempt was refused with 402 ("balance too low"). Approved
+   scope: ~3.2 h (~6.7 $). Need: session 1 `q26_slo_s8.sh` (~64-112 min + ~25 min setup) and session 2
+   `q27_final_image.sh` on the final image (~50-60 min + setup): about 205 min if both run in full, i.e. ~13 min
+   (~0.5 $) over the approved 192 min. Without more approval, session 1 is cut by its time marks so that the
+   minimal final validation (cold-start official sample + reference + non-root start, ~52 min with setup) fits.
+2. **Questions to the organizers** (final Korean text: `docs/forensics/v130_official_failure/README.md` section 9;
+   reply to their result e-mail of 12-10 12:27 KST). Sent only with the user's approval; no hidden data requested.
+3. **The 12-11 tag.** Gate: forensics section 10 on the image that is pushed + `make release-check` + the user's
+   approval wherever a gate is open. An unmeasured candidate is not submitted.
 
-## Agent work, next (SLO-constrained cycle)
+## Agent work, next
 
-1. With a pod: q24 -> choose between v1.3.1 / arm e8 / arm k5 from the attainment matrices (R1-R4, 7x internal
-   target) -> >= 3 repeats of the deciding workloads -> promote the production config, build, validate-image,
-   release-check. Start-up time of `jit_prewarm_mode: full` measured in the same session (audit R4).
-2. Without a pod: dev-GPU functional smoke of `configs/experiments/dev/dev_v131.yaml` when the dev GPU is free
-   (0 errors, repeats identical, feature check ALL_ACTIVE incl. S7, counters `ready_first_steps`,
-   `tmax_capped_steps`, `sprint_shared_steps`), then a local rc image + `make validate-image` with
-   `DEV_CONFIG=experiments/dev/dev_submission_hostkv4.yaml` (incl. the new `nonroot_imports` check).
-3. Offered-load curve (0.025 ... 1.0 req/s) and the S01-S12 suite beyond q24 / q25; lifecycle trace per violating
-   request (`slo_forensics.py` + `critical_path.py`); figures from the measured data (after reading the figure rules).
-4. Compound-Poisson bursts in `loadgen.py` (S04 is deterministic bursts today).
+1. **Session 1 on a pod** (`SYNC_DIRS=artifacts/image_overlay scripts/runpod/pod_retry_multi.sh "<requests>"
+   "<deadline>" q26_slo_s8.sh <session> <out> <cap>`): one creation attempt per request file; a 402 stops it.
+   Decisions it feeds: does the image start cold and pass the sample against R1 / R2 of the pod; does the
+   returning-books order hold (host KV tier); does D1 bind for v1.3.0 and not for the candidate (summaries alone);
+   parity ceiling 6.0 vs 8.0 (burst); S9 late binding and step cap (Poisson 0.2).
+2. **Pick the final config** from session 1 + `benchmarks/sim/ctrl_sim.py` (MODEL, real controller in the loop),
+   promote it in `configs/production/submission.yaml`, build the final image, `make validate-image`
+   (`DEV_CONFIG=experiments/dev/dev_submission_hostkv4.yaml`), bundle it (`scripts/release/image_manifest.py`,
+   `artifacts/image_overlay/CANDIDATE`).
+3. **Session 2** (`q27_final_image.sh`) on that image, then `scripts/release_check.sh` with its result directories,
+   the 14 pre-submission questions with evidence, the approval question if a gate is open, push around 23:00 KST
+   on 12-11, `scripts/release/verify_pushed_identity.sh` after the push.
+4. Without a pod: ctrl_sim screening of ceiling / step cap / late binding over T1-T9; dev-GPU functional runs stay
+   short and one at a time (RAM watchdog).
+5. No high-risk change after 20:00 KST on 12-11.
 
 ## Earlier agent work list (throughput line; resumes only after a tag has passed the official evaluation)
 
