@@ -199,3 +199,35 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   State unchanged: production config and pushed image = v1.3.0 (FAILED officially on SLO, not recorded); v1.3.1 on an
   A100 NOT MEASURED; no pod, no GHCR push, nothing sent to the organizers. 12-10 slot used (v1.3.0); 12-11 slot free
   and needs an explicit approval plus the gate of section 10 of the forensics record.
+- 2026-12-10 22:30 KST: **official Q&A applied (user message ~21:30 KST) + speculative decoding examined; candidate image
+  `hermes:v1.3.2-rc8`; pod session 1 started.** (1) Reference: the organizers' uncapped Baseline, every request alone
+  and COLD (`configs/baseline/ref_bf16_uncapped_cold.yaml`); warm is diagnostic only; nothing capped was ever used as a
+  reference; queues, release check, gates wording, rules and compliance (rows 3, 4, 4b, 8, 12e, 22-24) follow it.
+  Re-analysis under that reference (`docs/forensics/v130_official_failure/README.md` section 11): v1.3.0 source runs are
+  60 / 60 on the sample and on W03 against the same-pod cold reference, so the official 57% is still **NOT DETERMINED**
+  (H13, sustained load above capacity without reuse, stays the only modelled match). (2) **S12 reference anchor** in the
+  SLO controller: TPOT target = kappa x the measured reference line (0.01186 + 0.01986 x Mtok s, A100 80GB PCIe,
+  12-10), TTFT deadlines x 1.08; kappa 3.0-6.0 => worst TPOT 6.0x the reference by construction (MODEL, ctrl_sim:
+  burst 180 / 180 at 0.2343). (3) **Native MTP** (allowed by the Q&A; compliance row 4), dev GPU RTX 5080, FUNCTIONAL
+  ONLY, EXP-075: stock engine k=2 = 2.24 tokens per target forward (-55% forwards; short answers identical, 400-token
+  summaries differ: accuracy-gated, not exact). With the HERMES kernels: host-table embeddings for the draft model
+  (fixed), the controller's one-token-per-row budget cut the second draft token (fixed, `dec_budget`), and with the full
+  budget **every answer was wrong** (ended after 2-29 tokens: rows of 1 + k query tokens went through the split
+  attention path with capture-time / upper-bound lengths; fixed in 9a9bcde by routing them to the stock kernel, dev
+  retest pending; **rc8 does not contain that fix**, so MTP runs are off in q26). The smoke gate did not see it ("0
+  errors, repeat identical"): the client now reports finish reasons and early endings. **Capacity is the price of
+  MTP:** dev pool 168 -> 97 blocks; MODEL for the A100 under the 24 GiB plan ~203 blocks < one 262,144-token request
+  (253), and vLLM refuses to start then: MTP under the cap needs a context limit below the model's (longer request =
+  HTTP 400) or ~0.85 GiB elsewhere. MTP is therefore an **arm** (`exp_v132_mtp2`, context 212,992: a measurement, not
+  a release configuration), not the candidate. (4) `feature_check.py`: LL-DCE that disabled itself = MISMATCH.
+  (5) `hermes:v1.3.2-rc8` = sha256:261a738a..., built from 552e1bd (S12 + spec plumbing; production config unchanged
+  since; `make validate-image` 9 / 9 PASS, DEV_CONFIG dev_submission_hostkv4, 22:09 KST). (6) **Pod:** the 22:19 KST
+  creation attempt succeeded (no 402 any more: the user has topped up): A100 80GB PCIe, secure cloud, id
+  ok3bf7vtynyjk2, ON 22:19:22 KST. My launcher call named the queue script without its path: the chain ran nothing and
+  printed "done" after 20 s; restarted by hand with the right path at 22:22:56 before the watcher's next check (cost
+  ~35 s; `pod_chain.sh` now resolves a bare name). Session 1 = `q26_slo_s8.sh` on the rc8 image (cold start + official
+  sample, same-pod cold reference, artifact check, non-root start, returning books, overload, burst, MTP capacity
+  probe; hard cap 108 min of queue). Approved pod time 192 min for both sessions. (7) At the user's request (22:19 KST)
+  a question was posted on the organizers' Q&A board (discussion comment 20290764, account fusiontwo): can the
+  leaderboard show the achieved QPS next to the team name. No GHCR push; the 12-11 slot is free and needs the gate +
+  the user's approval.

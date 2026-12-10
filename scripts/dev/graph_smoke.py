@@ -34,6 +34,8 @@ async def one(session, url, prompt, max_tokens, rec):
                     continue
                 ch = json.loads(d).get("choices") or []
                 t = (ch[0].get("text") or "") if ch else ""
+                if ch and ch[0].get("finish_reason"):
+                    rec["finish"] = ch[0]["finish_reason"]
                 if t and rec.get("first") is None:
                     rec["first"] = time.perf_counter()
                 text.append(t)
@@ -98,17 +100,22 @@ async def main():
         tpot = (r["done"] - r["first"]) / (n - 1) if r.get("first") and n > 1 else None
         import hashlib
         out.append({"doc": r["doc"], "k": r["k"], "tokens": n, "ttft_s": ttft, "tpot_ms": None if tpot is None else 1000 * tpot,
-                    "error": r.get("error"),
+                    "error": r.get("error"), "max_tokens": r["max_tokens"], "finish": r.get("finish"),
                     "output_sha1": hashlib.sha1(r.get("output", "").encode()).hexdigest()[:16]})
     errors = sum(1 for r in reqs if r.get("error"))
     same = reqs[-1].get("output") == first_short.get("output")
-    summ = {"requests": len(reqs), "errors": errors, "repeat_identical": same,
+    # An answer that stops long before max_tokens is not an error for the server, but on these passages (continue /
+    # summarise a 12-28K-token text) every healthy run so far ran to the limit. EXP-075 run 4: wrong tokens under
+    # speculative decoding ended all 7 answers after 2-29 tokens and the run still said "0 errors, repeat identical".
+    early = sum(1 for o in out if not o["error"] and o["tokens"] < 0.5 * o["max_tokens"])
+    summ = {"requests": len(reqs), "errors": errors, "repeat_identical": same, "ended_before_half_max_tokens": early,
+            "finish_reasons": {f: sum(1 for o in out if str(o["finish"]) == f) for f in sorted({str(o["finish"]) for o in out})},
             "max_tpot_ms": max((o["tpot_ms"] for o in out if o["tpot_ms"]), default=None),
             "max_ttft_s": max((o["ttft_s"] for o in out if o["ttft_s"]), default=None)}
     Path(a.out).mkdir(parents=True, exist_ok=True)
     json.dump({"summary": summ, "requests": out}, open(Path(a.out) / "smoke.json", "w"), indent=1)
     print(json.dumps(summ))
-    sys.exit(1 if errors else 0)
+    sys.exit(1 if errors else 0)       # `ended_before_half_max_tokens` is reported, not judged here
 
 
 if __name__ == "__main__":
