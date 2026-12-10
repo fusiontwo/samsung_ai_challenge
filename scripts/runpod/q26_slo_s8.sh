@@ -93,4 +93,5 @@ if within ${LIMIT_W03:-98} w03; then
   slo w03s-cand "T2 burst of the 60 sample requests" $OUT/ref-warm "${REFS[@]}"
   cpa $OUT/w03s-cand
 fi
+slo_table
 _l note q26 - - OK "queue finished after $(elapsed_min) min"
