@@ -1,30 +1,48 @@
-# STATUS — 2026-12-10 afternoon (v1.3.0 FAILED the official evaluation on SLO)
+# STATUS — 2026-12-10 evening (SLO recovery: candidate v1.3.2 built, NOT MEASURED on an A100)
 
 The decision log is `AGENTS.md` ("Decisions so far"); this file is the short current picture. Every number names its
 GPU. **No measurement exists on the evaluator's card (A100 40GB).**
 
-## Official result of v1.3.0 (organizer e-mail 12:27 KST) and what is known about the cause
+## Where we are (20:20 KST)
 
 | | |
 |---|---|
-| result | evaluation FAILED (TTFT or TPOT over the SLO); score 0.0383 req/s, not recorded |
-| passed | 0 errors, per-request and mean accuracy, start-up, memory cap |
-| SLO attainment | about 57% of the requests |
+| official result of v1.3.0 (12:27 KST) | FAILED on SLO: ~57% of the requests within the TTFT / TPOT limits, 0.0383 req/s (not recorded); 0 errors, accuracy PASS |
+| cause of the 57% | **NOT DETERMINED** (scenario, reference and pass rule unpublished; no run of ours reproduces it). Design defects D1-D8 confirmed independently: `docs/forensics/v130_official_failure/README.md` |
+| candidate | **v1.3.2** = v1.3.0 + scheduling policy only (S7 margin keeping + S8 margin parity: worst TPOT by construction 5.1x our own step = 5.7-6.3x the BF16 reference; v1.3.0: 10.0-11.7x). Same model, weights, KV format, kernels, numerics, start-up path. `configs/production/submission.yaml` on this branch (= `configs/candidates/release_v132.yaml`) |
+| candidate image | `hermes:v1.3.2-rc4` = sha256:0d2fcb8b..., built from 5fd1ff7, local only; bakes the candidate config |
+| measured on an A100 | **nothing of v1.3.1 / v1.3.2** (no pod since 03:56 KST; the 13:40 attempt got 402 "balance too low") |
+| functional evidence (dev GPU RTX 5080, CUDA-graph mode, image without a source mount; no latency meaning) | EXP-070 (S8), EXP-071 (S9 late binding), EXP-072 (round-robin order): each 25 / 25 requests, 0 errors, repeats identical, all requested features active. EXP-073 (returning documents, host KV tier restore): see `experiments/EXPERIMENTS.md` |
+| submitted today | v1.3.0 (11:24 KST): the 12-10 slot is used. Nothing else pushed, nothing sent to the organizers |
 
-- **Cause of the 57%: not determined.** The evaluator's scenario, single-run reference and pass rule are not
-  published; no run we have reproduces 57%. Record: `docs/forensics/v130_official_failure/README.md` (+ image audit
-  `build0_image_audit.md`).
-- Confirmed in our own data and source (independent of the hidden scenario): v1.3.0 rides the limit by design
-  (kappa 9.0-9.5 x our own decode step = 10.0-11.7x the BF16 reference TPOT when pacing binds; TTFT order at 10x of
-  our own model, measured 8.3-9.7x in the burst); against a WARM reference the public sample is at 77-78% and the
-  burst at 17%; the shipped combination (image + production config + A100 + EMB-SO) had never been executed; the
-  validation had one reference only.
-- Recovery line: SLO-constrained (internal targets: 100% attainment against R1-R4 of the same pod, worst ratios
-  <= 7x, mean accuracy >= 0.98, min >= 0.80, own peak <= 23.5 GiB, 0 errors). Candidate
-  `configs/candidates/release_v131.yaml` (S7 margin keeping, exact, scheduling only): **NOT MEASURED** (unit tests
-  only; the dev GPU was held by another project). Production config and pushed image unchanged.
-- Needs the user: an A100 pod session (`scripts/runpod/q24_slo_recovery.sh`, ESTIMATE ~3.2 h, ~6.7 $; tier 2
-  `q25_slo_arms.sh` ~2.7 h, ~5.6 $) and whether the questions of the forensics record (section 9) go to the organizers.
+## What changed since the afternoon (all on `research/bubble-1210`)
+
+- **Controller:** S8 margin parity (`HERMES_SLO_KAPPA_PARITY`), S9 late binding (`HERMES_SLO_DEFER_S`: the next step is
+  planned when the step in flight is nearly done, so a new arrival waits for one step instead of two; default off,
+  arm only). Compliance row 12c (scheduling only).
+- **The release artifact is what gets measured (defect D8):** `scripts/release/image_manifest.py` +
+  `scripts/runpod/image_overlay_apply.sh` + `pod_image_bench.sh` run the image's own layers, ENV, ENTRYPOINT and
+  baked-in config on a pod (local equivalence proof: 0 mismatching files against the real image for v1.3.2 and
+  v1.3.0; pod side not yet executed on a pod). `benchmarks/evaluation/artifact_check.py` in `release_check.sh`:
+  a source-install run, an arm, a traced run or another image id FAILS the gate.
+- **Validation suite:** `loadgen.py --tasks official-sample` (the 60 official requests under other orders and
+  arrival processes, so the single-run references match by id), presets T1-T10 (`--list-scenarios`), `slo_eval.py`
+  with reference sensitivity (x1.0 ... x0.5, joint and separate), `sustain.py`, `slo_matrix.py`,
+  `docs/evaluation_protocol.md`.
+- **Pod queues, dry-run in a sandbox with stubbed runs:** `q26_slo_s8.sh` (candidate image cold start + official
+  sample, same-pod BF16 reference, returning books, no-reuse summaries, Poisson 0.2, v1.3.0 image as the control,
+  arms S9 / step cap 0.5 s, own single run, burst; ESTIMATE ~100 min + ~25 min setup) and `q27_final_image.sh`
+  (release-mode validation of the final image; ~50-60 min + setup).
+- **Organizer inquiry:** complete text in the forensics record, section 9. NOT SENT (needs the user's approval).
+
+## Open, needs the user
+
+1. **RunPod balance.** The last creation attempt (13:40 KST) was refused with 402. A pod session is the only way to
+   measure the candidate; the approved scope is ~3.2 h (~6.7 $). `q26` + `q27` need about 125 + 80 min including
+   setup: about 13 min more than approved if both run in full.
+2. **Organizer e-mail** (forensics section 9): send or not.
+3. **12-11 tag:** only after the gate of forensics section 10 on the final image, `make release-check`, and the
+   user's approval where a gate is open.
 
 ## Submitted
 
@@ -62,13 +80,14 @@ failure; expected <= ~2% faster). `docs/research/bubble_1210/README.md` section 
 
 ## Release state
 
-- `configs/production/submission.yaml` = the v1.3.0 config. The working tree adds the S7 scheduler options (all
-  default to the v1.3.0 behaviour), the entrypoint fix for a non-writable HOME, and tooling (`slo_eval.py`,
-  `slo_forensics.py`, feature check of the S7 parameters, `nonroot_imports` in validate-image, internal gates 7x /
-  23.5 GiB).
-- `make release-check` cannot pass on this host (A100 gates BLOCKED). A new tag needs the gate of the forensics
-  record (section 10) and the user's explicit approval.
-- Tests: `pytest tests/unit tests/compliance` green (count in the last commit message).
+- `configs/production/submission.yaml` on this branch = the v1.3.2 candidate (promoted 2026-12-10 evening so that the
+  image bakes it; v1.3.0: `configs/archive/v1.3.0_submission.yaml`). **The pushed image is still v1.3.0.**
+- `hermes:v1.3.2-rc4` (sha256:0d2fcb8b..., 5fd1ff7) is the image the pod session validates. A later change of the
+  config or the code means a new image and a new validation (`q27_final_image.sh`).
+- `make release-check` cannot pass on this host (A100 gates BLOCKED). With a pod result it now also requires the
+  result to be a release-mode run of the image itself (`artifact_check.py`). A new tag needs the gate of the
+  forensics record (section 10) and the user's explicit approval where a gate is open.
+- Tests: `pytest tests/unit tests/compliance` green (258 at f0a70f7).
 
 ## Known risks of the submitted image (reported)
 
