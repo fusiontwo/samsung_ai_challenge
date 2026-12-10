@@ -939,3 +939,30 @@ What is on record for the restore path on an A100 (MEASURED 2026-12-10, A100 80G
 in 0.102 s), i.e. ~20 GB/s; every v1.3.0 / v1.3.2 run since has 0 host-sourced tokens because none needed any (the
 sample's order never returns to a book; the burst keeps every family on the device). The returning-books order on
 an A100 is NOT MEASURED for any build.
+
+### EXP-078 — returning documents, closed loop: host-tier restore under the v1.3.2 controller (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-10 23:14-23:31 KST)
+Image `hermes:v1.3.2-rc8` (its own files, sha256:261a738a…), `configs/experiments/dev/dev_prod_graph_restore.yaml`
+(context limit 49,152; host KV tier 6 GiB after the launcher's host-memory rule), smoke client `--docs 6 --doc-tokens
+40000 --per-doc 2 --sequential --order interleave --first-max-tokens 64 --short-max-tokens 16`: one request at a
+time, first all six documents, then one follow-up per document, then the first follow-up again. Device pool of this
+start: "GPU KV cache size: 163,542 tokens" (server log), six documents = 235K tokens, so every follow-up meets a
+document that later ones pushed out. Run dir `results/dev-rtx5080/exp078-rc8-restore-seq`.
+
+| | |
+|---|---|
+| requests / errors / repeat identical | 13 / 0 / yes; 33 / 33 requested features active |
+| prompt tokens / served from the device cache / from the host tier | 520,271 / 0 / **274,176** (= the 7 follow-ups x 39,168) |
+| host tier traffic | GPU -> host 4.22 GB (0.83 s); **host -> GPU 4.92 GB in 0.095 s** (7 loads of 703 MB) |
+| TTFT, first request of a document (dev, UVA offload: no A100 meaning) | 99.0 s (document 0), 156.4-157.8 s (documents 1-5) |
+| TTFT, follow-up of an evicted document | 4.14-4.19 s (all 7) |
+
+**What it shows:** in the candidate image, with the S7-S12 controller and the admission patches active, a request
+whose document has left the device pool gets the whole prefix back from the host tier and prefills only its own
+tail (4.15 s = the ~1,100 new tokens at this GPU's ~3.9 ms per token; the copy itself is 13 ms). Nothing was
+recomputed. This is the mechanism the returning-books order needs; EXP-076 had not reached it.
+**What it does not show:** (1) that a restored prefix gives the same answer as one that stayed on the device: the
+repeat compares two restored answers. Documents 1 and 4 return the same output hash for the 16-token answer to the
+same question (their 48-token answers in EXP-076 differ), which is either the same opening sentence or a wrong
+prefix; the block hashes key the tier by content, and the control run EXP-079 (same prompts, follow-up directly
+after the first request = device hit, then the repeat after eviction = restore) decides it. (2) Any timing on an
+A100: the returning-books order on an A100 stays NOT MEASURED (session 2, `ilv-cand`).

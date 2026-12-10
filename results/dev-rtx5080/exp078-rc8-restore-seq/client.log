@@ -1,0 +1,15 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[smoke] doc 0 k 0 ttft 99.02 s
+[smoke] doc 1 k 0 ttft 157.82 s
+[smoke] doc 2 k 0 ttft 156.64 s
+[smoke] doc 3 k 0 ttft 156.92 s
+[smoke] doc 4 k 0 ttft 156.4 s
+[smoke] doc 5 k 0 ttft 156.76 s
+[smoke] doc 0 k 1 ttft 4.19 s
+[smoke] doc 1 k 1 ttft 4.15 s
+[smoke] doc 2 k 1 ttft 4.15 s
+[smoke] doc 3 k 1 ttft 4.14 s
+[smoke] doc 4 k 1 ttft 4.18 s
+[smoke] doc 5 k 1 ttft 4.15 s
+[smoke] doc 0 k repeat ttft 4.15 s
+{"requests": 13, "errors": 0, "repeat_identical": true, "ended_before_half_max_tokens": 0, "finish_reasons": {"length": 13}, "max_tpot_ms": 161.89116925399128, "max_ttft_s": 157.82082772799913}

@@ -5,11 +5,21 @@
 # as in pod_retry_campaign.sh (deadman at creation + CAP + 90 min; any failure after creation terminates the pod).
 # Usage: [SYNC_DIRS="dir ..."] pod_retry_multi.sh "REQ1.json REQ2.json ..." "YYYY-mm-dd HH:MM" CAMPAIGN_SCRIPT SESSION_NAME OUT_DIR HARD_CAP_MIN
 # A 402 answer (balance below the rent minimum) ends the loop at once (exit 6): only the user can top up.
+# Exit 8 = refused before any request: no campaign manifest, or one that does not match (see below).
 # DEADMAN_AT_MIN: the last-resort termination, minutes after pod creation (default CAP + 90). A session that must
 # stay inside an approved number of pod minutes sets it to that number and CAP a few minutes below it.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
 REQS=($1); UNTIL=$(date -d "$2" +%s) SCRIPT=$3 NAME=$4 OUTD=$5 CAP=$6 RETRY_S=${RETRY_S:-120}
+# CAMPAIGN_MANIFEST: the session's manifest (scripts/runpod/campaign_manifest.py write). No pod is requested without
+# one that matches the tree, this first queue, this cap and this deadman (ALLOW_NO_MANIFEST=1 only for tool tests).
+if [[ -n "${CAMPAIGN_MANIFEST:-}" ]]; then
+  "$ROOT/.venv/bin/python" scripts/runpod/campaign_manifest.py check "$CAMPAIGN_MANIFEST" --first-queue "$SCRIPT" \
+    --cap "$CAP" --deadman "${DEADMAN_AT_MIN:-$(( CAP + 90 ))}" || { echo "$(date +%T) REFUSED: manifest check failed. No pod requested."; exit 8; }
+  mkdir -p "$OUTD" && cp "$CAMPAIGN_MANIFEST" "$OUTD/campaign_manifest.json"
+elif [[ "${ALLOW_NO_MANIFEST:-0}" != 1 ]]; then
+  echo "$(date +%T) REFUSED: no CAMPAIGN_MANIFEST. No pod requested."; exit 8
+fi
 TRY=$(mktemp); i=0
 declare -A BAN    # request file -> epoch until which it is skipped (its pod came up with an unreachable SSH port)
 while :; do
