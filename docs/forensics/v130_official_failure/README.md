@@ -124,6 +124,16 @@ Added 2026-12-10 evening (HYPOTHESIS, arithmetic only; nothing here is measured)
   scheduling to first token 0.4-1.4 s) and the KV-capacity queue of concurrent summaries are NOT MEASURED on an A100.
   These orders are in the measurement plan of the next pod session, for the v1.3.0 image as well (a result near
   "0.04 req/s, ~57%" there would identify the scenario class; no result is predicted here).
+- A regime in which D1 binds for whole answers (MODEL, from the step costs measured on 2026-12-10): distinct
+  ~150K-token documents, each with a 1,200-token answer, arriving about as fast as they can be served. GPU time per
+  request = prefill ~17 s + 1,200 decode steps of ~16 ms shared by B concurrent answers = 17 + 19.2 / B s: 36 s
+  (0.028 req/s) at B = 1, 26.6 s (0.0376 req/s) at B = 2; the KV pool (290K tokens) holds about two such documents,
+  so B stays near 2. While a prefill is runnable the v1.3.0 controller gives each answer one token per
+  kappa x own step (9.0-9.5 x ~16 ms): the answer runs at 10.0-11.7x the reference TPOT for as long as prefill work is
+  queued, i.e. for most of its length in this regime. The public sample at 0.1 req/s and the W03 burst do not reach
+  it (measured worst long-answer TPOT 1.5x and 3.3x the cold reference): prefill work is rarely queued behind a long
+  decode there. This regime is scenario B with numbers; it is the first measurement of the next pod session
+  (summaries only, `--kinds en_sum`, Poisson near 0.05 req/s and as a burst, v1.3.0 image and candidate).
 
 ## 4. Defects confirmed in v1.3.0 itself (independent of which scenario was run)
 

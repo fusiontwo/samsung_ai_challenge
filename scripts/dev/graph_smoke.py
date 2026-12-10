@@ -53,6 +53,10 @@ async def main():
     ap.add_argument("--per-doc", type=int, default=6)
     ap.add_argument("--rate", type=float, default=1.0)
     ap.add_argument("--seed", type=int, default=5)
+    ap.add_argument("--order", choices=["doc", "interleave"], default="doc",
+                    help="doc: the requests of a document back to back (as the official sample); interleave: "
+                         "round-robin across documents (every request follows another document: prefix restore / "
+                         "eviction path)")
     a = ap.parse_args()
     from transformers import AutoTokenizer
     import sample_workloads as sw
@@ -70,8 +74,11 @@ async def main():
             prompt = tok.apply_chat_template([{"role": "user", "content": user}], tokenize=False,
                                              add_generation_prompt=True, enable_thinking=False)
             reqs.append({"doc": d, "k": k, "prompt": prompt, "max_tokens": 400 if k == 0 else 48})
+    first_short = reqs[1]
+    if a.order == "interleave":
+        reqs.sort(key=lambda r: (r["k"], r["doc"]))
     # the last request repeats the first short prompt of doc 0: determinism check on an identical prompt
-    reqs.append({**reqs[1], "k": "repeat"})
+    reqs.append({**first_short, "k": "repeat"})
     t, offs = 0.0, []
     for _ in reqs:
         t += rng.expovariate(a.rate)
@@ -89,10 +96,12 @@ async def main():
         n = len(tok.encode(r.get("output", ""), add_special_tokens=False))
         ttft = None if r.get("first") is None else r["first"] - r["sent"]
         tpot = (r["done"] - r["first"]) / (n - 1) if r.get("first") and n > 1 else None
+        import hashlib
         out.append({"doc": r["doc"], "k": r["k"], "tokens": n, "ttft_s": ttft, "tpot_ms": None if tpot is None else 1000 * tpot,
-                    "error": r.get("error")})
+                    "error": r.get("error"),
+                    "output_sha1": hashlib.sha1(r.get("output", "").encode()).hexdigest()[:16]})
     errors = sum(1 for r in reqs if r.get("error"))
-    same = reqs[-1].get("output") == reqs[1].get("output")
+    same = reqs[-1].get("output") == first_short.get("output")
     summ = {"requests": len(reqs), "errors": errors, "repeat_identical": same,
             "max_tpot_ms": max((o["tpot_ms"] for o in out if o["tpot_ms"]), default=None),
             "max_ttft_s": max((o["ttft_s"] for o in out if o["ttft_s"]), default=None)}
