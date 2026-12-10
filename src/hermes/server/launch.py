@@ -320,7 +320,8 @@ def main(argv=None):
             real = float(h0.get("startup_real_frac", 0.8)) * t1
             serve_to = min(float(h0.get("jit_prewarm_serve_timeout_s", 900)), budget - t1 - real - 30.0)
             if serve_to >= real + 60.0:
-                _jit_prewarm_serve(me, dict(os.environ), marker, serve_to)
+                _jit_prewarm_serve(me, dict(os.environ), marker, serve_to,
+                                   int((cfg.get("vllm_args", {}) or {}).get("max_model_len", 262144)))
             else:
                 print("[hermes] jit prewarm (serve): SKIPPED, profiling pass took %.0f s and the start-up budget is "
                       "%.0f s (kernels of the serving path compile on first use)" % (t1, budget), flush=True)
@@ -468,7 +469,7 @@ def _prewarm_requests(base: str, model: str, long_words: int = 40000) -> list:
     return res
 
 
-def _jit_prewarm_serve(cmd, env, marker: Path, timeout_s: float) -> None:
+def _jit_prewarm_serve(cmd, env, marker: Path, timeout_s: float, max_model_len: int = 262144) -> None:
     """Second prewarm phase (`jit_prewarm_mode: full`). The profiling-pass prewarm leaves kernels that are first
     compiled while serving (A100 2026-12-09, every run: _merge_kernel and kernel_unified_attention on the first long
     prefill chunk, _fused_gdn_gated_rms_norm_kernel on a later mixed step); in a fresh container each is a multi-second
@@ -494,7 +495,9 @@ def _jit_prewarm_serve(cmd, env, marker: Path, timeout_s: float) -> None:
             except Exception:  # noqa: BLE001
                 time.sleep(2)
         if p.poll() is None and time.time() - t0 < timeout_s:
-            res = _prewarm_requests(base, model)
+            # the long prompt must fit the context limit (dev configs: 32K; a 400 would leave the multi-segment
+            # prefill kernels uncompiled) and span several 16,384-token attention segments where the limit allows
+            res = _prewarm_requests(base, model, long_words=max(2000, min(40000, int(0.6 * max_model_len))))
             ok = bool(res) and all(r[1] for r in res)
     finally:
         try:
