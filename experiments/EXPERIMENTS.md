@@ -988,3 +988,45 @@ policies; `v132` there = slack 0.05), `s13_slack_fine.txt` (slack 0-0.05).
   understood; `ilv-cand` of session 2 is the first A100 run of that order.
 - **The burst has no TTFT margin in any variant:** worst TTFT 9.9x of the 10x limit, and 60 of 600 requests fall out
   if the reference is 10% faster. The internal target (worst ratio <= 7x) is NOT met under saturation.
+
+### EXP-077 — speculative decoding with the HERMES kernels, seven arms (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-10 23:35 - 12-11 00:59 KST)
+
+Official request format, 3 documents x 20K tokens, 19 requests per arm, CUDA-graph mode, UVA weight offload (TPOT
+below has no A100 meaning). Arms 1-3 = image `hermes:v1.3.2-rc9`; the `pd` / `mq` arms = the same image with the working
+tree's source mounted (the code of e3c3e00). Run dirs `results/dev-rtx5080/exp077-*`.
+
+| arm | speculative rows run on | acceptance | tokens per verification step | KV pool, blocks (GiB) | TPOT, dev ms | mean summary score |
+|---|---|---:|---:|---:|---:|---:|
+| nospec | - | - | 1 | 183 (3.09) | 161-202 | 0.2232 |
+| ngram4 (prompt lookup, k=4) | stock kernel, LL-DCE off | 9.6% | 1.384 | 153 (2.59) | 185-220 | 0.2296 |
+| ngram4pd | pseudo-rows, LL-DCE kept | 8.9% | 1.356 | 159 (2.69) | 171-197 | 0.2307 |
+| ngram3mq (k=3) | multi-query kernel, LL-DCE kept | 12.3% | 1.368 | 161 (2.72) | 204-207 | 0.2305 |
+| mtp2 (native MTP, k=2) | stock kernel | 64.2% | 2.284 | 113 (2.14) | 104-111 | 0.2242 |
+| mtp2pd | pseudo-rows | 65.7% | 2.315 | 117 (2.23) | 107-116 | 0.2305 |
+| mtp2mq | multi-query kernel | 65.7% | 2.314 | 116 (2.21) | 104-111 | 0.2299 |
+
+Every arm: 19 / 19 requests, 0 errors, repeated request identical, no early endings. Fill-in and next-sentence scores
+are equal in all arms (0.9583, 1.0). 16 of 19 outputs equal the non-speculative ones; the 3 summaries differ in every
+arm: speculation is accuracy-gated, not exact (3 summaries say nothing about which text is better).
+
+- **MTP saves ~56% of the target forwards; prompt lookup ~27%** and was not faster on this GPU. Whether either pays on
+  an A100 is NOT MEASURED. The new kernels are correct (23 GPU tests) but show no dev-GPU gain over the stock path.
+- **Memory** (vLLM v0.34.0 source + pools above): a speculator adds 3 x k state blocks per running request and its own
+  weights / buffers. A100, session 1: 274 blocks, 247 per 262,144-token request (the "267 / 253" noted earlier was wrong).
+  MODEL from the dev deltas: MTP k=2 ~198 blocks against 253 needed (cannot start at full context), prompt lookup ~250
+  against 256 for k=3 (does not fit either, within the error of the estimate).
+- **Decision:** no speculation in the 12-11 release; `mtp2mq` and `ngram3mq` are arms of session 2 after every
+  release-deciding run.
+
+### EXP-079 — control of EXP-078: restored prefix against device-served prefix (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-11 01:03-01:24 KST)
+
+Image `hermes:v1.3.2-rc11` (sha256:724b3ee4...), same 6 documents x 40,000 tokens, prompts and limits as EXP-078, but the
+follow-up comes directly after the document's first request (prefix still on the device); the last request repeats
+the follow-up of document 0 after five other documents. Run dir `results/dev-rtx5080/exp079-rc11-restore-control`.
+
+- 13 / 13 requests, 0 errors. Prefix tokens served: device 235,008 (6 x 39,168), host tier 39,168 (the repeat).
+- **Same run:** the restored repeat equals the device-served answer. **Across runs:** all 6 device-served follow-ups
+  have the output hash of the restored follow-ups of EXP-078, and the 6 first answers are equal too.
+- Documents 1 and 4 also share their 16-token answer when served from the device, so the equal hashes in EXP-078 were
+  not a wrong prefix.
+- Limits: follow-up answers are 16 tokens long; greedy text, not logits, was compared.

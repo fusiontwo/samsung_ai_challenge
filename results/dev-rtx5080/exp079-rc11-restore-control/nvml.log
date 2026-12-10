@@ -1,0 +1,3 @@
+/home/yereum/proj/samsung_ai_challenge/benchmarks/evaluation/nvml_sampler.py:15: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml
+{"device": "NVIDIA GeForce RTX 5080", "total_GiB": 15.921, "peak_device_used_GiB": 15.048, "peak_process_sum_GiB": 13.822, "baseline_used_GiB": 0.587, "peak_used_GiB": 14.461, "mean_util_pct": 87.7, "foreign_events": [], "peak_device_used_excl_foreign_GiB": 15.048, "samples": 24977, "duration_s": 1270.9}
