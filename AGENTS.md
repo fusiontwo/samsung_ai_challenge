@@ -231,3 +231,12 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   a question was posted on the organizers' Q&A board (discussion comment 20290764, account fusiontwo): can the
   leaderboard show the achieved QPS next to the team name. No GHCR push; the 12-11 slot is free and needs the gate +
   the user's approval.
+- 2026-12-11 04:10 KST: **pod session 2 done, pod OFF** (o2swrwozdxq6jc, A100 80GB PCIe, 01:09:57-03:46 KST, ~157 min; 0 pods by the API; the
+  approved 192 min are used up). `hermes:v1.3.2-rc11` (sha256:724b3ee4..., 70aff86) itself: 7 runs on 5 workloads, joint SLO 100% in each
+  against the same-pod cold uncapped reference, 0 errors, peak <= 22.86 GiB; internal 7x gate open (worst TTFT 8.32x, worst TPOT 7.75x).
+  Non-root start works. **rc11 is not faster than v1.3.0** at equal output length (an earlier +5.5% in the chat was the answer length);
+  burst comparisons name the output tokens from now on. Burst makespan: no GPU idle time, no repeated prompt work; what is left is
+  prefill FLOPs and one weight read per decode step. Native MTP measured: 57/60, +2-3%, because the draft layer ran over the whole prompt
+  and LL-DCE was off, plus a kernel compile while serving. Research branch `research/hx-mtpw-1211`: MTP-W (draft head on the end of the
+  prompt, own KV ring, LL-DCE on, kernels compiled at start); RULE_UNCERTAIN (compliance row 4c), launcher guard keeps it out of releases.
+  Short-answer TPOT: vLLM's detokenizer priming, the same on the reference; the stream path stays untouched. Nothing pushed to GHCR.
