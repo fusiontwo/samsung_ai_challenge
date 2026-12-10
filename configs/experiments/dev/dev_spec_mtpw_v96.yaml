@@ -1,0 +1,6 @@
+# DEV ONLY (RTX 5080, functional only): dev_spec_mtpw + draft logits over 98,304 token ids and the end-of-text ids.
+extends: dev_spec_mtpw.yaml
+name: dev-spec-mtpw-v96
+hermes:
+  env:
+    HERMES_MTP_VOCAB: "98304"

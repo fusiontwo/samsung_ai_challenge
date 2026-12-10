@@ -1,0 +1,8 @@
+# DEV ONLY (RTX 5080, functional only): native MTP (k = 2, multi-query kernel) with the draft window (MTP-W, 2 blocks) and
+# LL-DCE back on. Compare acceptance and answers with dev_spec_mtp_mq (full draft attention, LL-DCE off).
+extends: dev_spec_mtp_mq.yaml
+name: dev-spec-mtpw
+hermes:
+  lldce: true
+  env:
+    HERMES_MTP_W: "2176"

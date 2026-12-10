@@ -54,6 +54,8 @@ DEC_SPEC_MQ_MAX = 4          # GP (16) / GQA group (4)
 # last LLDCE_ROWS rows of each prefill request are attended (the other rows' outputs are never read); set by the plugin
 _LLDCE = None
 LLDCE_ROWS = int(os.environ.get("HERMES_LLDCE_ROWS", "2"))
+# MTP-W (hermes.engine.mtp_window): the native MTP head drafts from the end of the prompt only; set by the plugin
+_MTPW = None
 # K3-I14: hermes.engine.kv_compress when HERMES_KVC=1 on this path (block scores of a summary's final prompt chunk come
 # from the SEG-FA2 row LSE; the decode view and the block release live in kv_compress.install_triton)
 _KVC = None
@@ -189,7 +191,10 @@ def install(log=print) -> None:
                 # its own attention layer keeps K/V of all of them) needs every row of the last layer. Prompt
                 # lookup proposes tokens from token ids alone: prefill rows still expose only their last rows,
                 # and its 1 + k decode rows are never cut (they are decode-like rows, not prefill rows).
-                if sc is not None and str(getattr(sc, "method", "")) not in ("ngram", "ngram_gpu"):
+                if sc is not None and str(getattr(sc, "method", "")) == "mtp" and _MTPW is not None and _MTPW.enabled():
+                    log("lldce: kept with native MTP (draft window: the last %d rows of a chunk are computed)"
+                        % _MTPW.lldce_rows())
+                elif sc is not None and str(getattr(sc, "method", "")) not in ("ngram", "ngram_gpu"):
                     _LLDCE.disable("speculative decoding with a hidden-state speculator configured", log)
                 elif sc is not None:
                     log("lldce: kept with prompt-lookup speculation (decode rows of <= %d tokens are never cut)"
@@ -212,6 +217,14 @@ def install(log=print) -> None:
     def forward(self, layer, query, key, value, kv_cache, attn_metadata, output=None, output_scale=None,
                 output_block_scale=None):
         md = attn_metadata
+        if (_MTPW is not None and getattr(layer, "is_draft_layer", False) and _MTPW.enabled() and md is not None
+                and not shared["broken"] and getattr(self, "_is_per_token_head_quant", False) and _dec_supported(self, md)):
+            try:
+                if _MTPW.attend(self, shared, _caches(self, kv_cache), query, md, output, HQ, HEAD):
+                    return output
+            except Exception as e:  # noqa: BLE001
+                _STATS["errors"] += 1
+                _MTPW.disable("%s: %s" % (type(e).__name__, e))
         if ("dec" in shared and not shared["broken"] and md is not None and md.max_query_len == 1
                 and getattr(self, "_is_per_token_head_quant", False) and output_scale is None
                 and output_block_scale is None and _dec_supported(self, md)):
@@ -386,6 +399,8 @@ def install(log=print) -> None:
             # last layer: only the last rows are ever read (vLLM samples the last scheduled row); with K3 the last
             # WINDOW rows are computed so the final chunk's block scores cover all 8 attention layers
             r = max(LLDCE_ROWS, _KVC.WINDOW) if _KVC is not None else LLDCE_ROWS
+            if _MTPW is not None and shared.get("spec_k", 0):
+                r = max(r, _MTPW.lldce_rows())       # the draft window reads the target's hidden states of these rows
             if dce and C > r:
                 # same key segmentation and merge order as the full call (run_one keeps the sub-chunk boundaries)
                 o3[a:b - r].zero_()

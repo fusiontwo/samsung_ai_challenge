@@ -112,6 +112,17 @@ def register() -> None:
             pth_seg_patch._LLDCE = last_layer_dce
         except Exception as e:  # noqa: BLE001
             _log("plugin: pth LL-DCE NOT installed (%s: %s)", type(e).__name__, e)
+    if os.environ.get("HERMES_PTH_SEG", "0") == "1" and (int(os.environ.get("HERMES_MTP_W", "0") or 0) > 0
+                                                         or int(os.environ.get("HERMES_MTP_VOCAB", "0") or 0) > 0):
+        # MTP-W: the native MTP head drafts from the end of the prompt (the target verifies every token; before the model
+        # is built: LL-DCE decides there whether the speculator allows it)
+        try:
+            from hermes.engine import mtp_window, pth_seg_patch
+            mtp_window.install(log=_log)
+            if mtp_window.W > 0:
+                pth_seg_patch._MTPW = mtp_window
+        except Exception as e:  # noqa: BLE001
+            _log("plugin: mtp_window NOT installed (%s: %s)", type(e).__name__, e)
     if os.environ.get("HERMES_PTH_SEG", "0") == "1" and os.environ.get("HERMES_KVC", "0") == "1":
         # K3-I14: decode-time KV block selection for long-output requests on the I-14 path (after pth_seg: its build
         # wrapper must receive the K3 decode view). Accuracy-gated (compliance row 5a).

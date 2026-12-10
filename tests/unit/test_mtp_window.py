@@ -1,0 +1,59 @@
+"""Host bookkeeping of the draft window (hermes.engine.mtp_window): only positions whose target hidden state was computed
+and whose K/V the request itself wrote may be inside a window."""
+import random
+
+from hermes.engine.mtp_window import Windows
+
+P = 1088
+
+
+def _simulate(w, prompt, cached, chunk, answer, k=2, seed=0):
+    """One request on slot 3: prefill in chunks, then decode rows of 1 + k tokens with rejections. Yields (window start,
+    true length, rows, valid positions)."""
+    rnd = random.Random(seed)
+    w.add_request(3)
+    valid, pos = set(), cached
+    while pos < prompt:
+        c = min(chunk, prompt - pos)
+        if pos + c < prompt:
+            c = (pos + c) // P * P - pos or c
+        pos += c
+        valid |= set(range(max(pos - c, pos - w.w), pos))      # LL-DCE computes the last w.w rows of a chunk
+        yield w.rows([3], [c], [pos], [True])[0] * P, pos, c, valid
+    done = 0
+    while done < answer:
+        ub = pos + 1 + k                                        # drafts optimistic on the host
+        got = rnd.randint(1, 1 + k)
+        valid |= set(range(pos, ub))
+        yield w.rows([3], [1 + k], [ub], [False])[0] * P, ub, 1 + k, valid
+        pos += got
+        done += got
+
+
+def test_window_holds_only_valid_positions():
+    for prompt, cached in ((208571, 0), (20021, 0), (9000, 6 * P), (6 * P + 40, 6 * P), (6 * P + 2, 6 * P), (500, 0)):
+        for chunk in (7616, 3264):
+            w = Windows(P, 2 * P)
+            for start, length, rows, valid in _simulate(w, prompt, cached, chunk, 3000):
+                assert start <= length - (1 if rows > 3 else rows)      # every queried token is inside
+                assert all(p in valid for p in range(start, length)), (prompt, cached, start, length)
+
+
+def test_window_is_at_least_one_block_after_a_long_prompt_and_bounded():
+    w = Windows(P, 2 * P, max_blocks=4)
+    seen = list(_simulate(w, 100000, 0, 7616, 9000))
+    for start, length, rows, _ in seen:
+        assert length - start <= max(2 * P, 4 * P) + P
+    last_prefill = [x for x in seen if x[2] > 3][-1]
+    assert last_prefill[1] - last_prefill[0] >= min(P, last_prefill[2])
+
+
+def test_a_reused_slot_starts_again():
+    w = Windows(P, 2 * P)
+    w.rows([3], [7616], [7616 * 5], [True])
+    w.add_request(3)
+    assert w.rows([3], [40], [6 * P + 40], [True]) == [6]
+
+
+def test_small_w_is_raised_to_two_blocks():
+    assert Windows(P, 16).w == 2 * P

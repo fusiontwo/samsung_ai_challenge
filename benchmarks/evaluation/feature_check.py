@@ -47,6 +47,11 @@ FEATURES = {
     # HERMES_PTH_DEC. Requested without a speculator, or switched off by an error = not the configuration measured.
     "HERMES_PTH_DEC_SPEC": (lambda v: str(v) in ("1", "2"), r"pth_seg: speculative rows on the split-KV decode kernel", [],
                             [r"pth_seg: speculative split-KV decode DISABLED", r"pth_seg: split-KV decode DISABLED"]),
+    # draft window / reduced draft vocabulary of the native MTP head; the first line is written by the first draft call
+    "HERMES_MTP_W": (lambda v: int(v or 0) > 0, r"mtp_window: draft window on", [r"mtp_window NOT installed"],
+                     [r"mtp_window: DISABLED"]),
+    "HERMES_MTP_VOCAB": (lambda v: int(v or 0) > 0, r"mtp_window: draft vocabulary \d+ of", [r"mtp_window NOT installed"],
+                         [r"mtp_window: draft vocabulary NOT reduced"]),
     # "lldce: DISABLED (<why>)" = the feature switched itself off at model build (speculative decoding configured,
     # last layer not full attention, ...): a run that asked for it is not a measurement of its config
     "HERMES_PTH_LLDCE": (ON, r"lldce: installed \(enabled=True\)", [r"pth LL-DCE NOT installed", r"lldce: DISABLED"],
