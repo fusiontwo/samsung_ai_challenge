@@ -9,6 +9,7 @@
 extends: exp_v133_mtp2full16.yaml
 name: exp-v134-mtpw
 hermes:
+  gray_ack: "research arm, never a release config (compliance row 4c)"
   lldce: true
   memory_margin_gib: 1.2
   env:

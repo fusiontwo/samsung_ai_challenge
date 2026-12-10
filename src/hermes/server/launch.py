@@ -99,6 +99,10 @@ def check_compliance(cfg: dict) -> list[str]:
     if h.get("spa") and not (h.get("dev_only") or h.get("gray_ack")):
         errs.append("spa: sparse prefill attention is GRAY (compliance matrix row 13b); dev configs only, or a "
                     "candidate with hermes.gray_ack naming the user's approval")
+    if any(int((h.get("env") or {}).get(k) or 0) > 0 for k in ("HERMES_MTP_W", "HERMES_MTP_VOCAB")) \
+            and not (h.get("dev_only") or h.get("gray_ack")):
+        errs.append("HERMES_MTP_W / HERMES_MTP_VOCAB: a restricted draft head is RULE_UNCERTAIN (compliance matrix row 4c); "
+                    "dev configs only, or hermes.gray_ack naming the approval / the research purpose")
     if (h.get("env") or {}).get("HERMES_KV_FAKEQUANT") and not h.get("dev_only"):
         errs.append("HERMES_KV_FAKEQUANT: KV-precision emulation is a research tool (dev_only configs only)")
     if (h.get("env") or {}).get("HERMES_STEP_PROF") and not h.get("dev_only"):
