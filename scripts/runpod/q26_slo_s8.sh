@@ -14,15 +14,21 @@
 #   5. saturated burst of the 60 sample requests: candidate
 #   6. speculative decoding arms of the same image files (native MTP / prompt lookup; allowed by the same Q&A), only
 #      the arms named in artifacts/image_overlay/SPEC_ARMS (written on the dev host after the dev-GPU feasibility
-#      runs, synced with the bundles; missing or empty = none)
+#      runs, synced with the bundles; missing or empty = none): a start-only capacity probe (what KV pool does the
+#      arm get under the 24 GiB plan on this card), then its runs if the session is ahead of schedule
 #   7. as time allows: the v1.3.0 IMAGE on the overload workload (control), sustained Poisson 0.2 req/s in the sample's
 #      order (candidate, then the v1.3.0 image), the burst with EMB-SO off (what the stream-ordered embedding gather
 #      is worth end to end), the BF16 WARM single run (diagnostic: cache-hit follow-ups)
 # Not here any more (closed-loop simulator, MODEL, results/sim/ctrl_sim: no resolvable gain or a loss): parity ceiling
 # 8.0, S9 late binding, step cap 0.5 s. Their configs stay (exp_v132_{k80,defer,t050}.yaml).
-# Blocks 6-7 are skipped when the session is past their time mark (LIMIT_*), so the approved GPU time is kept.
-# ESTIMATE: ~95 min for blocks 1-5 (the cold reference alone is ~25 min: 60 cold prefills), up to ~125 min with
-# everything, + ~25 min pod setup. Nothing here is an official verdict: the evaluator's GPU, scenario and pass rule
+# Blocks 6-7 are skipped when the session is past their time mark (LIMIT_*), so the approved GPU time is kept:
+# approved 192 min for both sessions; this one = ~25 min setup + ~98 min (blocks 1-5 with the non-root start) + the
+# 3 min capacity probe of block 6 = ~126 min, which leaves ~66 min for q27 on a final image that differs from this
+# candidate (its minimum is ~68 min with setup). The speculative arm's own runs and block 7 start only when the
+# session is ahead of that plan (marks 80-92 min). Environment variables do not reach the pod: the marks are these
+# defaults.
+# ESTIMATE: ~98 min for blocks 1-5 (the cold reference alone is ~25 min: 60 cold prefills), ~101 min with the probe,
+# + ~25 min pod setup. Nothing here is an official verdict: the evaluator's GPU, scenario and pass rule
 # are not published; every run is reported against the same-pod cold reference with the sensitivity multipliers
 # (a faster reference: x0.9 ... x0.5).
 # Usage: SYNC_DIRS=artifacts/image_overlay scripts/runpod/pod_retry_multi.sh "<pod requests>" "<deadline>" q26_slo_s8.sh <session> <out> <cap min>
@@ -72,6 +78,17 @@ REFS=("R1 BF16 cold uncapped (official definition)=$OUT/ref-cold")
 refline() { _l analyse "$1-line" - - OK "$(.venv/bin/python benchmarks/analysis/ref_line.py $OUT/$1 --config "$(cfg production/submission.yaml)" 2>&1 | tr '\n' ' ' | cut -c1-300)"; }
 refline ref-cold
 slo img-official-1 "T1 official sample 0.1 rps (image, cold start)" $OUT/ref-cold "${REFS[@]}"
+# Blocks 1-2 + these two lines are what scripts/release_check.sh needs for THIS image (CAND_RESULT=$OUT/img-official-1
+# REF_RESULT=$OUT/ref-cold SINGLE_RESULT=$OUT/ref-cold): if the candidate goes out unchanged, no second pod session
+# is needed for the minimal gate (q27 then only adds repeats).
+IMG_ID=$(python3 -I -S -c "import json; print(json.load(open('$CAND/manifest.json'))['image']['id'])")
+art() {   # NAME: is this result a release-mode run of the image?
+  local r; r=$(.venv/bin/python benchmarks/evaluation/artifact_check.py "$OUT/$1" --image-id "$IMG_ID" --json "$OUT/$1/artifact_check.json" 2>&1)
+  _l analyse "$1-artifact" - - "$([[ $? -eq 0 ]] && echo OK || echo NOT_RELEASE_ARTIFACT)" "$(echo "$r" | tr '\n' ' ' | cut -c1-300)"
+}
+art img-official-1
+irun img-uid "$CAND" none --warm --uid 12345      # non-root start (the evaluator's uid is not published), ~3 min
+started img-uid
 
 # 3. returning books (round-robin over the 10 books at the sample's rate): every request needs a prefix that other
 #    books have pushed out of the 290K-token pool since; served from the host KV tier or prefilled again. NEVER
@@ -119,7 +136,7 @@ kvpool() {   # NAME -> "<tokens> <blocks>" of the KV pool the server of that run
 }
 _l analyse cand-kvpool - - OK "candidate pool: $(kvpool img-official-1) (tokens blocks)"
 for arm in ${SPEC_ARMS:-$(cat /root/hermes/artifacts/image_overlay/SPEC_ARMS 2>/dev/null)}; do
-  within ${LIMIT_SPEC:-100} "spec-$arm" || break
+  within ${LIMIT_SPEC:-102} "spec-$arm" || break
   SC=$(cfg experiments/a100/exp_v132_$arm.yaml)
   irun cap-$arm "$CAND" none --warm --config "$SC"
   started cap-$arm
@@ -129,10 +146,13 @@ for arm in ${SPEC_ARMS:-$(cat /root/hermes/artifacts/image_overlay/SPEC_ARMS 2>/
     continue
   fi
   _l analyse "cap-$arm" - - OK "pool $ptok tokens ($pblk blocks)"
+  # the arm's runs (~22 min) only when blocks 1-5 finished early: the approved pod time must still cover the
+  # validation of a final image that differs from this candidate (q27, >= 68 min with setup)
+  within ${LIMIT_SPEC_RUN:-80} "os-$arm" || continue
   irun os-$arm "$CAND" official --warm --config "$SC"
   slo os-$arm "T1 official sample 0.1 rps ($arm)" $OUT/ref-cold "${REFS[@]}"
   spec os-$arm
-  if ok_in_ledger os-$arm && within ${LIMIT_SPEC_B:-112} "w03s-$arm"; then
+  if ok_in_ledger os-$arm && within ${LIMIT_SPEC_B:-92} "w03s-$arm"; then
     irun w03s-$arm "$CAND" "$W3S" --warm --trace --config "$SC"
     slo w03s-$arm "T2 burst of the 60 sample requests ($arm)" $OUT/ref-cold "${REFS[@]}"
     cpa $OUT/w03s-$arm
@@ -141,30 +161,30 @@ for arm in ${SPEC_ARMS:-$(cat /root/hermes/artifacts/image_overlay/SPEC_ARMS 2>/
 done
 
 # 7. as time allows: the v1.3.0 image as the control on the overload workload, then sustained Poisson 0.2 req/s
-if within ${LIMIT_NRV130:-104} nr-v130; then
+if within ${LIMIT_NRV130:-90} nr-v130; then
   irun nr-v130 "$V130" "$NR" --warm --trace
   started nr-v130
   slo nr-v130 "T8 overload: 22 cold requests, Poisson 0.1 rps" $OUT/nr-ref "${NREFS[@]}"
   cpa $OUT/nr-v130
 fi
-if within ${LIMIT_P02:-112} p02-cand; then
+if within ${LIMIT_P02:-86} p02-cand; then
   irun p02-cand "$CAND" "$P02" --warm --trace
   slo p02-cand "T6p Poisson 0.2 rps, sample order" $OUT/ref-cold "${REFS[@]}"
   cpa $OUT/p02-cand
 fi
-if within ${LIMIT_V130:-118} p02-v130; then
+if within ${LIMIT_V130:-86} p02-v130; then
   irun p02-v130 "$V130" "$P02" --warm --trace
   slo p02-v130 "T6p Poisson 0.2 rps, sample order" $OUT/ref-cold "${REFS[@]}"
   cpa $OUT/p02-v130
 fi
-if within ${LIMIT_EMB:-118} w03s-noembso; then
+if within ${LIMIT_EMB:-88} w03s-noembso; then
   # EMB-SO off on the burst: with w03s-cand (EMB-SO active in the image) the end-to-end effect of the stream-ordered
   # embedding gather on an A100 (never measured: the 2026-12-10 source installs ran the synchronous fallback)
   irun w03s-noembso "$CAND" "$W3S" --warm --trace --config "$(cfg experiments/a100/exp_v132_noembso.yaml)"
   slo w03s-noembso "T2 burst of the 60 sample requests (EMB-SO off)" $OUT/ref-cold "${REFS[@]}"
   cpa $OUT/w03s-noembso
 fi
-if within ${LIMIT_WARM:-122} ref-warm; then
+if within ${LIMIT_WARM:-86} ref-warm; then
   # diagnostic, not an SLO condition: how cache-hit follow-ups of the candidate compare with the baseline's own
   irun ref-warm "$CAND" single --warm --config "$BF"
   ok_in_ledger ref-warm && slo img-official-1 "T1 official sample (DIAGNOSTIC: warm reference)" $OUT/ref-cold "R2 BF16 warm (diagnostic, not official)=$OUT/ref-warm"

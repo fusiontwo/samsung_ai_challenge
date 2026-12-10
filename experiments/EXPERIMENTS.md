@@ -841,3 +841,52 @@ follow-up was a device cache hit (`prompt_tokens_cached_by_source{device}` 190,4
 at all; the test needs a larger dev context (6 x 40,000 tokens) and ~20 min of the dev GPU. Not repeated on the dev
 GPU: the time went to the speculative-decoding experiments (EXP-075), and the path is block 3 (`ilv-cand`) of the
 A100 queue. The scheduler policies of v1.3.x with a document restored from the host tier: still NOT EXERCISED.
+
+### EXP-075 — native MTP speculative decoding (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-10 21:40-22:35 KST)
+Question (official Q&A of 2026-12-10, item 4: the model's own MTP head and prompt-derived candidates verified by the
+model are allowed): does vLLM's `speculative_config {method: mtp}` run on Qwen3.5-9B, how many target forwards does
+it save, what does it cost, and does it run with the HERMES kernels and controller. Client for every run:
+`scripts/dev/graph_smoke.py --docs 3 --doc-tokens 12000 --per-doc 2 --rate 0.05` (per document one 400-token
+summary and one 48-token answer, plus one repeat; temperature 0). The dev GPU needs weight offload, so **no time on
+this page is an A100 time**; counters, pool sizes and output identity carry over, speeds do not.
+
+| run (dir under `results/dev-rtx5080/`) | engine | requests / errors | TPOT per request | speculator counters | KV pool |
+|---|---|---|---|---|---|
+| `exp075-ref-nospec` | stock vLLM 0.34, BF16 / BF16, eager, no speculator | 7 / 0 | 213-226 ms | - | 340 blocks, 168,804 tokens (5.98 GiB) |
+| `exp075-ref-spec-mtp` | the same + MTP k=2 | 7 / 0 | 89-112 ms | 623 drafts, 1,246 draft tokens, 770 accepted (position 0: 452 = 72.6%, position 1: 318 = 51.0%) | 262 blocks, 119,239 tokens (5.19 GiB) |
+| `exp075-spec-mtp` | HERMES kernels + controller, CUDA-graph mode, source of 47bdf79 mounted over `hermes:v1.3.2-rc6`, MTP k=2 | 7 / 0 | summaries 115-118 ms; 48-token answers 1.12-1.16 s (paced at the ceiling while the next document prefilled: dev step 208 ms x 6 x 0.9) | 704 drafts, **706** draft tokens, 501 accepted (position 0: 501 = 71.2%, **position 1: 0**) | **97 blocks**, 69,097 tokens (1.85 GiB); the same config without MTP (EXP-074): 168 blocks, 137,625 tokens (2.84 GiB) |
+
+What the runs show:
+
+1. **Forwards saved (stock engine):** 1,393 generated tokens in 623 target forwards = **2.24 tokens per forward
+   (-55% decode forwards)** on 12K-token passages; TPOT 0.42-0.52 of the run without the speculator on this GPU.
+   The 1,200-token summaries of 70-208K-token books on an A100: NOT MEASURED.
+2. **Outputs:** the four 48-token answers are identical in all three runs (and to the repeat); the three 400-token
+   summaries differ between the stock runs with and without the speculator (`output_sha1`). Verification is greedy
+   and by the model itself, but a verified step is a batched forward over 1 + k positions: other numerics, and a
+   near-tie flips somewhere in 400 tokens. Not "exact": accuracy-gated like every numerics change.
+3. **First start failed** (`setStorage ... storage of size 0` in `mtp.py embed_input_ids`): the draft shares the
+   target's `embed_tokens`, whose GPU storage `embed_on_cpu=copy` has released. Fixed in the plugin (47bdf79): the
+   draft's rows come from the same pinned host table (EMB-SO gatherer of its own; synchronous fallback), and the
+   draft's CUDA graphs are off (a host gather cannot be captured).
+4. **The controller cut the second draft token** (HERMES run: 706 draft tokens for 704 drafts): it budgets one token
+   per decode row, vLLM's scheduler needs 1 + k and trims the drafts when the budget is short. Fixed in 552e1bd
+   (`dec_budget`: 1 + `num_spec_tokens` per decode row at every budget site); rerun below.
+5. **LL-DCE** switches itself off under speculation (`lldce: DISABLED (speculative decoding configured)`). The run
+   was filed ALL_ACTIVE (33 / 33) because the install line is printed before the model exists: a hole in
+   `feature_check.py`, closed in 9c55442 (the same directory is now MISMATCH 32 / 33; the MTP configs request LL-DCE
+   off).
+6. **Capacity is the price.** Per layer group the MTP block adds one attention layer (9 instead of 8: every KV page
+   grows by 1/8), vLLM pads the 24 GDN state layers to 27 ("Add 3 padding layers"), every running request holds
+   3 x k more state blocks (dev: 46 blocks for a 32,768-token request instead of 40), the weights take 0.45 GiB
+   (model load 9.02 -> 9.47 GiB) and activations / graphs ~0.2 GiB. On the dev GPU the pool falls from 168 to 97
+   blocks (-42%; the dev pool is small, so the fixed 0.65 GiB weighs more than it will on the A100).
+   **MODEL for the A100 under the 24 GiB plan:** (4.62 - ~0.76 GiB) / 1.125 = ~203 blocks instead of 274. One
+   262,144-token request needs 241 + 12 = 253 blocks and vLLM refuses to start when the pool cannot hold one request
+   of `max_model_len`. So MTP under the cap means a context limit below the model's (a longer request = HTTP 400 =
+   an error of the evaluation) or ~0.85 GiB found elsewhere. The largest request of the public sample (208.2K +
+   1,200 tokens) needs 193 + 12 = 205 blocks.
+
+Consequence: MTP is an A100 **arm**, not the candidate (`configs/experiments/a100/exp_v132_mtp2.yaml`: context
+limit 212,992, margin 1.3 GiB, LL-DCE off, TPOT target on the reference line itself; `q26` block 6 starts with a
+start-only capacity probe and runs the arm only if the pool it really gets holds the largest sample request).
