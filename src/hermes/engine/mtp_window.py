@@ -105,7 +105,7 @@ def query_rows(qsl, nd: int, n: int, dq: int):
 
 
 def attach(speculator, page: int, slots: int, hkv: int, d: int, device) -> None:
-    """After the draft model is loaded and before vLLM sizes the KV pool: ring buffer, no pool KV for the draft layer."""
+    """Before vLLM sizes the KV pool: ring buffer, no pool KV for the draft layer."""
     import torch
     ctx = speculator.vllm_config.compilation_config.static_forward_context
     draft = sorted(speculator.draft_attn_layer_names)
@@ -198,15 +198,22 @@ def install(log=print) -> None:
     from vllm.v1.worker.gpu.spec_decode.target_dependent_ar.speculator import TargetDependentARSpeculator as T
     STATE["log"] = log
     if W > 0:
-        orig_propose, orig_add, orig_load = M.propose, M.add_request, M.load_model
+        orig_propose, orig_add = M.propose, M.add_request
 
-        def load_model(self, target_model):
-            res = orig_load(self, target_model)
-            vc = self.vllm_config
-            impl = vc.compilation_config.static_forward_context[sorted(self.draft_attn_layer_names)[0]].impl
-            attach(self, int(vc.cache_config.block_size), int(vc.scheduler_config.max_num_seqs), impl.num_kv_heads,
-                   impl.head_size, self.device)
-            return res
+        from vllm.v1.worker.gpu.model_runner import GPUModelRunner as Runner
+        orig_spec = Runner.get_kv_cache_spec
+
+        def get_kv_cache_spec(self):
+            # first moment with the final block size, and still before the memory profiling; the ring is booked with the
+            # weights because the profiling only sees allocations made during its own pass
+            if STATE["ring"] is None and isinstance(self.speculator, M):
+                vc = self.vllm_config
+                impl = vc.compilation_config.static_forward_context[sorted(self.speculator.draft_attn_layer_names)[0]].impl
+                attach(self.speculator, int(vc.cache_config.block_size), int(vc.scheduler_config.max_num_seqs),
+                       impl.num_kv_heads, impl.head_size, self.device)
+                self.model_memory_usage += STATE["ring"]["kv"].numel()
+            return orig_spec(self)
+        Runner.get_kv_cache_spec = get_kv_cache_spec
 
         def propose(self, input_batch, *a, **kw):
             n, win, ring = input_batch.num_reqs, STATE["win"], STATE["ring"]
@@ -224,7 +231,7 @@ def install(log=print) -> None:
             STATE["win"].add_request(req_index)
             return orig_add(self, req_index)
         assert issubclass(M, T)
-        M.propose, M.add_request, M.load_model = propose, add_request, load_model
+        M.propose, M.add_request = propose, add_request
         log("mtp_window: installed (W=%d)" % W)
     if VOCAB > 0:
         orig_sample = M.sample_draft
