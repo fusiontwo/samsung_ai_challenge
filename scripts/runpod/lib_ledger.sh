@@ -14,6 +14,11 @@ run() { local name=$1 dir=$2 cfg=$3 client=$4
   if ok_in_ledger "$name"; then _l run "$name" "$cfg" "$client" REUSED "$dir"; return 0; fi
   rm -rf "$dir"; mkdir -p "$(dirname "$dir")"; echo "$(date +%T) == $name ($cfg, $client)"
   scripts/runpod/pod_bench.sh "$cfg" "$dir" "$client" > "$dir.log" 2>&1; local rc=$?
+  _file_run "$name" "$cfg" "$client" "$dir" "$rc"
+}
+
+# _file_run NAME CFG CLIENT DIR RC: one ledger line for a finished run (shared by `run` and lib_image.sh `irun`)
+_file_run() { local name=$1 cfg=$2 client=$3 dir=$4 rc=$5
   local detail
   detail=$(python3 - "$dir" <<'PY'
 import json, os, sys

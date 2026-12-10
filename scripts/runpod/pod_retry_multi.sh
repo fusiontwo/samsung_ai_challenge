@@ -3,7 +3,8 @@
 # request files until one creates a pod (failed creations cost nothing), then run the campaign as a chained session
 # (pod_chain.sh: more campaign scripts can be queued in /root/queue while it runs) under pod_watch.sh. Budget guards
 # as in pod_retry_campaign.sh (deadman at creation + CAP + 90 min; any failure after creation terminates the pod).
-# Usage: pod_retry_multi.sh "REQ1.json REQ2.json ..." "YYYY-mm-dd HH:MM" CAMPAIGN_SCRIPT SESSION_NAME OUT_DIR HARD_CAP_MIN
+# Usage: [SYNC_DIRS="dir ..."] pod_retry_multi.sh "REQ1.json REQ2.json ..." "YYYY-mm-dd HH:MM" CAMPAIGN_SCRIPT SESSION_NAME OUT_DIR HARD_CAP_MIN
+# A 402 answer (balance below the rent minimum) ends the loop at once (exit 6): only the user can top up.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
 REQS=($1); UNTIL=$(date -d "$2" +%s) SCRIPT=$3 NAME=$4 OUTD=$5 CAP=$6 RETRY_S=${RETRY_S:-120}
@@ -40,6 +41,16 @@ done
 if ! ssh -F ~/.runpod/ssh_config a100 'grep -q "exit 0" /root/fetch_model.done && test -f /root/models/Qwen3.5-9B/config.json'; then
   echo "$(date +%T) model fetch failed on the pod: pod_down"; scripts/runpod/pod_down.sh "$OUTD"; exit 5
 fi
+# SYNC_DIRS: local directories that pod_up.sh's source sync leaves out (artifacts/, results/) but this session needs
+# on the pod at the same relative path, e.g. the image-overlay bundles (artifacts/image_overlay). A session that
+# cannot get them must not start: its release-deciding runs would not be runs of the image.
+for d in ${SYNC_DIRS:-}; do
+  if ! { ssh -F ~/.runpod/ssh_config a100 "mkdir -p /root/hermes/$d" \
+         && rsync -az -e "ssh -F $HOME/.runpod/ssh_config" "$d/" "a100:/root/hermes/$d/"; }; then
+    echo "$(date +%T) could not sync $d to the pod: pod_down"; scripts/runpod/pod_down.sh "$OUTD"; exit 7
+  fi
+  echo "$(date +%T) synced $d ($(du -sh "$d" | cut -f1))"
+done
 ssh -F ~/.runpod/ssh_config a100 "cd /root/hermes && (C19_OUT=$OUTD nohup scripts/runpod/pod_chain.sh $NAME $SCRIPT > /root/$NAME.log 2>&1 &)"
 echo "$(date '+%F %T') session $NAME started on the pod (first $SCRIPT, out $OUTD, hard cap $CAP min)"
 exec scripts/runpod/pod_watch.sh "$NAME" "/root/$NAME.log" "$OUTD" "$CAP"

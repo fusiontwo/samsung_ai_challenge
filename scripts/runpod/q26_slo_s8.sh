@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Queue script (pod_chain.sh), session 1 of the "SLO guarantee" directive (2026-12-10 evening): the v1.3.2 candidate
+# IMAGE against same-pod references, the v1.3.0 IMAGE as the control, and the arms that decide the final config.
+# Every server here is the image itself (image-overlay mode, lib_image.sh): files, ENV, ENTRYPOINT and, for the
+# release-deciding runs, the config baked into the image. A run with `--config` is an ARM of the same image files.
+# Order = value for the release decision first (a pod can vanish mid-queue, 2026-12-10 03:56 KST):
+#   1. candidate image, COLD start (empty JIT caches), official sample, no tracing      [T1, gate F, start-up time]
+#   2. BF16 single-run reference of the official sample on this pod (R2 warm; R1 cold derived from it)
+#   3. no-reuse long answers (the sample's 10 summaries alone, Poisson 0.05 req/s): candidate, then the v1.3.0 image
+#   4. sustained Poisson 0.2 req/s in the sample's order: v1.3.0 image, then candidate
+#   5. round-robin order (T5 interleave, 0.1 req/s): candidate           [host KV tier / returning books: never measured]
+#   6. arms on Poisson 0.2: S9 late binding, T_MAX 0.5 s
+#   7. the candidate's own single run (R4 / R3), W03 burst (capacity diagnostic)
+# Blocks 5-7 are skipped when the session is past their time mark (LIMIT_*), so the approved GPU time is kept.
+# ESTIMATE: ~100 min of queue + ~25 min pod setup. Nothing here is an official verdict: the evaluator's reference
+# and pass rule are not published; every run is reported against every reference with the sensitivity multipliers.
+# Usage (on the pod, via pod_chain.sh): CAND_BUNDLE=artifacts/image_overlay/<dir> [V130_BUNDLE=...] q26_slo_s8.sh
+source /root/hermes/scripts/runpod/lib_campaign.sh
+source /root/hermes/scripts/runpod/lib_slo.sh
+source /root/hermes/scripts/runpod/lib_image.sh
+T0=$(date +%s)
+CAND=/root/hermes/${CAND_BUNDLE:?CAND_BUNDLE (image-overlay bundle of the candidate image) must be set}
+V130=/root/hermes/${V130_BUNDLE:-artifacts/image_overlay/v1.3.0}
+BF=$(cfg baseline/ref_bf16_uncapped.yaml)
+OS="--tasks official-sample"
+SUM="stress:$OS --kinds en_sum --arrival poisson --rate 0.05 --class capacity"
+P02="stress:$OS --arrival poisson --rate 0.2 --class capacity"
+ILV="stress:--scenario t5-interleave"
+W3S="stress:--scenario t2-burst"
+for b in "$CAND" "$V130"; do
+  [[ -f $b/manifest.json ]] || { _l note q26 - - STOP "bundle missing: $b"; exit 3; }
+done
+_l note q26 - - OK "candidate $(python3 -c "import json; m=json.load(open('$CAND/manifest.json')); print(m.get('image_id', '?')[:19], m.get('revision', m.get('labels', {}).get('org.opencontainers.image.revision', '?'))[:12])" 2>&1 | cut -c1-80)"
+
+# 1. the release artifact from a cold start, exactly as an evaluator container (no --config, no --trace)
+irun img-official-1 "$CAND" official
+started img-official-1
+if ! ok_in_ledger img-official-1; then
+  # the image did not start, did not finish, or does not run its own config: nothing else is a measurement of it
+  _l note q26 - - STOP "the candidate image did not produce a valid official-sample run: see img-official-1.log"
+  exit 3
+fi
+
+# 2. references on this pod (stock vLLM BF16/BF16 through the same launcher, baseline config)
+irun ref-warm "$CAND" single --config "$BF"
+REFS=("R2 BF16 warm=$OUT/ref-warm" "R1 BF16 cold (derived)=$OUT/ref-warm@cold")
+slo img-official-1 "T1 official sample 0.1 rps (image, cold start)" $OUT/ref-warm "${REFS[@]}"
+
+# 3. no prefix reuse, long answers: where a paced decode meets queued prefill work for longest
+irun sum005-cand "$CAND" "$SUM" --warm --trace
+slo sum005-cand "T8s summaries only, Poisson 0.05 rps" $OUT/ref-warm "${REFS[@]}"
+cpa $OUT/sum005-cand
+irun sum005-v130 "$V130" "$SUM" --trace
+started sum005-v130
+slo sum005-v130 "T8s summaries only, Poisson 0.05 rps" $OUT/ref-warm "${REFS[@]}"
+cpa $OUT/sum005-v130
+
+# 4. sustained load in the sample's order (v1.3.0 image is applied: its run first, then back to the candidate)
+irun p02-v130 "$V130" "$P02" --warm --trace
+slo p02-v130 "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
+cpa $OUT/p02-v130
+irun p02-cand "$CAND" "$P02" --warm --trace
+slo p02-cand "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
+cpa $OUT/p02-cand
+
+# 5. returning books (round-robin over the 10 books at the sample's rate)
+if within ${LIMIT_ILV:-62} interleave; then
+  irun ilv-cand "$CAND" "$ILV" --warm --trace
+  slo ilv-cand "T5 interleave 0.1 rps" $OUT/ref-warm "${REFS[@]}"
+  cpa $OUT/ilv-cand
+fi
+
+# 6. arms of the candidate image (config override: not the release configuration)
+for a in defer t050; do
+  if within ${LIMIT_ARMS:-78} "arm-$a"; then
+    irun p02-$a "$CAND" "$P02" --warm --trace --config "$(cfg experiments/a100/exp_v132_$a.yaml)"
+    slo p02-$a "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
+    cpa $OUT/p02-$a
+  fi
+done
+
+# 7. own single run (R4 warm, R3 cold derived) and the saturated burst
+if within ${LIMIT_OWN:-90} own-single; then
+  irun own-warm "$CAND" single --warm
+  slo own-warm "single run (sequential)" $OUT/ref-warm "R2 BF16 warm=$OUT/ref-warm"
+  OWN=("R4 own warm=$OUT/own-warm" "R3 own cold (derived)=$OUT/own-warm@cold")
+  for n in img-official-1 sum005-cand p02-cand ilv-cand; do
+    [[ -f $OUT/$n/summary.json ]] && slo $n "$n (all references)" $OUT/ref-warm "${REFS[@]}" "${OWN[@]}"
+  done
+fi
+if within ${LIMIT_W03:-98} w03; then
+  irun w03s-cand "$CAND" "$W3S" --warm --trace
+  slo w03s-cand "T2 burst of the 60 sample requests" $OUT/ref-warm "${REFS[@]}"
+  cpa $OUT/w03s-cand
+fi
+_l note q26 - - OK "queue finished after $(elapsed_min) min"
