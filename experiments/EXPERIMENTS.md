@@ -890,3 +890,28 @@ What the runs show:
 Consequence: MTP is an A100 **arm**, not the candidate (`configs/experiments/a100/exp_v132_mtp2.yaml`: context
 limit 212,992, margin 1.3 GiB, LL-DCE off, TPOT target on the reference line itself; `q26` block 6 starts with a
 start-only capacity probe and runs the arm only if the pool it really gets holds the largest sample request).
+
+**EXP-075, runs 4-6 (22:13-22:36 KST; the image `hermes:v1.3.2-rc8` itself, same client):**
+
+| run | config | requests / errors | answer lengths | TPOT | speculator counters | KV pool |
+|---|---|---|---|---|---|---|
+| `exp075-rc8-mtp2` | rc8 as built (552e1bd: full 1 + k step budget), MTP k=2 | 7 / 0 | **4, 2, 29, 2, 27, 2, 2 tokens, all finish reason `stop`** | - | 43 drafts, 86 draft tokens, 27 accepted | 107 blocks |
+| `exp075-rc8-nospec` | rc8, no speculator | 7 / 0 | 400 / 48 (all `length`) | summaries 169-172 ms, 48-token answers 197-200 ms | - | 176 blocks, 2.97 GiB |
+| `exp075-fix-mtp2` | rc8 + source of 9a9bcde mounted (speculative rows -> stock kernel), MTP k=2 | 7 / 0 | 400 / 48 (all `length`) | summaries 92-104 ms, 48-token answers 80-88 ms | 614 drafts, 1,228 draft tokens, 775 accepted (position 0: 455 = 74.1%, position 1: 320 = 52.1%) = **2.27 tokens per target forward** | 113 blocks, 2.14 GiB (-36%) |
+
+7. **Run 4 was wrong and the smoke gate did not see it** ("0 errors, repeat identical"): with both draft tokens
+   scheduled, a decode row has 3 query tokens; a batch of such rows is a uniform-decode batch that replays a FULL CUDA
+   graph, and it went through the SEG-FA2 split path, whose python-side lengths are those of the capture (and are
+   upper bounds for speculative rows: vLLM's own note on `seq_lens_cpu_upper_bound`). Run 3 looked right only because
+   the budget bug had trimmed the rows to 2 tokens (non-uniform, eager attention). Fix (9a9bcde): steps made only of
+   rows with <= 1 + k query tokens take the stock kernel; in mixed steps those rows are the leading decode-like rows
+   (reorder threshold 1 + k) and take the stock kernel on their sub-batch. Without a speculator every condition is
+   the one it was. `hermes:v1.3.2-rc8` does not contain the fix: no speculative run may use it. The smoke client now
+   reports finish reasons and `ended_before_half_max_tokens`.
+8. **With the fix (run 6):** every answer runs to its limit; the three 48-token answers equal the stock engine's
+   (run 5 without the speculator differs from stock on one of them: int8-KV numerics, the known near-tie class); the
+   summaries differ from every other run. Dev TPOT 0.55-0.61 of run 5 for summaries (functional only: the dev GPU
+   streams weights from host memory, so a saved forward saves more here than on an A100).
+9. Still open for MTP as a candidate: (a) the A100 pool under the 24 GiB plan (probe `cap-mtp2` in `q26`),
+   (b) speculative rows use the stock attention kernel, not the split-KV decode kernel (A100 step time NOT MEASURED),
+   (c) accuracy against the BF16 reference on the official sample, (d) a context limit below 262,144.

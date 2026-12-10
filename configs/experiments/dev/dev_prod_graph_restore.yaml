@@ -1,0 +1,12 @@
+# DEV ONLY (RTX 5080 16GB, functional only): dev_prod_graph_hostkv4 with a context limit and a host KV tier large
+# enough for documents that do NOT all fit the device pool. EXP-073 / 074 never left the device cache (6 documents
+# of 28,000 tokens = 156 blocks < the 183-block pool, and the 32,768-token limit allows no more). Here: 6 documents
+# of 40,000 tokens = 222 blocks > the pool, interleaved order, so every second-round request meets a document that
+# has been pushed out of the device pool and must come back from the host tier (or be prefilled again).
+# This is the path behind the "every request cold" reading of the official 0.0383 req/s (forensics H13).
+extends: dev_prod_graph_hostkv4.yaml
+name: dev-prod-graph-restore
+vllm_args:
+  max_model_len: 49152
+hermes:
+  host_kv_gib: 8
