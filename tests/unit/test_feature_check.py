@@ -98,6 +98,28 @@ def test_s7_parameters_must_be_echoed_by_the_controller():
     assert [x["flag"] for x in fc.check(wrong)["not_active"]] == ["HERMES_SLO_KAPPA_MAX"]
 
 
+def test_s10_s11_options_must_be_echoed_by_the_controller():
+    """The candidate config on an image without S10 / S11 (rc4 and before: no dec_ref_q / edf_shed in the installed
+    line) is a MISMATCH: the run would not be a measurement of its config."""
+    feats = ('{"HERMES_SLO": "1", "HERMES_SLO_KAPPA": "3.0", "HERMES_SLO_KAPPA_MAX": "6.0", '
+             '"HERMES_SLO_REF_STEP_RATIO": "0.85", "HERMES_SLO_EDF_FACTOR": "10", "HERMES_SLO_DEC_REF_Q": "0.25", '
+             '"HERMES_SLO_SPRINT_GUARD": "1", "HERMES_SLO_SPRINT_GUARD_NEXT": "1", "HERMES_SLO_EDF_SHED": "1"}')
+    head = f"[hermes] config=x\n[hermes] features {feats}\n"
+    rc4 = head + ("[hermes] (pid 2) slo: installed (kappa=3.0, kappa_max=6.0, kappa_emerg=0.0, ttft_target=4.0, "
+                  "t_max=1.0, sprint_guard=True, ref_step_ratio=0.85, ready_first=True, edf_factor=10.0, "
+                  "kappa_parity=True, parity_gain=1.0, parity_duty=True, defer=0.0)\n")
+    res = fc.check(rc4)
+    assert fc.verdict(res) == "MISMATCH"
+    assert {x["flag"] for x in res["not_active"]} == {"HERMES_SLO_DEC_REF_Q", "HERMES_SLO_SPRINT_GUARD_NEXT",
+                                                      "HERMES_SLO_EDF_SHED"}
+    rc5 = rc4.replace("defer=0.0)", "defer=0.0, dec_ref_q=0.25, sprint_guard_next=True, edf_shed=True, "
+                                    "shed_factor=10.0, shed_max_wait=900.0)")
+    res = fc.check(rc5)
+    assert fc.verdict(res) == "ALL_ACTIVE", res["not_active"]
+    off = rc5.replace("edf_shed=True", "edf_shed=False")
+    assert [x["flag"] for x in fc.check(off)["not_active"]] == ["HERMES_SLO_EDF_SHED"]
+
+
 JIT_WARN = ("(EngineCore pid=9) WARNING [jit_monitor.py:143] Triton kernel JIT compilation during inference: "
             "_merge_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.\n")
 

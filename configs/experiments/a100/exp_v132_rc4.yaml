@@ -1,0 +1,11 @@
+# ARM of the v1.3.2 candidate: the candidate as it was baked into hermes:v1.3.2-rc4 (S7 + S8 only): deadline factor 7,
+# no S10 (TPOT target from the least-squares decode fit, sprint guard without the following step), no S11.
+# NOT MEASURED.
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-rc4
+hermes:
+  env:
+    HERMES_SLO_EDF_FACTOR: "7"
+    HERMES_SLO_SPRINT_GUARD_NEXT: "0"
+    HERMES_SLO_DEC_REF_Q: "0"
+    HERMES_SLO_EDF_SHED: "0"

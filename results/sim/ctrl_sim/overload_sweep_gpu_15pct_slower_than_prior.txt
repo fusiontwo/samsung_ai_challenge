@@ -1,0 +1,22 @@
+# python benchmarks/sim/ctrl_sim.py --matrix --scenarios PN@0.05 PN@0.055 PN@0.06 PN@0.07 PN@0.1 --policies v130 v132-noshed v132 --seeds 5 --cost dec0=0.01863 --cost dec_row=0.00023 --cost dec_ctx=0.01449 --cost pf_fixed=0.023 --cost pf_tok=8.4525e-05 --cost pf_attn=0.966 --cost pf_ctx=2.875e-07 
+MODEL (ctrl_sim: real controller code, simulated A100 80GB PCIe costs) - not a measurement
+
+R1 = simulated cold single run, R2 = simulated warm single run (prefix resident); joint = TTFT and TPOT within 10x; '@ x0.9 / x0.8 / x0.7' = joint pass count if the reference were that much faster on both metrics; tolerance = 10 / max(worst TTFT, worst TPOT) against R1; 'TPOT at any stop' = worst mean TPOT had an answer ended at any token behind the first 7; pass counts are sums over the seeds, worst ratios the maximum over the seeds.
+
+| scenario | policy | QPS | R1 joint | R1 worst TTFT | R1 worst TPOT | R1 TPOT at any stop | R1 tolerance | R1 joint @ x0.9 / x0.8 / x0.7 | R2 joint | R2 worst TTFT | R2 worst TPOT | R2 joint @ x0.9 / x0.8 / x0.7 | decode rows | decode-only s | notes |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| PN@0.05 | v130 | 0.0370 | 205/300 | 36.94x blank | 11.15x sum | 11.54x | 0.271 | 191 / 174 / 163 | 205/300 | 36.9x blank | 11.15x sum | 191 / 174 / 163 | 1.12 | 200.0 | R1: cold_queued 94, paced_long 1; R2: cold_queued 94, paced_long 1; preemptions 1, recomputed 1088 tok |
+| PN@0.05 | v132-noshed | 0.0360 | 191/300 | 39.33x blank | 5.89x sum | 5.91x | 0.254 | 177 / 165 / 149 | 191/300 | 39.3x blank | 5.89x sum | 177 / 165 / 149 | 1.07 | 207.2 | R1: cold_queued 109; R2: cold_queued 109 |
+| PN@0.05 | v132 | 0.0360 | 268/300 | 105.88x next | 5.88x sum | 5.90x | 0.094 | 254 / 221 / 194 | 268/300 | 105.9x next | 5.88x sum | 254 / 221 / 194 | 1.06 | 208.2 | R1: cold_queued 32; R2: cold_queued 32 |
+| PN@0.055 | v130 | 0.0370 | 175/300 | 41.01x next | 11.22x sum | 11.97x | 0.244 | 163 / 147 / 136 | 175/300 | 41.0x next | 11.22x sum | 163 / 147 / 136 | 1.11 | 201.4 | R1: cold_queued 124, paced_long 1; R2: cold_queued 124, paced_long 1 |
+| PN@0.055 | v132-noshed | 0.0361 | 166/300 | 46.99x blank | 5.88x sum | 5.91x | 0.213 | 155 / 136 / 124 | 166/300 | 47.0x blank | 5.88x sum | 155 / 136 / 124 | 1.07 | 206.2 | R1: cold_queued 134; R2: cold_queued 134 |
+| PN@0.055 | v132 | 0.0361 | 256/300 | 80.67x blank | 5.88x sum | 5.91x | 0.124 | 239 / 194 / 165 | 256/300 | 80.7x blank | 5.88x sum | 239 / 194 / 165 | 1.07 | 205.9 | R1: cold_queued 44; R2: cold_queued 44 |
+| PN@0.06 | v130 | 0.0370 | 147/300 | 46.56x next | 11.23x sum | 11.83x | 0.215 | 134 / 121 / 109 | 147/300 | 46.6x next | 11.23x sum | 134 / 121 / 109 | 1.10 | 203.9 | R1: cold_queued 151, paced_long 2; R2: cold_queued 151, paced_long 2 |
+| PN@0.06 | v132-noshed | 0.0362 | 143/300 | 47.88x next | 5.90x sum | 5.91x | 0.209 | 131 / 116 / 101 | 143/300 | 47.9x next | 5.90x sum | 131 / 116 / 101 | 1.07 | 205.8 | R1: cold_queued 157; R2: cold_queued 157 |
+| PN@0.06 | v132 | 0.0361 | 247/300 | 51.29x next | 5.90x sum | 5.91x | 0.195 | 236 / 186 / 152 | 247/300 | 51.3x next | 5.90x sum | 236 / 186 / 152 | 1.06 | 207.9 | R1: cold_queued 53; R2: cold_queued 53 |
+| PN@0.07 | v130 | 0.0372 | 121/300 | 54.58x blank | 11.18x sum | 11.70x | 0.183 | 113 / 106 / 92 | 121/300 | 54.6x blank | 11.18x sum | 113 / 106 / 92 | 1.14 | 197.0 | R1: cold_queued 178, paced_long 1; R2: cold_queued 178, paced_long 1 |
+| PN@0.07 | v132-noshed | 0.0364 | 115/300 | 56.92x blank | 5.87x sum | 5.92x | 0.176 | 104 / 97 / 87 | 115/300 | 56.9x blank | 5.87x sum | 104 / 97 / 87 | 1.11 | 200.7 | R1: cold_queued 185; R2: cold_queued 185 |
+| PN@0.07 | v132 | 0.0364 | 235/300 | 102.06x next | 5.88x sum | 5.92x | 0.098 | 226 / 193 / 153 | 235/300 | 102.1x next | 5.88x sum | 226 / 193 / 153 | 1.12 | 197.5 | R1: cold_queued 65; R2: cold_queued 65 |
+| PN@0.1 | v130 | 0.0373 | 97/300 | 60.01x blank | 11.20x sum | 11.66x | 0.167 | 92 / 83 / 74 | 97/300 | 60.0x blank | 11.20x sum | 92 / 83 / 74 | 1.13 | 198.5 | R1: cold_queued 202, paced_long 1; R2: cold_queued 202, paced_long 1 |
+| PN@0.1 | v132-noshed | 0.0364 | 92/300 | 62.22x blank | 5.89x sum | 5.92x | 0.161 | 88 / 78 / 71 | 92/300 | 62.2x blank | 5.89x sum | 88 / 78 / 71 | 1.08 | 204.6 | R1: cold_queued 208; R2: cold_queued 208 |
+| PN@0.1 | v132 | 0.0366 | 206/300 | 102.71x blank | 5.89x sum | 5.92x | 0.097 | 199 / 147 / 110 | 206/300 | 102.7x blank | 5.89x sum | 199 / 147 / 110 | 1.13 | 196.8 | R1: cold_queued 94; R2: cold_queued 94 |

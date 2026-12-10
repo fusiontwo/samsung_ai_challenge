@@ -136,6 +136,32 @@ Added 2026-12-10 evening (HYPOTHESIS, arithmetic only; nothing here is measured)
   NOT DETERMINED. The next pod session measures the regime directly (summaries only, `--kinds en_sum`, Poisson near
   0.05 req/s and as a burst; then a higher rate over shorter documents), v1.3.0 image and candidate.
 
+**H13 (added 2026-12-10 21:20 KST; HYPOTHESIS, MODEL only): the official run was capacity-bound on documents that
+are not reused, and the queue order did the rest.** The closed-loop simulator (real controller code, section 6.2)
+with every request on a different book of the sample's size distribution, v1.3.0 policy:
+
+| Poisson arrivals (MODEL, 5 seeds x 60 requests) | QPS, costs as calibrated (A100 80GB PCIe, 12-10) | within SLO | QPS, GPU 15% slower | within SLO |
+|---|---:|---:|---:|---:|
+| 0.04 req/s | 0.0401 | 93% | 0.0358 | 87% |
+| 0.05 req/s | 0.0462 | 88% | 0.0370 | 68% |
+| 0.055 req/s | not run | not run | 0.0370 | 58% |
+| 0.06 req/s | 0.0482 | 78% | 0.0370 | 49% |
+| 0.07 req/s | 0.0483 | 59% | 0.0372 | 40% |
+| 0.10 req/s | 0.0487 | 37% | 0.0373 | 32% |
+
+The official pair (0.0383 req/s, about 57%) lies on these curves: the QPS is the prefill capacity (it does not move
+with the arrival rate once the rate exceeds it) and the attainment falls with the overload. It is the first
+simulated scenario that gives both numbers at once. What it rests on, and why it is not a determination: one free
+parameter (the arrival rate, or equivalently how much longer the hidden documents are), an assumed speed of the
+evaluator's card relative to the 80GB PCIe pod, the assumption of no prefix reuse, and a simulator whose calibration
+was checked on W03 and the public sample only. It also does not say whether such a run can pass at all: if the
+rule needs every request within the SLO, no order passes an overload and only prefill capacity counts; if it needs
+a share of them, the order matters most (same sweep with the candidate: 85% at 0.055 req/s on the slower GPU, 55%
+without S11). What it changes in the plan: the deadline order is treated as a release-relevant mechanism (S11), the
+pod queue measures a no-reuse overload on the image (`t8-overload`), and question 3 of the inquiry (section 9: must
+every request be within the SLO, or is there a minimum share) is the one whose answer says whether the order can
+decide such a run. The inquiry does not ask for the arrival rate or the documents (hidden scenario content).
+
 ## 4. Defects confirmed in v1.3.0 itself (independent of which scenario was run)
 
 **D1. TPOT pacing is relative to our own decode step, not to the reference's (ROOT CAUSE CONFIRMED for the latent
@@ -271,6 +297,66 @@ Tooling added: `slo_eval.py` (attainment against R1-R4, official accuracy rule),
 classes), `feature_check.py` checks the S7 parameters the controller echoes (a v1.3.1 config on a build without S7 is
 a MISMATCH), internal gate thresholds 7x / 23.5 GiB.
 
+### 6.2 S10 / S11 and the closed-loop simulator (2026-12-10 20:30-21:10 KST; exact, scheduling only; compliance row 12d)
+
+`benchmarks/sim/ctrl_sim.py` runs the REAL controller code (`slo_controller`, `prefix_defer`) in a closed loop
+against simulated A100 step costs (calibration against the 12-10 A100 runs: W03 QPS -1.3%, worst TTFT +1.6%, TPOT
++5-7%). Everything below is MODEL; files in `results/sim/ctrl_sim/` (`s10_s11_matrix*`, `decision_matrix`,
+`ceiling_matrix*`).
+
+What the simulator showed about the candidate as it stood (S7 + S8, image rc4):
+
+- **The decode fit of the step model is a mean.** A decode-only step is booked together with the launch of the next
+  prefill chunk (0.1-0.15 s on the engine thread, section 11.2 of the bubble record); where prefill is sustained
+  under a long answer such steps are frequent enough to pass the 2x trim, and the fit rises to 1.4-1.9x the true
+  step (4.6x with a GPU slower than the prior). The TPOT target tau = kappa x 0.85 x fit rises with it; the only
+  guard was the 0.04 s cap. The 12-10 A100 runs had healthy fits (dec0 0.0118-0.0145), so this is not a cause of
+  the official failure; it is a way the S8 bound could have been missed in the regime it was built for.
+  **S10:** tau uses `StepModel.decode_ref` = min(fit, lower quartile of observed / prior shape)
+  (`HERMES_SLO_DEC_REF_Q=0.25`). With a GPU 15% slower than the prior and a parity ceiling of 8.0 the worst
+  stop-anywhere TPOT is 7.7x instead of 10.3x; at the candidate's ceiling 6.0 it is 5.9x in every scenario.
+- **The sprint guard compared the paused decode's allowance with the sprint step only**; its next token comes from
+  the step after it (1.08-1.36x the bound at token 2). **S10:** `HERMES_SLO_SPRINT_GUARD_NEXT=1` counts both; the
+  running-mean TPOT is within the bound at every token in the simulator (test `test_v132_bound_is_strict_with_the_sprint`).
+- **Deadline factor 7 (S7 A4) loses requests where cold documents queue** (interleave 0.1 req/s: 297 vs 299 of 300;
+  no reuse 0.05 req/s: 258 vs 265): it moves the order towards first-come-first-served. The candidate goes back to
+  10 (v1.3.0's order, the bound itself).
+- **Parity ceiling 5.5-9.0, S9 late binding, step cap 0.75 / 0.5 s: no resolvable gain** (ceiling: 1-3.5% of
+  tolerance; S9: 591 vs 596 of 600 on the interleave; 0.5 s loses). They stay arms; they are no longer in the pod queue.
+- **Under overload EDF is the wrong order.** With arrivals above the prefill capacity (no reuse: capacity is about
+  0.046-0.048 req/s for the sample's book sizes) EDF serves the documents that have already lost their bound first
+  and the ones behind them lose theirs too. **S11** (`HERMES_SLO_EDF_SHED=1`): Moore-Hodgson over the waiting cold
+  documents (a document and the waiting requests that share its prefix are one job; when a bound cannot be met, the
+  job that costs the most GPU time per request among those whose removal restores it goes behind the others); with
+  every bound reachable the order is exactly EDF, and a document that has waited 900 s is never moved back (client
+  timeout 3,600 s). No request is dropped or answered differently.
+
+| scenario (MODEL, 5 seeds x 60 requests, joint pass against the simulated cold reference) | v1.3.0 | rc4 (S7 + S8, factor 7) | candidate without S11 | candidate |
+|---|---:|---:|---:|---:|
+| no reuse, Poisson 0.03 req/s (below capacity) | 300 | 296 | 300 | 300 |
+| no reuse, Poisson 0.04 req/s | 280 | 281 | 283 | 298 |
+| no reuse, Poisson 0.05 req/s | 264 | 258 | 265 | 291 |
+| no reuse, Poisson 0.07 req/s | 177 | 159 | 172 | 265 |
+| no reuse, Poisson 0.10 req/s | 112 | 94 | 112 | 231 |
+| T8 preset | 294 | 282 | 291 | 296 |
+| interleave 0.1 req/s | 300 | 297 | 299 | 299 |
+| public sample; sustained 0.2 / 0.3 req/s in the sample's order; T3; T4; T5 | 300 | 300 | 300 | 300 |
+| burst of the 60 sample requests (T2) | 270, QPS 0.2336 | 270, QPS 0.2328 | 270, QPS 0.2322 | 270, QPS 0.2266 |
+| worst TPOT if a stream stopped at any token (all scenarios) | 11-28x | 6.0-13.2x | 5.9-6.0x | 5.9-6.0x |
+
+(`results/sim/ctrl_sim/s10_s11_matrix.txt`, `overload_sweep.txt`; `*_gpu_15pct_slower_than_prior.txt` for the same with
+a GPU slower than the controller's prior.) Two things in it were not expected: **rc4 was WORSE than v1.3.0 wherever
+cold documents queue** (the deadline factor 7 of S7), and the stop-anywhere TPOT of rc4 reached 13x on the
+interleave at 0.2 req/s (the sprint guard). Both are gone in the candidate.
+The burst row is the cost of S11: one book misses its bound either way (the sum of the prefills exceeds 10x that
+book's own prefill); S11 moves a mid-sized book behind the two longest, so the same number passes, the late book is
+later (17x instead of 10.7x) and the makespan is 0.5-2.4% longer.
+
+What this does NOT establish: that the official run was an overload (section 3, H13: the simulator reproduces the
+pair "0.037 req/s, 58%" for v1.3.0 with one free parameter and an assumed GPU speed; that is a hypothesis), and how
+the real engine behaves under S11 (queue API, block hashes, projection error). The A100 measurement is block 4 of `q26_slo_s8.sh` (`t8-overload`: 22
+cold requests, one per book, Poisson 0.1 req/s; candidate against the `noshed` arm and the v1.3.0 image).
+
 ## 7. References and workload suite
 
 References, always measured on the same GPU as the candidate and on the same requests: **R1** BF16 cold (prefix cache
@@ -301,12 +387,12 @@ lays them over the pod's base filesystem and verifies every file, `scripts/runpo
 server from `env -i` with the image ENV / ENTRYPOINT / baked-in config (`docs/status/release_artifact_validation.md`;
 local proof: 0 mismatching files against the real image; the pod side has not run on a pod yet).
 
-- `scripts/runpod/q26_slo_s8.sh` (session 1; ESTIMATE ~64 min for the deciding blocks, up to ~112 min, + ~25 min
+- `scripts/runpod/q26_slo_s8.sh` (session 1; ESTIMATE ~80 min for the deciding blocks, up to ~120 min, + ~25 min
   setup): candidate image from a cold start with the official client -> BF16 reference on the pod (R2 warm, R1 cold
-  derived) -> returning books (round-robin order, never measured on an A100 for any build) -> the 10 summaries alone
-  at Poisson 0.05 req/s, candidate and v1.3.0 image (the regime where D1 would bind) -> burst of the 60 sample
-  requests, parity ceiling 6.0 against 8.0 -> Poisson 0.2 req/s, candidate against the S9 arm -> as time allows:
-  v1.3.0 image at 0.2 req/s, step cap 0.5 s, own single run (R4 / R3).
+  derived) -> returning books (round-robin order, never measured on an A100 for any build) -> no reuse above
+  capacity (`t8-overload`): its own sequential BF16 reference, the candidate, the arm without S11 -> burst of the 60
+  sample requests -> own single run (R4 / R3) and every run against all four references -> as time allows: the
+  v1.3.0 image on the overload workload, Poisson 0.2 req/s (candidate, v1.3.0 image).
 - `scripts/runpod/q27_final_image.sh` (session 2; ~50-60 min + setup): the final image in release mode only (no
   tracing, no config override): cold-start official sample, references, non-root start, returning books, own single
   run, repeat. Its result directories are what `scripts/release_check.sh` takes.

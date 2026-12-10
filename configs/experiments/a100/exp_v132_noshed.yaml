@@ -1,0 +1,7 @@
+# ARM of the v1.3.2 candidate: S11 overload order OFF (plain EDF among waiting cold documents, as v1.3.0 .. rc4).
+# The pair candidate / this arm on a no-reuse overload workload is the measurement of S11. NOT MEASURED.
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-noshed
+hermes:
+  env:
+    HERMES_SLO_EDF_SHED: "0"

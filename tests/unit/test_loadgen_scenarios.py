@@ -264,7 +264,7 @@ def test_scenario_presets_expand_and_explicit_arguments_override(capsys):
         assert reqs and [r["offset"] for r in reqs] == sorted(r["offset"] for r in reqs), name
     # the burst of everything and the 0.2 req/s presets are capacity, the rest release
     cap = {n for n, v in loadgen.SCENARIOS.items() if v[1] == "capacity"}
-    assert cap == {"t2-burst", "t2-w03", "t4-lag-r02", "t6-mmpp-r02", "t6-onoff-r02"}
+    assert cap == {"t2-burst", "t2-w03", "t4-lag-r02", "t6-mmpp-r02", "t6-onoff-r02", "t8-overload"}
     # the presets on the official task set are the ones over the official books with the sample's per-book counts
     sample = {n for n, v in loadgen.SCENARIOS.items() if v[2] and loadgen.OS in v[2]}
     assert sample == {"t2-burst", "t3-g0", "t3-g5", "t3-g20", "t4-lag-r01", "t4-lag-r02", "t5-interleave",
@@ -344,3 +344,17 @@ def test_heldout_books_of_the_presets(gen, monkeypatch):
     # T10's listing counts the book that does not fit max_model_len (9 books, 54 requests)
     line = next(l for l in loadgen.list_scenarios().splitlines() if l.startswith("t10-holdout"))
     assert line.split()[4] == "54"
+
+
+def test_overload_preset_is_one_cold_request_per_book_above_capacity(gen, monkeypatch):
+    """t8-overload: the sample's 10 books and T7 / T8's 12, one request each (no prefix reuse), kinds in turn, in a
+    seeded shuffle, Poisson 0.1 req/s (the 22 prefills alone take longer than the arrivals). Capacity class."""
+    monkeypatch.setattr(loadgen, "all_book_ids", lambda: list(range(0, 150)))
+    books, reqs = loadgen.build(None, args("--tokenizer", "x", "--scenario", "t8-overload"))
+    assert len(books) == 22 == len(set(books)) == len(reqs) and sorted(r["ref"] for r in reqs) == sorted(books)
+    assert not set(books) & set(loadgen.T10_BOOKS) and set(loadgen.bench.BOOK_IDS) <= set(books)
+    assert {r["kind"] for r in reqs} == {S, N, B}
+    assert [r["ref"] for r in reqs] != books                                    # shuffled, not book order
+    assert loadgen.SCENARIOS["t8-overload"][1] == "capacity"
+    again = loadgen.build(None, args("--tokenizer", "x", "--scenario", "t8-overload"))[1]
+    assert [r["ref"] for r in again] == [r["ref"] for r in reqs]                # seeded

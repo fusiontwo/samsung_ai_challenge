@@ -44,7 +44,8 @@ def _no_reuse(n=24, rate=0.2):
 # ----------------------------------------------------------------------------------------------------------------
 # presets, clean-up, determinism
 # ----------------------------------------------------------------------------------------------------------------
-@pytest.mark.parametrize("name, path", [("v130", "configs/production/submission.yaml"),
+@pytest.mark.parametrize("name, path", [("v130", "configs/archive/v1.3.0_submission.yaml"),
+                                        ("v132", "configs/production/submission.yaml"),
                                         *sorted(cs.POLICY_CONFIGS.items())])
 def test_presets_are_the_configs(name, path):
     """The named policies must be what the launcher would set from the YAML files (same effective options)."""
@@ -235,6 +236,15 @@ def test_v131_bound_is_strict_with_the_sprint():
     assert x <= TOL * V131_BOUND, (x, rid, k)
 
 
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_v132_bound_is_strict_with_the_sprint(seed):
+    """S10 (SPRINT_GUARD_NEXT): the guard counts the step that decodes the paused request, so the running-mean TPOT
+    stays within the bound at every token, the second one included (the xfail above is the rc4 guard)."""
+    _, sim = cs.run_one("T5", "v132", seed=seed, keep_sim=True)
+    x, rid, k = _worst_mean_tpot(sim)
+    assert x <= TOL * cs.POLICIES["v132"]["KAPPA_MAX"] * cs.POLICIES["v132"]["REF_STEP_RATIO"], (x, rid, k)
+
+
 def test_v130_sprint_pauses_the_summary_without_a_guard():
     """Defect D6: in v1.3.0 the sprint of the short answers stops the summary's decode for their whole answer."""
     _, sim = cs.run_one("T5", "v130", seed=0, keep_sim=True)
@@ -286,3 +296,26 @@ def test_cli_labels_everything_as_model(capsys, tmp_path):
     assert cs.main(["--scenario", "T4", "--policy", "v131", "--set", "KAPPA=3.0", "--md"]) == 0
     text = capsys.readouterr().out
     assert text.startswith("MODEL") and "R2 warm" in text
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# S11 overload order (MODEL)
+# ----------------------------------------------------------------------------------------------------------------
+def test_overload_order_keeps_more_requests_within_the_bound_when_cold_documents_queue():
+    """No reuse, arrivals above the prefill capacity: EDF serves the documents that have lost their bound first;
+    the Moore-Hodgson order keeps the largest set that can still meet it."""
+    gain = 0
+    for seed in (0, 1):
+        on, off = cs.run_one("PN@0.05", "v132", seed=seed), cs.run_one("PN@0.05", "v132-noshed", seed=seed)
+        assert on["n"] == off["n"]
+        assert on["controller"]["stats"]["shed_reorders"] > 0 and not off["controller"]["stats"].get("shed_reorders")
+        assert not on["controller"]["stats"].get("shed_errors")
+        gain += on["slo"]["R1"]["joint_pass"] - off["slo"]["R1"]["joint_pass"]
+    assert gain >= 5, gain
+
+
+@pytest.mark.parametrize("scenario", ["T1", "T5", "OS@0.2"])
+def test_overload_order_is_the_edf_order_without_overload(scenario):
+    on, off = cs.run_one(scenario, "v132", seed=0), cs.run_one(scenario, "v132-noshed", seed=0)
+    assert not on["controller"]["stats"].get("shed_reorders")
+    assert on["qps"] == off["qps"] and on["slo"] == off["slo"]

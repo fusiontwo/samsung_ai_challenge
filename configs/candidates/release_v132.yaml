@@ -14,6 +14,9 @@
 #       costs is certain: one more server start before the port opens (dev GPU 2026-12-10: +135 s; A100 ESTIMATE
 #       +150-290 s of the 900 s readiness window). The start-up path of v1.3.0 is the one that started on the official
 #       evaluator, so the candidate keeps it unchanged.
+#   B3-B5 (evening of 2026-12-10, from the closed-loop simulator, all MODEL): see configs/production/submission.yaml
+#       (S10 robust decode reference for the TPOT target, S11 overload order, deadline factor 10). Arms: exp_v132_rc4
+#       (none of them = what hermes:v1.3.2-rc4 bakes), exp_v132_noshed, exp_v132_edf7.
 extends: release_v131.yaml
 name: v1.3.2-parity
 hermes:
@@ -21,3 +24,7 @@ hermes:
     HERMES_SLO_KAPPA: "3.0"           # B1: floor (no TTFT pressure)
     HERMES_SLO_KAPPA_MAX: "6.0"       #     ceiling (beyond it only TTFT grows: capacity, not policy)
     HERMES_SLO_KAPPA_PARITY: "1"
+    HERMES_SLO_EDF_FACTOR: "10"       # B3: deadline order of v1.3.0 (S7: 7; ctrl_sim MODEL: 7 loses under sustained load)
+    HERMES_SLO_SPRINT_GUARD_NEXT: "1" # B4 (S10): sprint guard counts the step that decodes the paused request
+    HERMES_SLO_DEC_REF_Q: "0.25"      # B4 (S10): TPOT target from the lower quartile of the decode-only steps
+    HERMES_SLO_EDF_SHED: "1"          # B5 (S11): overload order (Moore-Hodgson); EDF while every bound is reachable

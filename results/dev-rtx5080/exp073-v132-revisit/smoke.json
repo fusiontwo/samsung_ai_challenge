@@ -1,0 +1,128 @@
+{
+ "summary": {
+  "requests": 13,
+  "errors": 0,
+  "repeat_identical": true,
+  "max_tpot_ms": 164.82430329786905,
+  "max_ttft_s": 155.07041912299974
+ },
+ "requests": [
+  {
+   "doc": 0,
+   "k": 0,
+   "tokens": 400,
+   "ttft_s": 76.14804952099985,
+   "tpot_ms": 158.69837505012302,
+   "error": null,
+   "output_sha1": "00d9ec2efe74d6ca"
+  },
+  {
+   "doc": 1,
+   "k": 0,
+   "tokens": 400,
+   "ttft_s": 125.91924362400096,
+   "tpot_ms": 155.40987087468667,
+   "error": null,
+   "output_sha1": "cca097fb1bc8bda6"
+  },
+  {
+   "doc": 2,
+   "k": 0,
+   "tokens": 400,
+   "ttft_s": 155.07041912299974,
+   "tpot_ms": 155.7384521002497,
+   "error": null,
+   "output_sha1": "3964764e5cb797e4"
+  },
+  {
+   "doc": 3,
+   "k": 0,
+   "tokens": 400,
+   "ttft_s": 89.27306689500074,
+   "tpot_ms": 156.7636269774449,
+   "error": null,
+   "output_sha1": "8359bcdb1d73d88c"
+  },
+  {
+   "doc": 4,
+   "k": 0,
+   "tokens": 400,
+   "ttft_s": 139.19597190100103,
+   "tpot_ms": 155.64774556892223,
+   "error": null,
+   "output_sha1": "f76e9daff26abd42"
+  },
+  {
+   "doc": 5,
+   "k": 0,
+   "tokens": 400,
+   "ttft_s": 111.65754273200037,
+   "tpot_ms": 155.8416444937361,
+   "error": null,
+   "output_sha1": "bfe2d3b962fb8685"
+  },
+  {
+   "doc": 0,
+   "k": 1,
+   "tokens": 48,
+   "ttft_s": 21.493676766000135,
+   "tpot_ms": 155.92277968081615,
+   "error": null,
+   "output_sha1": "030674d6a9ea5523"
+  },
+  {
+   "doc": 1,
+   "k": 1,
+   "tokens": 48,
+   "ttft_s": 7.3911641069989855,
+   "tpot_ms": 155.58520576598042,
+   "error": null,
+   "output_sha1": "6ac1a613dada2fcb"
+  },
+  {
+   "doc": 2,
+   "k": 1,
+   "tokens": 48,
+   "ttft_s": 3.6573467739999614,
+   "tpot_ms": 164.82430329786905,
+   "error": null,
+   "output_sha1": "993f78b75420124e"
+  },
+  {
+   "doc": 3,
+   "k": 1,
+   "tokens": 48,
+   "ttft_s": 3.8941078099996957,
+   "tpot_ms": 154.59118542554629,
+   "error": null,
+   "output_sha1": "a19be8695f0f37f3"
+  },
+  {
+   "doc": 4,
+   "k": 1,
+   "tokens": 48,
+   "ttft_s": 3.717697654999938,
+   "tpot_ms": 161.9698254255243,
+   "error": null,
+   "output_sha1": "9208aa2bc5dcec72"
+  },
+  {
+   "doc": 5,
+   "k": 1,
+   "tokens": 48,
+   "ttft_s": 5.17565642199952,
+   "tpot_ms": 163.43623093617933,
+   "error": null,
+   "output_sha1": "50c3f82117ef5fd9"
+  },
+  {
+   "doc": 0,
+   "k": "repeat",
+   "tokens": 48,
+   "ttft_s": 3.678097465999599,
+   "tpot_ms": 156.7135369999999,
+   "error": null,
+   "output_sha1": "030674d6a9ea5523"
+  }
+ ]
+}

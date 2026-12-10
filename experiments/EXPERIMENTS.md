@@ -803,3 +803,24 @@ What it does NOT show: the returning-document path. The dev KV pool holds 147,45
 80K, so nothing was evicted: the host tier received 1.51 GB (`GPU_to_CPU`) and gave back 0 bytes (`CPU_to_GPU`).
 EXP-073 uses more document tokens than the pool holds and arrivals slow enough for a document to be evicted before
 its next request arrives.
+
+### EXP-073 — the candidate image with documents that come back later (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-10 20:14-20:40 KST)
+`hermes:v1.3.2-rc4` (sha256:0d2fcb8b..., built from 5fd1ff7; the image bakes the candidate), config override
+`configs/experiments/dev/dev_prod_graph_hostkv4.yaml` (the production config + dev offload, 32K context, host tier
+4 GiB), smoke client `--docs 6 --doc-tokens 28000 --per-doc 2 --rate 0.012 --order interleave`. Run dir
+`results/dev-rtx5080/exp073-v132-revisit` (provenance `mode: docker`, `config_override` recorded).
+
+Result: 13 / 13 requests, 0 errors, the repeated request identical, 25 of 25 requested features active, ready after
+165 s, GPU peak 15.39 GiB device (own 13.79), host MemAvailable minimum 26 GB, 0 preemptions.
+
+**It still does NOT show the returning-document path, and the reason is my reading of the pool size.** The log line
+`GPU KV cache size: 149,913 tokens` is not the limit: vLLM's extensible KV cache grew to 183 blocks of 1,088 tokens
+(199,104 tokens, `Extended KV cache to 183 blocks`), and six 28,000-token documents need 156. Every follow-up was a
+device cache hit (`prompt_tokens_cached_by_source{device}` 190,400 = 7 x 27,200; follow-up TTFT 3.7-7.4 s, one 21.5 s
+behind the prefill of the last document). Host tier: 3.02 GB written (`GPU_to_CPU`), 0 bytes read back
+(`CPU_to_GPU`), `external_prefix_cache_hits` 0 of 173,871 queried tokens: a copy of every document was stored, none
+was needed. What is known about the restore path from the A100: it worked in the v1.2.2 runs of 2026-12-09 / 10
+(`w03-v122-l1`: 3.05 GB read back, 177,344 tokens of host hits); in every v1.3.0-family A100 run the counter is 0
+because the book-major workloads never evicted a document that was still needed. The scheduler policies of v1.3.x
+with a document restored from the host tier: NOT EXERCISED anywhere so far. EXP-074 sizes the test by blocks
+(8 x 26 blocks > 183).

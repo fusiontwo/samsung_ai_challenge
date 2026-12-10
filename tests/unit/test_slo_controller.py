@@ -1058,3 +1058,189 @@ def test_late_binding_measures_the_step_from_its_own_launch_after_an_idle_period
     # an empty (deferred) step in flight behind it adds nothing
     st.pending.append((object(), 100.1, (0, 0.0, 0, 0.0), 0.0, ()))
     assert abs(st.inflight_remaining(100.3) - 0.3) < 1e-9
+
+
+def test_decode_ref_ignores_decode_steps_booked_with_a_chunk_launch(monkeypatch):
+    """S10: the TPOT target is a multiple of the batch-1 decode step. Decode-only steps booked together with the
+    launch of the next prefill chunk (0.1-0.15 s) raise the least-squares fit when they are frequent; the lower
+    quartile of the observations does not move, and the target follows it."""
+    true = lambda n, c: 0.0130 + 0.00044 * n + 0.0126 * c          # A100 80GB PCIe, 2026-12-10
+    m = slo.StepModel()
+    for i in range(200):
+        n, c = 1 + i % 2, 0.15
+        m.observe(0, 0.0, n, c, 0.13 if i % 5 < 2 else true(n, c))   # 40% of the decode-only steps carry a launch
+    m._refit()
+    assert m.predict_decode(1, 0.15) > 1.5 * true(1, 0.15)          # the defect: the fit is a mean
+    monkeypatch.setattr(slo, "DEC_REF_Q", 0.0)
+    assert m.decode_ref(0.15) == m.predict_decode(1, 0.15)          # off = the fit alone (rc4 and before)
+    monkeypatch.setattr(slo, "DEC_REF_Q", 0.25)
+    m._refit()
+    assert 0.9 * true(1, 0.15) <= m.decode_ref(0.15) <= 1.05 * true(1, 0.15)
+    # the target (tau) follows the robust step
+    monkeypatch.setattr(slo, "REF_STEP_RATIO", 0.85)
+    st = slo._State()
+    st.model = m
+    st.kappa = 6.0
+    r = FakeReq("r", 150_000, 1200, 0.0)
+    r.num_computed_tokens, r._produced = 150_000, 10
+    st.first["r"] = 0.0
+    _, tau, _, _ = slo.decode_allowance(st, r, 1.0, 1.0, m)
+    assert tau <= 6.0 * 0.85 * 1.05 * true(1, 0.15)                 # <= 5.4x the true step (fit alone: capped at 0.04 s)
+
+
+def test_decode_ref_stays_at_the_fit_when_the_steps_are_undisturbed(monkeypatch):
+    monkeypatch.setattr(slo, "DEC_REF_Q", 0.25)
+    m = slo.StepModel()
+    import random
+    rnd = random.Random(3)
+    for i in range(300):
+        n, c = 1 + i % 3, 0.05 * (i % 6)
+        m.observe(0, 0.0, n, c, (0.0130 + 0.00044 * n + 0.0126 * c) * rnd.gauss(1.0, 0.03))
+    m._refit()
+    for c in (0.0, 0.1, 0.29):
+        fit, ref = m.predict_decode(1, c), m.decode_ref(c)
+        assert 0.93 * fit <= ref <= fit, (c, fit, ref)              # a few percent below the mean, never above
+    few = slo.StepModel()
+    for _ in range(8):
+        few.observe(0, 0.0, 1, 0.0, 0.5)
+    few._refit()
+    assert few.dec_scale is None and few.decode_ref(0.0) == few.predict_decode(1, 0.0)   # too few observations
+
+
+def test_sprint_guard_counts_the_step_that_decodes_the_paused_request(monkeypatch):
+    """S10: a decode left out of an exclusive sprint step gets its next token from the step after it. With
+    SPRINT_GUARD_NEXT the allowance must cover both steps; without it (rc4) the sprint step alone."""
+    monkeypatch.setattr(slo, "SPRINT_N", 128)
+    monkeypatch.setattr(slo, "SPRINT_T", 2.5)
+    monkeypatch.setattr(slo, "KAPPA", 3.5)
+    monkeypatch.setattr(slo, "KAPPA_MAX", 3.5)
+    monkeypatch.setattr(slo, "SPRINT_GUARD", True)
+    monkeypatch.setattr(slo, "MARGIN_S", 0.0)
+    monkeypatch.setattr(slo, "SAFETY", 1.0)
+    st = slo._State()
+    st.model.dec, st.model.mix = list(_PCIE_DEC), list(_PCIE_MIX)
+    summ = FakeReq("summ", 70_000, 1200, 0.0)
+    summ.num_computed_tokens, summ._produced = 70_000, 2
+    blank = FakeReq("blank", 70_100, 128, 0.0)
+    blank.num_computed_tokens, blank._produced = 70_100, 1
+    summ.sampling_params = types.SimpleNamespace(max_tokens=1200)
+    blank.sampling_params = types.SimpleNamespace(max_tokens=128)
+    st.first["blank"] = 10.0
+    m = st.model
+    t_sp = m.predict_decode(1, 0.0701)
+    t_next = m.predict_decode(2, 0.1401)
+    tau = slo.decode_allowance(st, summ, 10.0, 10.0, m)[1]
+    # allowance of the summary = 1.5 sprint steps: covers the sprint step, not the sprint step plus its own
+    st.first["summ"] = 10.0 - (tau * 1 - 1.5 * t_sp)
+    assert t_sp < slo.decode_allowance(st, summ, 10.0, 10.0, m)[0] < t_sp + t_next
+    sched = types.SimpleNamespace(running=[summ, blank], waiting=[], max_num_scheduled_tokens=8192, kv_cache_manager=None)
+    monkeypatch.setattr(slo, "SPRINT_GUARD_NEXT", False)
+    assert slo.plan_step(st, sched, 10.0, 10.0) == (1, 0) and sched.running[0] is blank       # rc4: exclusive
+    monkeypatch.setattr(slo, "SPRINT_GUARD_NEXT", True)
+    sched.running = [summ, blank]
+    assert slo.plan_step(st, sched, 10.0, 10.0) == (2, 0)                                     # shared: both decode
+
+
+class _WQ(list):
+    def remove_requests(self, reqs):
+        for r in reqs:
+            self.remove(r)
+
+    def prepend_request(self, r):
+        self.insert(0, r)
+
+
+def _shed_world(monkeypatch, reqs, running=(), now=1000.0):
+    """Waiting cold documents with a linear prefill model (1 s per 1,000 tokens): single run of n tokens = n / 1000 s,
+    bound = arrival + 10 x that."""
+    monkeypatch.setattr(slo, "EDF_SHED", True)
+    monkeypatch.setattr(slo, "EDF_FACTOR", 10.0)
+    monkeypatch.setattr(slo, "SHED_FACTOR", 10.0)
+    st = slo._State()
+    st.model = types.SimpleNamespace(prefill_time=lambda start, n, b: n / 1000.0)
+    q = _WQ(reqs)
+    sched = types.SimpleNamespace(waiting=q, running=list(running), max_num_scheduled_tokens=8192,
+                                  hash_block_size=1000, kv_cache_manager=None)
+    changed = slo.edf_reorder(st, sched, 0.0, now)
+    return [r.request_id for r in q], changed
+
+
+def _doc(rid, tokens, due_in, now=1000.0, doc=None, shared=None):
+    """A waiting cold request whose 10x bound ends `due_in` seconds from now."""
+    n_h = tokens // 1000
+    d = rid if doc is None else doc
+    hashes = [(d, i) for i in range(n_h if shared is None else shared)] + [(rid, i) for i in range(n_h)][:n_h - (shared or n_h)]
+    return types.SimpleNamespace(request_id=rid, num_prompt_tokens=tokens, num_computed_tokens=0, status="WAITING",
+                                 arrival_time=now + due_in - 10 * tokens / 1000.0, block_hashes=hashes,
+                                 sampling_params=types.SimpleNamespace(max_tokens=1200))
+
+
+def test_shed_order_is_the_edf_order_while_every_bound_is_reachable(monkeypatch):
+    n0 = slo.STATS["shed_reorders"]
+    order, _ = _shed_world(monkeypatch, [_doc("c", 6_000, 30), _doc("a", 10_000, 10), _doc("b", 6_000, 16)])
+    assert order == ["a", "b", "c"]                                  # 10 s, 16 s, 22 s: all within their bounds
+    assert slo.STATS["shed_reorders"] == n0
+
+
+def test_shed_order_keeps_the_largest_set_that_can_meet_its_bound(monkeypatch):
+    """Moore-Hodgson: EDF (a, b, c) ends at 10, 16, 22 s against bounds 10, 12, 16 s: b and c are lost behind a.
+    Without a they end at 6 and 12 s: two requests within the bound instead of one."""
+    reqs = [_doc("a", 10_000, 10), _doc("b", 6_000, 12), _doc("c", 6_000, 16)]
+    n0 = slo.STATS["shed_reorders"]
+    order, changed = _shed_world(monkeypatch, list(reqs))
+    assert order == ["b", "c", "a"] and changed
+    assert slo.STATS["shed_reorders"] == n0 + 1
+    monkeypatch.setattr(slo, "EDF_SHED", False)                      # off: the EDF order of v1.3.x
+    q = _WQ(list(reqs))
+    st = slo._State()
+    st.model = types.SimpleNamespace(prefill_time=lambda start, n, b: n / 1000.0)
+    slo.edf_reorder(st, types.SimpleNamespace(waiting=q, running=[], max_num_scheduled_tokens=8192), 0.0, 1000.0)
+    assert [r.request_id for r in q] == ["a", "b", "c"]
+
+
+def test_shed_order_moves_a_document_that_has_lost_its_bound_behind_the_others(monkeypatch):
+    order, _ = _shed_world(monkeypatch, [_doc("lost", 60_000, 20), _doc("y", 20_000, 100), _doc("z", 20_000, 110)])
+    assert order == ["y", "z", "lost"]                               # 60 s of prefill against 20 s left
+    # the same documents with time for all three: EDF
+    order, _ = _shed_world(monkeypatch, [_doc("lost", 60_000, 60), _doc("y", 20_000, 100), _doc("z", 20_000, 110)])
+    assert order == ["lost", "y", "z"]
+
+
+def test_shed_order_counts_the_prefill_in_flight(monkeypatch):
+    run = types.SimpleNamespace(request_id="run", num_prompt_tokens=50_000, num_computed_tokens=20_000,
+                                sampling_params=types.SimpleNamespace(max_tokens=1200))
+    reqs = lambda: [_doc("a", 10_000, 35), _doc("b", 6_000, 42)]
+    assert _shed_world(monkeypatch, reqs())[0] == ["a", "b"]         # idle GPU: 10 s and 16 s
+    assert _shed_world(monkeypatch, reqs(), running=[run])[0] == ["b", "a"]   # 30 s in flight: a ends at 40 > 35
+
+
+def test_shed_order_weighs_a_document_by_the_requests_that_wait_for_it(monkeypatch):
+    """A book with five waiting questions and a single document: the single one leaves although it is shorter (GPU
+    time per request). The questions keep their slots relative to each other."""
+    book = [_doc("book", 10_000, 12)] + [_doc(f"q{i}", 10_000, 14 + i, doc="book", shared=9) for i in range(5)]
+    single = _doc("single", 8_000, 9)
+    order, _ = _shed_world(monkeypatch, [single] + book)             # EDF: single (8 s), book 18 s > 12 s
+    assert order == ["book", "q0", "q1", "q2", "q3", "q4", "single"]
+    # two single documents of the same sizes: the longer one leaves (plain Moore-Hodgson)
+    order, _ = _shed_world(monkeypatch, [_doc("single", 8_000, 9), _doc("other", 10_000, 12)])
+    assert order == ["single", "other"]
+
+
+def test_shed_order_never_moves_back_a_document_that_has_waited_long(monkeypatch):
+    monkeypatch.setattr(slo, "SHED_MAX_WAIT_S", 900.0)
+    old = _doc("old", 10_000, -850)                                  # arrived 950 s ago, bound long gone
+    order, _ = _shed_world(monkeypatch, [old, _doc("b", 6_000, 12), _doc("c", 6_000, 20)])
+    assert order[0] == "old"                                         # served next; b (16 s > 12 s) leaves, c stays
+    assert order == ["old", "c", "b"]
+    young = _doc("young", 10_000, -50)                               # lost, but has waited only 150 s
+    order, _ = _shed_world(monkeypatch, [young, _doc("b", 6_000, 12), _doc("c", 6_000, 20)])
+    assert order == ["b", "c", "young"]
+
+
+def test_shed_order_error_keeps_the_edf_order(monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(slo, "shed_order", boom)
+    n0 = slo.STATS["shed_errors"]
+    order, _ = _shed_world(monkeypatch, [_doc("b", 6_000, 12), _doc("a", 10_000, 10), _doc("c", 6_000, 16)])
+    assert order == ["a", "b", "c"] and slo.STATS["shed_errors"] == n0 + 1

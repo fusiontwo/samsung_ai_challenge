@@ -7,13 +7,18 @@
 #   1. candidate image, COLD start (empty JIT caches), official sample, no tracing      [T1, gate F, start-up time]
 #   2. BF16 single-run reference of the official sample on this pod (R2 warm; R1 cold derived from it)
 #   3. round-robin order (T5 interleave, 0.1 req/s): candidate           [host KV tier / returning books: never measured]
-#   4. no-reuse long answers (the sample's 10 summaries alone, Poisson 0.05 req/s): candidate, then the v1.3.0 image
-#   5. saturated burst of the 60 sample requests: candidate (parity ceiling 6.0), then the ceiling-8.0 arm
-#   6. sustained Poisson 0.2 req/s in the sample's order: candidate, then the S9 late-binding arm
-#   7. as time allows: v1.3.0 image at Poisson 0.2, step cap 0.5 s arm, the candidate's own single run (R4 / R3)
-# Blocks 5b-7 are skipped when the session is past their time mark (LIMIT_*), so the approved GPU time is kept.
-# ESTIMATE: ~64 min for blocks 1-5a, up to ~112 min with everything, + ~25 min pod setup. Nothing here is an official verdict: the evaluator's reference
-# and pass rule are not published; every run is reported against every reference with the sensitivity multipliers.
+#   4. no prefix reuse above the prefill capacity (t8-overload: 22 cold requests, one per book, Poisson 0.1 req/s):
+#      BF16 sequential reference of that task set, the candidate (S11 overload order baked), the arm without S11
+#   5. saturated burst of the 60 sample requests: candidate
+#   6. the candidate's own single run (R4 warm, R3 cold derived) and every run above against all four references
+#   7. as time allows: the v1.3.0 IMAGE on the overload workload (control), sustained Poisson 0.2 req/s in the sample's
+#      order (candidate, then the v1.3.0 image)
+# Not here any more (closed-loop simulator, MODEL, results/sim/ctrl_sim: no resolvable gain or a loss): parity ceiling
+# 8.0, S9 late binding, step cap 0.5 s. Their configs stay (exp_v132_{k80,defer,t050}.yaml).
+# Blocks 6-7 are skipped when the session is past their time mark (LIMIT_*), so the approved GPU time is kept.
+# ESTIMATE: ~80 min for blocks 1-5, up to ~120 min with everything, + ~25 min pod setup. Nothing here is an official
+# verdict: the evaluator's reference and pass rule are not published; every run is reported against every reference
+# with the sensitivity multipliers.
 # Usage: SYNC_DIRS=artifacts/image_overlay scripts/runpod/pod_retry_multi.sh "<pod requests>" "<deadline>" q26_slo_s8.sh <session> <out> <cap min>
 source /root/hermes/scripts/runpod/lib_campaign.sh
 source /root/hermes/scripts/runpod/lib_slo.sh
@@ -25,7 +30,8 @@ CAND=/root/hermes/${CAND_BUNDLE:-artifacts/image_overlay/$(cat /root/hermes/arti
 V130=/root/hermes/${V130_BUNDLE:-artifacts/image_overlay/v1.3.0}
 BF=$(cfg baseline/ref_bf16_uncapped.yaml)
 OS="--tasks official-sample"
-SUM="stress:$OS --kinds en_sum --arrival poisson --rate 0.05 --class capacity"
+NR="stress:--scenario t8-overload"
+NRSEQ="stress:--scenario t8-overload --arrival closed --concurrency 1"
 P02="stress:$OS --arrival poisson --rate 0.2 --class capacity"
 ILV="stress:--scenario t5-interleave"
 W3S="stress:--scenario t2-burst"
@@ -59,57 +65,53 @@ slo ilv-cand "T5 interleave 0.1 rps" $OUT/ref-warm "${REFS[@]}"
 cpa $OUT/ilv-cand
 _l analyse ilv-cand-kv - - OK "$(grep -c 'Preempt\|preempt' $OUT/ilv-cand/server.log) preempt lines; host tier: $(grep -oiE '(restor|offload|loaded from cpu)[a-z ]*[:=] *[0-9]+' $OUT/ilv-cand/server.log | sort | uniq -c | sort -rn | head -3 | tr '\n' ';' | cut -c1-200); prefix hits: $(grep -oE 'prefix_cache_hits_total[^ ]* [0-9.e+]+' $OUT/ilv-cand/metrics.prom | tail -1) queries: $(grep -oE 'prefix_cache_queries_total[^ ]* [0-9.e+]+' $OUT/ilv-cand/metrics.prom | tail -1)"
 
-# 4. no prefix reuse, long answers: where a paced decode meets queued prefill work for longest
-irun sum005-cand "$CAND" "$SUM" --warm --trace
-slo sum005-cand "T8s summaries only, Poisson 0.05 rps" $OUT/ref-warm "${REFS[@]}"
-cpa $OUT/sum005-cand
-irun sum005-v130 "$V130" "$SUM" --warm --trace
-started sum005-v130
-slo sum005-v130 "T8s summaries only, Poisson 0.05 rps" $OUT/ref-warm "${REFS[@]}"
-cpa $OUT/sum005-v130
+# 4. no prefix reuse above capacity: cold documents queue, so the ORDER of the queue decides how many requests keep
+#    their TTFT bound, and a paced long answer meets prefill work for its whole length (D1). The reference of this
+#    task set is its own sequential BF16 run (every request is cold by construction: one request per book).
+irun nr-ref "$CAND" "$NRSEQ" --warm --config "$BF"
+NREFS=("R1 BF16 cold (sequential)=$OUT/nr-ref")
+irun nr-cand "$CAND" "$NR" --warm --trace
+slo nr-cand "T8 overload: 22 cold requests, Poisson 0.1 rps" $OUT/nr-ref "${NREFS[@]}"
+cpa $OUT/nr-cand
+shed() { _l analyse "$1-order" - - OK "$(grep -o "slo: kappa=[0-9.]* stats={[^}]*}" $OUT/$1/server.log | tail -1 | grep -oE "'(shed_[a-z_]+|edf_reorders)': [0-9]+" | tr '\n' ' ')"; }
+shed nr-cand
+irun nr-noshed "$CAND" "$NR" --warm --trace --config "$(cfg experiments/a100/exp_v132_noshed.yaml)"
+slo nr-noshed "T8 overload: 22 cold requests, Poisson 0.1 rps" $OUT/nr-ref "${NREFS[@]}"
+cpa $OUT/nr-noshed
+shed nr-noshed
 
-# 5. saturated burst of the 60 sample requests (capacity diagnostic): the candidate's parity ceiling 6.0 against 8.0.
-#    Under saturation the ceiling decides which ratio grows: TTFT (low ceiling) or both together (high ceiling).
+# 5. saturated burst of the 60 sample requests (capacity diagnostic; continuity with the W03 history)
 irun w03s-cand "$CAND" "$W3S" --warm --trace
 slo w03s-cand "T2 burst of the 60 sample requests" $OUT/ref-warm "${REFS[@]}"
 cpa $OUT/w03s-cand
-if within ${LIMIT_K80:-66} arm-k80; then
-  irun w03s-k80 "$CAND" "$W3S" --warm --trace --config "$(cfg experiments/a100/exp_v132_k80.yaml)"
-  slo w03s-k80 "T2 burst of the 60 sample requests" $OUT/ref-warm "${REFS[@]}"
-  cpa $OUT/w03s-k80
+
+# 6. the candidate's own single run (R4 warm, R3 cold derived; the final image's own references are measured again
+#    by q27_final_image.sh) and the runs on the sample's task set against all four references
+if within ${LIMIT_OWN:-84} own-single; then
+  irun own-warm "$CAND" single --warm
+  slo own-warm "single run (sequential)" $OUT/ref-warm "R2 BF16 warm=$OUT/ref-warm"
+  OWN=("R4 own warm=$OUT/own-warm" "R3 own cold (derived)=$OUT/own-warm@cold")
+  for n in img-official-1 ilv-cand w03s-cand; do
+    [[ -f $OUT/$n/summary.json ]] && slo $n "$n (all references)" $OUT/ref-warm "${REFS[@]}" "${OWN[@]}"
+  done
 fi
 
-# 6. sustained Poisson 0.2 req/s in the sample's order: candidate, then the S9 late-binding arm
-if within ${LIMIT_P02:-74} p02-cand; then
+# 7. as time allows: the v1.3.0 image as the control on the overload workload, then sustained Poisson 0.2 req/s
+if within ${LIMIT_NRV130:-94} nr-v130; then
+  irun nr-v130 "$V130" "$NR" --warm --trace
+  started nr-v130
+  slo nr-v130 "T8 overload: 22 cold requests, Poisson 0.1 rps" $OUT/nr-ref "${NREFS[@]}"
+  cpa $OUT/nr-v130
+fi
+if within ${LIMIT_P02:-102} p02-cand; then
   irun p02-cand "$CAND" "$P02" --warm --trace
   slo p02-cand "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
   cpa $OUT/p02-cand
 fi
-if within ${LIMIT_DEFER:-82} arm-defer; then
-  irun p02-defer "$CAND" "$P02" --warm --trace --config "$(cfg experiments/a100/exp_v132_defer.yaml)"
-  slo p02-defer "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
-  cpa $OUT/p02-defer
-fi
-
-# 7. as time allows: the v1.3.0 image under the same sustained load, the step-cap arm, the candidate's own single run
-#    (R4 warm, R3 cold derived; the final image's own references are measured again by q27_final_image.sh)
-if within ${LIMIT_V130:-90} p02-v130; then
+if within ${LIMIT_V130:-110} p02-v130; then
   irun p02-v130 "$V130" "$P02" --warm --trace
   slo p02-v130 "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
   cpa $OUT/p02-v130
-fi
-if within ${LIMIT_T050:-98} arm-t050; then
-  irun p02-t050 "$CAND" "$P02" --warm --trace --config "$(cfg experiments/a100/exp_v132_t050.yaml)"
-  slo p02-t050 "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
-  cpa $OUT/p02-t050
-fi
-if within ${LIMIT_OWN:-104} own-single; then
-  irun own-warm "$CAND" single --warm
-  slo own-warm "single run (sequential)" $OUT/ref-warm "R2 BF16 warm=$OUT/ref-warm"
-  OWN=("R4 own warm=$OUT/own-warm" "R3 own cold (derived)=$OUT/own-warm@cold")
-  for n in img-official-1 ilv-cand sum005-cand w03s-cand p02-cand; do
-    [[ -f $OUT/$n/summary.json ]] && slo $n "$n (all references)" $OUT/ref-warm "${REFS[@]}" "${OWN[@]}"
-  done
 fi
 slo_table
 _l note q26 - - OK "queue finished after $(elapsed_min) min"

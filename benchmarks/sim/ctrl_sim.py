@@ -441,7 +441,9 @@ _V130 = dict(
     KAPPA_PARITY=False, DEFER_S=0.0)
 _V131 = dict(_V130, REF_STEP_RATIO=0.85, KAPPA=3.5, KAPPA_MAX=6.5, READY_FIRST=True, T_MAX_S=1.0, TTFT_TARGET=4.0,
              EDF_FACTOR=7.0, SPRINT_GUARD=True)
-_V132 = dict(_V131, KAPPA=3.0, KAPPA_MAX=6.0, KAPPA_PARITY=True)
+_V132_RC4 = dict(_V131, KAPPA=3.0, KAPPA_MAX=6.0, KAPPA_PARITY=True)       # S7 + S8, as baked into hermes:v1.3.2-rc4
+# + deadline factor 10 (v1.3.0's), S10 (robust decode reference, sprint guard with the following step), S11 (overload order)
+_V132 = dict(_V132_RC4, EDF_FACTOR=10.0, DEC_REF_Q=0.25, SPRINT_GUARD_NEXT=True, EDF_SHED=True)
 POLICIES = {
     # configs/production/submission.yaml (= configs/candidates/release_v130.yaml)
     "v130": _V130,
@@ -456,6 +458,9 @@ POLICIES = {
     "v132-k55": dict(_V132, KAPPA_MAX=5.5),               # exp_v132_k55
     "v132-nopar": dict(_V132, KAPPA_PARITY=False),        # exp_v132_nopar: S7 pressure law between 3.0 and 6.0
     "v132-k6fix": dict(_V132, KAPPA=6.0, KAPPA_PARITY=False),   # no config file: kappa fixed at 6.0, no parity
+    "v132-rc4": _V132_RC4,                                # exp_v132_rc4: the candidate before S10 / S11 / factor 10
+    "v132-noshed": dict(_V132, EDF_SHED=False),           # exp_v132_noshed: S11 off
+    "v132-edf7": dict(_V132, EDF_FACTOR=7.0),             # exp_v132_edf7
     # stock vLLM (no HERMES scheduler feature): contrast only
     "stock": dict(SLO=False, PREFIX_DEFER=False, PREFIX_PIN=False),
 }
@@ -466,6 +471,9 @@ POLICY_CONFIGS = {       # where each preset comes from (tests/unit/test_ctrl_si
     "v132-t050": "configs/experiments/a100/exp_v132_t050.yaml",
     "v132-k55": "configs/experiments/a100/exp_v132_k55.yaml",
     "v132-nopar": "configs/experiments/a100/exp_v132_nopar.yaml",
+    "v132-rc4": "configs/experiments/a100/exp_v132_rc4.yaml",
+    "v132-noshed": "configs/experiments/a100/exp_v132_noshed.yaml",
+    "v132-edf7": "configs/experiments/a100/exp_v132_edf7.yaml",
 }
 
 
@@ -1765,7 +1773,8 @@ def calibrate(seeds=(0, 1, 2), cfg: SimConfig | None = None, numbers: dict | Non
 DEFAULT_MATRIX = ["T1", "T2", "T3", "T4", "T5", "T8", "P@0.05", "P@0.2", "P@0.4", "PN@0.05", "PN@0.2", "PN@0.4"]
 # the scenarios the pod queue q26_slo_s8.sh measures, and the candidate with its arms
 DECISION_SCENARIOS = ["T1", "SUM@0.05", "OS@0.2", "ILV@0.1", "T2"]
-DECISION_POLICIES = ["v130", "v131", "v132", "v132d", "v132-t075", "v132-t050", "v132-k55", "v132-nopar", "v132-k6fix"]
+DECISION_POLICIES = ["v130", "v131", "v132-rc4", "v132", "v132-noshed", "v132-edf7", "v132d", "v132-t075", "v132-t050",
+                     "v132-k55", "v132-nopar", "v132-k6fix"]
 
 
 def main(argv=None):

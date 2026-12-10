@@ -1,0 +1,35 @@
+# python benchmarks/sim/ctrl_sim.py --matrix --scenarios PN@0.03 PN@0.04 PN@0.05 PN@0.06 PN@0.07 PN@0.1 PN@0.15 --policies v130 v132-rc4 v132-noshed v132 --seeds 5
+MODEL (ctrl_sim: real controller code, simulated A100 80GB PCIe costs) - not a measurement
+
+R1 = simulated cold single run, R2 = simulated warm single run (prefix resident); joint = TTFT and TPOT within 10x; '@ x0.9 / x0.8 / x0.7' = joint pass count if the reference were that much faster on both metrics; tolerance = 10 / max(worst TTFT, worst TPOT) against R1; 'TPOT at any stop' = worst mean TPOT had an answer ended at any token behind the first 7; pass counts are sums over the seeds, worst ratios the maximum over the seeds.
+
+| scenario | policy | QPS | R1 joint | R1 worst TTFT | R1 worst TPOT | R1 TPOT at any stop | R1 tolerance | R1 joint @ x0.9 / x0.8 / x0.7 | R2 joint | R2 worst TTFT | R2 worst TPOT | R2 joint @ x0.9 / x0.8 / x0.7 | decode rows | decode-only s | notes |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| PN@0.03 | v130 | 0.0317 | 300/300 | 8.94x next | 5.80x sum | 11.21x | 1.118 | 300 / 295 / 293 | 300/300 | 8.9x next | 5.80x sum | 300 / 295 / 293 | 1.03 | 159.5 | - |
+| PN@0.03 | v132-rc4 | 0.0316 | 296/300 | 14.69x next | 5.95x sum | 6.00x | 0.681 | 293 / 290 / 288 | 296/300 | 14.7x next | 5.95x sum | 293 / 290 / 288 | 1.01 | 162.4 | R1: cold_queued 4; R2: cold_queued 4 |
+| PN@0.03 | v132-noshed | 0.0316 | 300/300 | 9.26x next | 5.86x sum | 5.95x | 1.080 | 298 / 294 / 294 | 300/300 | 9.3x next | 5.86x sum | 298 / 294 / 294 | 1.01 | 161.8 | - |
+| PN@0.03 | v132 | 0.0316 | 300/300 | 9.26x next | 5.86x sum | 5.95x | 1.080 | 298 / 294 / 294 | 300/300 | 9.3x next | 5.86x sum | 298 / 294 / 294 | 1.01 | 161.8 | - |
+| PN@0.04 | v130 | 0.0401 | 280/300 | 18.00x blank | 10.76x sum | 11.30x | 0.556 | 276 / 273 / 264 | 280/300 | 18.0x blank | 10.76x sum | 276 / 273 / 264 | 1.04 | 156.5 | R1: cold_queued 17, paced_long 3; R2: cold_queued 17, paced_long 3 |
+| PN@0.04 | v132-rc4 | 0.0400 | 281/300 | 23.56x blank | 5.94x sum | 6.11x | 0.425 | 276 / 273 / 267 | 281/300 | 23.6x blank | 5.94x sum | 276 / 273 / 267 | 1.02 | 159.0 | R1: cold_queued 19; R2: cold_queued 19 |
+| PN@0.04 | v132-noshed | 0.0399 | 283/300 | 19.94x blank | 5.84x sum | 6.01x | 0.501 | 279 / 276 / 270 | 283/300 | 19.9x blank | 5.84x sum | 279 / 276 / 270 | 1.02 | 159.4 | R1: cold_queued 17; R2: cold_queued 17 |
+| PN@0.04 | v132 | 0.0399 | 298/300 | 20.51x sum | 5.84x sum | 6.01x | 0.488 | 295 / 287 / 274 | 298/300 | 20.5x sum | 5.84x sum | 295 / 287 / 274 | 1.02 | 159.4 | R1: cold_queued 2; R2: cold_queued 2 |
+| PN@0.05 | v130 | 0.0462 | 264/300 | 27.33x blank | 11.16x sum | 11.29x | 0.366 | 259 / 254 / 244 | 264/300 | 27.3x blank | 11.16x sum | 259 / 254 / 244 | 1.11 | 147.4 | R1: cold_queued 34, paced_long 2; R2: cold_queued 34, paced_long 2 |
+| PN@0.05 | v132-rc4 | 0.0457 | 258/300 | 34.55x blank | 5.99x sum | 6.06x | 0.289 | 255 / 249 / 235 | 258/300 | 34.6x blank | 5.99x sum | 255 / 249 / 235 | 1.06 | 153.8 | R1: cold_queued 42; R2: cold_queued 42 |
+| PN@0.05 | v132-noshed | 0.0456 | 265/300 | 29.13x blank | 5.89x sum | 6.03x | 0.343 | 259 / 255 / 240 | 265/300 | 29.1x blank | 5.89x sum | 259 / 255 / 240 | 1.05 | 155.7 | R1: cold_queued 35; R2: cold_queued 35 |
+| PN@0.05 | v132 | 0.0456 | 291/300 | 24.61x blank | 5.89x sum | 6.02x | 0.406 | 291 / 283 / 265 | 291/300 | 24.6x blank | 5.89x sum | 291 / 283 / 265 | 1.04 | 156.3 | R1: cold_queued 9; R2: cold_queued 9 |
+| PN@0.06 | v130 | 0.0482 | 233/300 | 30.16x blank | 11.12x sum | 11.41x | 0.332 | 217 / 200 / 182 | 233/300 | 30.2x blank | 11.12x sum | 217 / 200 / 182 | 1.13 | 144.5 | R1: cold_queued 65, paced_long 3; R2: cold_queued 65, paced_long 3 |
+| PN@0.06 | v132-rc4 | 0.0473 | 203/300 | 47.34x blank | 6.01x sum | 6.06x | 0.211 | 191 / 175 / 163 | 203/300 | 47.3x blank | 6.01x sum | 191 / 175 / 163 | 1.04 | 155.5 | R1: cold_queued 97; R2: cold_queued 97 |
+| PN@0.06 | v132-noshed | 0.0474 | 222/300 | 31.64x blank | 5.88x sum | 6.00x | 0.316 | 206 / 192 / 179 | 222/300 | 31.6x blank | 5.88x sum | 206 / 192 / 179 | 1.06 | 152.8 | R1: cold_queued 78; R2: cold_queued 78 |
+| PN@0.06 | v132 | 0.0474 | 281/300 | 35.05x blank | 5.88x sum | 6.00x | 0.285 | 271 / 249 / 222 | 281/300 | 35.1x blank | 5.88x sum | 271 / 249 / 222 | 1.06 | 153.6 | R1: cold_queued 19; R2: cold_queued 19 |
+| PN@0.07 | v130 | 0.0483 | 177/300 | 39.81x blank | 11.15x sum | 11.81x | 0.251 | 165 / 156 / 136 | 177/300 | 39.8x blank | 11.15x sum | 165 / 156 / 136 | 1.10 | 148.4 | R1: cold_queued 122, paced_long 1; R2: cold_queued 122, paced_long 1 |
+| PN@0.07 | v132-rc4 | 0.0476 | 159/300 | 53.39x blank | 5.99x sum | 6.05x | 0.187 | 152 / 136 / 118 | 159/300 | 53.4x blank | 5.99x sum | 152 / 136 / 118 | 1.05 | 154.2 | R1: cold_queued 141; R2: cold_queued 141 |
+| PN@0.07 | v132-noshed | 0.0476 | 172/300 | 41.28x blank | 5.93x sum | 6.00x | 0.242 | 159 / 149 / 132 | 172/300 | 41.3x blank | 5.93x sum | 159 / 149 / 132 | 1.05 | 154.3 | R1: cold_queued 128; R2: cold_queued 128 |
+| PN@0.07 | v132 | 0.0478 | 265/300 | 40.15x next | 5.88x sum | 6.01x | 0.249 | 254 / 219 / 184 | 265/300 | 40.1x next | 5.88x sum | 254 / 219 / 184 | 1.08 | 150.3 | R1: cold_queued 35; R2: cold_queued 35 |
+| PN@0.1 | v130 | 0.0487 | 112/300 | 57.58x blank | 11.16x sum | 28.49x | 0.174 | 105 / 93 / 81 | 112/300 | 57.6x blank | 11.16x sum | 105 / 93 / 81 | 1.13 | 144.4 | R1: cold_queued 186, paced_long 4; R2: cold_queued 186, paced_long 4 |
+| PN@0.1 | v132-rc4 | 0.0479 | 94/300 | 61.63x blank | 6.01x sum | 6.05x | 0.162 | 86 / 79 / 72 | 94/300 | 61.6x blank | 6.01x sum | 86 / 79 / 72 | 1.07 | 151.7 | R1: cold_queued 206; R2: cold_queued 206 |
+| PN@0.1 | v132-noshed | 0.0481 | 112/300 | 59.48x blank | 5.97x sum | 5.99x | 0.168 | 105 / 95 / 86 | 112/300 | 59.5x blank | 5.97x sum | 105 / 95 / 86 | 1.10 | 149.0 | R1: cold_queued 188; R2: cold_queued 188 |
+| PN@0.1 | v132 | 0.0482 | 231/300 | 48.29x next | 5.95x sum | 6.02x | 0.207 | 218 / 177 / 138 | 231/300 | 48.3x next | 5.95x sum | 218 / 177 / 138 | 1.12 | 145.1 | R1: cold_queued 69; R2: cold_queued 69 |
+| PN@0.15 | v130 | 0.0490 | 85/300 | 59.73x blank | 11.08x sum | 11.72x | 0.167 | 82 / 75 / 66 | 85/300 | 59.7x blank | 11.08x sum | 82 / 75 / 66 | 1.15 | 142.3 | R1: cold_queued 212, paced_long 4; R2: cold_queued 212, paced_long 4 |
+| PN@0.15 | v132-rc4 | 0.0483 | 79/300 | 81.17x blank | 6.01x sum | 13.08x | 0.123 | 75 / 68 / 59 | 79/300 | 81.2x blank | 6.01x sum | 75 / 68 / 59 | 1.11 | 147.6 | R1: cold_queued 221; R2: cold_queued 221 |
+| PN@0.15 | v132-noshed | 0.0481 | 87/300 | 61.17x blank | 5.96x sum | 6.00x | 0.163 | 82 / 76 / 66 | 87/300 | 61.2x blank | 5.96x sum | 82 / 76 / 66 | 1.08 | 150.8 | R1: cold_queued 213; R2: cold_queued 213 |
+| PN@0.15 | v132 | 0.0483 | 195/300 | 86.85x next | 5.96x sum | 6.01x | 0.115 | 181 / 133 / 99 | 195/300 | 86.8x next | 5.96x sum | 181 / 133 / 99 | 1.11 | 147.9 | R1: cold_queued 105; R2: cold_queued 105 |

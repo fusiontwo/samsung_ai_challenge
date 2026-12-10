@@ -57,6 +57,17 @@ LOG_EVERY = int(os.environ.get("HERMES_SLO_LOG_EVERY", "500"))
 TRACE = os.environ.get("HERMES_SLO_TRACE", "0") == "1"                # per-step plan/actual lines (dev diagnostics)
 EDF = os.environ.get("HERMES_SLO_EDF", "1") == "1"                    # order cold waiting documents by TTFT deadline
 EDF_FACTOR = float(os.environ.get("HERMES_SLO_EDF_FACTOR", "10"))      # deadline = arrival + factor * single-run TTFT
+# S11 (2026-12-10 evening): order under overload. EDF keeps the worst TTFT ratio smallest while every deadline can
+# still be met. Once one cannot, EDF serves the documents that have lost their bound first, and the ones behind them
+# lose theirs too (domino). EDF_SHED: among the waiting cold documents, the largest set that can still start its
+# answer within SHED_FACTOR x its own single-run prefill is served in deadline order (Moore-Hodgson 1968; a document
+# and the waiting requests that share its prefix count as one job, weighted by its requests); the others follow in
+# their own deadline order. With every deadline reachable the order is EXACTLY the EDF order. Nothing is dropped, delayed on
+# purpose or answered differently: this is the order in which cold documents are prefilled, nothing else. A document
+# that has waited SHED_MAX_WAIT_S is never moved back (the official client gives up after 3,600 s). 0 = off.
+EDF_SHED = os.environ.get("HERMES_SLO_EDF_SHED", "0") == "1"
+SHED_FACTOR = float(os.environ.get("HERMES_SLO_SHED_FACTOR", "10"))
+SHED_MAX_WAIT_S = float(os.environ.get("HERMES_SLO_SHED_MAX_WAIT_S", "900"))
 BACKFILL = os.environ.get("HERMES_SLO_BACKFILL", "0") == "1"          # EASY backfill past a head that does not fit
 BACKFILL_MAX = int(os.environ.get("HERMES_SLO_BACKFILL_MAX", "8"))     # requests moved ahead per step at most
 # Uniform (stall-free) mixing: no step may last longer than the tightest per-token target tau_i, so every step carries
@@ -75,6 +86,9 @@ SPRINT_T = float(os.environ.get("HERMES_SLO_SPRINT_T", "0.4"))         # max spr
 # step is exclusive only while every other decode's mean-TPOT allowance covers it; otherwise the step decodes EVERY
 # running decode (still no prefill), so no request is paused beyond its allowance (image audit 2026-12-10, R3).
 SPRINT_GUARD = os.environ.get("HERMES_SLO_SPRINT_GUARD", "0") == "1"
+# S10: the guard also counts the step that decodes the paused request after the sprint step (0 = S7 guard as shipped
+# in the rc images up to v1.3.2-rc4).
+SPRINT_GUARD_NEXT = os.environ.get("HERMES_SLO_SPRINT_GUARD_NEXT", "0") == "1"
 SHORT_MAX = int(os.environ.get("HERMES_SLO_SHORT_MAX", "128"))         # max_tokens that marks a short request
 # Overcommit admission (I-13). vLLM admits a waiting request only if its WHOLE prompt fits in the free blocks now
 # (scheduler_reserve_full_isl). With 70K-200K documents and a ~350K-token pool, the next document then waits until a
@@ -87,6 +101,11 @@ SHORT_MAX = int(os.environ.get("HERMES_SLO_SHORT_MAX", "128"))         # max_tok
 # Upper bound on the predicted single-request decode step used for the TPOT target (A100: 12-15 ms at 0-262K
 # context; a fit polluted by stalls must not loosen the per-token allowance beyond kappa x this).
 DEC_CAP_S = float(os.environ.get("HERMES_SLO_DEC_CAP_S", "0.04"))
+# S10 (2026-12-10 evening): the batch-1 decode step that the TPOT target is a multiple of comes from the lower
+# quantile DEC_REF_Q of the observed decode-only steps (StepModel.decode_ref), never above the least-squares fit.
+# 0 = off = the fit alone (v1.3.0 .. v1.3.2-rc4 behaviour).
+DEC_REF_Q = float(os.environ.get("HERMES_SLO_DEC_REF_Q", "0"))
+DEC_REF_MIN = int(os.environ.get("HERMES_SLO_DEC_REF_MIN", "16"))
 OVERCOMMIT = os.environ.get("HERMES_SLO_OVERCOMMIT", "0") == "1"
 OC_RESERVE = int(os.environ.get("HERMES_SLO_OC_RESERVE", "2"))         # blocks kept per running request
 # recompute-debt-aware victim: the running prefill with the fewest computed tokens is the last running request
@@ -127,7 +146,7 @@ READY_FIRST = os.environ.get("HERMES_SLO_READY_FIRST", "0") == "1"
 # T_MAX_S (above) now also bounds prefill-only steps: a request that arrives with its prefix cached waits for the
 #   steps in flight (the engine launches step k+1 before it waits for step k: up to two), i.e. up to 2 x 1.6 s at 200K
 #   tokens of context with 7,616-token chunks. T_MAX_FLOOR: never shrink a chunk below this many tokens for the cap.
-T_MAX_FLOOR = int(os.environ.get("HERMES_SLO_TMAX_FLOOR", "1024"))
+T_MAX_FLOOR = int(os.environ.get("HERMES_SLO_TMAX_FLOOR", "1088"))   # one KV page: a smaller chunk cannot end on a page boundary
 # S8 margin parity (2026-12-10 evening; default off = S7 law). The S7 pressure law reaches KAPPA_MAX when the projected
 # TTFT ratio is only TTFT_TARGET (candidate: kappa 6.5 at a projected TTFT of 4x): it spends more of the TPOT margin
 # than the TTFT margin it protects. Both limits are 10x of an unpublished reference, so the robust operating point
@@ -174,6 +193,7 @@ class StepModel:
         self.obs_mix = collections.deque(maxlen=window)
         self.refit_every, self.n_new = refit_every, 0
         self.err = collections.deque(maxlen=200)   # relative prediction errors, for logging
+        self.dec_scale = None                       # lower-quartile decode step / prior shape (decode_ref)
 
     @staticmethod
     def _prior_points_dec():
@@ -186,6 +206,20 @@ class StepModel:
     def predict_decode(self, n_dec, c_mtok):
         b = self.dec
         return b[0] + b[1] * n_dec + b[2] * c_mtok
+
+    def decode_ref(self, c_mtok):
+        """Batch-1 decode step for the TPOT TARGET (tau): the smaller of the least-squares fit and a lower-quartile
+        estimate. The reference's TPOT is an undisturbed decode step. The fit is a mean: a decode-only step that is
+        booked together with the launch of the next prefill chunk (0.1-0.15 s on the engine thread) raises it when
+        such steps are frequent, i.e. exactly where prefill is sustained under a long answer and the target binds
+        (ctrl_sim 2026-12-10, MODEL: fit at 1.4-1.9x the true step, 4.6x on a GPU slower than the prior, so a
+        kappa of 6 paced at 8-11x). The lower quartile of observed / prior-shape does not move until three quarters
+        of the decode-only steps are disturbed. A target that is too low only costs prefill share."""
+        t = self.predict_decode(1, c_mtok)
+        if DEC_REF_Q > 0 and self.dec_scale is not None:
+            b = self.PRIOR_DEC
+            t = min(t, self.dec_scale * (b[0] + b[1] + b[2] * c_mtok))
+        return t
 
     def predict(self, n_pf, attn_g, n_dec, c_mtok):
         if n_pf <= 0:
@@ -261,12 +295,17 @@ class StepModel:
             if new[0] <= 0:
                 new[0] = coef[0]
             setattr(self, coef_name, new)
+            if coef_name == "dec" and DEC_REF_Q > 0:
+                b = self.PRIOR_DEC
+                r = sorted(t / (b[0] + b[1] * x[1] + b[2] * x[2]) for x, t in obs)
+                self.dec_scale = r[int(DEC_REF_Q * (len(r) - 1))] if len(r) >= DEC_REF_MIN else None
 
     def summary(self):
         e = sorted(abs(x) for x in self.err)
         med = e[len(e) // 2] if e else float("nan")
         return {"dec": [round(v, 5) for v in self.dec], "mix": [round(v, 5) for v in self.mix],
-                "n_dec_obs": len(self.obs_dec), "n_mix_obs": len(self.obs_mix), "median_abs_rel_err": round(med, 3)}
+                "n_dec_obs": len(self.obs_dec), "n_mix_obs": len(self.obs_mix), "median_abs_rel_err": round(med, 3),
+                "dec_ref_ms": round(1000 * self.decode_ref(0.1), 2), "dec_fit_ms": round(1000 * self.predict_decode(1, 0.1), 2)}
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -360,7 +399,67 @@ def expected_hit(sched, req) -> int:
     return min(hit, req.num_prompt_tokens - 1)
 
 
-def edf_reorder(st: _State, sched) -> bool:
+def shed_order(st: _State, sched, head, order, now, wall_now):
+    """S11: `order` (slots of `head` in EDF order) with the documents that cannot meet their bound any more moved
+    behind those that can. Returns `order` itself when every bound is reachable."""
+    from hermes.scheduler.prefix_defer import shared_hash_blocks
+    model, b = st.model, sched.max_num_scheduled_tokens
+    hbs = getattr(sched, "hash_block_size", None) or getattr(getattr(sched, "cache_config", None), "block_size", 0)
+    # a long decode shares every tau with the prefill: the queue advances at the duty cycle of the kappa in force
+    stretch = 1.0
+    if PARITY_DUTY and any(r.num_computed_tokens >= r.num_prompt_tokens
+                           and (getattr(getattr(r, "sampling_params", None), "max_tokens", None) is None
+                                or r.sampling_params.max_tokens > SHORT_MAX) for r in sched.running):
+        stretch = 1.0 / max(1.0 - 1.0 / max(st.kappa * REF_STEP_RATIO, 1.01), 0.25)
+    t = st.inflight_remaining(now)                  # time until the GPU is free for the first waiting document
+    for r in sched.running:
+        left = r.num_prompt_tokens - r.num_computed_tokens
+        if left > 0:
+            t += stretch * model.prefill_time(r.num_computed_tokens, left, b)
+    jobs, by_doc = [], {}
+    for i in order:
+        r = head[i]
+        h = getattr(r, "block_hashes", None) or ()
+        single = model.prefill_time(0, r.num_prompt_tokens, b)
+        due = r.arrival_time + SHED_FACTOR * single - wall_now
+        j = by_doc.get(h[0]) if h else None
+        if j is None:
+            hit = expected_hit(sched, r)
+            p0 = stretch * model.prefill_time(hit, r.num_prompt_tokens - hit, b)
+            j = {"slots": [i], "p0": p0, "p": p0, "due": due, "arrival": r.arrival_time, "lead": h}
+            jobs.append(j)
+            if h:
+                by_doc[h[0]] = j
+        else:                                       # served from the document's cache: only its own tail is computed
+            shared = min(shared_hash_blocks(h, j["lead"]) * hbs, r.num_prompt_tokens - 1)
+            j["slots"].append(i)
+            j["p"] += stretch * model.prefill_time(shared, r.num_prompt_tokens - shared, b)
+            j["arrival"] = min(j["arrival"], r.arrival_time)
+    kept, late = [], []
+    for j in sorted(jobs, key=lambda j: j["due"]):
+        kept.append(j)
+        over = t + j["p0"] - j["due"]       # the document itself decides (its questions are short and arrive later)
+        t += j["p"]
+        if over <= 0:
+            continue
+        # one job leaves: among those whose removal puts this one back on time (this one always does), the one
+        # that costs the most GPU time per request. Jobs that have waited SHED_MAX_WAIT_S stay.
+        cand = [k for k in kept if (k is j or k["p"] >= over) and wall_now - k["arrival"] < SHED_MAX_WAIT_S]
+        if not cand:
+            continue
+        v = max(cand, key=lambda k: k["p"] / len(k["slots"]))
+        kept.remove(v)
+        late.append(v)
+        t -= v["p"]
+    if not late:
+        return order
+    STATS["shed_reorders"] += 1
+    STATS["shed_late_max"] = max(STATS["shed_late_max"], sum(len(j["slots"]) for j in late))
+    back = {i for j in late for i in j["slots"]}
+    return [i for i in order if i not in back] + [i for i in order if i in back]
+
+
+def edf_reorder(st: _State, sched, now=None, wall_now=None) -> bool:
     """Order plain waiting requests (not started, not blocked) by TTFT deadline = arrival + EDF_FACTOR x predicted
     cold single-run prefill time (the SLO bound is 10x; the factor matters because arrivals differ). With a burst this is
     shortest-document-first; under sustained load an old long document still wins once its deadline is nearest
@@ -380,6 +479,13 @@ def edf_reorder(st: _State, sched) -> bool:
     key = {i: head[i].arrival_time + EDF_FACTOR * st.model.prefill_time(0, head[i].num_prompt_tokens, b)
            for i in slots}
     order = sorted(slots, key=lambda i: (key[i], i))
+    if EDF_SHED and now is not None and wall_now is not None:
+        try:
+            order = shed_order(st, sched, head, order, now, wall_now)
+        except Exception as e:  # noqa: BLE001  (the EDF order stands)
+            if not STATS["shed_errors"]:
+                _log(f"shed order error (ignored, EDF order kept): {type(e).__name__}: {e}")
+            STATS["shed_errors"] += 1
     if order == slots:
         return False
     new = list(head)
@@ -801,7 +907,7 @@ def decode_allowance(st: _State, r, now, t_start, model):
             STATS["first_fallback"] += 1
         else:
             f = t_start
-    tau = st.kappa * REF_STEP_RATIO * min(model.predict_decode(1, r.num_computed_tokens / 1e6), DEC_CAP_S)
+    tau = st.kappa * REF_STEP_RATIO * min(model.decode_ref(r.num_computed_tokens / 1e6), DEC_CAP_S)
     # The client divides by (text tokens - 1) and the final EOS step carries no text, so the token this step
     # produces may be EOS: worst case is n-1 counted intervals spanning n steps (n >= 2); for n == 1 the
     # client's TPOT exists only if this token is text (1 interval).
@@ -888,6 +994,11 @@ def plan_step(st: _State, sched, now, wall_now):
         if sprint and SPRINT_GUARD and len(sprint) < len(decodes):
             ids = {id(r) for r in sprint}
             t_sp = model.predict_decode(len(sprint), sum(r.num_computed_tokens for r in sprint) / 1e6)
+            if SPRINT_GUARD_NEXT:
+                # a decode left out of this step gets its next token from the step AFTER it: the allowance has to
+                # cover both (ctrl_sim 2026-12-10: without it the paused decode's first interval ends up to one
+                # decode step late, 1.08-1.36x the bound at token 2)
+                t_sp += model.predict_decode(len(decodes), sum(r.num_computed_tokens for r in decodes) / 1e6)
             others = (decode_allowance(st, r, now, t_start, model) for r in decodes if id(r) not in ids)
             worst = min((da[0] for da in others if da is not None), default=math.inf)
             if worst * SAFETY - MARGIN_S < t_sp:
@@ -1033,7 +1144,7 @@ def install() -> None:
         budget, long_cap = None, 0
         if EDF and not st.failed:
             try:
-                edf_reorder(st, self)
+                edf_reorder(st, self, now, time.time())
             except Exception as e:  # noqa: BLE001
                 _log(f"edf reorder error (ignored): {type(e).__name__}: {e}")
         if BACKFILL and not st.failed:
@@ -1163,4 +1274,6 @@ def install() -> None:
          f"uniform={UNIFORM}, sprint={SPRINT_N}/{SPRINT_T}s/short<={SHORT_MAX}, sprint_guard={SPRINT_GUARD}, overcommit={OVERCOMMIT}, "
          f"sib_reserve={SIB_RESERVE}, oc_pace_idle={OC_PACE_IDLE}, bank={BANK}/{BANK_FRAC}/{BANK_MAX}, "
          f"ref_step_ratio={REF_STEP_RATIO}, ready_first={READY_FIRST}, edf_factor={EDF_FACTOR}, "
-         f"kappa_parity={KAPPA_PARITY}, parity_gain={PARITY_GAIN}, parity_duty={PARITY_DUTY}, defer={DEFER_S})")
+         f"kappa_parity={KAPPA_PARITY}, parity_gain={PARITY_GAIN}, parity_duty={PARITY_DUTY}, defer={DEFER_S}, "
+         f"dec_ref_q={DEC_REF_Q}, sprint_guard_next={SPRINT_GUARD_NEXT}, edf_shed={EDF_SHED}, "
+         f"shed_factor={SHED_FACTOR}, shed_max_wait={SHED_MAX_WAIT_S})")

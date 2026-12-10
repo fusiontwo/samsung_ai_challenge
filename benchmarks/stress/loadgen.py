@@ -111,6 +111,9 @@ SCENARIOS = {
                  "no prefix reuse: 12 cold requests, summary / next / blank in turn"),
     "t8-sum": ("T8", "release", HELD + " --kinds en_sum --arrival poisson --rate 0.03",
                "no prefix reuse: 12 cold summaries"),
+    "t8-overload": ("T8", "capacity", "--books ids:5,14,32,39,43,48,86,114,134,147,12,22,28,29,52,82,83,95,112,123,140,142"
+                    " --one-per-book mixed --order shuffle --arrival poisson --rate 0.1",
+                    "no prefix reuse ABOVE the prefill capacity: 22 cold requests (the sample's books and T7 / T8's)"),
     "t9-reuse": ("T9", "release", "--books official --next-per-book 8 --blank-per-book 8 --order interleave "
                  "--arrival poisson --rate 0.1", "high reuse: 17 requests per book, round-robin over the books"),
     "t9-family": ("T9", "release", "--books official --next-per-book 8 --blank-per-book 8 --arrival family "
