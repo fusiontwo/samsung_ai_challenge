@@ -46,7 +46,7 @@ started() { local d=$OUT/$1
   _l analyse "$1-start" - - OK "$(python3 -I -S -c "
 import json
 p = json.load(open('$d/provenance.json'))
-print('mode', p.get('mode'), 'startup_s', p.get('startup_s'), 'image', str(p.get('image_id'))[:19], 'config', p.get('config_name'), 'model_ro', p.get('model_ro'))" 2>&1 | cut -c1-200) jit $(tr -d '\n ' < "$d/jit_cache.json" 2>/dev/null | cut -c1-90) $(grep -h -m1 -oE 'OVERLAY OK image=[^ ]+ files=[0-9]+( site_drift=[0-9]+)?' "$d/overlay_apply.log" 2>/dev/null)"
+print('mode', p.get('mode'), 'startup_s', p.get('startup_s'), 'image', str(p.get('image_id'))[:19], 'config', p.get('config_name'), 'model_ro', p.get('model_ro'))" 2>&1 | cut -c1-200) jit $(cat "$d/jit_cache.json" 2>/dev/null | tr -d '\n ' | cut -c1-90) $(grep -h -m1 -oE 'OVERLAY OK image=[^ ]+ files=[0-9]+( site_drift=[0-9]+)?' "$d/overlay_apply.log" 2>/dev/null)"
 }
 elapsed_min() { echo $(( ($(date +%s) - ${T0:?T0 not set}) / 60 )); }
 within() { local lim=$1 what=$2; local e; e=$(elapsed_min)
