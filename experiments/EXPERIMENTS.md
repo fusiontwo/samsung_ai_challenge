@@ -1098,3 +1098,31 @@ client receives most of a 5-6 token answer at once: client TPOT 0.22-0.36 ms for
 - EXP-083 (`dev_spec_mtp_mq_trim16`): did not start, dev GPU memory held by another project's process. NOT MEASURED.
 - EXP-084 (`dev_spec_mtp_mq`, control for MTP-W): 19 / 19 requests, 0 errors, repeats identical; 601 drafts, accepted 73% at the first and
   54% at the second position, 2.27 tokens per step.
+
+### EXP-085 / 086 / 087 — MTP-W: the MTP head drafts from the end of the prompt (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-11 03:56-04:38 KST)
+
+Observation (A100, session 2): native MTP halves the decode-only steps and loses 15 s of it in prefill. Workload: prompts of 70K-210K
+tokens, answers of 4-1,200. Root cause: the one MTP layer attends from every prompt token to the whole prompt, and the target's
+last layer must then be computed for every row. Solution: the draft layer sees a window that starts in the last 2,176 prompt
+tokens and grows with the answer; its K/V live in a ring of 5 blocks per request (0.17 GiB for 16 requests, no pool memory);
+draft logits over 98,304 ids + the special tokens; LL-DCE on again; speculative rows with fewer than k drafts use our decode
+kernel; `kernel_warm` compiles every serving kernel before the server is ready. The target verifies every token.
+
+Same 19 requests (3 documents x 20,000 tokens, summaries capped at 400 tokens), 0 errors, repeats identical in every run:
+
+| run | build | accepted, 1st / 2nd draft | tokens per step | answers equal to EXP-084 | kernels compiled while serving | KV pool, tokens |
+|---|---|---|---:|---|---:|---:|
+| EXP-084 | MTP over the whole prompt | 73.2% / 53.9% | 2.27 | - | 2 | 81,207 |
+| EXP-085 | MTP-W, source mounted | 72.3% / 48.9% | 2.21 | 19 / 19 | 2 (fixed afterwards) | 86,194 |
+| EXP-086 | `hermes:v1.3.4-mtpw1` itself (sha256:a151a90f..., 64808e5) | 72.3% / 48.9% | 2.21 | 19 / 19 | **0** | 86,906 |
+| EXP-087 | `hermes:v1.3.4-mtpw2` itself (sha256:9fbe7e57..., 44c30e3): draft layer only on the last 2,176 prompt tokens | 71.7% / 48.9% | 2.21 | **18 / 19** | **0** | 81,207 (less free GPU memory at start, 14.46 against 14.59 GiB) |
+
+- The one different answer of EXP-087 (a 400-token summary, from its 153rd token: " portrayed" instead of " described") is a tie of
+  the model: on the same image without speculation the three best tokens there are within 0.125 (one BF16 logit step), and
+  two identical requests to that server rank them differently; its own greedy answer also leaves the older ones at this token
+  (`results/dev-rtx5080/exp087-tie-probe/`). So "answers equal" is a check for gross errors here, not a proof of exactness;
+  accuracy on the A100 workloads decides.
+- Limits: 20K-token documents, not 200K; a 16 GB card with offloaded layers says nothing about speed. On an A100: **NOT MEASURED.**
+- Effect on the A100 burst (MODEL): 0.26-0.285 req/s against 0.2537 measured for rc11. The simulator over-predicted whole-prompt MTP
+  (0.263 against 0.2577 measured), so the upper end is not a promise. Decision rule of the measurement: `scripts/runpod/q40_mtpw.sh`.
+- Decision: continue; release **blocked** by compliance row 4c (RULE_UNCERTAIN) and by the missing A100 run.

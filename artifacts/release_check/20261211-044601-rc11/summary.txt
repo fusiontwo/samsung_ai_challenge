@@ -1,0 +1,5 @@
+PASS tests
+PASS git clean @ 70aff86
+PASS image built from HEAD (70aff86529a83d04e64dc9927aca0cefe86589e9)
+PASS validate-image
+BLOCKED gates: DEV_CONFIG set (non-A100 host) - this check cannot release

@@ -1,0 +1,45 @@
+{
+ "candidate": "/home/yereum/proj/samsung_ai_challenge/results/a100pod/20261211-s2/fin-official-3",
+ "reference": "/home/yereum/proj/samsung_ai_challenge/results/a100pod/20261211-s2/ref-cold",
+ "single_run": "/home/yereum/proj/samsung_ai_challenge/results/a100pod/20261211-s2/ref-cold",
+ "thresholds": {
+  "mean_ratio": 0.98,
+  "min_ratio": 0.8,
+  "slo_factor": 7.0,
+  "mem_cap_gib": 23.5
+ },
+ "req_throughput": 0.1082,
+ "output_tok_throughput": 18.1,
+ "num_errors": 0,
+ "mean_ratio": 1.0052,
+ "min_ratio": 0.9552,
+ "min_ratio_id": "en_sum/114/0",
+ "peak_gpu_GiB": 23.16,
+ "peak_gpu_excl_foreign_GiB": 22.769,
+ "foreign_events": 1,
+ "slo": {
+  "status": "PASS",
+  "violations": []
+ },
+ "worst_ttft_ratio": [
+  3.298,
+  "en_sum/32/0"
+ ],
+ "worst_tpot_ratio": [
+  6.75,
+  "en_sum_blank/14/1"
+ ],
+ "checks": {
+  "errors": true,
+  "mean_accuracy": true,
+  "min_accuracy": true,
+  "slo": true,
+  "memory": true
+ },
+ "features": {
+  "verdict": "ALL_ACTIVE",
+  "not_active": []
+ },
+ "measures_its_config": true,
+ "verdict": "VALID"
+}
