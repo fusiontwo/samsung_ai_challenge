@@ -6,12 +6,12 @@
 # Order = value for the release decision first (a pod can vanish mid-queue, 2026-12-10 03:56 KST):
 #   1. candidate image, COLD start (empty JIT caches), official sample, no tracing      [T1, gate F, start-up time]
 #   2. BF16 single-run reference of the official sample on this pod (R2 warm; R1 cold derived from it)
-#   3. no-reuse long answers (the sample's 10 summaries alone, Poisson 0.05 req/s): candidate, then the v1.3.0 image
-#   4. sustained Poisson 0.2 req/s in the sample's order: v1.3.0 image, then candidate
-#   5. round-robin order (T5 interleave, 0.1 req/s): candidate           [host KV tier / returning books: never measured]
+#   3. round-robin order (T5 interleave, 0.1 req/s): candidate           [host KV tier / returning books: never measured]
+#   4. no-reuse long answers (the sample's 10 summaries alone, Poisson 0.05 req/s): candidate, then the v1.3.0 image
+#   5. sustained Poisson 0.2 req/s in the sample's order: v1.3.0 image, then candidate
 #   6. arms on Poisson 0.2: S9 late binding, T_MAX 0.5 s
 #   7. the candidate's own single run (R4 / R3), W03 burst (capacity diagnostic)
-# Blocks 5-7 are skipped when the session is past their time mark (LIMIT_*), so the approved GPU time is kept.
+# Blocks 6-7 are skipped when the session is past their time mark (LIMIT_*), so the approved GPU time is kept.
 # ESTIMATE: ~100 min of queue + ~25 min pod setup. Nothing here is an official verdict: the evaluator's reference
 # and pass rule are not published; every run is reported against every reference with the sensitivity multipliers.
 # Usage: SYNC_DIRS=artifacts/image_overlay scripts/runpod/pod_retry_multi.sh "<pod requests>" "<deadline>" q26_slo_s8.sh <session> <out> <cap min>
@@ -51,29 +51,30 @@ irun ref-warm "$CAND" single --config "$BF"
 REFS=("R2 BF16 warm=$OUT/ref-warm" "R1 BF16 cold (derived)=$OUT/ref-warm@cold")
 slo img-official-1 "T1 official sample 0.1 rps (image, cold start)" $OUT/ref-warm "${REFS[@]}"
 
-# 3. no prefix reuse, long answers: where a paced decode meets queued prefill work for longest
+# 3. returning books (round-robin over the 10 books at the sample's rate): every request needs a prefix that other
+#    books have pushed out of the 290K-token pool since; served from the host KV tier or prefilled again. NEVER
+#    measured on an A100 for any build; if the host tier does not carry it, the offered prefill work exceeds capacity.
+irun ilv-cand "$CAND" "$ILV" --warm --trace
+slo ilv-cand "T5 interleave 0.1 rps" $OUT/ref-warm "${REFS[@]}"
+cpa $OUT/ilv-cand
+_l analyse ilv-cand-kv - - OK "$(grep -c 'Preempt\|preempt' $OUT/ilv-cand/server.log) preempt lines; host tier: $(grep -oiE '(restor|offload|loaded from cpu)[a-z ]*[:=] *[0-9]+' $OUT/ilv-cand/server.log | sort | uniq -c | sort -rn | head -3 | tr '\n' ';' | cut -c1-200); prefix hits: $(grep -oE 'prefix_cache_hits_total[^ ]* [0-9.e+]+' $OUT/ilv-cand/metrics.prom | tail -1) queries: $(grep -oE 'prefix_cache_queries_total[^ ]* [0-9.e+]+' $OUT/ilv-cand/metrics.prom | tail -1)"
+
+# 4. no prefix reuse, long answers: where a paced decode meets queued prefill work for longest
 irun sum005-cand "$CAND" "$SUM" --warm --trace
 slo sum005-cand "T8s summaries only, Poisson 0.05 rps" $OUT/ref-warm "${REFS[@]}"
 cpa $OUT/sum005-cand
-irun sum005-v130 "$V130" "$SUM" --trace
+irun sum005-v130 "$V130" "$SUM" --warm --trace
 started sum005-v130
 slo sum005-v130 "T8s summaries only, Poisson 0.05 rps" $OUT/ref-warm "${REFS[@]}"
 cpa $OUT/sum005-v130
 
-# 4. sustained load in the sample's order (v1.3.0 image is applied: its run first, then back to the candidate)
+# 5. sustained load in the sample's order (v1.3.0 image is applied: its run first, then back to the candidate)
 irun p02-v130 "$V130" "$P02" --warm --trace
 slo p02-v130 "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
 cpa $OUT/p02-v130
 irun p02-cand "$CAND" "$P02" --warm --trace
 slo p02-cand "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
 cpa $OUT/p02-cand
-
-# 5. returning books (round-robin over the 10 books at the sample's rate)
-if within ${LIMIT_ILV:-62} interleave; then
-  irun ilv-cand "$CAND" "$ILV" --warm --trace
-  slo ilv-cand "T5 interleave 0.1 rps" $OUT/ref-warm "${REFS[@]}"
-  cpa $OUT/ilv-cand
-fi
 
 # 6. arms of the candidate image (config override: not the release configuration)
 for a in defer t050; do
