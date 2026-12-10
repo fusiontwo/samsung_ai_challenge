@@ -146,9 +146,13 @@ for arm in ${SPEC_ARMS:-$(cat /root/hermes/artifacts/image_overlay/SPEC_ARMS 2>/
     continue
   fi
   _l analyse "cap-$arm" - - OK "pool $ptok tokens ($pblk blocks)"
-  # the arm's runs (~22 min) only when blocks 1-5 finished early: the approved pod time must still cover the
-  # validation of a final image that differs from this candidate (q27, >= 68 min with setup)
-  within ${LIMIT_SPEC_RUN:-80} "os-$arm" || continue
+  # The arm's runs are OFF by default (mark 0). Dev GPU, EXP-075 run 4 (hermes:v1.3.2-rc8, k=2 with the full 1 + k
+  # step budget): all 7 answers ended after 2-29 tokens with finish reason "stop" = wrong tokens. Rows of 1 + k query
+  # tokens are uniform-decode batches (FULL CUDA graph) and went through the SEG-FA2 split path, whose host-side
+  # lengths are baked at capture and are upper bounds under speculation. An image without that fix must not spend
+  # pod time on these runs; the start-only probe above is not affected. With a fixed image: LIMIT_SPEC_RUN=80 (the
+  # approved pod time must still cover q27 on a final image that differs from this candidate, >= 68 min).
+  within ${LIMIT_SPEC_RUN:-0} "os-$arm" || continue
   irun os-$arm "$CAND" official --warm --config "$SC"
   slo os-$arm "T1 official sample 0.1 rps ($arm)" $OUT/ref-cold "${REFS[@]}"
   spec os-$arm
