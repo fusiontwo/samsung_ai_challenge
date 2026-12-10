@@ -1,0 +1,18 @@
+2026-12-10 22:19:16 podreq_a100pcie_community.json: create failed: {"detail":"There are no longer any instances available with the requested specifications. Please refresh and try again.","status":400,"title":"Ba
+22:19:23 pod ok3bf7vtynyjk2 created (NVIDIA A100 80GB PCIe 2.09)
+22:19:23 deadman armed: pod ok3bf7vtynyjk2 is terminated at the latest 198 min after creation
+22:20:01 ssh ok (213.173.105.6:30069)
+22:20:24 2026-12-10T13:20:21Z selfterm armed: fires in 12780s; pod id present, pod key present, runpodctl present
+[notice] To update, run: python3 -m pip install --upgrade pip
+/root/.cache/huggingface/hub/datasets--xinrongzhang2022--InfiniteBench/snapshots/90f0394333616266d9fe85824ceaf505093cbaa5/longbook_sum_eng.jsonl
+exit 0
+got  model.safetensors-00002-of-00004.safetensors
+MODEL OK
+19G	/root/models/Qwen3.5-9B
+22:22:04 pod ready
+2026-12-10 22:22:04 pod created with podreq_a100pcie_secure.json
+22:22:20 synced artifacts/image_overlay (20M)
+2026-12-10 22:22:23 session s26 started on the pod (first q26_slo_s8.sh, out results/a100pod/20261210-s26, hard cap 108 min)
+22:23:44 ledger 3 lines (+3), pulled; note	overlay-drift	image:v1.3.2-rc8	-	RECORDED	site_drift=2 
+22:37:17 ledger 6 lines (+3), pulled; note	overlay-drift	image:v1.3.2-rc8	-	RECORDED	site_drift=2 
+launcher rc=143

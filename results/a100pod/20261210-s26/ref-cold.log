@@ -1,0 +1,31 @@
+OVERLAY OK image=sha256:261a738a31086d43a18b968e553db9203a9df17c7bf91330750452809dfc9eb2 files=156 site_drift=2
+ARM: config override /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml (not the release configuration)
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=49
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[single] 1/60 en_sum/5/0 in=144436 ttft=21.54s e2e=32.37s err=None
+[single] 2/60 en_sum_next/5/0 in=144619 ttft=21.71s e2e=21.99s err=None
+[single] 3/60 en_sum_next/5/1 in=144630 ttft=21.84s e2e=22.1s err=None
+[single] 4/60 en_sum_next/5/2 in=144726 ttft=21.96s e2e=22.63s err=None
+[single] 5/60 en_sum_blank/5/0 in=144504 ttft=21.96s e2e=21.96s err=None
+[single] 6/60 en_sum_blank/5/1 in=144504 ttft=22.02s e2e=22.03s err=None
+[single] 7/60 en_sum/14/0 in=208473 ttft=38.53s e2e=53.31s err=None
+[single] 8/60 en_sum_next/14/0 in=208710 ttft=38.67s e2e=38.88s err=None
+[single] 9/60 en_sum_next/14/1 in=208699 ttft=38.63s e2e=39.26s err=None
+[single] 10/60 en_sum_next/14/2 in=208705 ttft=38.65s e2e=39.15s err=None
+[single] 11/60 en_sum_blank/14/0 in=208559 ttft=38.56s e2e=38.57s err=None
+[single] 12/60 en_sum_blank/14/1 in=208571 ttft=38.52s e2e=38.52s err=None
+[single] 13/60 en_sum/32/0 in=73727 ttft=8.68s e2e=20.84s err=None
+[single] 14/60 en_sum_next/32/0 in=73922 ttft=8.71s e2e=8.83s err=None
+[single] 15/60 en_sum_next/32/1 in=73902 ttft=8.72s e2e=9.18s err=None
+[single] 16/60 en_sum_next/32/2 in=73906 ttft=8.72s e2e=8.88s err=None
+[single] 17/60 en_sum_blank/32/0 in=73793 ttft=8.73s e2e=8.73s err=None
+[single] 18/60 en_sum_blank/32/1 in=73797 ttft=8.71s e2e=8.73s err=None
+[single] 19/60 en_sum/39/0 in=76139 ttft=9.04s e2e=25.2s err=None
+[single] 20/60 en_sum_next/39/0 in=76381 ttft=9.12s e2e=9.65s err=None
+[single] 21/60 en_sum_next/39/1 in=76348 ttft=9.1s e2e=9.36s err=None
+[single] 22/60 en_sum_next/39/2 in=76396 ttft=9.11s e2e=9.75s err=None
+[single] 23/60 en_sum_blank/39/0 in=76218 ttft=9.09s e2e=9.11s err=None
+[single] 24/60 en_sum_blank/39/1 in=76210 ttft=9.08s e2e=9.12s err=None
+[single] 25/60 en_sum/43/0 in=179868 ttft=30.71s e2e=42.4s err=None

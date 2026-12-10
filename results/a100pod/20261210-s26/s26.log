@@ -1,0 +1,10 @@
+13:22:56 chain s26: scripts/runpod/q26_slo_s8.sh
+[notice] To update, run: python3 -m pip install --upgrade pip
+LEDGER note src - - OK q26_slo_s8.sh: 
+LEDGER note q26 - - OK candidate bundle v1.3.2-rc8 sha256:261a738a3108 revision 552e1bd4b0cf
+LEDGER note overlay-drift image:v1.3.2-rc8 - RECORDED site_drift=2 
+13:23:01 == img-official-1 (image:v1.3.2-rc8, official)
+LEDGER run img-official-1 image:v1.3.2-rc8 official OK requests=60 lines=60 errors=0 qps=0.1082 mode=image-overlay startup_s=232 image=sha256:261a738a3108
+LEDGER analyse img-official-1-start - - OK mode image-overlay startup_s 232 image sha256:261a738a3108 config v1.3.2-parity model_ro not enforceable as root jit {"dir":"/tmp/.cache/triton","at_ready":182,"at_end":187} OVERLAY OK image=sha256:261a738a31086d43a18b968e553db9203a9df17c7bf91330750452809dfc9eb2 files=156 site_drift=2
+LEDGER note overlay-drift image:v1.3.2-rc8 - RECORDED site_drift=2 
+13:36:39 == ref-cold (image:v1.3.2-rc8 --warm --config /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml, single)

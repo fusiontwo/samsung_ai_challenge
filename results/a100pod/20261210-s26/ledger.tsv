@@ -1,0 +1,6 @@
+2026-12-10T13:22:58Z	note	src	-	-	OK	q26_slo_s8.sh: 
+2026-12-10T13:22:58Z	note	q26	-	-	OK	candidate bundle v1.3.2-rc8 sha256:261a738a3108 revision 552e1bd4b0cf
+2026-12-10T13:23:01Z	note	overlay-drift	image:v1.3.2-rc8	-	RECORDED	site_drift=2 
+2026-12-10T13:36:38Z	run	img-official-1	image:v1.3.2-rc8	official	OK	requests=60 lines=60 errors=0 qps=0.1082 mode=image-overlay startup_s=232 image=sha256:261a738a3108
+2026-12-10T13:36:38Z	analyse	img-official-1-start	-	-	OK	mode image-overlay startup_s 232 image sha256:261a738a3108 config v1.3.2-parity model_ro not enforceable as root jit {"dir":"/tmp/.cache/triton","at_ready":182,"at_end":187} OVERLAY OK image=sha256:261a738a31086d43a18b968e553db9203a9df17c7bf91330750452809dfc9eb2 files=156 site_drift=2
+2026-12-10T13:36:39Z	note	overlay-drift	image:v1.3.2-rc8	-	RECORDED	site_drift=2 
