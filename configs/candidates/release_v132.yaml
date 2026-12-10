@@ -38,4 +38,4 @@ hermes:
     HERMES_SLO_OWN_CAL_CTX: "0.0126"
     HERMES_SLO_REF_PF_RATIO: "1.08"   # B6 (S12): TTFT deadlines = multiples of 1.08 x own cold prefill (reference's cold TTFT)
     HERMES_SLO_TMAX_S: "1.5"          # B7 (S13): step cap 1.5 s (v1.3.1 / rc8: 1.0); see the production config
-    HERMES_SLO_SHED_SLACK: "0.05"     # B7 (S13): S11 moves a document back only beyond 1.05x its bound (rc8: 0)
+    HERMES_SLO_SHED_SLACK: "0.03"     # B7 (S13): S11 moves a document back only beyond 1.03x its bound (rc8: 0)

@@ -28,7 +28,9 @@ RUN=()
 for arm in $ARMS; do
   SC=$(cfg experiments/a100/exp_v132_$arm.yaml)
   [[ -f $SC ]] || { _l note "arm-$arm" - - SKIPPED "no config $SC"; continue; }
-  if grep -q "method: *mtp" "$SC"; then
+  # the speculator may be set in the config the arm extends (exp_v132_mtp2mq extends exp_v132_mtp2)
+  PARENT=$(dirname "$SC")/$(awk '/^extends:/{print $2; exit}' "$SC")
+  if cat "$SC" "$PARENT" 2>/dev/null | grep -q "method: *mtp"; then
     pod_within ${LIMIT_PROBE:-148} "cap-$arm" || continue
     irun cap-$arm "$ARMB" none --warm --config "$SC"
     started cap-$arm

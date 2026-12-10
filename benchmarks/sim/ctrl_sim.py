@@ -448,7 +448,7 @@ _V132_RC6 = dict(_V132_RC4, EDF_FACTOR=10.0, DEC_REF_Q=0.25, SPRINT_GUARD_NEXT=T
 _V132_RC8 = dict(_V132_RC6, REF_DEC0=0.01186, REF_DEC_CTX=0.01986, OWN_CAL0=0.01344, OWN_CAL_CTX=0.0126,
                  REF_PF_RATIO=1.08)                                           # as baked into hermes:v1.3.2-rc8
 # + S13 (2026-12-11): slack of the overload order, step cap 1.5 s
-_V132 = dict(_V132_RC8, T_MAX_S=1.5, SHED_SLACK=0.05)
+_V132 = dict(_V132_RC8, T_MAX_S=1.5, SHED_SLACK=0.03)
 POLICIES = {
     # configs/production/submission.yaml (= configs/candidates/release_v130.yaml)
     "v130": _V130,

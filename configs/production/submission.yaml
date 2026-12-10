@@ -32,12 +32,14 @@
 #                within the SLO instead of 162 / 180 with the belief 1.0 (S11 moved a book back that would have
 #                made it); overload rows within +-2 requests of 180.
 #   S13          (2026-12-11 00:30 KST, ctrl_sim, MODEL, 10 seeds per cell, reference line as measured; the image
-#                that carries it is hermes:v1.3.2-rc10; rc8 = the same without S13.) (a) SHED_SLACK 0.05: S11 calls
-#                a document late only when the prediction puts it beyond 1.05x its bound. The prediction is
+#                that carries it is hermes:v1.3.2-rc11; rc8 = the same without S13.) (a) SHED_SLACK 0.03: S11 calls
+#                a document late only when the prediction puts it beyond 1.03x its bound. The prediction is
 #                pessimistic on purpose and a document moved back is lost for certain: with zero slack the burst
 #                of the 60 sample requests is 588 / 600 (one document = 6 requests at 15-16x TTFT in 2 seeds of
-#                10) where plain EDF and slack >= 0.05 have 600 / 600 at <= 9.9x; no reuse at 0.04 / 0.05 / 0.07
-#                req/s: 597 / 593 / 560 of 600 against 598 / 592 / 562 (S11 off: 289 / 271 / 187 of 300, 5 seeds).
+#                10; slack 0.01: 594) where plain EDF and slack >= 0.02 have 600 / 600 at <= 9.9x; no reuse at 0.04 /
+#                0.05 / 0.07 req/s: 598 / 594 / 564 of 600 against 598 / 593 / 562 (S11 off: 289 / 271 / 187 of
+#                300, 5 seeds). The price is on the other side: if the reference were 10% faster, the 0.07 req/s
+#                row is 534 with slack 0.03, 546 with 0 and 520 with 0.05 (the value of rc10), so 0.03, not 0.05.
 #                (b) step cap 1.5 s instead of 1.0 s: with 1.0 the cap binds on most long chunks; returning books
 #                (round-robin over 10 books) 598 / 600 at 0.1 req/s and 597 / 600 at 0.2 req/s with 18 / 27
 #                preemptions, against 600 / 600 and 600 / 600 with 1.5 s or no cap (3 / 28 preemptions); every
@@ -99,7 +101,7 @@ hermes:
     HERMES_SLO_SPRINT_GUARD_NEXT: "1"  # S10: the guard also counts the step that decodes the paused request
     HERMES_SLO_DEC_REF_Q: "0.25"       # S10: TPOT target from the lower quartile of the decode-only steps
     HERMES_SLO_EDF_SHED: "1"           # S11: overload order (Moore-Hodgson); identical to EDF while every bound is reachable
-    HERMES_SLO_SHED_SLACK: "0.05"      # S13: a document is moved back only beyond 1.05x its bound (rc8: 0)
+    HERMES_SLO_SHED_SLACK: "0.03"      # S13: a document is moved back only beyond 1.03x its bound (rc8: 0)
     HERMES_SLO_SPRINT: "128"        # whole short answer (was 32 tokens / 1.0 s)
     HERMES_SLO_SPRINT_T: "2.5"
     HERMES_PTH_DEC: "1"

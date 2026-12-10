@@ -1,0 +1,58 @@
+# S13, finer values of the slack of the overload order. MODEL (ctrl_sim), not a measurement. 2026-12-11 00:45 KST.
+# Base v132 as of e3c3e00 (T_MAX 1.5 s, slack 0.05 = the last row of each block); 10 seeds per cell.
+# python benchmarks/sim/ctrl_sim.py --matrix --scenarios T2 T8 PN@0.04 PN@0.05 PN@0.07 --policies v132+SHED_SLACK=0 v132+SHED_SLACK=0.01 v132+SHED_SLACK=0.02 v132+SHED_SLACK=0.03 v132 --seeds 10 --ref-dec-linear 0.01186 0.01986 --ref-prefill-ratio 1.08
+# Reading: burst (T2) needs slack >= 0.02 for 600 / 600; without reuse at 0.07 req/s the count at a 10% faster reference falls with the slack (546 / 542 / 535 / 534 / 520). Chosen: 0.03.
+  done T2 v132+SHED_SLACK=0
+  done T2 v132+SHED_SLACK=0.01
+  done T2 v132+SHED_SLACK=0.02
+  done T2 v132+SHED_SLACK=0.03
+  done T2 v132
+  done T8 v132+SHED_SLACK=0
+  done T8 v132+SHED_SLACK=0.01
+  done T8 v132+SHED_SLACK=0.02
+  done T8 v132+SHED_SLACK=0.03
+  done T8 v132
+  done PN@0.04 v132+SHED_SLACK=0
+  done PN@0.04 v132+SHED_SLACK=0.01
+  done PN@0.04 v132+SHED_SLACK=0.02
+  done PN@0.04 v132+SHED_SLACK=0.03
+  done PN@0.04 v132
+  done PN@0.05 v132+SHED_SLACK=0
+  done PN@0.05 v132+SHED_SLACK=0.01
+  done PN@0.05 v132+SHED_SLACK=0.02
+  done PN@0.05 v132+SHED_SLACK=0.03
+  done PN@0.05 v132
+  done PN@0.07 v132+SHED_SLACK=0
+  done PN@0.07 v132+SHED_SLACK=0.01
+  done PN@0.07 v132+SHED_SLACK=0.02
+  done PN@0.07 v132+SHED_SLACK=0.03
+  done PN@0.07 v132
+MODEL (ctrl_sim: real controller code, simulated A100 80GB PCIe costs) - not a measurement
+R1 = simulated cold single run, R2 = simulated warm single run (prefix resident); joint = TTFT and TPOT within 10x; '@ x0.9 / x0.8 / x0.7' = joint pass count if the reference were that much faster on both metrics; tolerance = 10 / max(worst TTFT, worst TPOT) against R1; 'TPOT at any stop' = worst mean TPOT had an answer ended at any token behind the first 7; pass counts are sums over the seeds, worst ratios the maximum over the seeds.
+| scenario | policy | QPS | R1 joint | R1 worst TTFT | R1 worst TPOT | R1 TPOT at any stop | R1 tolerance | R1 joint @ x0.9 / x0.8 / x0.7 | R2 joint | R2 worst TTFT | R2 worst TPOT | R2 joint @ x0.9 / x0.8 / x0.7 | decode rows | decode-only s | notes |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| T2 | v132+SHED_SLACK=0 | 0.2343 | 588/600 | 16.54x sum | 3.81x sum | 6.01x | 0.605 | 540 / 442 / 308 | 98/600 | 365.9x blank | 3.81x sum | 90 / 73 / 52 | 1.66 | 102.0 | R1: prefix_queued 10, cold_queued 2; R2: prefix_queued 450, prefix_in_flight 50, cold_queued 2 |
+| T2 | v132+SHED_SLACK=0.01 | 0.2347 | 594/600 | 16.54x sum | 3.81x sum | 6.01x | 0.605 | 540 / 442 / 296 | 99/600 | 365.9x blank | 3.81x sum | 90 / 73 / 50 | 1.66 | 101.6 | R1: prefix_queued 5, cold_queued 1; R2: prefix_queued 450, prefix_in_flight 50, cold_queued 1 |
+| T2 | v132+SHED_SLACK=0.02 | 0.2354 | 600/600 | 9.90x sum | 3.81x sum | 6.01x | 1.010 | 540 / 442 / 284 | 100/600 | 245.5x blank | 3.81x sum | 90 / 73 / 48 | 1.68 | 100.8 | R2: prefix_queued 450, prefix_in_flight 50 |
+| T2 | v132+SHED_SLACK=0.03 | 0.2354 | 600/600 | 9.90x sum | 3.81x sum | 6.01x | 1.010 | 540 / 442 / 284 | 100/600 | 245.5x blank | 3.81x sum | 90 / 73 / 48 | 1.68 | 100.8 | R2: prefix_queued 450, prefix_in_flight 50 |
+| T2 | v132 | 0.2354 | 600/600 | 9.90x sum | 3.81x sum | 6.01x | 1.010 | 540 / 442 / 284 | 100/600 | 245.5x blank | 3.81x sum | 90 / 73 / 48 | 1.68 | 100.8 | R2: prefix_queued 450, prefix_in_flight 50 |
+| T8 | v132+SHED_SLACK=0 | 0.0447 | 598/600 | 29.60x blank | 5.89x sum | 5.99x | 0.338 | 594 / 580 / 565 | 598/600 | 29.6x blank | 5.89x sum | 594 / 580 / 565 | 1.02 | 152.0 | R1: cold_queued 2; R2: cold_queued 2 |
+| T8 | v132+SHED_SLACK=0.01 | 0.0447 | 599/600 | 21.58x sum | 5.89x sum | 5.99x | 0.463 | 590 / 580 / 565 | 599/600 | 21.6x sum | 5.89x sum | 590 / 580 / 565 | 1.02 | 152.0 | R1: cold_queued 1; R2: cold_queued 1 |
+| T8 | v132+SHED_SLACK=0.02 | 0.0447 | 599/600 | 21.58x sum | 5.89x sum | 5.99x | 0.463 | 590 / 580 / 565 | 599/600 | 21.6x sum | 5.89x sum | 590 / 580 / 565 | 1.02 | 152.0 | R1: cold_queued 1; R2: cold_queued 1 |
+| T8 | v132+SHED_SLACK=0.03 | 0.0447 | 599/600 | 21.58x sum | 5.89x sum | 5.99x | 0.463 | 590 / 580 / 565 | 599/600 | 21.6x sum | 5.89x sum | 590 / 580 / 565 | 1.02 | 152.0 | R1: cold_queued 1; R2: cold_queued 1 |
+| T8 | v132 | 0.0447 | 598/600 | 10.18x blank | 5.89x sum | 5.99x | 0.982 | 587 / 574 / 557 | 598/600 | 10.2x blank | 5.89x sum | 587 / 574 / 557 | 1.02 | 152.0 | R1: cold_queued 2; R2: cold_queued 2 |
+| PN@0.04 | v132+SHED_SLACK=0 | 0.0375 | 598/600 | 17.56x next | 5.85x sum | 5.92x | 0.569 | 596 / 590 / 581 | 598/600 | 17.6x next | 5.85x sum | 596 / 590 / 581 | 1.02 | 155.8 | R1: cold_queued 2; R2: cold_queued 2 |
+| PN@0.04 | v132+SHED_SLACK=0.01 | 0.0375 | 598/600 | 17.56x next | 5.85x sum | 5.92x | 0.569 | 596 / 590 / 581 | 598/600 | 17.6x next | 5.85x sum | 596 / 590 / 581 | 1.02 | 155.8 | R1: cold_queued 2; R2: cold_queued 2 |
+| PN@0.04 | v132+SHED_SLACK=0.02 | 0.0375 | 598/600 | 17.56x next | 5.85x sum | 5.92x | 0.569 | 596 / 590 / 581 | 598/600 | 17.6x next | 5.85x sum | 596 / 590 / 581 | 1.02 | 155.8 | R1: cold_queued 2; R2: cold_queued 2 |
+| PN@0.04 | v132+SHED_SLACK=0.03 | 0.0375 | 598/600 | 17.56x next | 5.85x sum | 5.92x | 0.569 | 596 / 590 / 581 | 598/600 | 17.6x next | 5.85x sum | 596 / 590 / 581 | 1.02 | 155.8 | R1: cold_queued 2; R2: cold_queued 2 |
+| PN@0.04 | v132 | 0.0375 | 598/600 | 17.58x next | 5.85x sum | 5.92x | 0.569 | 596 / 590 / 581 | 598/600 | 17.6x next | 5.85x sum | 596 / 590 / 581 | 1.02 | 155.8 | R1: cold_queued 2; R2: cold_queued 2 |
+| PN@0.05 | v132+SHED_SLACK=0 | 0.0444 | 593/600 | 22.88x blank | 5.85x sum | 6.00x | 0.437 | 591 / 580 / 567 | 593/600 | 22.9x blank | 5.85x sum | 591 / 580 / 567 | 1.03 | 154.2 | R1: cold_queued 7; R2: cold_queued 7 |
+| PN@0.05 | v132+SHED_SLACK=0.01 | 0.0444 | 593/600 | 22.88x blank | 5.85x sum | 6.00x | 0.437 | 591 / 580 / 567 | 593/600 | 22.9x blank | 5.85x sum | 591 / 580 / 567 | 1.03 | 154.2 | R1: cold_queued 7; R2: cold_queued 7 |
+| PN@0.05 | v132+SHED_SLACK=0.02 | 0.0444 | 593/600 | 22.88x blank | 5.85x sum | 6.00x | 0.437 | 591 / 580 / 567 | 593/600 | 22.9x blank | 5.85x sum | 591 / 580 / 567 | 1.03 | 154.2 | R1: cold_queued 7; R2: cold_queued 7 |
+| PN@0.05 | v132+SHED_SLACK=0.03 | 0.0444 | 594/600 | 24.20x blank | 5.85x sum | 6.00x | 0.413 | 589 / 578 / 566 | 594/600 | 24.2x blank | 5.85x sum | 589 / 578 / 566 | 1.03 | 154.2 | R1: cold_queued 6; R2: cold_queued 6 |
+| PN@0.05 | v132 | 0.0444 | 594/600 | 24.20x blank | 5.85x sum | 6.00x | 0.413 | 589 / 578 / 566 | 594/600 | 24.2x blank | 5.85x sum | 589 / 578 / 566 | 1.03 | 154.2 | R1: cold_queued 6; R2: cold_queued 6 |
+| PN@0.07 | v132+SHED_SLACK=0 | 0.0491 | 562/600 | 45.01x blank | 5.94x sum | 6.01x | 0.222 | 546 / 489 / 424 | 562/600 | 45.0x blank | 5.94x sum | 546 / 489 / 424 | 1.07 | 147.9 | R1: cold_queued 38; R2: cold_queued 38 |
+| PN@0.07 | v132+SHED_SLACK=0.01 | 0.0491 | 563/600 | 45.01x blank | 5.94x sum | 6.01x | 0.222 | 542 / 484 / 419 | 563/600 | 45.0x blank | 5.94x sum | 542 / 484 / 419 | 1.07 | 147.9 | R1: cold_queued 37; R2: cold_queued 37 |
+| PN@0.07 | v132+SHED_SLACK=0.02 | 0.0491 | 564/600 | 45.01x blank | 5.94x sum | 6.01x | 0.222 | 535 / 474 / 406 | 564/600 | 45.0x blank | 5.94x sum | 535 / 474 / 406 | 1.07 | 147.7 | R1: cold_queued 36; R2: cold_queued 36 |
+| PN@0.07 | v132+SHED_SLACK=0.03 | 0.0491 | 564/600 | 45.01x blank | 5.94x sum | 6.01x | 0.222 | 534 / 473 / 406 | 564/600 | 45.0x blank | 5.94x sum | 534 / 473 / 406 | 1.07 | 147.9 | R1: cold_queued 36; R2: cold_queued 36 |
+| PN@0.07 | v132 | 0.0491 | 563/600 | 46.26x sum | 5.96x sum | 6.02x | 0.216 | 520 / 460 / 395 | 563/600 | 46.3x sum | 5.96x sum | 520 / 460 / 395 | 1.07 | 147.7 | R1: cold_queued 37; R2: cold_queued 37 |
