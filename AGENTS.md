@@ -181,3 +181,9 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   internal gate thresholds 7x / 23.5 GiB, pod queues `q24_slo_recovery.sh` (ESTIMATE ~3.2 h, ~6.7 $) and
   `q25_slo_arms.sh` (~2.7 h, ~5.6 $). No pod created, nothing sent to the organizers, no GHCR push: each needs the
   user's explicit word (12-11 slot free; gate for the next tag in section 10 of the forensics record).
+- 2026-12-10 13:40 KST: user approved **tier 1 of the SLO recovery measurement** on a RunPod A100 (q24_slo_recovery.sh,
+  ~3.2 h, ~6.7 $; tier 2 to be asked again after the results). **No pod could be created:** A100 80GB PCIe community =
+  400 (no stock), A100 80GB PCIe secure = **402 "account balance is too low to rent a pod"** (13:40:55 KST). The retry
+  loop was stopped after the first 402 (a cheaper pod on a nearly empty balance would die mid-queue, as the pod of
+  03:56 KST probably did); 0 pods on the account, spend 0 $. The approval stands for the same scope once the user
+  has topped up; nothing else changed. v1.3.1 remains NOT MEASURED; no GHCR push.
