@@ -1,0 +1,11 @@
+# ARM of the v1.3.2 candidate: margin-parity ceiling 8.0 (candidate: 6.0). Why: a reference faster than assumed scales
+# the TTFT and the TPOT ratio together, so what a run tolerates is 10 / max(worst TTFT ratio, worst TPOT ratio).
+# Parity keeps the two equal up to the ceiling; above it prefill keeps the share 1 - 1/(kappa x 0.85) and TTFT grows
+# alone. In a saturated burst (v1.3.0 measured: TTFT 8.4-9.7x, long-answer TPOT 3.3x) a ceiling of 6.0 gives prefill
+# a share of 0.80 instead of 0.89, i.e. about 10% more TTFT where TTFT is the binding ratio. Worst TPOT by
+# construction here: 8.0 x 0.85 = 6.8x our own batch-1 step. NOT MEASURED.
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-k80
+hermes:
+  env:
+    HERMES_SLO_KAPPA_MAX: "8.0"

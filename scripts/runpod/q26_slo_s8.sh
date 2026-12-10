@@ -8,11 +8,11 @@
 #   2. BF16 single-run reference of the official sample on this pod (R2 warm; R1 cold derived from it)
 #   3. round-robin order (T5 interleave, 0.1 req/s): candidate           [host KV tier / returning books: never measured]
 #   4. no-reuse long answers (the sample's 10 summaries alone, Poisson 0.05 req/s): candidate, then the v1.3.0 image
-#   5. sustained Poisson 0.2 req/s in the sample's order: v1.3.0 image, then candidate
-#   6. arms on Poisson 0.2: S9 late binding, T_MAX 0.5 s
-#   7. the candidate's own single run (R4 / R3), W03 burst (capacity diagnostic)
-# Blocks 6-7 are skipped when the session is past their time mark (LIMIT_*), so the approved GPU time is kept.
-# ESTIMATE: ~100 min of queue + ~25 min pod setup. Nothing here is an official verdict: the evaluator's reference
+#   5. saturated burst of the 60 sample requests: candidate (parity ceiling 6.0), then the ceiling-8.0 arm
+#   6. sustained Poisson 0.2 req/s in the sample's order: candidate, then the S9 late-binding arm
+#   7. as time allows: v1.3.0 image at Poisson 0.2, step cap 0.5 s arm, the candidate's own single run (R4 / R3)
+# Blocks 5b-7 are skipped when the session is past their time mark (LIMIT_*), so the approved GPU time is kept.
+# ESTIMATE: ~64 min for blocks 1-5a, up to ~112 min with everything, + ~25 min pod setup. Nothing here is an official verdict: the evaluator's reference
 # and pass rule are not published; every run is reported against every reference with the sensitivity multipliers.
 # Usage: SYNC_DIRS=artifacts/image_overlay scripts/runpod/pod_retry_multi.sh "<pod requests>" "<deadline>" q26_slo_s8.sh <session> <out> <cap min>
 source /root/hermes/scripts/runpod/lib_campaign.sh
@@ -68,36 +68,48 @@ started sum005-v130
 slo sum005-v130 "T8s summaries only, Poisson 0.05 rps" $OUT/ref-warm "${REFS[@]}"
 cpa $OUT/sum005-v130
 
-# 5. sustained load in the sample's order (v1.3.0 image is applied: its run first, then back to the candidate)
-irun p02-v130 "$V130" "$P02" --warm --trace
-slo p02-v130 "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
-cpa $OUT/p02-v130
-irun p02-cand "$CAND" "$P02" --warm --trace
-slo p02-cand "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
-cpa $OUT/p02-cand
+# 5. saturated burst of the 60 sample requests (capacity diagnostic): the candidate's parity ceiling 6.0 against 8.0.
+#    Under saturation the ceiling decides which ratio grows: TTFT (low ceiling) or both together (high ceiling).
+irun w03s-cand "$CAND" "$W3S" --warm --trace
+slo w03s-cand "T2 burst of the 60 sample requests" $OUT/ref-warm "${REFS[@]}"
+cpa $OUT/w03s-cand
+if within ${LIMIT_K80:-66} arm-k80; then
+  irun w03s-k80 "$CAND" "$W3S" --warm --trace --config "$(cfg experiments/a100/exp_v132_k80.yaml)"
+  slo w03s-k80 "T2 burst of the 60 sample requests" $OUT/ref-warm "${REFS[@]}"
+  cpa $OUT/w03s-k80
+fi
 
-# 6. arms of the candidate image (config override: not the release configuration)
-for a in defer t050; do
-  if within ${LIMIT_ARMS:-78} "arm-$a"; then
-    irun p02-$a "$CAND" "$P02" --warm --trace --config "$(cfg experiments/a100/exp_v132_$a.yaml)"
-    slo p02-$a "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
-    cpa $OUT/p02-$a
-  fi
-done
+# 6. sustained Poisson 0.2 req/s in the sample's order: candidate, then the S9 late-binding arm
+if within ${LIMIT_P02:-74} p02-cand; then
+  irun p02-cand "$CAND" "$P02" --warm --trace
+  slo p02-cand "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
+  cpa $OUT/p02-cand
+fi
+if within ${LIMIT_DEFER:-82} arm-defer; then
+  irun p02-defer "$CAND" "$P02" --warm --trace --config "$(cfg experiments/a100/exp_v132_defer.yaml)"
+  slo p02-defer "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
+  cpa $OUT/p02-defer
+fi
 
-# 7. own single run (R4 warm, R3 cold derived) and the saturated burst
-if within ${LIMIT_OWN:-90} own-single; then
+# 7. as time allows: the v1.3.0 image under the same sustained load, the step-cap arm, the candidate's own single run
+#    (R4 warm, R3 cold derived; the final image's own references are measured again by q27_final_image.sh)
+if within ${LIMIT_V130:-90} p02-v130; then
+  irun p02-v130 "$V130" "$P02" --warm --trace
+  slo p02-v130 "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
+  cpa $OUT/p02-v130
+fi
+if within ${LIMIT_T050:-98} arm-t050; then
+  irun p02-t050 "$CAND" "$P02" --warm --trace --config "$(cfg experiments/a100/exp_v132_t050.yaml)"
+  slo p02-t050 "T6p Poisson 0.2 rps, sample order" $OUT/ref-warm "${REFS[@]}"
+  cpa $OUT/p02-t050
+fi
+if within ${LIMIT_OWN:-104} own-single; then
   irun own-warm "$CAND" single --warm
   slo own-warm "single run (sequential)" $OUT/ref-warm "R2 BF16 warm=$OUT/ref-warm"
   OWN=("R4 own warm=$OUT/own-warm" "R3 own cold (derived)=$OUT/own-warm@cold")
-  for n in img-official-1 sum005-cand p02-cand ilv-cand; do
+  for n in img-official-1 ilv-cand sum005-cand w03s-cand p02-cand; do
     [[ -f $OUT/$n/summary.json ]] && slo $n "$n (all references)" $OUT/ref-warm "${REFS[@]}" "${OWN[@]}"
   done
-fi
-if within ${LIMIT_W03:-98} w03; then
-  irun w03s-cand "$CAND" "$W3S" --warm --trace
-  slo w03s-cand "T2 burst of the 60 sample requests" $OUT/ref-warm "${REFS[@]}"
-  cpa $OUT/w03s-cand
 fi
 slo_table
 _l note q26 - - OK "queue finished after $(elapsed_min) min"
