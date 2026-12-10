@@ -64,7 +64,7 @@ OFFICIAL_FIXED = {"max_tokens": bench.MAX_TOKENS, "short_max_tokens": bench.SHOR
 # request rate (0.1 req/s) is `release`; 0.2 req/s presets and the burst of everything are `capacity` until
 # sustain.py has shown the rate sustainable (then run them with --class release).
 # References: a preset on `--tasks official-sample` reuses the single-run references of the official sample (T1);
-# every other preset needs a sequential run of its own task set (reference_arguments()). T5 6+6 and T9 8+8 are
+# every other preset needs a sequential run of its own task set (REFERENCE_RUN). T5 6+6 and T9 8+8 are
 # defined by more questions per book than the sample has, T7 / T8 / T10 by other books: own references.
 # T8 rate: every request there is a cold book. MEASURED prefill of the 10 official books = 143.6 s (v1.3.0, A100
 # 80GB PCIe), i.e. about 0.07 cold books/s saturate prefill alone (ESTIMATE); 0.03 is about 1.7x the sample's cold
