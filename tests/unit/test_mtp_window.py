@@ -2,7 +2,7 @@
 and whose K/V the request itself wrote may be inside a window."""
 import random
 
-from hermes.engine.mtp_window import Windows
+from hermes.engine.mtp_window import Windows, query_rows, ring_blocks, write_rows
 
 P = 1088
 
@@ -57,3 +57,34 @@ def test_a_reused_slot_starts_again():
 
 def test_small_w_is_raised_to_two_blocks():
     assert Windows(P, 16).w == 2 * P
+
+
+def test_ring_never_serves_a_stale_or_foreign_position():
+    """Replay of the ring with the true (device) lengths: every position a query may read was written for that position."""
+    for prompt, cached, chunk in ((208571, 0, 7616), (9000, 6 * P, 7616), (6 * P + 40, 6 * P, 7616), (20000, 0, 900), (500, 0, 7616)):
+        for seed in range(3):
+            rnd, w, r, slot = random.Random(seed), Windows(P, 2 * P, 4), 5, 3
+            w.add_request(slot)
+            cell = {}                                   # (ring block, offset) -> position
+
+            def step(c, true_len, host_len, pf):
+                b = w.rows([slot], [c], [host_len], [pf])[0]
+                tok, _, back = write_rows([0, c], 1, w.w)
+                for bk in back:
+                    pos = true_len - bk
+                    cell[slot * r + (pos // P) % r, pos % P] = pos
+                blocks = ring_blocks(slot, b, min(r, -(-(host_len + 3) // P) - b), r)
+                for _, j, off in query_rows([0, c], 0, 1, 3):
+                    last = true_len - 1 - off
+                    assert b * P <= last
+                    for pos in (b * P, (b * P + last) // 2, last, *range(max(b * P, last - 5), last)):
+                        assert cell[blocks[pos // P - b], pos % P] == pos, (prompt, chunk, pos, true_len)
+            pos = cached
+            while pos < prompt:
+                c = min(chunk, prompt - pos)
+                pos += c
+                step(c, pos, pos, True)
+            for _ in range(3000):
+                late = rnd.randint(0, 2)                # rejected drafts the host does not know of yet
+                step(3, pos + 3, pos + 3 + late, False)
+                pos += rnd.randint(1, 3)

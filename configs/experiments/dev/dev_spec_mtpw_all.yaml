@@ -1,0 +1,9 @@
+# DEV ONLY (RTX 5080, functional only): MTP-W with the draft ring (no pool KV for the draft layer), 98,304-id draft vocabulary,
+# uneven speculative rows on the split-KV decode kernel, every serving kernel compiled at start.
+extends: dev_spec_mtpw_v96.yaml
+name: dev-spec-mtpw-all
+hermes:
+  env:
+    HERMES_MTP_W_BLOCKS: "4"
+    HERMES_PTH_DEC_RAGGED: "1"
+    HERMES_KERNEL_WARM: "1"

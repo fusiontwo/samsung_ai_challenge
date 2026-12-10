@@ -1,0 +1,19 @@
+# RESEARCH ARM (NOT MEASURED on an A100): native MTP (k = 2) that drafts from the end of the prompt (MTP-W).
+# Why: w03s-mtp2full16 (A100 80GB PCIe, 2026-12-11) halved the decode-only steps and lost ~15-22 s of it in prefill, because
+# the MTP layer ran over the whole prompt and LL-DCE was off; its peak was 23.77 GiB and one 0.95 s kernel compile broke the
+# TPOT of two short answers. Here: draft window + ring (no pool KV for the draft layer), LL-DCE on, reduced draft vocabulary,
+# uneven speculative rows on our decode kernel, kernels compiled before the server is ready.
+# Margin 1.2 instead of 0.9: the memory the ring frees, for a peak <= 23.5 GiB (to be measured).
+# Every token is verified by the BF16 target. Compliance: native MTP is allowed (Q&A 2026-12-10); a window on the draft head is
+# not addressed there.
+extends: exp_v133_mtp2full16.yaml
+name: exp-v134-mtpw
+hermes:
+  lldce: true
+  memory_margin_gib: 1.2
+  env:
+    HERMES_MTP_W: "2176"
+    HERMES_MTP_W_BLOCKS: "4"
+    HERMES_MTP_VOCAB: "98304"
+    HERMES_PTH_DEC_RAGGED: "1"
+    HERMES_KERNEL_WARM: "1"
