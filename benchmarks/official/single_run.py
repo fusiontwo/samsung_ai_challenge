@@ -19,7 +19,18 @@ import bench  # noqa: E402  official, unmodified
 from transformers import AutoTokenizer  # noqa: E402
 
 
-async def run_sequential(base_url, model, reqs):
+def _record(r, tok):
+    if "output_tokens" not in r:
+        r["output_tokens"] = len(tok.encode(r["output"], add_special_tokens=False))
+        r["score"] = None if r["error"] else bench.score(r["kind"], r["output"], r["gold"])
+    return {"stage": r["stage"], "seq": r["seq"], "id": r["id"], "kind": r["kind"], "ref": r["ref"],
+            "gold": r["gold"], "score": None if r["score"] is None else round(r["score"], 4),
+            "input_tokens": r["input_tokens"], "output_tokens": r["output_tokens"],
+            "ttft_s": None if r["first_token"] is None else round(r["first_token"] - r["sent"], 4),
+            "e2e_s": round(r["done"] - r["sent"], 4), "error": r["error"], "output": r["output"]}
+
+
+async def run_sequential(base_url, model, reqs, on_done=None):
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=3600),
                                      connector=aiohttp.TCPConnector(limit=0)) as session:
         async with session.get(f"{base_url}/v1/models") as resp:
@@ -31,6 +42,8 @@ async def run_sequential(base_url, model, reqs):
             print(f"[single] {i+1}/{len(reqs)} {req['id']} in={req['input_tokens']} "
                   f"ttft={None if req['first_token'] is None else round(req['first_token']-req['sent'], 2)}s "
                   f"e2e={round(req['done']-req['sent'], 2)}s err={req['error']}", flush=True)
+            if on_done:
+                on_done(req)
     return start
 
 
@@ -51,23 +64,27 @@ def main():
         reqs = [r for r in reqs if r["id"] in keep]
     if a.limit:
         reqs = reqs[: a.limit]
-    start = asyncio.run(run_sequential(a.base_url.rstrip("/"), a.model, reqs))
-    for r in reqs:
-        r["output_tokens"] = len(tok.encode(r["output"], add_special_tokens=False))
-        r["score"] = None if r["error"] else bench.score(r["kind"], r["output"], r["gold"])
-    st = bench.summarize(reqs, start)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    # Every finished request is written at once (requests.partial.jsonl): a reference run that is cut short (a pod
+    # that is terminated or vanishes; 2026-12-10 22:47 KST: 25 of 60 done, nothing but the log left) keeps its
+    # per-request TTFT / TPOT. The complete files below are written only when every request ran.
+    partial = open(out / "requests.partial.jsonl", "w")
+
+    def on_done(r):
+        partial.write(json.dumps(_record(r, tok), ensure_ascii=False) + "\n")
+        partial.flush()
+
+    start = asyncio.run(run_sequential(a.base_url.rstrip("/"), a.model, reqs, on_done))
+    partial.close()
+    for r in reqs:
+        _record(r, tok)
+    st = bench.summarize(reqs, start)
     (out / "summary.json").write_text(json.dumps({"seed": a.seed, "base_url": a.base_url, "mode": "single_run",
                                                   "stages": {bench.STAGE: st}, "overall": st}, indent=2))
     with open(out / "requests.jsonl", "w") as f:
         for r in reqs:
-            f.write(json.dumps({"stage": r["stage"], "seq": r["seq"], "id": r["id"], "kind": r["kind"], "ref": r["ref"],
-                                "gold": r["gold"], "score": None if r["score"] is None else round(r["score"], 4),
-                                "input_tokens": r["input_tokens"], "output_tokens": r["output_tokens"],
-                                "ttft_s": None if r["first_token"] is None else round(r["first_token"] - r["sent"], 4),
-                                "e2e_s": round(r["done"] - r["sent"], 4), "error": r["error"], "output": r["output"]},
-                               ensure_ascii=False) + "\n")
+            f.write(json.dumps(_record(r, tok), ensure_ascii=False) + "\n")
     bench.write_task_log(out / "tasks.log", reqs, st)
     bench.write_task_json(out / "tasks.json", a.seed, reqs, st)
     print(json.dumps(st))

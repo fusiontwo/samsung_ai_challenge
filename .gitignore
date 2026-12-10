@@ -11,6 +11,7 @@ models/
 *credentials*
 # raw run outputs contain prompts/gold/outputs: keep only summaries in git (see results/README.md)
 results/**/requests.jsonl
+results/**/requests.partial.jsonl
 results/**/server.log
 results/**/trace.json
 experiments/**/raw/

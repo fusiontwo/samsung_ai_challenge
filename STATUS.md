@@ -1,9 +1,9 @@
-# STATUS — 2026-12-10 late evening (candidate image on an A100: first run 60 / 60; pod session running)
+# STATUS — 2026-12-10 23:00 KST (candidate image on an A100: first run 60 / 60; pod OFF; HERMES-X specification being applied)
 
 The decision log is `AGENTS.md` ("Decisions so far"); this file is the short current picture. Every number names its
 GPU. **No measurement exists on the evaluator's card (A100 40GB).**
 
-## Where we are (22:45 KST)
+## Where we are (23:00 KST)
 
 | | |
 |---|---|
@@ -13,7 +13,7 @@ GPU. **No measurement exists on the evaluator's card (A100 40GB).**
 | candidate | **v1.3.2** = v1.3.0 kernels and numerics + scheduling only: S7 / S8 margin parity, S10 robust decode reference, S11 overload order, **S12 reference anchor** (TPOT target = kappa x the measured reference line, kappa 3-6 => worst TPOT 6.0x the reference by construction; TTFT deadlines x 1.08) |
 | candidate image | `hermes:v1.3.2-rc8` = sha256:261a738a..., built from 552e1bd, local only; `make validate-image` 9 / 9 PASS (dev GPU, DEV_CONFIG) |
 | **first A100 run of the image itself** (RunPod A100 80GB PCIe, release mode, cold start, official client, 22:23-22:37 KST) | 60 / 60 requests, 0 errors, 0.1082 req/s (arrival-bound), start-up 232 s, 33 / 33 requested features active (EMB-SO and S12 included), own peak 22.77 GiB (23.16 with the pod's 0.41 GiB foreign blip). **PRELIMINARY** against the cold reference of another pod of the same SKU (12-10 early): TTFT 60 / 60, worst 3.90x; TPOT 60 / 60, worst 2.39x (v1.3.0: 4.4-4.6x); accuracy mean 1.003, min 0.941. The same-pod reference is being measured: that is the verdict |
-| pod | ok3bf7vtynyjk2, A100 80GB PCIe (secure cloud), ON since 22:19:22 KST; queue `q26_slo_s8.sh` then `q28_same_session.sh`; watcher cap at pod age 190 min (01:29 KST), deadman 01:37 KST. Approved pod time: 192 min for all sessions |
+| pod | **OFF.** ok3bf7vtynyjk2 (A100 80GB PCIe, secure cloud) ON 22:19:22 - terminated 22:47:41 KST at the user's request ("pod off, apply the HERMES-X specification first, then run again"); 0 pods verified. 28.3 min used of the approved 192 min (163.7 min left); hourly price not returned by the API (NOT MEASURED; ~1.0 $ at the 2.09 $/h of the earlier 80GB pod = ESTIMATE). Lost with it: the same-pod cold reference stopped at 25 of 60 requests (INCOMPLETE; TTFT only: image run 25 / 25 within 10x, worst 3.84x, all <= 5x; this pod's reference TTFT = 1.002-1.018x the other pod's) and every later block (returning books, overload, burst, MTP probe: NOT MEASURED) |
 | speculative decoding (allowed by the Q&A) | **native MTP: an arm, not the candidate.** Dev GPU (functional only, EXP-075): 2.24-2.27 tokens per target forward, short answers unchanged, summaries differ (accuracy-gated). Costs: KV pool -36% on the dev GPU; MODEL for the A100: less than one 262,144-token request fits under the 24 GiB plan, so MTP needs a context limit below the model's (a longer request = HTTP 400) or ~0.85 GiB elsewhere. A wrong-token bug with 1 + k query rows was found and fixed (9a9bcde; **not in rc8**). A100: capacity probe in q26, arm runs with `hermes:v1.3.2-rc9` (2531145) in q28 if the pool allows |
 | submitted today | v1.3.0 (11:24 KST): the 12-10 slot is used. Nothing else pushed. One question posted on the organizers' Q&A board at the user's request (leaderboard QPS) |
 
