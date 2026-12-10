@@ -25,6 +25,9 @@ def main():
     ap.add_argument("--image")
     ap.add_argument("--client")
     ap.add_argument("--model-dir")
+    ap.add_argument("--mode", help="how the server was started: docker (run_bench.sh); pod_image_bench.sh adds its own")
+    ap.add_argument("--config-override", default=None,
+                    help="HERMES_CONFIG given to the container ('' = none: the image ran its baked-in config)")
     a = ap.parse_args()
     out = Path(a.out)
     log = (out / "server.log").read_text(errors="replace") if (out / "server.log").exists() else ""
@@ -50,6 +53,9 @@ def main():
         "config_name": cname.group(2) if cname else None,
         "config_hash": chash.group(1) if chash else None,
     }
+    if a.mode:
+        prov["mode"] = a.mode
+        prov["config_override"] = a.config_override or None
     fd, tmp = tempfile.mkstemp(dir=out)
     with os.fdopen(fd, "w") as f:
         json.dump(prov, f, indent=1)

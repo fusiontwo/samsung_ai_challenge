@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Everything that must hold before asking the user to approve a submission. Never pushes.
 # Usage: scripts/release_check.sh IMAGE
-# Env:   CAND_RESULT (official-client result dir of IMAGE on an A100), REF_RESULT (BF16/BF16 reference),
+# Env:   CAND_RESULT (official-client result dir of IMAGE ITSELF on an A100: pod_image_bench.sh release mode),
+#        REF_RESULT (BF16/BF16 reference),
 #        SINGLE_RESULT (single-run of IMAGE for the SLO proxy), DEV_CONFIG (dev GPUs only; makes the check NOT releasable)
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -35,6 +36,14 @@ elif [[ -n "${CAND_RESULT:-}" && -n "${REF_RESULT:-}" && -n "${SINGLE_RESULT:-}"
   if fc=$("$ROOT/.venv/bin/python" "$ROOT/benchmarks/evaluation/feature_check.py" "$CAND_RESULT" --strict --no-write 2>&1); then
     note "PASS candidate result measures its config ($(echo "$fc" | head -1 | sed 's/^.*: features //'))"
   else note "FAIL candidate result does not measure its config: $(echo "$fc" | tr '\n' ' ' | sed 's/^.*: features //' | cut -c1-300)"; status=1; fi
+  # artifact identity (defect D8): the result must be a release-mode run of THIS image (image-overlay on a pod or a
+  # docker run; no config override, no tracing, start within the evaluator's 900 s), not of a source install
+  img_id=$(docker image inspect -f '{{.Id}}' "$IMAGE" 2>/dev/null)
+  if ac=$("$ROOT/.venv/bin/python" "$ROOT/benchmarks/evaluation/artifact_check.py" "$CAND_RESULT" --image-id "$img_id" \
+          --json "$OUT/artifact_check.json" 2>&1); then
+    note "PASS candidate result is a release-mode run of this image ($(echo "$ac" | head -1 | sed 's/^ARTIFACT OK //' | cut -c1-200))"
+    echo "$ac" | sed -n 's/^  note: /NOTE artifact: /p' | while read -r l; do note "$l"; done
+  else note "FAIL candidate result is not a release-mode run of this image: $(echo "$ac" | tr '\n' ' ' | cut -c1-400)"; status=1; fi
   for mode in official internal; do
     flag=$([[ $mode == internal ]] && echo --internal)
     "$ROOT/.venv/bin/python" "$ROOT/benchmarks/evaluation/gates.py" "$CAND_RESULT" --ref "$REF_RESULT" --single "$SINGLE_RESULT" \

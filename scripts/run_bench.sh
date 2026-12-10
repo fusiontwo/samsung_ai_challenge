@@ -82,4 +82,8 @@ case "$CLIENT" in
 esac
 
 echo "{\"dir\": \"/tmp/.cache/triton\", \"at_ready\": ${JIT_READY:-null}, \"at_end\": $(jit_n)}" > "$OUT/jit_cache.json"
-"$PY" "$ROOT/scripts/provenance.py" --out "$OUT" --image "$IMAGE" --client "$CLIENT" --model-dir "$MODEL_DIR"
+# provenance.py reads the launcher's lines (config, features, memory plan) from server.log: snapshot it first (the
+# final log is written by cleanup; until 2026-12-10 these fields were empty in every docker run)
+docker logs "$NAME" > "$OUT/server.log" 2>&1 || true
+"$PY" "$ROOT/scripts/provenance.py" --out "$OUT" --image "$IMAGE" --client "$CLIENT" --model-dir "$MODEL_DIR" \
+  --mode docker --config-override "${HERMES_CONFIG:-}"
