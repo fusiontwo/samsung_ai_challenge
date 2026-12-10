@@ -1,0 +1,9 @@
+# RESEARCH ARM: exp_v133_mtp2full with 16 instead of 32 concurrent rows. MEASURED 2026-12-11 03:06 KST (A100 80GB PCIe):
+# exp_v133_mtp2full does not start, 0.02 GiB short of one 262,144-token request (253 blocks fit; transient 1.20 GiB
+# against 0.98 without MTP, part of it logits of 1 + k tokens per row). A decode step of the burst has <= 8 rows.
+extends: exp_v133_mtp2full.yaml
+name: exp-v133-mtp2full16
+vllm_args:
+  max_num_seqs: 16
+  compilation_config:
+    cudagraph_capture_sizes: [1, 2, 3, 4, 6, 8, 12, 24, 48]

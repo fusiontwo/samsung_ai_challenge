@@ -1,0 +1,5 @@
+# DEV ONLY (RTX 5080, functional only): dev_spec_mtp_mq_trim with 16 rows: what the smaller logits buffer gives the KV pool.
+extends: dev_spec_mtp_mq_trim.yaml
+name: dev-spec-mtp-mq-trim16
+vllm_args:
+  max_num_seqs: 16

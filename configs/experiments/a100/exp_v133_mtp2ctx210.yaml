@@ -1,0 +1,6 @@
+# RESEARCH ARM, fallback of exp_v133_mtp2full16 when that one does not start: context limit 210,944 (the largest request
+# of the public sample is 208,710 + 1,200 tokens). A MEASUREMENT OF MTP, NOT A RELEASE CONFIGURATION.
+extends: exp_v133_mtp2full16.yaml
+name: exp-v133-mtp2ctx210
+vllm_args:
+  max_model_len: 210944
