@@ -1,0 +1,46 @@
+# python benchmarks/sim/ctrl_sim.py --calibrate
+MODEL (ctrl_sim: real controller code, simulated A100 80GB PCIe costs) - not a measurement
+
+| quantity | measured (A100 80GB PCIe, v1.3.0 source) | sim v130 (mean of seeds; min .. max) |
+|---|---:|---:|
+| **W03 burst (T2)**: w03-exact-r3 | | |
+| QPS (60 / last completion) | 0.2482 | 0.2450 (0.2445 .. 0.2457) |
+| makespan s | 241.7 | 244.9 (244.2 .. 245.4) |
+| prefill-carrying steps s (logged 142.1, launch-corrected 153.9) | 142.1 | 153.9 (153.3 .. 154.3) |
+| decode-only steps s (logged 98.9, launch-corrected 87.1) | 98.9 | 90.7 (90.4 .. 90.9) |
+| executed steps | 5683 | 5738 (5718 .. 5756) |
+| mean decode rows per step | 1.71 | 1.68 (1.68 .. 1.69) |
+| preemptions / recomputed tokens | 0 / 0 | 0 / 0 |
+| worst TTFT / measured cold reference | 8.36x | 8.49 (8.45 .. 8.55)x |
+| mean TTFT / measured cold reference | 5.77x | 5.86 (5.81 .. 5.89)x |
+| summaries: worst TPOT / measured cold reference | 3.07x | 3.28 (3.22 .. 3.38)x |
+| summaries: mean TPOT / measured cold reference | 2.47x | 2.59 (2.57 .. 2.61)x |
+| next-sentence answers: median client TPOT ms (SSE bundling NOT modelled: sim = step time) | 7.9 | 17.9 (17.7 .. 18.1) |
+| ... answers of 7-128 tokens: worst TPOT / measured cold reference (same caveat) | 1.17x | 15.73 (15.62 .. 15.85)x |
+| TTFT pass / measured WARM reference (SXM4) | 10/60 | 10.0 (10.0 .. 10.0)/60 |
+| measured cold reference in simulator units: ref_prefill_ratio / ref_decode_ratio (summaries) | 1.16 (1.12 .. 1.22) / 0.95 (0.93 .. 1.00) | defaults 1 / 0.85 |
+| controller STATS (seed 0) | see below | sprint_steps 446, bank_steps 418, bank_spend_steps 60, decode_only_steps 485, oc_admits 7, oc_paced 3602, sib_steps 7, sib_requests 25, edf_reorders 6, steps_controlled 5268 |
+| controller's learned step model (seed 0) | see below | {'dec': [0.01358, 0.00043, 0.01001], 'mix': [0.12072, 0.05435, 0.73502, 0.0], 'n_dec_obs': 400, 'n_mix_obs': 186, 'median_abs_rel_err': 0.019} |
+| **official sample (T1)**: official-exact | | |
+| QPS (60 / last completion) | 0.1082 | 0.1082 (0.1082 .. 0.1082) |
+| makespan s | 554.4 | 554.5 (554.5 .. 554.5) |
+| prefill-carrying steps s (logged, contains idle waits: not comparable) | 408.8 | 153.8 (153.6 .. 153.9) |
+| decode-only steps s | 140.5 | 140.8 (140.7 .. 140.9) |
+| executed steps | 9689 | 9619 (9609 .. 9638) |
+| mean decode rows per step | 1.01 | 1.01 (1.01 .. 1.01) |
+| preemptions / recomputed tokens | 0 / 0 | 0 / 0 |
+| worst TTFT / measured cold reference | 3.33x | 3.43 (3.42 .. 3.44)x |
+| mean TTFT / measured cold reference | 0.32x | 0.33 (0.33 .. 0.33)x |
+| summaries: worst TPOT / measured cold reference | 1.47x | 1.50 (1.49 .. 1.50)x |
+| summaries: mean TPOT / measured cold reference | 1.15x | 1.19 (1.19 .. 1.19)x |
+| next-sentence answers: median client TPOT ms (SSE bundling NOT modelled: sim = step time) | 11.8 | 15.0 (15.0 .. 15.0) |
+| ... answers of 7-128 tokens: worst TPOT / measured cold reference (same caveat) | 1.05x | 2.02 (2.02 .. 2.03)x |
+| TTFT pass / measured WARM reference (SXM4) | 50/60 | 50.0 (50.0 .. 50.0)/60 |
+| ... of the misses: follow-up arrived while its book's prefix was in flight | 10 | 10.0 (10.0 .. 10.0) |
+| measured cold reference in simulator units: ref_prefill_ratio / ref_decode_ratio (summaries) | 1.16 (1.12 .. 1.22) / 0.95 (0.93 .. 1.00) | defaults 1 / 0.85 |
+| controller STATS (seed 0) | see below | sprint_steps 858, bank_steps 48, bank_spend_steps 62, decode_only_steps 91, oc_admits 1, oc_paced 891, sib_steps 0, sib_requests 0, edf_reorders 3, steps_controlled 8562 |
+| controller's learned step model (seed 0) | see below | {'dec': [0.01268, 0.00043, 0.01537], 'mix': [0.06432, 0.06473, 0.69989, 0.0], 'n_dec_obs': 400, 'n_mix_obs': 217, 'median_abs_rel_err': 0.02} |
+
+Measured controller lines for comparison (server.log, last `slo: kappa=` line):
+- w03-exact-r3: sprint_steps 437, bank_steps 485, bank_spend_steps 84, decode_only_steps 542, oc_admits 8, oc_paced 3485, sib_steps 3, sib_requests 15, edf_reorders 9, steps_controlled 5021; model dec [0.01362, 0.00042, 0.01009], mix [0.02469, 0.0757, 0.74029, 0.0], median abs rel err 0.009
+- official-exact: sprint_steps 865, bank_steps 45, bank_spend_steps 79, decode_only_steps 89, oc_paced 893, sib_steps 1, sib_requests 5, edf_reorders 1, steps_controlled 8427; model dec [0.01215, 0.00046, 0.01576], mix [0.04261, 0.07085, 0.63827, 0.0], median abs rel err 0.005

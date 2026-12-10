@@ -1,0 +1,42 @@
+# python benchmarks/sim/ctrl_sim.py --matrix --scenarios T2 OS@0.2 SUM@0.05 SUM@0.08 T1 --policies v130 v131 v132+KAPPA_MAX=5.5 v132 v132+KAPPA_MAX=7.0 v132+KAPPA_MAX=8.0 v132+KAPPA_MAX=9.0 --seeds 3
+MODEL (ctrl_sim: real controller code, simulated A100 80GB PCIe costs) - not a measurement
+
+R1 = simulated cold single run, R2 = simulated warm single run (prefix resident); joint = TTFT and TPOT within 10x; '@ x0.9 / x0.8 / x0.7' = joint pass count if the reference were that much faster on both metrics; tolerance = 10 / max(worst TTFT, worst TPOT) against R1; 'TPOT at any stop' = worst mean TPOT had an answer ended at any token behind the first 7; pass counts are sums over the seeds, worst ratios the maximum over the seeds.
+
+| scenario | policy | QPS | R1 joint | R1 worst TTFT | R1 worst TPOT | R1 TPOT at any stop | R1 tolerance | R1 joint @ x0.9 / x0.8 / x0.7 | R2 joint | R2 worst TTFT | R2 worst TPOT | R2 joint @ x0.9 / x0.8 / x0.7 | decode rows | decode-only s | notes |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| T2 | v130 | 0.2352 | 162/180 | 10.52x sum | 3.91x sum | 15.79x | 0.950 | 156 / 126 / 54 | 27/180 | 237.8x blank | 3.91x sum | 26 / 21 / 9 | 1.64 | 101.3 | R1: prefix_queued 15, cold_queued 3; R2: prefix_queued 135, prefix_in_flight 15, cold_queued 3 |
+| T2 | v131 | 0.2339 | 162/180 | 10.62x sum | 3.88x sum | 6.52x | 0.941 | 150 / 126 / 60 | 27/180 | 238.1x blank | 3.88x sum | 25 / 21 / 10 | 1.65 | 100.5 | R1: prefix_queued 15, cold_queued 3; R2: prefix_queued 135, prefix_in_flight 15, cold_queued 3 |
+| T2 | v132+KAPPA_MAX=5.5 | 0.2332 | 162/180 | 10.56x next | 3.57x sum | 5.57x | 0.947 | 144 / 126 / 54 | 27/180 | 243.7x blank | 3.57x sum | 24 / 21 / 9 | 1.63 | 101.5 | R1: prefix_queued 15, cold_queued 3; R2: prefix_queued 135, prefix_in_flight 15, cold_queued 3 |
+| T2 | v132 | 0.2342 | 162/180 | 10.55x sum | 3.84x sum | 6.08x | 0.948 | 144 / 126 / 54 | 27/180 | 242.6x blank | 3.84x sum | 24 / 21 / 9 | 1.65 | 100.7 | R1: prefix_queued 15, cold_queued 3; R2: prefix_queued 135, prefix_in_flight 15, cold_queued 3 |
+| T2 | v132+KAPPA_MAX=7.0 | 0.2348 | 162/180 | 10.52x sum | 3.87x sum | 7.16x | 0.951 | 150 / 126 / 54 | 27/180 | 239.8x blank | 3.87x sum | 25 / 21 / 9 | 1.66 | 100.2 | R1: prefix_queued 15, cold_queued 3; R2: prefix_queued 135, prefix_in_flight 15, cold_queued 3 |
+| T2 | v132+KAPPA_MAX=8.0 | 0.2345 | 162/180 | 10.51x sum | 3.89x sum | 8.04x | 0.951 | 156 / 126 / 54 | 27/180 | 239.8x blank | 3.89x sum | 26 / 21 / 9 | 1.66 | 100.1 | R1: prefix_queued 15, cold_queued 3; R2: prefix_queued 135, prefix_in_flight 15, cold_queued 3 |
+| T2 | v132+KAPPA_MAX=9.0 | 0.2348 | 162/180 | 10.54x sum | 4.07x sum | 9.08x | 0.949 | 156 / 126 / 60 | 27/180 | 238.5x blank | 4.07x sum | 26 / 21 / 10 | 1.66 | 100.3 | R1: prefix_queued 15, cold_queued 3; R2: prefix_queued 135, prefix_in_flight 15, cold_queued 3 |
+| OS@0.2 | v130 | 0.1793 | 180/180 | 6.16x sum | 4.92x sum | 14.73x | 1.624 | 180 / 180 / 180 | 118/180 | 102.7x next | 4.92x sum | 112 / 106 / 103 | 1.22 | 138.3 | R2: prefix_in_flight 37, prefix_queued 25 |
+| OS@0.2 | v131 | 0.1793 | 180/180 | 6.17x sum | 3.84x sum | 6.36x | 1.620 | 180 / 180 / 180 | 111/180 | 103.0x next | 3.84x sum | 108 / 104 / 101 | 1.23 | 137.9 | R2: prefix_in_flight 43, prefix_queued 26 |
+| OS@0.2 | v132+KAPPA_MAX=5.5 | 0.1794 | 180/180 | 6.08x sum | 3.77x sum | 5.24x | 1.645 | 180 / 180 / 180 | 112/180 | 101.4x next | 3.77x sum | 109 / 104 / 102 | 1.21 | 139.3 | R2: prefix_in_flight 39, prefix_queued 29 |
+| OS@0.2 | v132 | 0.1794 | 180/180 | 6.10x sum | 3.78x sum | 5.67x | 1.639 | 180 / 180 / 180 | 112/180 | 101.8x next | 3.78x sum | 109 / 104 / 102 | 1.21 | 139.4 | R2: prefix_in_flight 39, prefix_queued 29 |
+| OS@0.2 | v132+KAPPA_MAX=7.0 | 0.1794 | 180/180 | 6.09x sum | 3.79x sum | 6.45x | 1.643 | 180 / 180 / 180 | 112/180 | 101.5x next | 3.79x sum | 109 / 104 / 102 | 1.21 | 139.4 | R2: prefix_in_flight 39, prefix_queued 29 |
+| OS@0.2 | v132+KAPPA_MAX=8.0 | 0.1794 | 180/180 | 6.09x sum | 3.78x sum | 7.35x | 1.642 | 180 / 180 / 180 | 112/180 | 101.6x next | 3.78x sum | 109 / 104 / 102 | 1.21 | 139.3 | R2: prefix_in_flight 39, prefix_queued 29 |
+| OS@0.2 | v132+KAPPA_MAX=9.0 | 0.1794 | 180/180 | 6.09x sum | 3.80x sum | 7.46x | 1.641 | 180 / 180 / 180 | 112/180 | 101.6x next | 3.80x sum | 109 / 104 / 102 | 1.21 | 139.3 | R2: prefix_in_flight 39, prefix_queued 29 |
+| SUM@0.05 | v130 | 0.0321 | 30/30 | 5.93x sum | 3.66x sum | 11.05x | 1.685 | 30 / 30 / 30 | 30/30 | 5.9x sum | 3.66x sum | 30 / 30 / 30 | 1.38 | 101.2 | - |
+| SUM@0.05 | v131 | 0.0319 | 30/30 | 6.02x sum | 3.75x sum | 6.48x | 1.661 | 30 / 30 / 30 | 30/30 | 6.0x sum | 3.75x sum | 30 / 30 / 30 | 1.32 | 104.9 | - |
+| SUM@0.05 | v132+KAPPA_MAX=5.5 | 0.0318 | 30/30 | 6.02x sum | 3.40x sum | 5.46x | 1.662 | 30 / 30 / 30 | 30/30 | 6.0x sum | 3.40x sum | 30 / 30 / 30 | 1.29 | 107.1 | - |
+| SUM@0.05 | v132 | 0.0318 | 30/30 | 6.02x sum | 3.41x sum | 5.97x | 1.662 | 30 / 30 / 30 | 30/30 | 6.0x sum | 3.41x sum | 30 / 30 / 30 | 1.29 | 106.7 | - |
+| SUM@0.05 | v132+KAPPA_MAX=7.0 | 0.0318 | 30/30 | 6.02x sum | 3.41x sum | 6.23x | 1.662 | 30 / 30 / 30 | 30/30 | 6.0x sum | 3.41x sum | 30 / 30 / 30 | 1.29 | 106.7 | - |
+| SUM@0.05 | v132+KAPPA_MAX=8.0 | 0.0318 | 30/30 | 6.02x sum | 3.41x sum | 6.23x | 1.662 | 30 / 30 / 30 | 30/30 | 6.0x sum | 3.41x sum | 30 / 30 / 30 | 1.29 | 106.7 | - |
+| SUM@0.05 | v132+KAPPA_MAX=9.0 | 0.0318 | 30/30 | 6.02x sum | 3.41x sum | 6.23x | 1.662 | 30 / 30 / 30 | 30/30 | 6.0x sum | 3.41x sum | 30 / 30 / 30 | 1.29 | 106.7 | - |
+| SUM@0.08 | v130 | 0.0399 | 30/30 | 8.52x sum | 3.66x sum | 10.92x | 1.174 | 30 / 28 / 24 | 30/30 | 8.5x sum | 3.66x sum | 30 / 28 / 24 | 1.63 | 86.6 | - |
+| SUM@0.08 | v131 | 0.0390 | 30/30 | 8.81x sum | 3.78x sum | 6.76x | 1.135 | 30 / 27 / 24 | 30/30 | 8.8x sum | 3.78x sum | 30 / 27 / 24 | 1.52 | 91.8 | - |
+| SUM@0.08 | v132+KAPPA_MAX=5.5 | 0.0383 | 30/30 | 8.87x sum | 3.79x sum | 5.46x | 1.127 | 30 / 27 / 23 | 30/30 | 8.9x sum | 3.79x sum | 30 / 27 / 23 | 1.43 | 96.7 | - |
+| SUM@0.08 | v132 | 0.0382 | 30/30 | 8.87x sum | 3.79x sum | 5.96x | 1.128 | 30 / 27 / 23 | 30/30 | 8.9x sum | 3.79x sum | 30 / 27 / 23 | 1.43 | 96.7 | - |
+| SUM@0.08 | v132+KAPPA_MAX=7.0 | 0.0382 | 30/30 | 8.80x sum | 3.79x sum | 6.92x | 1.136 | 30 / 27 / 24 | 30/30 | 8.8x sum | 3.79x sum | 30 / 27 / 24 | 1.43 | 96.5 | - |
+| SUM@0.08 | v132+KAPPA_MAX=8.0 | 0.0383 | 30/30 | 8.77x sum | 3.79x sum | 7.81x | 1.140 | 30 / 27 / 24 | 30/30 | 8.8x sum | 3.79x sum | 30 / 27 / 24 | 1.43 | 96.4 | - |
+| SUM@0.08 | v132+KAPPA_MAX=9.0 | 0.0382 | 30/30 | 8.80x sum | 3.79x sum | 8.31x | 1.136 | 30 / 27 / 24 | 30/30 | 8.8x sum | 3.79x sum | 30 / 27 / 24 | 1.43 | 96.4 | - |
+| T1 | v130 | 0.1082 | 180/180 | 3.93x sum | 2.35x sum | 14.84x | 2.542 | 180 / 180 / 180 | 156/180 | 31.1x next | 2.35x sum | 150 / 150 / 147 | 1.02 | 152.6 | R2: prefix_in_flight 19, prefix_queued 5 |
+| T1 | v131 | 0.1082 | 180/180 | 3.99x sum | 2.32x sum | 4.03x | 2.508 | 180 / 180 / 180 | 153/180 | 32.0x next | 2.32x sum | 150 / 150 / 145 | 1.03 | 151.2 | R2: prefix_in_flight 22, prefix_queued 5 |
+| T1 | v132+KAPPA_MAX=5.5 | 0.1082 | 180/180 | 3.98x sum | 2.32x sum | 3.04x | 2.511 | 180 / 180 / 180 | 153/180 | 31.9x next | 2.32x sum | 150 / 150 / 147 | 1.03 | 150.9 | R2: prefix_in_flight 22, prefix_queued 5 |
+| T1 | v132 | 0.1082 | 180/180 | 3.98x sum | 2.32x sum | 3.04x | 2.511 | 180 / 180 / 180 | 153/180 | 31.9x next | 2.32x sum | 150 / 150 / 147 | 1.03 | 150.9 | R2: prefix_in_flight 22, prefix_queued 5 |
+| T1 | v132+KAPPA_MAX=7.0 | 0.1082 | 180/180 | 3.98x sum | 2.32x sum | 3.04x | 2.511 | 180 / 180 / 180 | 153/180 | 31.9x next | 2.32x sum | 150 / 150 / 147 | 1.03 | 150.9 | R2: prefix_in_flight 22, prefix_queued 5 |
+| T1 | v132+KAPPA_MAX=8.0 | 0.1082 | 180/180 | 3.98x sum | 2.32x sum | 3.04x | 2.511 | 180 / 180 / 180 | 153/180 | 31.9x next | 2.32x sum | 150 / 150 / 147 | 1.03 | 150.9 | R2: prefix_in_flight 22, prefix_queued 5 |
+| T1 | v132+KAPPA_MAX=9.0 | 0.1082 | 180/180 | 3.98x sum | 2.32x sum | 3.04x | 2.511 | 180 / 180 / 180 | 153/180 | 31.9x next | 2.32x sum | 150 / 150 / 147 | 1.03 | 150.9 | R2: prefix_in_flight 22, prefix_queued 5 |
