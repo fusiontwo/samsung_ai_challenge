@@ -127,3 +127,12 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   Pod: 4.52 h at 2.09 $/h (~9.45 $) + ~0.45 $; it disappeared provider-side at 03:56 KST (cause not verified, no balance
   query with the key); 0 pods confirmed 04:00, 04:05 and 11:18. The dev host ran out of RAM during my third chained dev
   stress run and restarted at 05:21 KST; the session ended there and the 10:00 report was late.
+- 2026-12-10 11:24 KST: **v1.3.0** pushed as GHCR tag v1.3.0 after the user's explicit approval at 11:23 KST ("push now",
+  with the exceptions listed in the entry above stated in the question). hermes:v1.3.0 = sha256:62987ac7…, built from
+  cb7169f (branch `research/bubble-1210`); GHCR index digest sha256:62987ac7…, linux/amd64 manifest sha256:34518046…;
+  submission workflow success (run 48456246884), release v1.3.0 published 11:24:56 KST. Log
+  `artifacts/submissions/v1.3.0/push.log`. The 12-10 slot is used. Accepted and reported risks: official sample
+  INVALID in 1 of 2 runs against the 12-08 SXM4 reference (one tiny-answer TPOT ratio; VALID twice against the same-pod
+  reference), internal gates (device memory 23.16 > 23.0 with the pod's foreign blip, latency 8x), no A100 40GB PCIe
+  measurement, held-out tie question (ratio 0.2, as v1.2.x). User also chose: no pod for now (dev GPU and analysis only).
+  Public leaderboard (opened 10:00 KST) at 11:20 KST: one row, rank 1 "커널깎는핫산"; no QPS column.
