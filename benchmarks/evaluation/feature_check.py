@@ -43,8 +43,11 @@ FEATURES = {
                        [r"pth_seg: DISABLED: split output differs", r"pth_seg: DISABLED after error"]),
     "HERMES_PTH_DEC": (ON, r"pth_seg: split-KV decode kernel on", [],
                        [r"pth_seg: split-KV decode DISABLED"]),
-    "HERMES_PTH_LLDCE": (ON, r"lldce: installed \(enabled=True\)", [r"pth LL-DCE NOT installed"], []),
-    "HERMES_LLDCE": (ON, r"lldce: installed", [], []),
+    # "lldce: DISABLED (<why>)" = the feature switched itself off at model build (speculative decoding configured,
+    # last layer not full attention, ...): a run that asked for it is not a measurement of its config
+    "HERMES_PTH_LLDCE": (ON, r"lldce: installed \(enabled=True\)", [r"pth LL-DCE NOT installed", r"lldce: DISABLED"],
+                         []),
+    "HERMES_LLDCE": (ON, r"lldce: installed", [r"lldce: DISABLED"], []),
     "HERMES_SEG_FA2": (ON, r"seg_fa2: FlashInfer prefill wrapper replaced", [],
                        [r"seg_fa2: DISABLED after"]),
     "HERMES_KVC": (ON, r"kvc: installed", [r"K3-I14 NOT installed"], [r"kvc: .*disabled"]),

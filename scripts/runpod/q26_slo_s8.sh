@@ -104,11 +104,13 @@ slo w03s-cand "T2 burst of the 60 sample requests" $OUT/ref-cold "${REFS[@]}"
 cpa $OUT/w03s-cand
 
 # 6. speculative decoding arms (same image files, --config arm). First a start-only probe: the native MTP head costs
-#    GPU memory (its weights, one more attention layer of KV per token, padded GDN state groups; dev GPU EXP-075:
-#    -0.76 GiB and +29.5% KV per token), and the pool under the 24 GiB plan must still hold the largest request of
-#    the sample (208,2xx prompt tokens + 1,200). The probe logs the pool the arm really gets on this card; the arm's
-#    runs follow only if it is large enough (official sample at the official rate: outputs, SLO, memory; then the
-#    saturated burst: throughput). Speculator counters come from the /metrics snapshot of the bench (metrics.prom).
+#    GPU memory (0.45 GiB of weights, 1/8 larger KV pages, 3 x k more state blocks per running request; dev GPU
+#    EXP-075: pool 97 blocks instead of 168). The arms therefore run with a context limit of 212,992 and a 1.3 GiB
+#    margin (see the arm files: a measurement of MTP, not a release configuration); vLLM refuses to start when the
+#    pool cannot hold one request of that length. The probe files the pool the arm really gets on this card; the
+#    arm's runs follow only if it started and the pool holds the largest request of the sample (official sample at
+#    the official rate: outputs, SLO, memory; then the saturated burst: throughput). Speculator counters come from
+#    the /metrics snapshot of the bench (metrics.prom).
 kvpool() {   # NAME -> "<tokens> <blocks>" of the KV pool the server of that run reported
   local t b
   t=$(grep -o "GPU KV cache size: [0-9,]* tokens" $OUT/$1/server.log 2>/dev/null | tail -1 | tr -dc '0-9')
@@ -122,8 +124,8 @@ for arm in ${SPEC_ARMS:-$(cat /root/hermes/artifacts/image_overlay/SPEC_ARMS 2>/
   irun cap-$arm "$CAND" none --warm --config "$SC"
   started cap-$arm
   read -r ptok pblk < <(kvpool cap-$arm)
-  if (( ptok < ${SPEC_MIN_POOL:-215000} )); then
-    _l analyse "cap-$arm" - - INFEASIBLE "pool $ptok tokens ($pblk blocks) < ${SPEC_MIN_POOL:-215000}: the largest request of the sample (209.4K tokens) does not fit; arm not run"
+  if (( ptok < ${SPEC_MIN_POOL:-210000} )); then
+    _l analyse "cap-$arm" - - INFEASIBLE "pool $ptok tokens ($pblk blocks) < ${SPEC_MIN_POOL:-210000}: not started, or the largest request of the sample (209.4K tokens) does not fit; arm not run"
     continue
   fi
   _l analyse "cap-$arm" - - OK "pool $ptok tokens ($pblk blocks)"

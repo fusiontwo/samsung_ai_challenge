@@ -8,3 +8,5 @@ vllm_args:
   speculative_config:
     method: mtp
     num_speculative_tokens: 2
+hermes:
+  lldce: false        # the plugin disables LL-DCE under speculation; requested off so the run measures its config

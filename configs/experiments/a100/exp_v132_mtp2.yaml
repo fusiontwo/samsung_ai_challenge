@@ -5,13 +5,22 @@
 # weights, LL-DCE off (the plugin disables it under speculation; requested off here so the run measures its config),
 # the draft model's embedding rows from the same pinned host table (its own CUDA graphs off), TPOT target on the
 # reference line itself (REF_ABS: a step is no longer one token). NOT MEASURED on an A100.
+# CAPACITY (dev GPU EXP-075, same kernels): the head costs 0.45 GiB of weights + ~0.2 GiB of activations / graphs,
+# every KV page grows by 1/8 (9 attention layers instead of 8) and every running request holds 3 x k more state
+# blocks. MODEL for the A100 under the 24 GiB plan: ~203 blocks instead of 274, less than one 262,144-token request
+# (241 + 12 blocks), and vLLM refuses to start when the pool cannot hold one request of max_model_len. So this arm
+# lowers the context limit to 212,992 (the largest request of the public sample is 208.2K + 1,200) and the memory
+# margin to 1.3 GiB (own peak then ~23.2-23.3 GiB, measured by the run). A context limit below the model's 262,144
+# makes a longer request an HTTP 400: THIS ARM IS A MEASUREMENT OF MTP, NOT A RELEASE CONFIGURATION.
 extends: ../../candidates/release_v132.yaml
 name: exp-v132-mtp2
 vllm_args:
+  max_model_len: 212992
   speculative_config:
     method: mtp
     num_speculative_tokens: 2
 hermes:
   lldce: false
+  memory_margin_gib: 1.3
   env:
     HERMES_SLO_REF_ABS: "1"

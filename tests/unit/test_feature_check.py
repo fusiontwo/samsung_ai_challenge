@@ -145,3 +145,19 @@ def test_full_prewarm_is_degraded_when_the_disk_cache_grew_while_serving():
     prof = fc.check(log(ACTIVE + EMB_OK + JIT_WARN, feats={**FEATS, "HERMES_JIT_PREWARM_MODE": "profile"}),
                     {"at_ready": 41, "at_end": 44})
     assert not prof["not_active"] and prof["jit_cache"] == {"at_ready": 41, "at_end": 44}
+
+
+def test_lldce_that_disabled_itself_is_a_mismatch():
+    """EXP-075: with a speculator configured the plugin switches LL-DCE off at model build; a run that asked for it
+    used to be filed ALL_ACTIVE because the install line is printed before the model exists."""
+    feats = dict(FEATS, HERMES_PTH_LLDCE="1", HERMES_LLDCE="1")
+    on = "[hermes] (pid 2) lldce: installed (enabled=True)\n"
+    r = fc.check(log(ACTIVE + EMB_OK + on, feats))
+    assert r["requested"]["HERMES_PTH_LLDCE"] == "ACTIVE" and not r["not_active"]
+    r = fc.check(log(ACTIVE + EMB_OK + on + "[hermes] (pid 2) lldce: DISABLED (speculative decoding configured)\n",
+                     feats))
+    assert {"HERMES_PTH_LLDCE", "HERMES_LLDCE"} <= {x["flag"] for x in r["not_active"]}
+    # requested off (the speculative arms): not checked at all
+    r = fc.check(log(ACTIVE + EMB_OK + on + "[hermes] (pid 2) lldce: DISABLED (speculative decoding configured)\n",
+                     dict(FEATS, HERMES_PTH_LLDCE="0", HERMES_LLDCE="0")))
+    assert not r["not_active"]
