@@ -79,3 +79,20 @@ def test_cli_exit_status(tmp_path, monkeypatch, capsys):
     assert fc.main() == 0
     monkeypatch.setattr("sys.argv", ["feature_check.py", str(tmp_path), "--strict"])
     assert fc.main() == 1
+
+
+def test_s7_parameters_must_be_echoed_by_the_controller():
+    """A v1.3.1 config on a build without S7 (no ref_step_ratio in the installed line) is a MISMATCH."""
+    feats = ('{"HERMES_SLO": "1", "HERMES_SLO_KAPPA": "3.5", "HERMES_SLO_KAPPA_MAX": "6.5", '
+             '"HERMES_SLO_REF_STEP_RATIO": "0.85", "HERMES_SLO_READY_FIRST": "1", "HERMES_SLO_TMAX_S": "1.0"}')
+    head = f"[hermes] config=x\n[hermes] features {feats}\n"
+    old_build = head + "[hermes] (pid 2) slo: installed (kappa=3.5, kappa_max=6.5, t_max=1.0, bank=True/0.9/32)\n"
+    res = fc.check(old_build)
+    assert fc.verdict(res) == "MISMATCH"
+    assert {x["flag"] for x in res["not_active"]} == {"HERMES_SLO_REF_STEP_RATIO", "HERMES_SLO_READY_FIRST"}
+    new_build = head + ("[hermes] (pid 2) slo: installed (kappa=3.5, kappa_max=6.5, ttft_target=4.0, t_max=1.0, "
+                        "bank=True/0.9/32, ref_step_ratio=0.85, ready_first=True, edf_factor=7.0)\n")
+    res = fc.check(new_build)
+    assert fc.verdict(res) == "ALL_ACTIVE", res["not_active"]
+    wrong = new_build.replace("kappa_max=6.5", "kappa_max=9.5")
+    assert [x["flag"] for x in fc.check(wrong)["not_active"]] == ["HERMES_SLO_KAPPA_MAX"]

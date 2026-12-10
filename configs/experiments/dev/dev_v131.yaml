@@ -1,0 +1,15 @@
+# DEV ONLY (RTX 5080, functional): the v1.3.1 candidate's scheduler settings (configs/candidates/release_v131.yaml)
+# on the dev offload config with the 4 GiB host KV tier. Latencies on this GPU say nothing about an A100.
+extends: dev_submission_hostkv4.yaml
+name: dev-v131
+hermes:
+  env:
+    HERMES_SLO_REF_STEP_RATIO: "0.85"
+    HERMES_SLO_KAPPA: "3.5"
+    HERMES_SLO_KAPPA_MAX: "6.5"
+    HERMES_SLO_READY_FIRST: "1"
+    HERMES_SLO_TMAX_S: "1.0"
+    HERMES_SLO_TTFT_TARGET: "4.0"
+    HERMES_SLO_EDF_FACTOR: "7"
+    HERMES_SLO_SPRINT_GUARD: "1"
+    HERMES_STEP_TRACE: "2"

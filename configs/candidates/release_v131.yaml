@@ -1,0 +1,31 @@
+# CANDIDATE v1.3.1 = v1.3.0 + S7 margin keeping (scheduling only: same model, weights, KV format, kernels and numerics;
+# compliance row 12a). NOT MEASURED on an A100; not the production config. Why: v1.3.0 failed the official evaluation
+# on SLO (2026-12-10: 0 errors, accuracy PASS, ~57% of the requests within the TTFT/TPOT limits, 0.0383 req/s);
+# docs/forensics/v130_official_failure/README.md.
+# What changes against v1.3.0 (each is its own arm in configs/experiments/a100/exp_v131_*.yaml):
+#   A1  TPOT target as a multiple of the REFERENCE's TPOT: tau = kappa x 0.85 x own decode step, kappa 3.5 (no TTFT
+#       pressure) .. 6.5 (pressure). v1.3.0: 9.0 .. 9.5 x own step = 10.0-11.7x the BF16 reference's TPOT for a request
+#       that is paced for its whole answer. New worst case by construction: 6.5 x 0.85 / 0.81 = 6.8x (target 5-7x).
+#   A2  ready-first: a waiting request whose prefix is on the GPU is served as soon as the TPOT allowance covers its
+#       own remainder (it no longer waits for a banked full chunk of another document).
+#   A3  step cap 1.0 s (also prefill-only steps): a request that arrives with a cached prefix waits for at most two
+#       steps in flight (v1.3.0: up to 2 x 1.6 s at 200K tokens of context).
+#   A4  TTFT: pressure from a projected ratio of 2 (was 3), full at 4 (was 6); deadline order with 7x (was 10x).
+#   A5  sprint guard: a short-answer sprint step stays exclusive only while every other decode's TPOT allowance
+#       covers it; otherwise the step decodes every running decode (v1.3.0 paused them without looking, up to 2.5 s
+#       per short answer; image audit R3).
+#   (arm e8 adds the overload stage HERMES_SLO_KAPPA_EMERG 8.0; not in the candidate until it is measured.)
+# Cost (MODEL, from the measured W03 split of v1.3.0: 109.5 s mixed at a prefill share of 1 - 1/kappa): the mixed
+# phase grows by ~9% at kappa 6.5 x 0.85, i.e. about -4% QPS on the W03 burst. To be measured.
+extends: ../production/submission.yaml
+name: v1.3.1-margin
+hermes:
+  env:
+    HERMES_SLO_REF_STEP_RATIO: "0.85"   # A1
+    HERMES_SLO_KAPPA: "3.5"
+    HERMES_SLO_KAPPA_MAX: "6.5"
+    HERMES_SLO_READY_FIRST: "1"         # A2
+    HERMES_SLO_TMAX_S: "1.0"            # A3
+    HERMES_SLO_TTFT_TARGET: "4.0"       # A4
+    HERMES_SLO_EDF_FACTOR: "7"
+    HERMES_SLO_SPRINT_GUARD: "1"        # A5

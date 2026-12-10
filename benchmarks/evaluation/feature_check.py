@@ -58,7 +58,13 @@ FEATURES = {
 }
 # sub-flags of the SLO controller are echoed in its "installed (...)" line: name in that line -> env flag
 SLO_ECHO = {"overcommit": "HERMES_SLO_OVERCOMMIT", "sib_reserve": "HERMES_SLO_SIB_RESERVE",
-            "oc_pace_idle": "HERMES_SLO_OC_PACE_IDLE"}
+            "oc_pace_idle": "HERMES_SLO_OC_PACE_IDLE", "ready_first": "HERMES_SLO_READY_FIRST",
+            "sprint_guard": "HERMES_SLO_SPRINT_GUARD"}
+# S7 (2026-12-10) numeric parameters: the value the config asked for must be the value the controller echoes. A build
+# without S7 has no `ref_step_ratio=` in its line: a v1.3.1 config on a v1.3.0 build is a MISMATCH, not a measurement.
+SLO_NUM = {"HERMES_SLO_REF_STEP_RATIO": "ref_step_ratio", "HERMES_SLO_TMAX_S": "t_max",
+           "HERMES_SLO_EDF_FACTOR": "edf_factor", "HERMES_SLO_TTFT_TARGET": "ttft_target"}
+SLO_NUM_S7 = {"HERMES_SLO_KAPPA": "kappa", "HERMES_SLO_KAPPA_MAX": "kappa_max", "HERMES_SLO_KAPPA_EMERG": "kappa_emerg"}   # checked when S7 is requested
 
 
 def parse_features(text: str) -> dict | None:
@@ -111,6 +117,21 @@ def check(text: str) -> dict:
                 if not ok:
                     res["not_active"].append({"flag": flag, "status": "INACTIVE",
                                               "evidence": f"slo: installed line says {name}={echo.get(name)}"})
+        num = dict(SLO_NUM)
+        if "HERMES_SLO_REF_STEP_RATIO" in feats:
+            num.update(SLO_NUM_S7)
+        for flag, name in num.items():
+            if flag not in feats:
+                continue
+            try:
+                ok = abs(float(echo[name]) - float(feats[flag])) < 1e-9
+            except (KeyError, ValueError):
+                ok = False
+            res["requested"][flag] = "ACTIVE" if ok else "INACTIVE"
+            if not ok:
+                res["not_active"].append({"flag": flag, "status": "INACTIVE",
+                                          "evidence": f"slo: installed line says {name}={echo.get(name)}, "
+                                                      f"config asked for {feats[flag]}"})
         if ON(feats.get("HERMES_SLO_BANK", "0")):
             ok = echo.get("bank", "").startswith("True")
             res["requested"]["HERMES_SLO_BANK"] = "ACTIVE" if ok else "INACTIVE"

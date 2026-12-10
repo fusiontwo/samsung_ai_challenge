@@ -34,6 +34,15 @@ img_sum=$(docker run --rm --network none --entrypoint bash "$IMAGE" -c \
 src_sum=$(cd "$ROOT/src/hermes" && find . -name "*.py" -not -path "*__pycache__*" | LC_ALL=C sort | xargs sha256sum)
 [[ "$img_sum" == "$src_sum" ]] && pass plugin_matches_source || fail plugin_matches_source "installed hermes package differs from src/ (stale image?)"
 
+# 1b. non-root uid without a passwd entry (Docker sets HOME=/): with the entrypoint's environment the modules the
+#     server needs must import (image audit 2026-12-10: v1.3.0 failed here with PermissionError '/.cache'). CPU only.
+docker run --rm --network none --cap-drop ALL --user 12345:12345 --entrypoint bash "$IMAGE" -c '
+  set -e; . <(grep -v "^exec " /opt/hermes/entrypoint.sh)
+  python3 -c "import flashinfer, vllm.models.qwen3_5.nvidia.model, hermes.engine.vllm_plugin; print(\"nonroot imports ok\")"' \
+  > "$OUT/nonroot.txt" 2>&1
+grep -q "nonroot imports ok" "$OUT/nonroot.txt" && pass nonroot_imports "HOME replaced when not writable" \
+  || fail nonroot_imports "$(tail -1 "$OUT/nonroot.txt" | cut -c1-160)"
+
 # 2. offline startup: no network at all, cap-drop ALL, read-only model, readiness probed from inside
 NAME="hermes-validate-$$"
 cfg=(); [[ -n "${DEV_CONFIG:-}" ]] && cfg=(-v "$ROOT/configs:/opt/hermes/configs-dev:ro" -e "HERMES_CONFIG=/opt/hermes/configs-dev/$DEV_CONFIG")

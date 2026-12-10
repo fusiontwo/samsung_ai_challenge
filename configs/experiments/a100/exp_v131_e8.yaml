@@ -1,0 +1,9 @@
+# A100 arm (2026-12-10): the v1.3.1 candidate + the S7 overload stage. Below a projected TTFT ratio of 6.5 it is the
+# candidate; above it kappa follows the projected TTFT ratio up to 8.0 (x REF_STEP_RATIO 0.85 = 7.6-8.4x the BF16
+# reference TPOT measured on 12-10), so a saturated burst keeps v1.3.0's prefill share while a moderate load keeps
+# the candidate's margin. NOT MEASURED. Exact (scheduling only, compliance row 12a).
+extends: ../../candidates/release_v131.yaml
+name: exp-v131-e8
+hermes:
+  env:
+    HERMES_SLO_KAPPA_EMERG: "8.0"

@@ -1,0 +1,22 @@
+12:26:07 MemAvailable=46666MiB
+12:26:12 MemAvailable=45949MiB
+12:26:17 MemAvailable=46000MiB
+12:26:22 MemAvailable=45019MiB
+12:26:27 MemAvailable=43928MiB
+12:26:32 MemAvailable=20520MiB
+12:26:37 MemAvailable=14932MiB
+12:26:42 MemAvailable=14719MiB
+12:26:47 MemAvailable=14671MiB
+12:26:52 MemAvailable=46565MiB
+12:26:57 MemAvailable=46338MiB
+12:27:02 MemAvailable=45164MiB
+12:27:07 MemAvailable=44298MiB
+12:27:12 MemAvailable=30757MiB
+12:27:17 MemAvailable=14994MiB
+12:27:22 MemAvailable=14744MiB
+12:27:27 MemAvailable=14576MiB
+12:27:32 MemAvailable=14547MiB
+12:27:37 MemAvailable=14612MiB
+12:27:42 MemAvailable=14607MiB
+12:27:47 MemAvailable=6145MiB
+12:27:47 WATCHDOG: MemAvailable 6145 MiB < 8000, stopping validate containers

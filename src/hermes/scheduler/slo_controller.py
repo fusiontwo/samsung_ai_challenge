@@ -44,6 +44,9 @@ import time
 KAPPA = float(os.environ.get("HERMES_SLO_KAPPA", "4.5"))
 KAPPA_MAX = float(os.environ.get("HERMES_SLO_KAPPA_MAX", "6.5"))
 TTFT_TARGET = float(os.environ.get("HERMES_SLO_TTFT_TARGET", "6.0"))   # projected TTFT/single ratio that counts as pressure
+# S7 overload stage (0 = off): when the projected TTFT ratio of the queue exceeds KAPPA_MAX, kappa follows it up to
+# KAPPA_EMERG (both ratios are kept equal: the TPOT margin is spent only once TTFT has lost the same margin).
+KAPPA_EMERG = float(os.environ.get("HERMES_SLO_KAPPA_EMERG", "0"))
 SAFETY = float(os.environ.get("HERMES_SLO_SAFETY", "0.85"))           # fraction of the allowance the prediction may use
 MARGIN_S = float(os.environ.get("HERMES_SLO_MARGIN_S", "0.003"))
 MIN_PREFILL = int(os.environ.get("HERMES_SLO_MIN_PREFILL", "64"))
@@ -68,6 +71,10 @@ UNIFORM = os.environ.get("HERMES_SLO_UNIFORM", "0") == "1"
 # generated at single-run speed. Other decodes pause a few steps (their own allowance pays for it); no prefill runs.
 SPRINT_N = int(os.environ.get("HERMES_SLO_SPRINT", "0"))               # 0 = off; tokens per short request to sprint
 SPRINT_T = float(os.environ.get("HERMES_SLO_SPRINT_T", "0.4"))         # max sprint duration per request (s)
+# S7 sprint guard (0 = v1.3.0: the sprint is taken whatever the other decodes can afford). With the guard a sprint
+# step is exclusive only while every other decode's mean-TPOT allowance covers it; otherwise the step decodes EVERY
+# running decode (still no prefill), so no request is paused beyond its allowance (image audit 2026-12-10, R3).
+SPRINT_GUARD = os.environ.get("HERMES_SLO_SPRINT_GUARD", "0") == "1"
 SHORT_MAX = int(os.environ.get("HERMES_SLO_SHORT_MAX", "128"))         # max_tokens that marks a short request
 # Overcommit admission (I-13). vLLM admits a waiting request only if its WHOLE prompt fits in the free blocks now
 # (scheduler_reserve_full_isl). With 70K-200K documents and a ~350K-token pool, the next document then waits until a
@@ -105,6 +112,22 @@ OC_IDLE_WAIT_S = float(os.environ.get("HERMES_SLO_OC_IDLE_WAIT_S", "2.0"))
 # the free pool and a long decode owns blocks alone, kappa drops to KAPPA_KV: summaries ride shorter mixed steps and
 # release their blocks sooner. Only makes steps shorter (TPOT targets tighter, never looser). 0 = off.
 KAPPA_KV = float(os.environ.get("HERMES_SLO_KAPPA_KV", "0"))
+# S7 margin keeping (2026-12-10, after v1.3.0 failed the official evaluation on SLO with 57% attainment;
+# docs/forensics/v130_official_failure/README.md). Defaults keep the v1.3.0 behaviour bit for bit.
+# REF_STEP_RATIO: the client's limit is 10x the REFERENCE server's TPOT, the controller's tau is kappa x OUR batch-1
+#   decode step. Measured on the A100 80GB PCIe pod (2026-12-10): our step 15.8-16.4 ms per summary token against
+#   13.3-14.2 ms client TPOT of the BF16/BF16 reference (ratio 0.81-0.90). With kappa 9.0-9.5 a request paced for its
+#   whole answer ends at 10.0-11.7x the reference: over the limit by construction. tau = kappa x REF_STEP_RATIO x step
+#   makes kappa a multiple of the reference's TPOT.
+REF_STEP_RATIO = float(os.environ.get("HERMES_SLO_REF_STEP_RATIO", "1.0"))
+# READY_FIRST: a waiting request that needs only its own short remainder (prefix already on the GPU) is served as
+#   soon as the TPOT allowance covers that remainder; without it, full-chunk banking (I-19) makes it wait for up to
+#   BANK_MAX decode-only steps and then ride a full chunk of another document (~0.5 s + 0.6-1.6 s on an A100).
+READY_FIRST = os.environ.get("HERMES_SLO_READY_FIRST", "0") == "1"
+# T_MAX_S (above) now also bounds prefill-only steps: a request that arrives with its prefix cached waits for the
+#   steps in flight (the engine launches step k+1 before it waits for step k: up to two), i.e. up to 2 x 1.6 s at 200K
+#   tokens of context with 7,616-token chunks. T_MAX_FLOOR: never shrink a chunk below this many tokens for the cap.
+T_MAX_FLOOR = int(os.environ.get("HERMES_SLO_TMAX_FLOOR", "1024"))
 
 STATS = collections.Counter()
 
@@ -517,6 +540,31 @@ def sibling_step(sched, budget):
     return long_pf, len(decodes) + min(tok, room)
 
 
+def ready_first_need(sched, ready, decodes, prefilling) -> int:
+    """Tokens a ready-first step needs (S7), or 0 when sibling_step would not take the step: no long prefill to sit
+    out, sibling steps in back-off, or the first ready request's blocks are not free. Mirrors sibling_step so that the
+    small budget is never handed to the long prefill instead (that would be the 500-token steps banking removed)."""
+    if not SIB_RESERVE or not ready:
+        return 0
+    if not any(r.num_prompt_tokens - r.num_computed_tokens > READY_MAX_TOKENS for r in prefilling):
+        return 0
+    if time.monotonic() < _SIB_STEP["until"]:
+        return 0
+    blk = sched.cache_config.block_size
+    free = sched.kv_cache_manager.block_pool.get_num_free_blocks() - OC_RESERVE * len(decodes)
+    tok = sum(r.num_prompt_tokens - r.num_computed_tokens for r in prefilling
+              if r.num_prompt_tokens - r.num_computed_tokens <= READY_MAX_TOKENS)
+    n = 0
+    for _, rem in ready:
+        need = -(-rem // blk) + SIB_EXTRA
+        if need > free:
+            break
+        free -= need
+        tok += rem + 1
+        n += 1
+    return tok if n else 0
+
+
 def overcommit_credit(sched) -> int:
     """Blocks beyond the free pool a new admission may count on (see OVERCOMMIT)."""
     credit = 0
@@ -703,6 +751,31 @@ def easy_backfill(st: _State, sched, now) -> int:
     return len(moved)
 
 
+def decode_allowance(st: _State, r, now, t_start, model):
+    """(a_i, tau, n, first) of one decoding request for the step that starts at t_start; None before its first token.
+    a_i = tau * (counted intervals) - elapsed since its first token: the time the next step may still take."""
+    # tokens that will exist when this step starts (observed + produced by steps still in flight)
+    n = r.num_output_tokens + st.inflight_tokens(r.request_id)
+    if n < 1:
+        return None
+    # first token not observed yet (async scheduling: it is produced by an in-flight step) -> it arrives at
+    # t_start at the latest; using t_start is exact for that worst case.
+    f = st.first.get(r.request_id)
+    if f is None:
+        if r.num_output_tokens > 0:
+            # an observed token without a recorded first-token time (k8-official 2026-12-08: short answers got
+            # 0.4-0.9 s steps, the allowance growing as tau*(n-1) with no elapsed time charged): record it now
+            f = st.first[r.request_id] = now
+            STATS["first_fallback"] += 1
+        else:
+            f = t_start
+    tau = st.kappa * REF_STEP_RATIO * min(model.predict_decode(1, r.num_computed_tokens / 1e6), DEC_CAP_S)
+    # The client divides by (text tokens - 1) and the final EOS step carries no text, so the token this step
+    # produces may be EOS: worst case is n-1 counted intervals spanning n steps (n >= 2); for n == 1 the
+    # client's TPOT exists only if this token is text (1 interval).
+    return tau * max(n - 1, 1) - (t_start - f), tau, n, f
+
+
 def plan_step(st: _State, sched, now, wall_now):
     """Return (token_budget or None for 'unchanged', long_prefill_cap or 0) and reorder sched.running in place."""
     running = sched.running
@@ -739,6 +812,9 @@ def plan_step(st: _State, sched, now, wall_now):
                 worst = max(worst, (wall_now - r.arrival_time + t) / single)
         p = worst / TTFT_TARGET
         st.kappa = KAPPA + (KAPPA_MAX - KAPPA) * min(max(2.0 * (p - 0.5), 0.0), 1.0)
+        if KAPPA_EMERG > KAPPA_MAX and worst > KAPPA_MAX:
+            st.kappa = max(st.kappa, min(worst, KAPPA_EMERG))
+            STATS["kappa_emerg_steps"] += 1
 
     if KAPPA_KV > 0 and decodes and st.kappa > KAPPA_KV and (prefilling or sched.waiting):
         try:
@@ -764,6 +840,17 @@ def plan_step(st: _State, sched, now, wall_now):
             if f is not None and now - f > SPRINT_T:
                 continue
             sprint.append(r)
+        if sprint and SPRINT_GUARD and len(sprint) < len(decodes):
+            ids = {id(r) for r in sprint}
+            t_sp = model.predict_decode(len(sprint), sum(r.num_computed_tokens for r in sprint) / 1e6)
+            others = (decode_allowance(st, r, now, t_start, model) for r in decodes if id(r) not in ids)
+            worst = min((da[0] for da in others if da is not None), default=math.inf)
+            if worst * SAFETY - MARGIN_S < t_sp:
+                running[:] = decodes + prefilling
+                STATS["sprint_shared_steps"] += 1
+                if TRACE:
+                    _log(f"plan t={now:.3f} sprint shared n_dec={len(decodes)} worst_allow={worst:.3f}")
+                return len(decodes), 0
         if sprint:
             ids = {id(r) for r in sprint}
             running[:] = sprint + [r for r in running if id(r) not in ids]
@@ -777,42 +864,32 @@ def plan_step(st: _State, sched, now, wall_now):
     tau_min = math.inf
     c_mtok = sum(r.num_computed_tokens for r in decodes) / 1e6
     for r in decodes:
-        # tokens that will exist when this step starts (observed + produced by steps still in flight)
-        n = r.num_output_tokens + st.inflight_tokens(r.request_id)
-        if n < 1:
+        da = decode_allowance(st, r, now, t_start, model)
+        if da is None:
             continue
-        # first token not observed yet (async scheduling: it is produced by an in-flight step) -> it arrives at
-        # t_start at the latest; using t_start is exact for that worst case.
-        f = st.first.get(r.request_id)
-        if f is None:
-            if r.num_output_tokens > 0:
-                # an observed token without a recorded first-token time (k8-official 2026-12-08: short answers got
-                # 0.4-0.9 s steps, the allowance growing as tau*(n-1) with no elapsed time charged): record it now
-                f = st.first[r.request_id] = now
-                STATS["first_fallback"] += 1
-            else:
-                f = t_start
-        tau = st.kappa * min(model.predict_decode(1, r.num_computed_tokens / 1e6), DEC_CAP_S)
-        # The client divides by (text tokens - 1) and the final EOS step carries no text, so the token this step
-        # produces may be EOS: worst case is n-1 counted intervals spanning n steps (n >= 2); for n == 1 the
-        # client's TPOT exists only if this token is text (1 interval).
-        a_i = tau * max(n - 1, 1) - (t_start - f)
+        a_i, tau, n, f = da
         tau_min = min(tau_min, tau)
         if TRACE and a_i < allow:
             st.trace_bind = (r.request_id[:12], n, round(t_start - f, 3), round(tau, 3))
         allow = min(allow, a_i)
     if UNIFORM and tau_min < math.inf:
         allow = min(allow, tau_min)
-    if T_MAX_S > 0:
-        allow = min(allow, T_MAX_S)
-    if allow == math.inf:
-        return None, 0
-    allow = allow * SAFETY - MARGIN_S
     starts = [r.num_computed_tokens for r in prefilling] + [r.num_prompt_tokens - rem for r, rem in ready]
     if not starts and sched.waiting:
         starts = [0]
     start = max(starts) if starts else 0
     cap = budget0 - len(decodes)
+    if T_MAX_S > 0 and cap > 0:
+        # step-length cap: lowers the largest chunk any step may carry (the banking target below follows it)
+        t_cap = max(model.max_prefill(T_MAX_S, len(decodes), c_mtok, start, cap), min(T_MAX_FLOOR, cap))
+        if t_cap < cap:
+            cap = t_cap
+            STATS["tmax_capped_steps"] += 1
+    if allow == math.inf:
+        if cap < budget0 - len(decodes):
+            return len(decodes) + cap, 0   # no decode is running: only the step cap applies
+        return None, 0
+    allow = allow * SAFETY - MARGIN_S
     p_allow = model.max_prefill(allow, len(decodes), c_mtok, start, cap) if cap > 0 else 0
     if p_allow < MIN_PREFILL:
         p_allow = 0
@@ -827,7 +904,13 @@ def plan_step(st: _State, sched, now, wall_now):
             if pending == 0 and sched.waiting:
                 pending = cap                      # a waiting request may start in this step: size unknown here
             want = min(cap, pending)
-            if p_allow < BANK_FRAC * want and st.bank_run < BANK_MAX:
+            ready_need = ready_first_need(sched, ready, decodes, prefilling) if (READY_FIRST and ready) else 0
+            if 0 < ready_need <= p_allow:
+                # S7: the allowance covers the waiting requests whose prefix is on the GPU: serve them in this step
+                # (sibling_step lets the long prefills sit it out); banking for the full chunk goes on afterwards
+                p_allow = max(ready_need, MIN_PREFILL)
+                STATS["ready_first_steps"] += 1
+            elif p_allow < BANK_FRAC * want and st.bank_run < BANK_MAX:
                 st.bank_run += 1
                 STATS["bank_steps"] += 1
                 p_allow = 0
@@ -1000,7 +1083,8 @@ def install() -> None:
     Scheduler.schedule = schedule
     Scheduler.update_from_output = update_from_output
     Scheduler._hermes_slo = True
-    _log(f"installed (kappa={KAPPA}, kappa_max={KAPPA_MAX}, ttft_target={TTFT_TARGET}, safety={SAFETY}, "
+    _log(f"installed (kappa={KAPPA}, kappa_max={KAPPA_MAX}, kappa_emerg={KAPPA_EMERG}, ttft_target={TTFT_TARGET}, safety={SAFETY}, "
          f"min_prefill={MIN_PREFILL}, ready_max_tokens={READY_MAX_TOKENS}, t_max={T_MAX_S}, backfill={BACKFILL}, "
-         f"uniform={UNIFORM}, sprint={SPRINT_N}/{SPRINT_T}s/short<={SHORT_MAX}, overcommit={OVERCOMMIT}, "
-         f"sib_reserve={SIB_RESERVE}, oc_pace_idle={OC_PACE_IDLE}, bank={BANK}/{BANK_FRAC}/{BANK_MAX})")
+         f"uniform={UNIFORM}, sprint={SPRINT_N}/{SPRINT_T}s/short<={SHORT_MAX}, sprint_guard={SPRINT_GUARD}, overcommit={OVERCOMMIT}, "
+         f"sib_reserve={SIB_RESERVE}, oc_pace_idle={OC_PACE_IDLE}, bank={BANK}/{BANK_FRAC}/{BANK_MAX}, "
+         f"ref_step_ratio={REF_STEP_RATIO}, ready_first={READY_FIRST}, edf_factor={EDF_FACTOR})")

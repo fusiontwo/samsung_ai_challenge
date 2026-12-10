@@ -1,0 +1,269 @@
+# Forensics: official evaluation failure of v1.3.0 (2026-12-10)
+
+Labels used below: **FACT** (stated by the organizers or measured by us), **ROOT CAUSE CONFIRMED** (shown in source and
+data), **HYPOTHESIS** (not verified), **NOT MEASURED**, **ELIMINATED**. Nothing in this document is an official
+statement about the evaluator: its scenario, its single-run reference and its pass rule are not published.
+Companion: `build0_image_audit.md` (what the pushed image actually runs).
+
+## 1. The official result (primary evidence, FACT)
+
+Organizer e-mail, 2026-12-10 12:27 KST, submission `ghcr.io/fusiontwo/fusiontwo1ssai:v1.3.0` (pushed 11:24 KST):
+
+| item | value |
+|---|---|
+| status | evaluation FAILED, score not recorded |
+| score of this run | **0.0383 req/s** |
+| failure message | TTFT or TPOT did not meet the SLO |
+| errors | none: every request was processed |
+| accuracy | per-request and mean both PASS |
+| SLO attainment | **about 57%** of the requests met the SLO |
+| organizer's summary | response speed under high load did not meet the criterion |
+
+What follows from it without interpretation:
+
+1. The failure is a latency failure only. Numerics, memory cap, start-up, API compatibility and error handling of the
+   image passed on the evaluator. The numerics of v1.3.0 are therefore kept unchanged in the recovery line.
+2. The evaluator's run is not the public sample at its public rate as we ran it: there any server that keeps up
+   scores 60 / 554.0 s = 0.1083 req/s (ours: 0.1082). 0.0383 req/s means another scenario, another rate, or a server
+   that did not keep up on the evaluator's host. Which one is not known.
+3. 0.0383 req/s must not be compared with the W03 numbers (0.25 QPS): different workload, different arrival process.
+4. v1.3.0 was never measured on an A100 in the form the image runs (EMB-SO was inactive in all pod runs of 12-10;
+   no run on the evaluator's A100 40GB PCIe at all), and it was validated against one guess of the reference only
+   (BF16 cold single run, public sample requests).
+
+## 2. Existing A100 runs of the v1.3.0 source re-evaluated against several references
+
+Tool: `benchmarks/evaluation/slo_eval.py` (official client definitions: TTFT = first non-empty text chunk, TPOT =
+(end - first text) / (output tokens - 1), undefined for <= 1 token; limit 10x the reference of the same request).
+Hardware of the candidate runs: RunPod **A100 80GB PCIe** (source install, EMB-SO fallback path). R1 = BF16 cold single
+run (prefix cache off), R2 = BF16 warm (sequential run with the prefix cache). "SXM4" references are from another GPU
+(12-08) and are shown because no warm reference exists on the PCIe pod; mixing hardware is a limitation of this table.
+
+| Version | Hardware | Workload | Reference | Raw QPS | Valid QPS | TTFT Pass | TPOT Pass | Joint SLO | worst TTFT | worst TPOT | Accuracy | Peak Memory |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---:|
+| v1.3.0 (image) | evaluator (not disclosed) | official hidden | official | 0.0383 | 0 (not recorded) | n/a | n/a | ~57% | n/a | n/a | PASS | n/a |
+| v1.3.0 (source) | A100 80GB PCIe | S01 official sample 0.1 rps, run 1 | R1 cold, same pod | 0.1082 | 0.1082 | 60/60 | 60/60 | 100% | 3.73x | 4.43x | mean 1.003, min 0.951 | 22.77 GiB |
+| | | | R1 cold, SXM4 | 0.1082 | 0 | 60/60 | 59/60 | 98% | 4.34x | 14.75x | | |
+| | | | **R2 warm, SXM4** | 0.1082 | 0 | 49/60 | 57/60 | **77%** | 38.93x | 20.67x | | |
+| v1.3.0 (source) | A100 80GB PCIe | S01 official sample 0.1 rps, run 2 | R1 cold, same pod | 0.1082 | 0.1082 | 60/60 | 60/60 | 100% | 3.33x | 4.57x | mean 1.004, min 0.954 | 22.77 GiB |
+| | | | R1 cold, SXM4 | 0.1082 | 0.1082 | 60/60 | 60/60 | 100% | 3.88x | 9.78x | | |
+| | | | **R2 warm, SXM4** | 0.1082 | 0 | 50/60 | 57/60 | **78%** | 30.61x | 19.75x | | |
+| v1.3.0 (source) | A100 80GB PCIe | S02 W03 burst, runs 1-3 | R1 cold, same pod | 0.2499 / 0.2529 / 0.2482 | = raw | 60/60 | 60/60 | 100% | 8.31-8.42x | 5.25-6.00x | mean 1.001-1.003, min 0.872-0.934 | 22.77-22.80 GiB |
+| | | | R1 cold, SXM4 | same | = raw | 60/60 | 60/60 | 100% | 9.57-9.70x | 5.25-6.00x | | |
+| | | | **R2 warm, SXM4** | same | 0 | 10/60 | 60/60 | **17%** | 279-283x | 4.0-5.0x | | |
+
+Against the internal target of this recovery (worst ratio <= 7x, both metrics, every reference): W03 fails under every
+reference (worst TTFT 8.3-9.7x); the sample passes only under the same-pod cold reference.
+
+Limitation: W03 uses its own follow-up questions; its latency references here are the official-sample single runs of
+the same books (same prefixes, different questions), its accuracy reference is `20261208/w03-ref`. The new queue
+measures all four references on exactly the requests of each workload.
+
+### 2.1 Which requests fail under the warm reference (`benchmarks/analysis/slo_forensics.py`)
+
+| run | violations | prefix_in_flight | prefix_queued | tiny_answer | other |
+|---|---:|---:|---:|---:|---:|
+| S01 sample, run 1 vs R2 | 14 | 9 | 2 | 3 | 0 |
+| S01 sample, run 2 vs R2 | 13 | 9 | 1 | 3 | 0 |
+| W03 burst vs R2 | 50 | 5 | 45 | 0 | 0 |
+| S01 sample, run 1 vs R1 SXM4 | 1 | 0 | 0 | 1 | 0 |
+
+- **prefix_in_flight**: a follow-up question arrived while the first request of its book was still in prefill and
+  waited no longer than that book's own cold prefill. The warm reference of such a request is 0.33-1.05 s (limit
+  3.3-10.5 s); the prefill it has to wait for takes 8-38 s. No scheduler can pass these under a per-request warm
+  reference: the reference server itself would fail them at the same arrival times.
+- **prefix_queued**: as above, but the book's prefill itself waited behind other work (load).
+- **tiny_answer**: answers of 4-6 tokens. TPOT = one or two engine steps divided by 3-5: ours 4.7-7.5 ms; the
+  reference 0.3-1.7 ms in the warm run and 0.4-8.6 ms in the cold runs, depending on how many tokens left in one SSE
+  chunk (for the same request the three BF16 reference runs differ by a factor of 5.8 in the median, up to 27.7).
+  A 10x limit of 3-4 ms is below one decode step (13-16 ms) / (n - 1).
+
+### 2.2 How close to the limit the measured runs are (cold references; limit scaled as if the reference were faster)
+
+| run / reference | measured | ref 10% faster | 20% | 30% | 35% | 40% | 50% |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| S01 sample / R1 same pod | 60/60 | 60 | 60 | 60 | 60 | 60 | 60 |
+| S01 sample / R1 SXM4 | 59/60 | 59 | 59 | 58 | 58 | 57 | 57 |
+| W03 burst / R1 same pod | 60/60 | 60 | 54 | 42 | 36 | 35 | 12 |
+| W03 burst / R1 SXM4 | 60/60 | 54 | 42 | 36 | 12 | 12 | 12 |
+
+At the sample's rate the cold-reference margin is large. In the saturated burst 48 of 60 requests sit above 5x and
+the pass count collapses as soon as the reference is 20-40% faster than the one we validated against: v1.3.0 was
+tuned to ride the limit (section 4).
+
+## 3. What could produce "57% at 0.0383 req/s" (HYPOTHESIS, none verified)
+
+No (run, reference) pair we have reproduces 57%. The candidates, with what each predicts:
+
+| # | scenario on the evaluator | reference type | what we would see | consistent with our data? |
+|---|---|---|---|---|
+| A | light load (arrival-bound near 0.04 req/s), requests like the sample | warm-type (prefix cached) | follow-ups that arrive during their book's prefill fail + tiny answers; 77-78% at 0.1 rps on the sample | partly: needs more in-flight follow-ups than the sample has |
+| B | saturated (heavier requests or little prefix reuse, ~26 s per request) | cold-type | everything rides at 8-10x of our own estimate; a reference 35-40% faster than assumed gives 58-60% | yes (W03 row of 2.2) |
+| C | any | any | the image is slower on the evaluator's host than the source build on our pod (never measured: EMB-SO, A100 40GB, host CPU / RAM / cgroup) | cannot be excluded: NOT MEASURED |
+| D | score includes something we do not model (several stages, a single-run phase, goodput instead of throughput) | any | 0.0383 is not a plain 60-request throughput | cannot be excluded |
+
+One observation that constrains A: the public leaderboard has a ranked team, so the rule can be passed. Under a strict
+per-request warm reference with sample-like arrivals nobody passes (the in-flight follow-ups). So either the
+reference is not per-request warm, or the hidden arrivals rarely put follow-ups inside their book's prefill, or the
+rule tolerates some violations. This is an inference, not a fact.
+
+The organizers' sentence "under high load" favours B or C over A, but it may be a template sentence.
+
+## 4. Defects confirmed in v1.3.0 itself (independent of which scenario was run)
+
+**D1. TPOT pacing is relative to our own decode step, not to the reference's (ROOT CAUSE CONFIRMED for the latent
+exposure; whether it caused the official failure is a HYPOTHESIS).**
+`src/hermes/scheduler/slo_controller.py`: tau_i = kappa x `model.predict_decode(1, context)`; production kappa 9.0,
+kappa_max 9.5. Measured on the A100 80GB PCIe: our decode step for a summary token is 15.8-16.4 ms, the BF16
+reference's client TPOT is 13.3-14.2 ms (ratio 0.81-0.90). A request that is paced for its whole answer therefore
+ends at 9.0-9.5 x (1.11-1.23) = **10.0-11.7x the reference TPOT: a violation by construction.** It did not show in
+W03 (summaries 2.6-3.9x) only because the KV pool blocks prefill there for long stretches (501 decode-only steps of
+4,996), which is specific to ten 70-210K books in a 291K-token pool. A workload with sustained prefill pressure and
+no KV blocking (shorter documents, more concurrency) would violate TPOT on every long answer.
+
+**D2. TTFT order rides the limit (ROOT CAUSE CONFIRMED as a design choice).** EDF deadline = arrival + 10 x our own
+cold-prefill prediction and the pressure target is 6x: under saturation the controller equalises TTFT ratios near
+8-10x of our own model (measured 8.3-9.7x). Any reference faster than our model by 20-40% fails 10-40% of the burst
+(table 2.2).
+
+**D3. Ready follow-ups wait behind banked chunks (CONFIRMED in source, effect NOT MEASURED).** While a decode banks
+allowance for a full 7,616-token chunk (447 banking steps in W03), a follow-up whose prefix is already cached is not
+given a step; with a warm reference (limit 3.3-10.5 s) every second counts.
+
+**D4. Step length unbounded when no decode runs (CONFIRMED in source).** `plan_step` returned the stock full chunk:
+up to ~1.6 s per step at 200K context, during which neither a new follow-up nor a first decode step is served.
+
+**D5. The validation protocol had one reference (process defect, CONFIRMED).** v1.3.0's gates were the BF16 cold
+single run only, on another A100 model, on the public sample and one burst. The 12-09 finding "INVALID against the
+warm reference" was reported as a risk and not turned into a gate.
+
+**D6. A short-answer sprint pauses every other decode without looking at its allowance (CONFIRMED in source; found
+by the image audit R3, verified here).** The sprint branch of `plan_step` returned before the allowance loop, and
+v1.3.0 widened the sprint from 32 tokens / 1.0 s to 128 tokens / 2.5 s per short answer. The pause is repaid by later
+decode-only steps, so long answers keep their mean TPOT; an answer that ends soon after a sprint has no time to
+recover. Size in the measured runs: 865 sprint steps (~12.6 s) on the sample, 462 (~6.7 s) in W03. Effect on
+attainment NOT MEASURED.
+
+**D7. Non-root uid (CONFIRMED on the shipped image, CPU only; role in the official run unlikely).** With
+`--user 12345:12345` Docker sets `HOME=/`; the entrypoint's `${HOME:-/tmp}` default does not apply and
+`import flashinfer` / `import vllm.models.qwen3_5.nvidia.model` raise `PermissionError: '/.cache'`. Whether the
+server then fails to start or serves on another path is NOT TESTED (needs a GPU). The official example image has the
+same property and the official run served every request, so a non-root evaluator is unlikely. Fixed anyway
+(section 6).
+
+**D8. The shipped combination had never been executed (process defect, CONFIRMED by the audit).** Image + its
+production config + an A100 + EMB-SO active + CUDA graphs + 262K context ran nowhere before the push: image runs used
+dev configs on the 16 GB card, A100 runs a source install without EMB-SO and with tracing on.
+
+Open, not changed: three kernels are JIT-compiled on first use after every fresh start (audit R4: first chunks
+0.72-1.90 s against 0.51-0.69 s steady, one mixed step 0.12-0.34 s against ~0.015 s). `jit_prewarm_mode: full` would
+remove it at the price of a longer start-up; to be decided with the start time measured on the pod.
+
+Not defects of v1.3.0 according to the data we have: preemption / recomputation (0 preemption steps, 0 recomputed
+tokens in all five v1.3.0 runs; v1.2.2 on the same pod, run `w03-v122-l1`: 2 steps, 365K tokens), cost-model accuracy on the PCIe pod
+(median absolute relative error 0.4-0.9%).
+
+## 5. Hypotheses H1-H12 of the recovery directive
+
+Evidence is from the A100 80GB PCIe runs of the v1.3.0 source (12-10) unless marked. "Before" numbers exist; every
+"after" is **NOT MEASURED** until the queue of section 8 has run.
+
+| H | statement | existing evidence | trace / experiment that decides it | expected if true | refuted if | source | fix candidate | status |
+|---|---|---|---|---|---|---|---|---|
+| H1 | long prefill blocks running decodes | worst TPOT 4.4-6.0x (cold refs), summaries 2.6-3.9x in W03; by construction 10.0-11.7x when pacing binds for a whole answer (D1) | Poisson 0.2 / 0.4 and revisit order: TPOT ratio of 1,200-token answers vs R1-R4; `paced_long` class | TPOT ratios near kappa x 1.1-1.2 on long answers under sustained prefill | long answers stay < 7x at every load | `plan_step`: tau = kappa x own step | REF_STEP_RATIO 0.85 + kappa 3.5 / 6.5 (S7) | latent defect CONFIRMED; official role HYPOTHESIS |
+| H2 | same-prefix siblings wait too long (cache / admission) | vs R2: 9 unavoidable + 1-2 queued of 60 on the sample; 45 queued in W03; `sib_steps` 1-4 per run | `slo_forensics` classes per load; S07 (bursts of 6 = one book's questions at once) | `prefix_queued` / `warm_delayed` grow with load | only `prefix_in_flight` remains | `sibling_step` not taken during banking (D3); EDF across books | READY_FIRST (S7), EDF factor 7 | unavoidable part CONFIRMED; rest NOT MEASURED |
+| H3 | KV shortage -> preemption + recomputation | 0 preemption steps, 0 recomputed tokens in 5 of 5 v1.3.0 runs (I-18); v1.2.2: 365K tokens | `preempt_forensics.py` on revisit / interleave / held-out orders | recomputed tokens > 0, TTFT spikes on returning books | 0 recomputed tokens on S10-S12 as well | I-18 pacing by free blocks | none needed if refuted | ELIMINATED for S01 / S02; NOT MEASURED for other orders |
+| H4 | overcommit amplifies cache pressure | an earlier arm without overcommit (before I-18, not a clean ablation): 3 preemption steps, 200K recomputed tokens; v1.3.0 with overcommit + I-18: 0 | same as H3 with `HERMES_SLO_OVERCOMMIT=0` arm | more preemption with overcommit at high rate | fewer or equal (as in W03) | `oc_admits` path | keep | not supported by W03; other loads NOT MEASURED |
+| H5 | cost model underestimates A100 PCIe cost | model error median 0.4-0.9% on the 80GB PCIe pod (online fit); A100 40GB: no run | `slo: kappa ... model=` lines + step trace on the next pod | plan vs actual step time diverges, TPOT above kappa | error stays < 2% | `_Model.observe` | online fit already | not supported on 80GB PCIe; 40GB NOT MEASURED |
+| H6 | warm / partial-hit TTFT reference stricter than assumed | **77-78% (sample) and 17% (W03) under R2** vs 98-100% under R1 | R1-R4 on the same pod and the same requests; organizer answer | official attainment tracks our R2 / R4 numbers | organizer says cold, or R2 results differ from the official pattern | validation protocol (D5) | all four references are gates; READY_FIRST; step cap | leading HYPOTHESIS, not verified |
+| H7 | long / short output interference | 3 tiny-answer TPOT violations vs R2, 1 vs R1 SXM4; whole-answer sprint is on (865 sprint steps on the sample) | per-kind ratio tables; sprint off arm | short answers' TPOT ratio rises with the number of running summaries | short answers at single-run speed at every load | `sprint` path | keep sprint; step cap | tiny-answer effect CONFIRMED as measurement-driven; rest NOT MEASURED |
+| H8 | chunk size / token budget not adapted | fixed 7,616-token chunk; step up to ~1.6 s at 200K context when nothing decodes (D4) | step trace: step duration histogram by context; arms a3 (T_MAX 1.0 s) | long steps coincide with warm follow-up TTFT violations | no violation within one step length of a long step | `plan_step` returns `(None, 0)` | T_MAX_S step cap with a 1,024-token floor (S7) | defect CONFIRMED in source; effect NOT MEASURED |
+| H9 | CUDA-graph fallback / CPU dispatch overhead | 420-476 kernels per graph replay, 1.5-2.7 ms idle of 15.7 ms; the image's graph mode + EMB-SO on an A100: no run | `HERMES_SCHED_PROF=1` timers, fidelity probe of the image build | decode step of the image slower than the source build | same step time | graph capture sizes | q23 / q24 fidelity probe first | NOT MEASURED |
+| H10 | CPU / SSE path worsens short-answer TPOT | tiny answers: ours 4.7-7.5 ms vs reference 0.3-8.6 ms, set by whether the last tokens share an SSE chunk | `stream_probe.py` on the blank questions, both servers | ratio varies run to run on both servers | stable ratio < 10x | API server output path (stock) | none legitimate (no token delay); ask the organizers | CONFIRMED as measurement noise of the metric |
+| H11 | K3 / eviction cost breaks predictions | K3 (KVC) is off in the v1.3.0 config and image | image audit | - | - | - | - | ELIMINATED (subject to the audit) |
+| H12 | hidden workload differs from W03 / the sample | **0.0383 req/s is not the public sample at 0.1 rps** (FACT); `tasks.json` has a `stages` list | S01-S12 suite at several rates | - | - | - | broaden validation (section 7) | CONFIRMED that the conditions differ; how is unknown |
+
+## 6. What was changed (S7 margin keeping; exact, scheduling only, compliance row 12a)
+
+All options default to the v1.3.0 behaviour; `configs/production/submission.yaml` is unchanged (still v1.3.0).
+
+| option | effect | addresses |
+|---|---|---|
+| `HERMES_SLO_REF_STEP_RATIO` (0.85) | tau = kappa x ratio x own step: kappa becomes a multiple of the reference TPOT (0.94-1.05x per unit) | D1 |
+| `HERMES_SLO_KAPPA` 3.5 / `KAPPA_MAX` 6.5 (was 9.0 / 9.5) | worst TPOT by construction 6.1-6.8x the reference (was 10.0-11.7x) | D1, H1 |
+| `HERMES_SLO_EDF_FACTOR` 7, `HERMES_SLO_TTFT_TARGET` 4.0 | deadlines and pressure at 7x / 4x instead of 10x / 6x | D2 |
+| `HERMES_SLO_READY_FIRST` 1 | a cached-prefix follow-up gets its step before a banked chunk when the allowance covers it | D3, H2 |
+| `HERMES_SLO_TMAX_S` 1.0 (+ floor 1,024 tokens) | no step longer than ~1 s, also when nothing decodes; the banking target shrinks with it | D4, H8 |
+| `HERMES_SLO_SPRINT_GUARD` 1 | a sprint step is exclusive only while every other decode's allowance covers it; otherwise every decode gets its token (no prefill) | D6, H7 |
+| `HERMES_SLO_KAPPA_EMERG` (arm e8: 8.0; candidate: off) | overload stage: above a projected TTFT ratio of 6.5, kappa follows it up to 8.0 | trade-off of D1 vs D2 in a saturated burst |
+| `docker/hermes/entrypoint.sh` | a HOME that is not a writable directory is replaced by `/tmp` | D7 |
+| `scripts/validate_image.sh` check `nonroot_imports` | FAIL on `hermes:v1.3.0`, PASS with the new entrypoint (CPU only) | D7, D8 |
+
+Candidate `configs/candidates/release_v131.yaml`; arms `configs/experiments/a100/exp_v131_{a1,a2,a3,k5,e8}.yaml`.
+MODEL estimate of the cost: W03 throughput about -4% (prefill duty cycle while a decode runs 89% -> 82%), which also
+raises the burst's worst TTFT; that is why arm e8 exists. **Everything in this section is NOT MEASURED on a GPU**
+(unit tests only: `tests/unit/test_slo_controller.py`). The dev GPU was held by another project during this work
+(8-14 GiB of 16), so not even the functional smoke has run.
+
+Tooling added: `slo_eval.py` (attainment against R1-R4, official accuracy rule), `slo_forensics.py` (violation
+classes), `feature_check.py` checks the S7 parameters the controller echoes (a v1.3.1 config on a build without S7 is
+a MISMATCH), internal gate thresholds 7x / 23.5 GiB.
+
+## 7. References and workload suite
+
+References, always measured on the same GPU as the candidate and on the same requests: **R1** BF16 cold (prefix cache
+off, or derived from the sequential run: follow-up TTFT := its book's first-request TTFT), **R2** BF16 warm
+(sequential run), **R3 / R4** the candidate's own cold / warm single run. None of them is declared official; a
+candidate is reported against all four and a failure under R2 / R4 is never dropped.
+
+| id | workload | how (`benchmarks/stress/loadgen.py` unless noted) |
+|---|---|---|
+| S01 | official sample | official client, unmodified |
+| S02 | W03 burst | `--books official --arrival burst --burst 60` |
+| S03 | sustained Poisson | `--arrival poisson --rate R`, R in 0.025 ... 1.0 |
+| S04 | bursty | `--arrival burst --burst K --rate R` (compound-Poisson bursts: not implemented) |
+| S05 | long cold contexts | `--books ids:<largest>` / `--kinds en_sum` |
+| S06 | warm prefix | `--arrival closed --concurrency 1` (the sequential reference runs) |
+| S07 | in-flight siblings | `--arrival burst --burst 6` in book-major order (one book's six questions at once) |
+| S08 | short / long mix | default mix (1 x 1,200-token summary, 3 next-sentence, 2 fill-in-the-blank per book) |
+| S09 | no prefix reuse | `--kinds en_sum --books heldout:N` |
+| S10 | high reuse | `--next-per-book 8 --blank-per-book 8`, `--order interleave` |
+| S11 | cache thrashing | `--order revisit` with more books than the KV pool holds |
+| S12 | independent hold-out | `--books heldout:10 --seed 303` |
+
+## 8. Measurement plan (needs a pod: NOT STARTED, needs the user's approval)
+
+`scripts/runpod/q24_slo_recovery.sh` (tier 1, ESTIMATE ~3.2 h, ~6.7 $ at 2.09 $/h): fidelity probe (stops unless every
+requested feature incl. the S7 parameters is active) -> R2, R4, R1 for the sample -> S01 x2 (v1.3.1) + x1 (v1.3.0) ->
+references for the load generator's request set -> Poisson 0.2 / 0.4 (v1.3.1, v1.3.0) -> W03 (v1.3.1 x2, v1.3.0, e8)
+-> Poisson 0.4 (e8). `scripts/runpod/q25_slo_arms.sh` (tier 2, ESTIMATE ~2.7 h, ~5.6 $): 0.04 req/s, arms a1 / a2 / a3 /
+k5, bursts of 6, revisit / interleave orders, held-out books. Every run is evaluated by `lib_slo.sh` against all
+references and classified; a release candidate needs >= 3 repeats of the deciding workloads.
+
+A100 40GB PCIe (the evaluator's card per the rules) has first priority if the provider has one; otherwise 80GB PCIe.
+
+## 9. Questions for the organizers (draft; sent only if the user approves; no hidden data or answers are requested)
+
+> 안녕하세요, 스키타러가요 팀입니다. v1.3.0 제출이 SLO 미충족으로 평가 실패 처리되어, 규정을 정확히 지키기 위해
+> 평가 기준의 정의를 확인하고자 문의드립니다. 비공개 평가 데이터나 정답은 요청하지 않습니다.
+>
+> 1. TTFT / TPOT 기준이 되는 "단일 실행(single-run)" 값은 어떤 조건에서 측정됩니까? (기준 서버가 BF16 baseline
+>    인지 제출 서버 자신인지, 요청마다 서버를 새로 시작한 cold 상태인지 prefix cache 가 유지된 순차 실행인지,
+>    평가와 동일한 GPU 인지)
+> 2. SLO 판정은 요청별(각 요청의 TTFT 와 TPOT 가 각각 자기 단일 실행 값의 10배 이내)입니까, 아니면 평균/백분위
+>    등 집계값 기준입니까? 모든 요청이 만족해야 합니까, 허용 비율이 있습니까?
+> 3. 결과 메일의 "SLO 를 만족한 요청 약 57%"는 TTFT 와 TPOT 를 모두 만족한 요청의 비율입니까? 지표별 만족 비율을
+>    알려주실 수 있습니까?
+> 4. 출력 토큰이 0~1개이거나 몇 개뿐인 요청의 TPOT 는 어떻게 처리됩니까? (공개 client 는 (종료 - 첫 텍스트) /
+>    (출력 토큰 - 1) 이어서, 4~6 토큰 답변은 SSE chunk 가 묶이는 방식에 따라 기준값 자체가 0.3~8 ms 로 변합니다.)
+> 5. 평가 시나리오는 공개 sample 과 같은 구조(단일 stage, Poisson 0.1 req/s)입니까, 아니면 여러 stage / 다른
+>    부하입니까? 점수(req/s)는 전체 구간의 처리량입니까?
+> 6. 단일 실행 값의 측정 오차(jitter)에 대한 허용 범위가 있습니까?
+
+## 10. Gate for the next tag
+
+No tag is pushed unless: the fidelity check says ALL_ACTIVE on an A100; S01 passes 100% against R1-R4 measured on the
+same pod, except violations classified `prefix_in_flight` (reported, never hidden) and with the tiny-answer TPOT
+question stated; worst ratios <= 7x on S01 and on the Poisson rates up to the highest rate that is still 100%;
+accuracy mean >= 0.98 / min >= 0.80; own peak <= 23.5 GiB; 0 errors; >= 3 repeats; `make release-check`; the user's
+explicit approval of that tag. If the organizers answer the questions of section 9, their definition replaces ours.

@@ -156,3 +156,28 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   slack): not built. Exact headroom left on W03: several items of 2-4% each; the next A100 session starts with
   `scripts/runpod/q23_image_truth.sh` (fidelity probe, then the image's real build; ESTIMATE ~1.7 h, ~3.6 $). No pod
   is created and no tag is pushed without the user's explicit word (12-10 slot used; 12-11 slot free).
+- 2026-12-10 13:20 KST: **v1.3.0 FAILED the official evaluation** (organizer e-mail 12:27 KST: TTFT or TPOT over the
+  SLO; 0 errors; per-request and mean accuracy PASS; about 57% of the requests within the SLO; 0.0383 req/s, not
+  recorded). User directives: troubleshoot first, report the cause, **the next submission must succeed**; then the
+  "Official Evaluation Failure Recovery & SLO-Constrained Performance Optimization" document as the top-priority
+  instruction (SLO-constrained maximum throughput; internal targets 100% attainment, worst TTFT / TPOT ratio <= 5-7x,
+  mean accuracy >= 0.98, min >= 0.80, peak <= 23.5 GiB, 0 errors; references R1 BF16 cold, R2 BF16 warm, R3 / R4 own
+  cold / warm, same GPU, none declared official; no guess reported as the cause; organizer inquiry and all GPU spend
+  only with the user's approval; no unverified candidate submitted). **Cause of the official 57%: NOT DETERMINED**
+  (scenario, reference and pass rule unpublished; no run of ours reproduces it). Confirmed independently of the hidden
+  scenario (`docs/forensics/v130_official_failure/README.md`, image audit `build0_image_audit.md`): (D1) kappa
+  9.0-9.5 is relative to our own decode step = 10.0-11.7x the BF16 reference TPOT when pacing binds; (D2) TTFT order
+  rides 10x of our own model (burst 8.3-9.7x; a cold reference 30-40% faster leaves 35-42 of 60); (D3-D4) ready
+  follow-ups wait behind banked chunks, steps unbounded without decodes; (D5, D8) one reference only, and the shipped
+  combination (image + production config + A100 + EMB-SO) had never been executed; (D6) the sprint pauses other
+  decodes without consulting their allowance; (D7) a non-root uid breaks the imports of the shipped image
+  (reproduced CPU-only; unlikely on the evaluator, fixed in the entrypoint). Against a WARM reference (SXM4, other
+  GPU) the v1.3.0 source runs are at 77-78% on the public sample and 17% on W03. **Changed, all defaults = v1.3.0
+  behaviour, production config and pushed image unchanged:** S7 options in the SLO controller (`REF_STEP_RATIO`,
+  `READY_FIRST`, `TMAX_S` for every step, `SPRINT_GUARD`, `KAPPA_EMERG`), candidate
+  `configs/candidates/release_v131.yaml` (compliance row 12b; **NOT MEASURED on any GPU**: the dev GPU was held by
+  another project), arms `exp_v131_{a1,a2,a3,k5,e8}`, `benchmarks/evaluation/slo_eval.py`,
+  `benchmarks/analysis/slo_forensics.py`, feature check of the S7 parameters, validate-image check `nonroot_imports`,
+  internal gate thresholds 7x / 23.5 GiB, pod queues `q24_slo_recovery.sh` (ESTIMATE ~3.2 h, ~6.7 $) and
+  `q25_slo_arms.sh` (~2.7 h, ~5.6 $). No pod created, nothing sent to the organizers, no GHCR push: each needs the
+  user's explicit word (12-11 slot free; gate for the next tag in section 10 of the forensics record).

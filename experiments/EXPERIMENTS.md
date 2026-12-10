@@ -691,3 +691,27 @@ mode (the prefetch weight offloader cannot be captured). The evaluator runs the 
 Functional only: UVA offload makes every latency meaningless (max TTFT 386 s), no accuracy gate (short prompts), no
 A100. What it adds: the code path the evaluator runs (graph replay + stream-ordered gather + S6 + host KV tier) has
 now executed end to end with the image's own code.
+
+## F1 — forensics of the official SLO failure of v1.3.0 (no GPU: existing A100 runs re-evaluated, image audit, 2026-12-10 12:30-13:20 KST)
+
+Trigger: organizer e-mail 12:27 KST: v1.3.0 evaluation FAILED on SLO (0 errors, accuracy PASS, about 57% of the
+requests within the limits, 0.0383 req/s, not recorded). Full record: `docs/forensics/v130_official_failure/README.md`,
+image audit `build0_image_audit.md`. No pod, no dev-GPU run (the dev GPU was held by another project, 8-14 GiB of 16).
+
+| what | result | label |
+|---|---|---|
+| v1.3.0 source runs (A100 80GB PCIe, 12-10) against R1 cold (same pod) | sample 100% / 100%, W03 100% x3 (worst TTFT 8.31-8.42x) | MEASURED (re-evaluation) |
+| the same runs against R2 warm (SXM4, 12-08; other GPU) | sample 77% / 78%, W03 17% x3 | MEASURED (re-evaluation), mixed hardware |
+| violation classes vs R2, sample | 9 prefix_in_flight (unavoidable under a per-request warm reference) + 1-2 prefix_queued + 3 tiny_answer | MEASURED |
+| margin: W03 pass count if the cold reference were 20 / 30 / 40% faster (same pod) | 54 / 42 / 35 of 60 | MEASURED (re-evaluation) |
+| kappa relative to own decode step (15.8-16.4 ms) vs reference TPOT (13.3-14.2 ms) | 9.0-9.5 x own = 10.0-11.7x reference when pacing binds | ROOT CAUSE CONFIRMED (latent exposure; official role HYPOTHESIS) |
+| preemption / recomputation in the five v1.3.0 runs | 0 steps, 0 tokens | ELIMINATED for S01 / S02 |
+| cost-model error on the PCIe pod | median 0.4-0.9% | not a cause on that card |
+| shipped image under a non-root uid (CPU only) | `import flashinfer`, `vllm.models.qwen3_5.nvidia.model`: PermissionError '/.cache'; with the new entrypoint: imports ok | CONFIRMED; role in the official run unlikely |
+| cause of the official 57% | none of the above reproduces it | NOT DETERMINED |
+
+Changed (all options default to v1.3.0 behaviour; production config unchanged): S7 scheduler options
+(`REF_STEP_RATIO`, `READY_FIRST`, generalised `TMAX_S`, `SPRINT_GUARD`, `KAPPA_EMERG`), candidate
+`configs/candidates/release_v131.yaml`, arms `exp_v131_{a1,a2,a3,k5,e8}`, `slo_eval.py`, `slo_forensics.py`,
+feature check of the S7 parameters, `nonroot_imports` in validate-image, entrypoint HOME fix, internal gates 7x /
+23.5 GiB, queues `q24_slo_recovery.sh` / `q25_slo_arms.sh` (+ `lib_slo.sh`). Everything of S7: NOT MEASURED on a GPU.

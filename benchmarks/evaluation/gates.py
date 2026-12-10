@@ -22,7 +22,10 @@ import sys
 from pathlib import Path
 
 OFFICIAL = {"mean_ratio": 0.95, "min_ratio": 0.60, "slo_factor": 10.0, "mem_cap_gib": 24.0}
-INTERNAL = {"mean_ratio": 0.98, "min_ratio": 0.80, "slo_factor": 8.0, "mem_cap_gib": 23.0}
+# internal release targets (user directive of 2026-12-10 after the official SLO failure of v1.3.0): worst TTFT / TPOT
+# ratio <= 5-7x (was 8x), peak memory <= 23.5 GiB (was 23.0), accuracy unchanged. Checked against EVERY reference
+# given (cold and warm): benchmarks/evaluation/slo_eval.py.
+INTERNAL = {"mean_ratio": 0.98, "min_ratio": 0.80, "slo_factor": 7.0, "mem_cap_gib": 23.5}
 
 
 def load_run(d: str | Path) -> dict:

@@ -1,0 +1,8 @@
+# DEV ONLY: dev_submission.yaml (the production config with the dev-GPU overrides) with the host KV tier capped at
+# 4 GiB. For `make validate-image DEV_CONFIG=...` on the 60 GB dev host when it shares its RAM with other work: the
+# default tier (min(32 GiB, half of the usable memory - 16 GiB) = ~14 GiB pinned here) next to the pinned offloaded
+# weights left 6.1 GB MemAvailable on 2026-12-10 and the RAM watchdog stopped the check. Functional only.
+extends: dev_submission.yaml
+name: dev-submission-hostkv4
+hermes:
+  host_kv_gib: 4

@@ -1,0 +1,13 @@
+# v1.3.1 ablation arm k5 (see configs/candidates/release_v131.yaml): v1.3.0 +
+#   REF_STEP_RATIO=0.85 KAPPA=5.0 KAPPA_MAX=7.0 READY_FIRST=1 TMAX_S=1.0 TTFT_TARGET=4.0 EDF_FACTOR=7
+extends: ../../candidates/release_v130.yaml
+name: exp-v131-k5
+hermes:
+  env:
+    HERMES_SLO_REF_STEP_RATIO: "0.85"
+    HERMES_SLO_KAPPA: "5.0"
+    HERMES_SLO_KAPPA_MAX: "7.0"
+    HERMES_SLO_READY_FIRST: "1"
+    HERMES_SLO_TMAX_S: "1.0"
+    HERMES_SLO_TTFT_TARGET: "4.0"
+    HERMES_SLO_EDF_FACTOR: "7"

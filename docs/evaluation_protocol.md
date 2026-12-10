@@ -20,10 +20,19 @@ GPU, memory plan, server argv).
 | Check | Official threshold | Internal (release) threshold |
 |---|---|---|
 | errors | 0 | 0 |
-| mean ROUGE ratio vs reference (per request, candidate/reference; reference 0 → ratio 1) | ≥ 0.95 | ≥ 0.98 |
-| min per-request ratio | ≥ 0.60 | ≥ 0.80 |
-| TTFT, TPOT | ≤ 10 × single-run | ≤ 8 × single-run |
-| peak GPU memory | ≤ 24 GiB | ≤ 23 GiB |
+| mean accuracy: mean(candidate scores) / mean(baseline scores) over the workload (not a mean of per-request ratios) | ≥ 0.95 | ≥ 0.98 |
+| min per-request ratio (candidate / baseline score of the same request; baseline 0 → ratio 1) | ≥ 0.60 | ≥ 0.80 |
+| TTFT, TPOT | ≤ 10 × single-run | ≤ 7 × single-run (2026-12-10; was 8) |
+| SLO attainment (requests meeting both limits) | threshold not published; we require 100% | 100% |
+| peak GPU memory | ≤ 24 GiB | ≤ 23.5 GiB (2026-12-10; was 23) |
+
+**Latency references (2026-12-10, after v1.3.0 failed the official evaluation on SLO).** The official single-run
+reference is not published (cold or warm prefix cache, which server, which GPU). Every candidate is therefore
+evaluated with `benchmarks/evaluation/slo_eval.py` against all references of the same workload measured on the SAME
+GPU: R1 BF16 cold, R2 BF16 warm (sequential run, prefix cached), R3 / R4 the candidate's own cold / warm single run.
+A result is reported per reference; R2 / R4 failures are never dropped by assuming the official reference is cold.
+`benchmarks/analysis/slo_forensics.py` classifies every violation (prefix_in_flight, prefix_queued, warm_delayed,
+cold_queued, tiny_answer, stalled_short, paced_long). References of another GPU are not mixed in.
 
 Errors count with ratio 0 and are never dropped. An SLO that cannot be checked is UNKNOWN, and UNKNOWN is INVALID.
 Unmeasured memory fails. The aggregation of the official SLO (per request, mean, percentile) is not published.

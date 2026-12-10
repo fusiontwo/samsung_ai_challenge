@@ -1,20 +1,34 @@
-# NEXT_ACTIONS (ordered) — 2026-12-10 midday
+# NEXT_ACTIONS (ordered) — 2026-12-10 afternoon (after the official SLO failure of v1.3.0)
 
 ## Needs the user
 
-1. **A100 pod session (budget).** The pushed image has never been measured with its full feature set on an A100
-   (EMB-SO was inactive in every pod run of 12-10). `scripts/runpod/q23_image_truth.sh` is the first queue of the next
-   session: fidelity probe (stops if a requested feature is inactive) -> W03 x2 -> same-pod reference -> official
-   sample cold -> W03 with the main-thread timers -> held-out burst. ESTIMATE from the 12-10 run times: ~1.4 h for
-   the queue + ~0.3 h model download and setup = ~1.7 h at 2.09 $/h (A100 80GB PCIe) = ~3.6 $. The pod is created
-   only on request (standing rule: off unless measuring).
-2. **Each submission tag** (1 per KST day). The 12-10 slot is used (v1.3.0). A 12-11 tag only makes sense if a build
-   that differs from v1.3.0 has been measured; the release gate cannot pass without A100 gates, so it needs an
-   explicit approval.
-3. Open questions for the organizers (Q&A page empty so far): which single-run reference the evaluator uses (cold or
-   warm) for the 10x TTFT / TPOT limits; how the 24 GiB cap is measured; built-in MTP (stays off until answered).
+1. **A100 pod session for the SLO recovery (budget).** Nothing of the v1.3.1 candidate is measured. Tier 1
+   `scripts/runpod/q24_slo_recovery.sh`: fidelity probe (stops unless every requested feature incl. the S7
+   parameters is active) -> references R2 / R4 / R1 on the pod -> official sample x2 (v1.3.1) + x1 (v1.3.0) ->
+   references for the load generator's requests -> Poisson 0.2 / 0.4 -> W03 (v1.3.1 x2, v1.3.0, arm e8).
+   ESTIMATE ~2.9 h queue + ~0.3 h setup = ~3.2 h, ~6.7 $ at 2.09 $/h (A100 80GB PCIe; an A100 40GB PCIe is preferred
+   if the provider has one). Tier 2 `q25_slo_arms.sh` (0.04 req/s, arms a1 / a2 / a3 / k5, bursts of 6, revisit /
+   interleave, held-out): ~2.7 h, ~5.6 $. The pod is created only on request.
+2. **Questions to the organizers** (draft in `docs/forensics/v130_official_failure/README.md` section 9: which
+   single-run reference, per-request or aggregate rule, tolerated share, TPOT of few-token answers, scenario
+   structure). Sent only with the user's approval; no hidden data is requested.
+3. **The next submission tag** (12-11 slot free). Gate: section 10 of the forensics record + `make release-check` +
+   explicit approval of that tag. An unmeasured candidate is not submitted.
 
-## Agent work, next (bubble cycle: observe -> classify -> root cause -> co-design -> implement -> A100 -> ablate)
+## Agent work, next (SLO-constrained cycle)
+
+1. With a pod: q24 -> choose between v1.3.1 / arm e8 / arm k5 from the attainment matrices (R1-R4, 7x internal
+   target) -> >= 3 repeats of the deciding workloads -> promote the production config, build, validate-image,
+   release-check. Start-up time of `jit_prewarm_mode: full` measured in the same session (audit R4).
+2. Without a pod: dev-GPU functional smoke of `configs/experiments/dev/dev_v131.yaml` when the dev GPU is free
+   (0 errors, repeats identical, feature check ALL_ACTIVE incl. S7, counters `ready_first_steps`,
+   `tmax_capped_steps`, `sprint_shared_steps`), then a local rc image + `make validate-image` with
+   `DEV_CONFIG=experiments/dev/dev_submission_hostkv4.yaml` (incl. the new `nonroot_imports` check).
+3. Offered-load curve (0.025 ... 1.0 req/s) and the S01-S12 suite beyond q24 / q25; lifecycle trace per violating
+   request (`slo_forensics.py` + `critical_path.py`); figures from the measured data (after reading the figure rules).
+4. Compound-Poisson bursts in `loadgen.py` (S04 is deterministic bursts today).
+
+## Earlier agent work list (throughput line; resumes only after a tag has passed the official evaluation)
 
 1. **Measure the image's build** (item 1 above) before any new optimization is ranked: every A100 number of v1.3.0
    is the EMB-SO-fallback path.

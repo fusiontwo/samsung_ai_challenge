@@ -763,3 +763,178 @@ def test_banking_run_is_bounded(monkeypatch):
         budget, _ = slo.plan_step(st, sched, 0.05 + tau * (1 + i), 0.0)
         out.append(budget)
     assert out[:3] == [1, 1, 1] and out[3] > 1, out
+
+
+# ------------------------------------------------------------------------- S7 margin keeping (2026-12-10)
+def test_ref_step_ratio_makes_kappa_a_multiple_of_the_reference_tpot(monkeypatch):
+    """tau = kappa x REF_STEP_RATIO x own step: with ratio 0.85 no request ends above kappa x 0.85 x its own step,
+    whatever it overlaps (v1.3.0: kappa 9.0-9.5 x own step = 10.0-11.7x the BF16 reference's TPOT)."""
+    monkeypatch.setattr(slo, "BANK", True)
+    monkeypatch.setattr(slo, "REF_STEP_RATIO", 0.85)
+    for seed in range(3):
+        done, true = _closed_loop(kappa=6.5, seed=seed, true_dec=_PCIE_DEC, true_mix=_PCIE_MIX)
+        assert len(done) == 14
+        worst = 0.0
+        for r in done:
+            d = true.predict_decode(1, r.num_prompt_tokens / 1e6)
+            for k in range(1, len(r.times)):
+                worst = max(worst, (r.times[k] - r.times[0]) / max(k - 1, 1) / (6.5 * 0.85 * d))
+        assert worst <= 1.02, (seed, worst)
+
+
+def test_step_cap_bounds_prefill_only_steps(monkeypatch):
+    st = slo._State()
+    st.model.dec, st.model.mix = list(_PCIE_DEC), list(_PCIE_MIX)
+    pf = FakeReq("pf", 210_000, 900, 0.0)
+    pf.num_computed_tokens = 180_000
+    sched = types.SimpleNamespace(running=[pf], waiting=[], max_num_scheduled_tokens=8192, kv_cache_manager=None)
+    assert slo.plan_step(st, sched, 1.0, 1.0) == (None, 0)                 # off: stock chunk
+    full = st.model.predict(8192, 8192 * (180_000 + 4096) / 1e9, 0, 0.0)
+    assert full > 1.2                                                      # a full chunk at 180K context
+    monkeypatch.setattr(slo, "T_MAX_S", 0.8)
+    budget, long_cap = slo.plan_step(st, sched, 1.0, 1.0)
+    assert long_cap == 0 and slo.T_MAX_FLOOR <= budget < 8192
+    assert st.model.predict(budget, budget * (180_000 + budget / 2) / 1e9, 0, 0.0) <= 0.8 + 1e-6
+    # a chunk that already fits the cap is left alone
+    pf.num_computed_tokens = 2_000
+    assert slo.plan_step(st, sched, 1.0, 1.0) == (None, 0)
+    # the floor: a cap the model cannot meet does not produce tiny steps
+    monkeypatch.setattr(slo, "T_MAX_S", 0.05)
+    pf.num_computed_tokens = 180_000
+    assert slo.plan_step(st, sched, 1.0, 1.0)[0] == slo.T_MAX_FLOOR
+
+
+def test_step_cap_is_the_banking_target_when_a_decode_runs(monkeypatch):
+    """With a decode running the cap lowers the chunk banking saves for: no endless banking for a chunk the cap forbids."""
+    monkeypatch.setattr(slo, "BANK", True)
+    monkeypatch.setattr(slo, "KAPPA", 6.0)
+    monkeypatch.setattr(slo, "KAPPA_MAX", 6.0)
+    monkeypatch.setattr(slo, "T_MAX_S", 0.6)
+    st = slo._State()
+    st.model.dec, st.model.mix = list(_PCIE_DEC), list(_PCIE_MIX)
+    dec = FakeReq("dec", 100_000, 900, 0.0)
+    dec.num_computed_tokens, dec._produced = 100_000, 2
+    pf = FakeReq("pf", 210_000, 900, 0.0)
+    pf.num_computed_tokens = 150_000
+    sched = types.SimpleNamespace(running=[dec, pf], waiting=[], max_num_scheduled_tokens=8192, kv_cache_manager=None)
+    st.first["dec"] = 0.0
+    step = st.model.predict_decode(1, 0.1)
+    t, n_bank = step, 0
+    while True:
+        budget, _ = slo.plan_step(st, sched, t, t)
+        if budget != 1:
+            break
+        n_bank += 1
+        dec._produced += 1
+        t += step
+        assert n_bank <= slo.BANK_MAX
+    n = budget - 1
+    assert slo.T_MAX_FLOOR <= n < 8191
+    assert st.model.predict(n, n * (150_000 + n / 2) / 1e9, 1, 0.1) <= 0.6 + 1e-6
+    assert n_bank < slo.BANK_MAX                                           # spent because the capped chunk was covered
+
+
+def test_ready_first_serves_cached_requests_before_the_banked_chunk(monkeypatch):
+    hits = {f"sib{i}": 73_000 for i in range(3)}
+    sched, kv, leader, other, dec, sibs = _sib_world(monkeypatch, free_blocks=20, leader_computed=74_500, hits=hits)
+    sched.running = [dec, other]                       # the book's prefix is cached; "other" is a long cold prefill
+    monkeypatch.setattr(slo, "BANK", True)
+    monkeypatch.setattr(slo, "KAPPA", 6.0)
+    monkeypatch.setattr(slo, "KAPPA_MAX", 6.0)
+    monkeypatch.setattr(slo, "SIB_BACKOFF_S", 0.0)
+    dec._produced = 12
+
+    def plan(ready_first):
+        monkeypatch.setattr(slo, "READY_FIRST", ready_first)
+        st = slo._State()
+        st.model.dec, st.model.mix = list(_PCIE_DEC), list(_PCIE_MIX)
+        st.first["dec"] = 0.0
+        tau = 6.0 * st.model.predict_decode(1, 0.1)
+        now = 11 * tau - 0.6                           # 0.6 s of allowance: a 2.7K-token step fits, a full chunk not
+        return slo.plan_step(st, sched, now, now)
+
+    before = slo.STATS["ready_first_steps"]
+    budget, _ = plan(False)
+    assert budget == 1                                 # v1.3.0: decode-only, banking for the full chunk
+    budget, _ = plan(True)
+    need = 901 + 902 + 903
+    assert budget == 1 + need and slo.STATS["ready_first_steps"] == before + 1
+    skip, b2 = slo.sibling_step(sched, budget)         # and the sibling step takes exactly this budget
+    assert skip == [other] and b2 == 1 + need
+    # no free block for a ready request -> banking as before (the small budget must not go to the long prefill)
+    kv.held["pad"] += 20
+    assert plan(True)[0] == 1
+    kv.held["pad"] -= 20
+    # sibling steps in back-off -> banking as before
+    slo._SIB_STEP["until"] = 1e18
+    assert plan(True)[0] == 1
+    slo._SIB_STEP["until"] = 0.0
+
+
+def test_overload_stage_lets_kappa_follow_the_projected_ttft_ratio(monkeypatch):
+    """S7 overload stage: below KAPPA_MAX nothing changes; above it kappa equals the projected TTFT ratio of the
+    queue, capped by KAPPA_EMERG (the TPOT margin is spent only when TTFT has already lost as much)."""
+    monkeypatch.setattr(slo, "KAPPA", 3.5)
+    monkeypatch.setattr(slo, "KAPPA_MAX", 6.5)
+    monkeypatch.setattr(slo, "TTFT_TARGET", 4.0)
+    st = slo._State()
+    st.model.dec, st.model.mix = list(_PCIE_DEC), list(_PCIE_MIX)
+    dec = FakeReq("dec", 100_000, 900, 0.0)
+    dec.num_computed_tokens, dec._produced = 100_000, 2
+    st.first["dec"] = 0.0
+
+    def kappa_for(waited_s, emerg):
+        monkeypatch.setattr(slo, "KAPPA_EMERG", emerg)
+        pf = FakeReq("pf", 120_000, 900, 100.0 - waited_s)
+        pf.num_computed_tokens = 0
+        sched = types.SimpleNamespace(running=[dec, pf], waiting=[], max_num_scheduled_tokens=8192,
+                                      kv_cache_manager=None)
+        slo.plan_step(st, sched, 100.0, 100.0)
+        return st.kappa
+
+    single = st.model.prefill_time(0, 120_000, 8192)
+    assert kappa_for(0.0, 8.0) == 3.5                                   # projected ratio 1: no pressure
+    assert kappa_for(4 * single, 8.0) == 6.5                            # ratio 5: the normal maximum, stage not entered
+    assert abs(kappa_for(6.2 * single, 8.0) - 7.2) < 0.05               # ratio 7.2: kappa follows it
+    assert kappa_for(20 * single, 8.0) == 8.0                           # capped
+    assert kappa_for(20 * single, 0.0) == 6.5                           # stage off (default): v1.3.1 margin behaviour
+
+
+def test_sprint_guard_never_pauses_a_decode_beyond_its_allowance(monkeypatch):
+    """S7 sprint guard: an exclusive sprint step only while every other decode can afford the pause; otherwise the
+    step decodes every running decode (no prefill). Guard off = v1.3.0 (the pause is taken unconditionally)."""
+    monkeypatch.setattr(slo, "SPRINT_N", 128)
+    monkeypatch.setattr(slo, "SPRINT_T", 2.5)
+    monkeypatch.setattr(slo, "KAPPA", 3.5)
+    monkeypatch.setattr(slo, "KAPPA_MAX", 3.5)
+    st = slo._State()
+    st.model.dec, st.model.mix = list(_PCIE_DEC), list(_PCIE_MIX)
+    cold = FakeReq("cold", 200_000, 1200, 0.0)
+    summ = FakeReq("summ", 70_000, 1200, 0.0)
+    summ.num_computed_tokens, summ._produced = 70_000, 3              # a long answer that has just started
+    blank = FakeReq("blank", 70_100, 128, 0.0)
+    blank.num_computed_tokens, blank._produced = 70_100, 1
+    summ.sampling_params = types.SimpleNamespace(max_tokens=1200)
+    blank.sampling_params = types.SimpleNamespace(max_tokens=128)
+    sched = types.SimpleNamespace(running=[cold, summ, blank], waiting=[], max_num_scheduled_tokens=8192,
+                                  kv_cache_manager=None)
+    step = st.model.predict_decode(1, 0.07)
+    st.first["blank"] = 10.0
+
+    # the summary is 1 s behind its target (2 intervals in 1.0 s): it cannot afford a pause
+    st.first["summ"] = 9.0
+    monkeypatch.setattr(slo, "SPRINT_GUARD", False)
+    assert slo.plan_step(st, sched, 10.0, 10.0) == (1, 0) and sched.running[0] is blank       # v1.3.0: paused anyway
+    monkeypatch.setattr(slo, "SPRINT_GUARD", True)
+    n0 = slo.STATS["sprint_shared_steps"]
+    sched.running = [cold, summ, blank]
+    assert slo.plan_step(st, sched, 10.0, 10.0) == (2, 0)                                     # both decodes, no prefill
+    assert set(map(id, sched.running[:2])) == {id(summ), id(blank)} and sched.running[2] is cold
+    assert slo.STATS["sprint_shared_steps"] == n0 + 1
+
+    # the summary is ahead of its target (allowance > one sprint step): the sprint stays exclusive
+    summ._produced = 300
+    st.first["summ"] = 10.0 - 299 * step
+    sched.running = [cold, summ, blank]
+    assert slo.plan_step(st, sched, 10.0, 10.0) == (1, 0) and sched.running[0] is blank
+    assert slo.STATS["sprint_shared_steps"] == n0 + 1

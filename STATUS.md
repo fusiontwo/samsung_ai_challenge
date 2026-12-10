@@ -1,17 +1,40 @@
-# STATUS — 2026-12-10 midday (after the v1.3.0 submission)
+# STATUS — 2026-12-10 afternoon (v1.3.0 FAILED the official evaluation on SLO)
 
 The decision log is `AGENTS.md` ("Decisions so far"); this file is the short current picture. Every number names its
 GPU. **No measurement exists on the evaluator's card (A100 40GB).**
+
+## Official result of v1.3.0 (organizer e-mail 12:27 KST) and what is known about the cause
+
+| | |
+|---|---|
+| result | evaluation FAILED (TTFT or TPOT over the SLO); score 0.0383 req/s, not recorded |
+| passed | 0 errors, per-request and mean accuracy, start-up, memory cap |
+| SLO attainment | about 57% of the requests |
+
+- **Cause of the 57%: not determined.** The evaluator's scenario, single-run reference and pass rule are not
+  published; no run we have reproduces 57%. Record: `docs/forensics/v130_official_failure/README.md` (+ image audit
+  `build0_image_audit.md`).
+- Confirmed in our own data and source (independent of the hidden scenario): v1.3.0 rides the limit by design
+  (kappa 9.0-9.5 x our own decode step = 10.0-11.7x the BF16 reference TPOT when pacing binds; TTFT order at 10x of
+  our own model, measured 8.3-9.7x in the burst); against a WARM reference the public sample is at 77-78% and the
+  burst at 17%; the shipped combination (image + production config + A100 + EMB-SO) had never been executed; the
+  validation had one reference only.
+- Recovery line: SLO-constrained (internal targets: 100% attainment against R1-R4 of the same pod, worst ratios
+  <= 7x, mean accuracy >= 0.98, min >= 0.80, own peak <= 23.5 GiB, 0 errors). Candidate
+  `configs/candidates/release_v131.yaml` (S7 margin keeping, exact, scheduling only): **NOT MEASURED** (unit tests
+  only; the dev GPU was held by another project). Production config and pushed image unchanged.
+- Needs the user: an A100 pod session (`scripts/runpod/q24_slo_recovery.sh`, ESTIMATE ~3.2 h, ~6.7 $; tier 2
+  `q25_slo_arms.sh` ~2.7 h, ~5.6 $) and whether the questions of the forensics record (section 9) go to the organizers.
 
 ## Submitted
 
 | tag | when (KST) | what | image |
 |---|---|---|---|
-| **v1.3.0** (current) | 2026-12-10 11:24 | v1.2.2 + FE-TOK, EMB-SO, GDN-BV8, 4 renderer workers + I-16/17/18/19 + whole-answer sprint + memory margin 1.7 GiB; all exact (compliance rows 12a, 13f-h) | `hermes:v1.3.0` = sha256:62987ac7..., built from cb7169f, branch `research/bubble-1210` |
+| **v1.3.0** (current; official evaluation FAILED on SLO) | 2026-12-10 11:24 | v1.2.2 + FE-TOK, EMB-SO, GDN-BV8, 4 renderer workers + I-16/17/18/19 + whole-answer sprint + memory margin 1.7 GiB; all exact (compliance rows 12a, 13f-h) | `hermes:v1.3.0` = sha256:62987ac7..., built from cb7169f, branch `research/bubble-1210` |
 | v1.2.2 | 2026-12-09 22:55 | I-14 int8 per-token-head KV path + LL-DCE + overcommit admission | sha256:1fd1ed17... |
 | v1.0.2 - v1.0.4 | 12-05 / 12-06 / 12-08 | see `AGENTS.md` | |
 
-One tag per day (KST); the 12-10 slot is used. The public leaderboard shows no scores yet.
+One tag per day (KST); the 12-10 slot is used. The next tag must pass the gate of the forensics record (section 10).
 
 ## What is measured (RunPod **A100 80GB PCIe**, 300 W cap, process mode, 24 GiB cap by the memory plan)
 
@@ -39,10 +62,12 @@ failure; expected <= ~2% faster). `docs/research/bubble_1210/README.md` section 
 
 ## Release state
 
-- `configs/production/submission.yaml` = the v1.3.0 config; the working tree adds tooling only (feature check,
-  main-thread timers, attribution-corrected analysis, compliance row 21). No serving-path change since the image.
-- `make release-check` cannot pass on this host (A100 gates BLOCKED); with the 12-10 A100 results it would now FAIL
-  the new fidelity check (EMB-SO not active in the measured runs). A new tag needs the user's explicit approval.
+- `configs/production/submission.yaml` = the v1.3.0 config. The working tree adds the S7 scheduler options (all
+  default to the v1.3.0 behaviour), the entrypoint fix for a non-writable HOME, and tooling (`slo_eval.py`,
+  `slo_forensics.py`, feature check of the S7 parameters, `nonroot_imports` in validate-image, internal gates 7x /
+  23.5 GiB).
+- `make release-check` cannot pass on this host (A100 gates BLOCKED). A new tag needs the gate of the forensics
+  record (section 10) and the user's explicit approval.
 - Tests: `pytest tests/unit tests/compliance` green (count in the last commit message).
 
 ## Known risks of the submitted image (reported)
