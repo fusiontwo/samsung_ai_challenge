@@ -403,10 +403,12 @@ def _is_stale(name: str, man: dict) -> bool:
     return name not in _site_owned(man) and any(fnmatch.fnmatch(name, p) for p in _stale_patterns(man))
 
 
-def check_base(d: str, man: dict, root: str = "/", allow_site_drift: bool = False) -> list[str]:
+def check_base(d: str, man: dict, root: str = "/", allow_site_drift: bool = False,
+               prev_paths: frozenset | set = frozenset()) -> list[str]:
     """Refuse a root filesystem that is not the image's base. -> site drift entries (empty = identical listing).
     Checked: python version, every file of base_probe.sha256 (the complete vLLM package, every dist-info RECORD,
-    interpreter, os-release), and the top-level listing of site-packages."""
+    interpreter, os-release), and the top-level listing of site-packages. prev_paths: what the previously applied
+    image put there (about to be removed by the switch): not drift of the pod."""
     fp = man["base_fingerprint"]
     problems = []
     if sys.version.split()[0] != fp["python_version"] and root == "/":
@@ -440,7 +442,8 @@ def check_base(d: str, man: dict, root: str = "/", allow_site_drift: bool = Fals
                 drift.append(f"{'-' if names is None else '+'}{sdir}/")
             continue
         own_here = ignore if key == "site_dir" else {"__pycache__"}
-        have = {n for n in names if n not in own_here and not (key == "site_dir" and _is_stale(n, man))}
+        have = {n for n in names if n not in own_here and not (key == "site_dir" and _is_stale(n, man))
+                and posixpath.join(sdir, n) not in prev_paths}
         want = set(base_names) - own_here
         drift += [f"+{posixpath.join(sdir, n)}" for n in sorted(have - want)]
         drift += [f"-{posixpath.join(sdir, n)}" for n in sorted(want - have)]
@@ -589,9 +592,12 @@ def apply_bundle(d: str, root: str = "/", allow_site_drift: bool = False, owner:
     """Make root's image-owned files exactly this image's. Idempotent. -> the 'OVERLAY OK ...' line."""
     man = load_bundle(d)
     check_layer_files(d, man)
-    drift = check_base(d, man, root, allow_site_drift)
     prev = _read_state(root)
-    remove = _plan_switch(prev, man, root) if prev else []  # may refuse: nothing has been modified yet
+    # both checks may refuse, and nothing has been modified yet. The switch plan comes first: "the previous image
+    # changed a base file" is the more precise reason than "this is not the base".
+    remove = _plan_switch(prev, man, root) if prev else []
+    drift = check_base(d, man, root, allow_site_drift,
+                       {e["path"] for e in prev.get("own_paths", [])} if prev else frozenset())
     for p in remove:
         if _rm(live(root, p)):
             log(f"removed (previous overlay {prev.get('image_id', '?')[:19]}): {p}")

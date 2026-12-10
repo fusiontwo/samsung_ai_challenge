@@ -114,10 +114,11 @@ def resolve_save(got: dict) -> dict:
         desc = json.loads(open(got["index.json"], "rb").read())["manifests"]
         if len(desc) != 1:
             raise Fail(f"docker save wrote {len(desc)} images, expected 1")
-        desc, index_digest, doc = desc[0], None, None
-        doc = json.loads(blob(desc["digest"]))
+        desc, index_digest, index_raw = desc[0], None, None
+        man_raw = blob(desc["digest"])
+        doc = json.loads(man_raw)
         if "manifests" in doc:  # image index: pick linux/amd64, skip attestation manifests (platform unknown)
-            index_digest = desc["digest"]
+            index_digest, index_raw = desc["digest"], man_raw
             plat = [m for m in doc["manifests"]
                     if (m.get("platform") or {}).get("os") == "linux"
                     and (m.get("platform") or {}).get("architecture") == "amd64"]
@@ -126,11 +127,14 @@ def resolve_save(got: dict) -> dict:
             manifest_digest = plat[0]["digest"]
             others = [{"digest": m["digest"], "platform": m.get("platform"), "annotations": m.get("annotations")}
                       for m in doc["manifests"] if m["digest"] != manifest_digest]
-            doc = json.loads(blob(manifest_digest))
+            man_raw = blob(manifest_digest)
+            doc = json.loads(man_raw)
         else:
             manifest_digest, others = desc["digest"], []
         cfg_raw = blob(doc["config"]["digest"])
+        # raw: the documents byte for byte, as a registry serves them after a push (verify_pushed_identity.sh)
         res = {"layout": "oci", "index_digest": index_digest, "manifest_digest": manifest_digest,
+               "raw": {"index": index_raw, "manifest": man_raw, "config": cfg_raw},
                "manifest_media_type": doc.get("mediaType"), "other_manifests": others,
                "config_digest": doc["config"]["digest"], "config": json.loads(cfg_raw),
                "layers": [{"name": "blobs/" + ly["digest"].replace(":", "/"), "digest": ly["digest"],
@@ -145,6 +149,7 @@ def resolve_save(got: dict) -> dict:
     cfg_name = posixpath.normpath(legacy[0]["Config"])
     cfg_raw = open(got[cfg_name], "rb").read()
     return {"layout": "docker-legacy", "index_digest": None, "manifest_digest": None, "manifest_media_type": None,
+            "raw": {"index": None, "manifest": None, "config": cfg_raw},
             "other_manifests": [], "config_digest": "sha256:" + hashlib.sha256(cfg_raw).hexdigest(),
             "config": json.loads(cfg_raw),
             "layers": [{"name": posixpath.normpath(p), "digest": None, "size": None, "media_type": None}
@@ -330,6 +335,16 @@ def build(image: str, base: str, out: str, spool_mb: int) -> dict:
         with open(os.path.join(out, "base_probe.sha256"), "w") as f:
             f.writelines(f"{h}  {p}\n" for p, h in sorted(probe_files.items()))
         vllm_di = [n for n in (bp["listdirs"].get(site) or []) if n.startswith("vllm-") and n.endswith(".dist-info")]
+        # the image's index / amd64 manifest / config exactly as stored: what a registry must serve after a push
+        os.makedirs(os.path.join(out, "oci"), exist_ok=True)
+        for k, raw in sv["raw"].items():
+            p = os.path.join(out, "oci", f"{k}.json")
+            if raw is None:
+                if os.path.exists(p):
+                    os.unlink(p)
+            else:
+                with open(p, "wb") as f:
+                    f.write(raw)
         tools = {}
         os.makedirs(os.path.join(out, "tools"), exist_ok=True)
         for t in POD_TOOLS:

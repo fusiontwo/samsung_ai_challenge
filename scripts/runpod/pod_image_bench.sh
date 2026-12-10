@@ -203,6 +203,15 @@ echo "startup_s=$startup_s" >> "$OUT/ready.json"
 echo "startup_s=$startup_s"
 if [[ "$startup_s" -gt "$STARTUP_LIMIT_S" ]]; then echo "STARTUP FAIL startup_s=$startup_s > ${STARTUP_LIMIT_S} (evaluator limit)"; exit 3; fi
 
+# JIT cache growth while serving (jit_cache.json, read by benchmarks/evaluation/feature_check.py; run_bench.sh writes
+# the same file): entries of the server's Triton cache directory right after readiness and right after the client.
+# vLLM's "JIT compilation during inference" warning also fires on a disk-cache load, so only the entry count tells
+# whether a kernel was really compiled while serving. The directory is the one the image's entrypoint resolves:
+# TRITON_CACHE_DIR of the image ENV, else /tmp/.cache/triton. null = the directory cannot be read.
+JIT_DIR="$(printf '%s\n' "${ENVV[@]}" | sed -n 's/^TRITON_CACHE_DIR=//p' | head -1)"; JIT_DIR="${JIT_DIR:-/tmp/.cache/triton}"
+jit_n() { if [[ -d "$JIT_DIR" && -r "$JIT_DIR" ]]; then ls -1A "$JIT_DIR" 2>/dev/null | wc -l; else echo null; fi; }
+JIT_READY="$(jit_n)"
+
 # 7. clients: as pod_bench.sh (same programs, same arguments, same output files)
 case "$CLIENT" in
   official)
@@ -230,6 +239,9 @@ case "$CLIENT" in
   none)
     echo '{"overall": {"note": "start-up probe of the release artifact (no client)"}}' > "$OUT/summary.json" ;;
 esac
+# right after the client, while the server is still up (the cleanup trap stops it at exit)
+JIT_END="$(jit_n)"
+printf '{"dir": "%s", "at_ready": %s, "at_end": %s}\n' "$JIT_DIR" "$JIT_READY" "$JIT_END" > "$OUT/jit_cache.json"
 
 # 8. did the server write into /model? (a read-only mount would have refused it; a pod can only detect it)
 ovl model-snapshot "$MODEL_REAL" > "$OUT/model_after.json" || fail "could not list $MODEL_REAL"
@@ -276,4 +288,4 @@ if [[ "$MODEL_UNCHANGED" != true ]]; then
   exit 6
 fi
 MODE="image-overlay"; [[ -n "$CONFIG" ]] && MODE="image-overlay-arm"
-echo "IMAGE BENCH DONE mode=$MODE image=$(echo "$VERIFY_LINE" | sed -n 's/.*image=\([^ ]*\).*/\1/p') client=$CLIENT startup_s=$startup_s features=$([[ $fc_rc -eq 0 ]] && echo ALL_ACTIVE || echo "CHECK(rc=$fc_rc)") out=$OUT"
+echo "IMAGE BENCH DONE mode=$MODE image=$(echo "$VERIFY_LINE" | sed -n 's/.*image=\([^ ]*\).*/\1/p') client=$CLIENT startup_s=$startup_s jit_cache=${JIT_READY}->${JIT_END} features=$(sed -n 's/.*"verdict": *"\([^"]*\)".*/\1/p' "$OUT/features_active.json" 2>/dev/null | head -1)(rc=$fc_rc) out=$OUT"
