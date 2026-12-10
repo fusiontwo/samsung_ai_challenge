@@ -1,0 +1,6 @@
+OVERLAY OK image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 files=156 site_drift=2
+model_ro: write bits cleared (enforced for uid 12345)
+caches: warm (kept)
+startup_s=103
+/root/hermes/results/a100pod/20261211-s2/img-uid3: features ALL_ACTIVE (34/34 requested features active)
+IMAGE BENCH DONE mode=image-overlay image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 client=none startup_s=103 jit_cache=281->281 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-s2/img-uid3

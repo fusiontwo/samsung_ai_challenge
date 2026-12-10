@@ -1,0 +1,37 @@
+{
+ "run": "results/a100pod/20261211-s2/v130-nr",
+ "verdict": "not_sustainable",
+ "reasons": [
+  "backlog grows: slope +0.0820 req/s = 50% of the arrival rate (tolerance 10%)"
+ ],
+ "slo": {
+  "R1 BF16 cold uncapped (sequential)": {
+   "joint_attainment": 1.0,
+   "num_errors": 0
+  }
+ },
+ "applicable": true,
+ "num_requests": 22,
+ "arrival_window_s": 158.67,
+ "arrival_rps": 0.1324,
+ "completed_rps": 0.063,
+ "second_half": {
+  "from_s": 105.86,
+  "to_s": 185.19,
+  "arrived": 13,
+  "completed": 6
+ },
+ "backlog_slope_rps": 0.08202,
+ "arrival_rps_second_half": 0.1639,
+ "growth_share": 0.5005,
+ "growth_tolerance": 0.1,
+ "completion_ratio": 0.4615,
+ "in_system": {
+  "at_half": 5,
+  "at_last_arrival": 12,
+  "max": 12,
+  "mean_second_half": 9.32
+ },
+ "drain_s": 250.09,
+ "backlog_stable": false
+}

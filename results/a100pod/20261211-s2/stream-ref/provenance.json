@@ -1,0 +1,102 @@
+{
+ "git_commit": null,
+ "git_dirty": false,
+ "image": "hermes:v1.3.2-diag1",
+ "image_id": "sha256:595240eb73681b4fddc50b6bfeecdad4773e5236e0f9666a8fe05759911aa1a3",
+ "image_repo_digests": null,
+ "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+ "gpu": "NVIDIA A100 80GB PCIe, 81920 MiB, 595.112.07",
+ "host": "2228ed43c729",
+ "client": "streamprobe:prime=en_sum_blank/14/0,en_sum_blank/43/0,en_sum_blank/5/0,en_sum_blank/134/0;repeat=2;with=en_sum/14/0;with_ids=en_sum_blank/14/0,en_sum_blank/14/1,en_sum_blank/14/0,en_sum_blank/14/1;ids=en_sum_blank/14/0,en_sum_blank/14/1,en_sum_blank/43/0,en_sum_blank/43/1,en_sum_blank/5/0,en_sum_blank/5/1,en_sum_blank/134/0,en_sum_blank/134/1",
+ "memory_plan": {
+  "free_GiB": 78.83587646484375,
+  "total_GiB": 79.250732421875,
+  "cap_GiB": 39.0,
+  "margin_GiB": 1.0,
+  "budget_GiB": 38.0,
+  "driver_reserved_GiB": 0.0,
+  "gpu_memory_utilization": 0.479,
+  "preexisting_used_bytes": 0
+ },
+ "features": {
+  "HERMES_EMBED_ON_CPU": "0",
+  "HERMES_METRICS": "1",
+  "HERMES_PREFIX_DEFER": "0",
+  "HERMES_READY_RESERVE": "0",
+  "HERMES_SLO": "0",
+  "HERMES_HOSTKV_PRIVATE": "0",
+  "HERMES_SEG_FA2": "0",
+  "HERMES_PTH_SEG": "0",
+  "HERMES_KVC": "0",
+  "HERMES_LLDCE": "0",
+  "HERMES_PTH_LLDCE": "0",
+  "HERMES_KVX": "0",
+  "HERMES_SPA": "0",
+  "HERMES_EXPANDABLE_SEGMENTS": "0",
+  "HERMES_GDN_FI_SM80": "0",
+  "HERMES_CONFIG_NAME": "ref-bf16-streamtrace",
+  "HERMES_JIT_PREWARM_MODE": "off",
+  "VLLM_HTTP_TIMEOUT_KEEP_ALIVE": "75",
+  "HERMES_STREAM_TRACE": "1"
+ },
+ "server_cmd": "vllm serve /model --served-model-name submission --host 0.0.0.0 --port 8000 --dtype bfloat16 --language-model-only --kv-cache-dtype auto --max-model-len 262144 --max-num-seqs 8 --generation-config vllm --gpu-memory-utilization 0.479",
+ "config_path": "/root/hermes/configs/experiments/a100/ref_bf16_streamtrace.yaml",
+ "config_name": "ref-bf16-streamtrace",
+ "config_hash": "98698950042e0120",
+ "mode": "image-overlay-arm",
+ "image_revision": "4eff5d189545c211e342762b1c06297bc37da71f",
+ "image_manifest_digest": "sha256:b19a709340711878670aca4a386c606de2d8843e953393ade27c53d1b6a03500",
+ "image_config_digest": "sha256:7d0f24b97e2641e6b78d36ab9c174e9a2a0245c637e3da4027d66d79177d08b4",
+ "base_image": "vllm/vllm-openai:v0.34.0",
+ "base_image_id": "sha256:cf5b2fdd087eb4f6d261736967cc5cde974bd22ff4df50365f8fa419b6b4c484",
+ "own_layer_diff_ids": [
+  "sha256:5b2ff258ad390e4c1f53a21fb8fe9e9a3a87efa8f6bbdcc3ad3c855a8a17b8d4",
+  "sha256:dcf9f7851c62d9aa0fef8da35686236a5c9b35bfaa7ecc319e20baac5b22dcf6",
+  "sha256:69cc2a12c9ef0fac506fb77334e27af5574a9010284528a59bd2cf0a2cca9fa4",
+  "sha256:4d87c72d75bd3cbbdf1fae4a59d50b9c7a25d29af083a7298d35dbe0c9b4d791",
+  "sha256:3d177caae52d770559fc0bcab6c55065848acf6f3768126a7856d1c0ed4917ea",
+  "sha256:c4d816241c98bb7aad32942172f2817ac3e17df6751c3408de7f2998ee667d4f",
+  "sha256:93f1533c9c24c9b3ad3d1204f8fc72b19cd06c264b8d6d3bf2ed89081ec90e1d",
+  "sha256:33798a1346144e5bdc5de99d3bc41512461c3c7486646c75deaea520206a6b10"
+ ],
+ "own_layer_digests": [
+  "sha256:599c149436ce910955c313e614fa5263fcbd928241a2d7ac2386da2af10dabda",
+  "sha256:854bf20543ea2a165080068f2d7159044cfb103181f3f033d849e28a2e3f2a88",
+  "sha256:d677b37c7a0652c0ec7c90f83c75d3839d862c58bd85b3437356a7e872c09709",
+  "sha256:15dbf866f19a0d7faf97561132a79217f93b7d7391837f88270910ad2a595e53",
+  "sha256:ab17233ca648c24cfba45189adfccbcc9be13b815376162904f34979ba5dbd9b",
+  "sha256:54df70addafbac05ccc5791e4be646688f1669865c60e68aa7f836c452290424",
+  "sha256:0465e8d7faf433195f3436444cbfa0b608a6f7699cc4f00d1197f5cf41f05826",
+  "sha256:a0925a35506b7b0377b2d84b2527c5bd268e6955ee2a97739dc91da9e522cb9e"
+ ],
+ "overlay_manifest_sha256": "e1709c17b53c9020067382156c54389b1ce524e47f76c71972a421c407f09f3f",
+ "overlay_verification": "OVERLAY OK image=sha256:595240eb73681b4fddc50b6bfeecdad4773e5236e0f9666a8fe05759911aa1a3 files=156 site_drift=2",
+ "image_config_path": "/opt/hermes/configs/production/submission.yaml",
+ "image_config_sha256": "f773f1800842647404e5f98ee2d1df740e2f4dfda08378b85a5c343e0d609ab4",
+ "trace": false,
+ "cache_state": "warm",
+ "server_uid": 0,
+ "config_override": "/root/hermes/configs/experiments/a100/ref_bf16_streamtrace.yaml",
+ "config_sha256": "5d8755b6b0c69375766f4c41c38151493aec672b43ecdfc874a89b1c77c33dd2",
+ "config_chain_sha256": [
+  {
+   "path": "/root/hermes/configs/experiments/a100/ref_bf16_streamtrace.yaml",
+   "sha256": "5d8755b6b0c69375766f4c41c38151493aec672b43ecdfc874a89b1c77c33dd2"
+  },
+  {
+   "path": "/root/hermes/configs/baseline/ref_bf16_uncapped.yaml",
+   "sha256": "591db23ccaa986debba993cfffbc787a55de013a69d3329cf49dec888ebddbb0"
+  }
+ ],
+ "startup_s": 61,
+ "model_ro": "not enforceable as root",
+ "model_dir_unchanged": true,
+ "runas": "root",
+ "port": 8000,
+ "cold_removed": [],
+ "model_path": "/model",
+ "overlay_site_drift": [
+  "+/usr/lib/python3/dist-packages/ssh_import_id",
+  "+/usr/lib/python3/dist-packages/ssh_import_id-5.11.egg-info"
+ ]
+}

@@ -1,0 +1,13 @@
+OVERLAY OK image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 files=156 site_drift=2
+ARM: config override /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml (not the release configuration)
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=61
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] scenario t8-overload (T8, capacity): --books ids:5,14,32,39,43,48,86,114,134,147,12,22,28,29,52,82,83,95,112,123,140,142 --one-per-book mixed --order shuffle --arrival poisson --rate 0.1
+[loadgen] preset arguments overridden: arrival poisson -> closed (class stays 'capacity' unless --class says otherwise)
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147, 12, 22, 28, 29, 52, 82, 83, 95, 112, 123, 140, 142] requests=22 input_tokens_sum=2756743
+[loadgen] offered: closed loop, concurrency 1 | arrival window 0.0 s | class capacity
+{"num_requests": 22, "num_errors": 0, "duration_s": 511.14, "req_throughput": 0.043, "output_tok_throughput": 13.7, "accuracy": 0.7632}
+/root/hermes/results/a100pod/20261211-s2/nr-ref: features ALL_ACTIVE (0/0 requested features active)
+IMAGE BENCH DONE mode=image-overlay-arm image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 client=stress:--scenario t8-overload --arrival closed --concurrency 1 startup_s=61 jit_cache=196->196 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-s2/nr-ref

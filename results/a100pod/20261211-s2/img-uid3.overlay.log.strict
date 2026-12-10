@@ -1,0 +1,2 @@
+OVERLAY FAIL root filesystem is not the expected base (vllm/vllm-openai:v0.34.0):
+  python module directories differ from the base (2 entries: +/usr/lib/python3/dist-packages/ssh_import_id +/usr/lib/python3/dist-packages/ssh_import_id-5.11.egg-info); --allow-site-drift records them instead of refusing

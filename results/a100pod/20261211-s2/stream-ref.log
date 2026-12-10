@@ -1,0 +1,32 @@
+OVERLAY OK image=sha256:595240eb73681b4fddc50b6bfeecdad4773e5236e0f9666a8fe05759911aa1a3 files=156 site_drift=2
+ARM: config override /root/hermes/configs/experiments/a100/ref_bf16_streamtrace.yaml (not the release configuration)
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=61
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[probe] prime en_sum_blank/14/0 chunks=3 text_chunks=2 first_text_ms=38263.39 done_ms=38264.45
+[probe] prime en_sum_blank/43/0 chunks=3 text_chunks=2 first_text_ms=30789.6 done_ms=30790.8
+[probe] prime en_sum_blank/5/0 chunks=3 text_chunks=2 first_text_ms=22325.2 done_ms=22326.21
+[probe] prime en_sum_blank/134/0 chunks=6 text_chunks=4 first_text_ms=8500.49 done_ms=8543.34
+[probe] alone en_sum_blank/14/0 chunks=3 text_chunks=2 first_text_ms=710.35 done_ms=711.57
+[probe] alone en_sum_blank/14/1 chunks=3 text_chunks=2 first_text_ms=38558.81 done_ms=38560.13
+[probe] alone en_sum_blank/43/0 chunks=3 text_chunks=2 first_text_ms=30826.61 done_ms=30827.76
+[probe] alone en_sum_blank/43/1 chunks=3 text_chunks=2 first_text_ms=651.24 done_ms=652.32
+[probe] alone en_sum_blank/5/0 chunks=3 text_chunks=2 first_text_ms=22357.96 done_ms=22358.96
+[probe] alone en_sum_blank/5/1 chunks=5 text_chunks=3 first_text_ms=591.82 done_ms=610.71
+[probe] alone en_sum_blank/134/0 chunks=6 text_chunks=4 first_text_ms=8504.36 done_ms=8538.38
+[probe] alone en_sum_blank/134/1 chunks=5 text_chunks=3 first_text_ms=304.4 done_ms=324.03
+[probe] alone en_sum_blank/14/0 chunks=3 text_chunks=2 first_text_ms=927.31 done_ms=928.6
+[probe] alone en_sum_blank/14/1 chunks=3 text_chunks=2 first_text_ms=897.92 done_ms=899.27
+[probe] alone en_sum_blank/43/0 chunks=3 text_chunks=2 first_text_ms=665.34 done_ms=666.43
+[probe] alone en_sum_blank/43/1 chunks=3 text_chunks=2 first_text_ms=666.8 done_ms=667.94
+[probe] alone en_sum_blank/5/0 chunks=3 text_chunks=2 first_text_ms=634.33 done_ms=635.36
+[probe] alone en_sum_blank/5/1 chunks=5 text_chunks=3 first_text_ms=605.4 done_ms=626.16
+[probe] alone en_sum_blank/134/0 chunks=6 text_chunks=4 first_text_ms=277.24 done_ms=312.27
+[probe] alone en_sum_blank/134/1 chunks=5 text_chunks=3 first_text_ms=281.25 done_ms=303.28
+[probe] with-summary en_sum_blank/14/0 chunks=3 text_chunks=2 first_text_ms=688.86 done_ms=690.25
+[probe] with-summary en_sum_blank/14/1 chunks=3 text_chunks=2 first_text_ms=688.1 done_ms=689.56
+[probe] with-summary en_sum_blank/14/0 chunks=3 text_chunks=2 first_text_ms=706.69 done_ms=707.98
+[probe] with-summary en_sum_blank/14/1 chunks=3 text_chunks=2 first_text_ms=848.64 done_ms=850.45
+/root/hermes/results/a100pod/20261211-s2/stream-ref: features ALL_ACTIVE (0/0 requested features active)
+IMAGE BENCH DONE mode=image-overlay-arm image=sha256:595240eb73681b4fddc50b6bfeecdad4773e5236e0f9666a8fe05759911aa1a3 client=streamprobe:prime=en_sum_blank/14/0,en_sum_blank/43/0,en_sum_blank/5/0,en_sum_blank/134/0;repeat=2;with=en_sum/14/0;with_ids=en_sum_blank/14/0,en_sum_blank/14/1,en_sum_blank/14/0,en_sum_blank/14/1;ids=en_sum_blank/14/0,en_sum_blank/14/1,en_sum_blank/43/0,en_sum_blank/43/1,en_sum_blank/5/0,en_sum_blank/5/1,en_sum_blank/134/0,en_sum_blank/134/1 startup_s=61 jit_cache=281->281 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-s2/stream-ref

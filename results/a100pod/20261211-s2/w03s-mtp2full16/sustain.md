@@ -1,0 +1,1 @@
+| w03s-mtp2full16 | not_sustainable | 482.4203 | 0.00 | +508.7215 (+100%) | 60 | 95% R1 BF16 cold uncapped (official definition) | backlog grows: slope +508.7215 req/s = 100% of the arrival rate (tolerance 10%); joint 95% vs R1 BF16 cold uncapped (official definition) |

@@ -1,0 +1,1 @@
+| exp-v133-mtp2full16 | NVIDIA A100 80GB PCIe | T2 burst of the 60 sample requests (mtp2full16) | R1 BF16 cold uncapped (official definition) | 0.2577 | 0.0000 | 60/60 | 57/60 | 95% | 8.45x | 386.86x | mean 1.003 min 0.992 PASS | 23.77 GiB |

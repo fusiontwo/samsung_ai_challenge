@@ -1,0 +1,14 @@
+{"ctx": 65280, "chunk": 7616, "seg": 16384, "repeat": false, "ms": 49.017, "tflops": 175.9, "max_diff_vs_first": 0.0}
+{"ctx": 65280, "chunk": 7616, "seg": 4096, "repeat": false, "ms": 52.078, "tflops": 165.5, "max_diff_vs_first": 0.0116}
+{"ctx": 65280, "chunk": 7616, "seg": 8192, "repeat": false, "ms": 50.219, "tflops": 171.7, "max_diff_vs_first": 0.01154}
+{"ctx": 65280, "chunk": 7616, "seg": 12288, "repeat": false, "ms": 50.06, "tflops": 172.2, "max_diff_vs_first": 0.01154}
+{"ctx": 65280, "chunk": 7616, "seg": 24576, "repeat": false, "ms": 48.388, "tflops": 178.2, "max_diff_vs_first": 0.03442}
+{"ctx": 65280, "chunk": 7616, "seg": 32768, "repeat": false, "ms": 48.376, "tflops": 178.2, "max_diff_vs_first": 0.02368}
+{"ctx": 65280, "chunk": 7616, "seg": 16384, "repeat": true, "ms": 49.581, "tflops": 173.9, "max_diff_vs_first": 0.01154}
+{"ctx": 195840, "chunk": 7616, "seg": 16384, "repeat": false, "ms": 141.299, "tflops": 176.3, "max_diff_vs_first": 0.0}
+{"ctx": 195840, "chunk": 7616, "seg": 4096, "repeat": false, "ms": 150.843, "tflops": 165.2, "max_diff_vs_first": 0.00301}
+{"ctx": 195840, "chunk": 7616, "seg": 8192, "repeat": false, "ms": 144.564, "tflops": 172.3, "max_diff_vs_first": 0.00421}
+{"ctx": 195840, "chunk": 7616, "seg": 12288, "repeat": false, "ms": 142.43, "tflops": 174.9, "max_diff_vs_first": 0.005}
+{"ctx": 195840, "chunk": 7616, "seg": 24576, "repeat": false, "ms": 140.02, "tflops": 177.9, "max_diff_vs_first": 0.00595}
+{"ctx": 195840, "chunk": 7616, "seg": 32768, "repeat": false, "ms": 139.709, "tflops": 178.3, "max_diff_vs_first": 0.00378}
+{"ctx": 195840, "chunk": 7616, "seg": 16384, "repeat": true, "ms": 141.26, "tflops": 176.4, "max_diff_vs_first": 0.00299}

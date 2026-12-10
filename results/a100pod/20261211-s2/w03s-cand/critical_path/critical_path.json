@@ -1,0 +1,265 @@
+{
+ "run": "results/a100pod/20261211-s2/w03s-cand",
+ "anchor": {
+  "t0_mono": 2044023.5807,
+  "epoch_offset": null,
+  "note": "t0 = start of the first prefill step of the burst; client send time is earlier by the API tokenization of the first request (NOT MEASURED, est. < 1 s)"
+ },
+ "span_s": 235.972,
+ "client_makespan_s": 236.492,
+ "classes": {
+  "prefill-only": {
+   "steps": 43,
+   "s": 44.75,
+   "s_attr": 44.973,
+   "pf_tok": 287621,
+   "dec_tok": 0,
+   "s_short": 0.0,
+   "frac": 0.1896,
+   "frac_attr": 0.1906
+  },
+  "decode-only, blocked, policy (S6 budget/sprint, other)": {
+   "steps": 526,
+   "s": 12.664,
+   "s_attr": 7.949,
+   "pf_tok": 0,
+   "dec_tok": 796,
+   "s_short": 1.742,
+   "frac": 0.0537,
+   "frac_attr": 0.0337
+  },
+  "mixed": {
+   "steps": 149,
+   "s": 97.697,
+   "s_attr": 109.392,
+   "pf_tok": 950696,
+   "dec_tok": 232,
+   "s_short": 4.658,
+   "frac": 0.414,
+   "frac_attr": 0.4636
+  },
+  "decode-only, blocked, kv-paced (admitted prefill waits for blocks)": {
+   "steps": 2816,
+   "s": 49.831,
+   "s_attr": 44.451,
+   "pf_tok": 0,
+   "dec_tok": 6233,
+   "s_short": 1.385,
+   "frac": 0.2112,
+   "frac_attr": 0.1884
+  },
+  "decode-only, blocked, kv-admission (head prompt does not fit)": {
+   "steps": 109,
+   "s": 2.258,
+   "s_attr": 1.924,
+   "pf_tok": 0,
+   "dec_tok": 241,
+   "s_short": 0.107,
+   "frac": 0.0096,
+   "frac_attr": 0.0082
+  },
+  "decode-only, blocked, held (S3, all waiting)": {
+   "steps": 683,
+   "s": 12.234,
+   "s_attr": 10.744,
+   "pf_tok": 0,
+   "dec_tok": 683,
+   "s_short": 0.069,
+   "frac": 0.0518,
+   "frac_attr": 0.0455
+  },
+  "decode-only, nothing waiting": {
+   "steps": 1006,
+   "s": 16.537,
+   "s_attr": 16.537,
+   "pf_tok": 0,
+   "dec_tok": 1097,
+   "s_short": 0.354,
+   "frac": 0.0701,
+   "frac_attr": 0.0701
+  },
+  "empty/idle": {
+   "steps": 1,
+   "s": 0.0,
+   "s_attr": 0.0,
+   "pf_tok": 0,
+   "dec_tok": 0,
+   "s_short": 0.0,
+   "frac": 0.0,
+   "frac_attr": 0.0
+  }
+ },
+ "attribution": {
+  "mode": "main-thread timers (HERMES_SCHED_PROF)",
+  "steps_with_timers": 5333,
+  "moved_steps": 100,
+  "moved_s": 11.918,
+  "unobserved_not_moved": 106,
+  "decode_model_ms": {
+   "1": 15.8,
+   "2": 15.5,
+   "3": 16.4,
+   "4": 19.5,
+   "5": 20.7,
+   "6": 30.9,
+   "7": 25.7
+  }
+ },
+ "decode_step_model": {
+  "1": {
+   "steps": 2266,
+   "mean_ms": 15.67,
+   "p50_ms": 15.8,
+   "p95_ms": 16.5
+  },
+  "2": {
+   "steps": 2012,
+   "mean_ms": 15.58,
+   "p50_ms": 15.5,
+   "p95_ms": 17.4
+  },
+  "3": {
+   "steps": 770,
+   "mean_ms": 16.55,
+   "p50_ms": 16.4,
+   "p95_ms": 18.5
+  },
+  "4": {
+   "steps": 34,
+   "mean_ms": 20.59,
+   "p50_ms": 19.5,
+   "p95_ms": 25.2
+  },
+  "5": {
+   "steps": 37,
+   "mean_ms": 20.51,
+   "p50_ms": 20.7,
+   "p95_ms": 25.5
+  },
+  "6": {
+   "steps": 10,
+   "mean_ms": 28.47,
+   "p50_ms": 30.9,
+   "p95_ms": 32.7
+  },
+  "7": {
+   "steps": 7,
+   "mean_ms": 25.4,
+   "p50_ms": 25.7,
+   "p95_ms": 26.9
+  },
+  "8": {
+   "steps": 2,
+   "mean_ms": 22.0,
+   "p50_ms": 22.0,
+   "p95_ms": 21.8
+  }
+ },
+ "idle_gaps": {
+  "n": 0,
+  "s": 0
+ },
+ "books": [
+  {
+   "book": 5,
+   "prompt_tok": 144726,
+   "leader_first": 20.012,
+   "leader_done": 44.129,
+   "leader_out": 669,
+   "sib_first_min": 20.0007,
+   "sib_first_max": 20.9816,
+   "gap_s": 0.97
+  },
+  {
+   "book": 134,
+   "prompt_tok": 71337,
+   "leader_first": 30.0174,
+   "leader_done": 66.659,
+   "leader_out": 924,
+   "sib_first_min": 30.0111,
+   "sib_first_max": 30.0164,
+   "gap_s": -0.0
+  },
+  {
+   "book": 39,
+   "prompt_tok": 76396,
+   "leader_first": 47.8124,
+   "leader_done": 84.6089,
+   "leader_out": 856,
+   "sib_first_min": 49.0243,
+   "sib_first_max": 49.0299,
+   "gap_s": 1.22
+  },
+  {
+   "book": 32,
+   "prompt_tok": 73922,
+   "leader_first": 59.0268,
+   "leader_done": 97.4421,
+   "leader_out": 968,
+   "sib_first_min": 59.0189,
+   "sib_first_max": 59.0254,
+   "gap_s": -0.0
+  },
+  {
+   "book": 114,
+   "prompt_tok": 100256,
+   "leader_first": 74.7178,
+   "leader_done": 104.4056,
+   "leader_out": 823,
+   "sib_first_min": 74.7076,
+   "sib_first_max": 75.5998,
+   "gap_s": 0.88
+  },
+  {
+   "book": 48,
+   "prompt_tok": 105263,
+   "leader_first": 99.9322,
+   "leader_done": 129.7244,
+   "leader_out": 691,
+   "sib_first_min": 99.9225,
+   "sib_first_max": 99.9306,
+   "gap_s": -0.0
+  },
+  {
+   "book": 86,
+   "prompt_tok": 117791,
+   "leader_first": 117.4454,
+   "leader_done": 151.0197,
+   "leader_out": 920,
+   "sib_first_min": 117.4339,
+   "sib_first_max": 117.4432,
+   "gap_s": -0.0
+  },
+  {
+   "book": 147,
+   "prompt_tok": 120873,
+   "leader_first": 140.1284,
+   "leader_done": 170.8411,
+   "leader_out": 669,
+   "sib_first_min": 140.1167,
+   "sib_first_max": 140.4106,
+   "gap_s": 0.28
+  },
+  {
+   "book": 43,
+   "prompt_tok": 180116,
+   "leader_first": 176.8259,
+   "leader_done": 199.4165,
+   "leader_out": 721,
+   "sib_first_min": 176.8133,
+   "sib_first_max": 176.8238,
+   "gap_s": -0.0
+  },
+  {
+   "book": 14,
+   "prompt_tok": 208710,
+   "leader_first": 220.6334,
+   "leader_done": 236.4919,
+   "leader_out": 982,
+   "sib_first_min": 220.6179,
+   "sib_first_max": 220.6304,
+   "gap_s": -0.0
+  }
+ ],
+ "engine_requests": "NOT MEASURED (HERMES_STEP_TRACE=2 off)"
+}

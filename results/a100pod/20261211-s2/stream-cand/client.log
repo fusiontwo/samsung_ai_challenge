@@ -1,0 +1,25 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[probe] prime en_sum_blank/14/0 chunks=3 text_chunks=2 first_text_ms=30625.26 done_ms=30626.54
+[probe] prime en_sum_blank/43/0 chunks=4 text_chunks=2 first_text_ms=24302.27 done_ms=24303.64
+[probe] prime en_sum_blank/5/0 chunks=3 text_chunks=2 first_text_ms=17882.31 done_ms=17883.42
+[probe] prime en_sum_blank/134/0 chunks=6 text_chunks=4 first_text_ms=7103.96 done_ms=7138.85
+[probe] alone en_sum_blank/14/0 chunks=3 text_chunks=2 first_text_ms=570.39 done_ms=571.52
+[probe] alone en_sum_blank/14/1 chunks=3 text_chunks=2 first_text_ms=409.0 done_ms=410.3
+[probe] alone en_sum_blank/43/0 chunks=4 text_chunks=2 first_text_ms=460.09 done_ms=461.84
+[probe] alone en_sum_blank/43/1 chunks=3 text_chunks=2 first_text_ms=339.14 done_ms=340.49
+[probe] alone en_sum_blank/5/0 chunks=4 text_chunks=2 first_text_ms=470.12 done_ms=471.57
+[probe] alone en_sum_blank/5/1 chunks=5 text_chunks=3 first_text_ms=373.05 done_ms=402.06
+[probe] alone en_sum_blank/134/0 chunks=6 text_chunks=4 first_text_ms=227.11 done_ms=259.69
+[probe] alone en_sum_blank/134/1 chunks=5 text_chunks=3 first_text_ms=170.79 done_ms=196.76
+[probe] alone en_sum_blank/14/0 chunks=3 text_chunks=2 first_text_ms=566.41 done_ms=568.2
+[probe] alone en_sum_blank/14/1 chunks=3 text_chunks=2 first_text_ms=419.77 done_ms=421.21
+[probe] alone en_sum_blank/43/0 chunks=3 text_chunks=2 first_text_ms=467.01 done_ms=468.22
+[probe] alone en_sum_blank/43/1 chunks=3 text_chunks=2 first_text_ms=337.25 done_ms=338.5
+[probe] alone en_sum_blank/5/0 chunks=3 text_chunks=2 first_text_ms=480.97 done_ms=482.0
+[probe] alone en_sum_blank/5/1 chunks=5 text_chunks=3 first_text_ms=372.58 done_ms=401.63
+[probe] alone en_sum_blank/134/0 chunks=6 text_chunks=4 first_text_ms=221.15 done_ms=260.14
+[probe] alone en_sum_blank/134/1 chunks=5 text_chunks=3 first_text_ms=170.78 done_ms=192.92
+[probe] with-summary en_sum_blank/14/0 chunks=3 text_chunks=2 first_text_ms=449.87 done_ms=451.15
+[probe] with-summary en_sum_blank/14/1 chunks=3 text_chunks=2 first_text_ms=459.58 done_ms=460.8
+[probe] with-summary en_sum_blank/14/0 chunks=3 text_chunks=2 first_text_ms=451.04 done_ms=452.32
+[probe] with-summary en_sum_blank/14/1 chunks=3 text_chunks=2 first_text_ms=434.9 done_ms=436.31

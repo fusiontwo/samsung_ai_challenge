@@ -1,0 +1,1 @@
+IMAGE BENCH FAIL uid 12345 cannot read /model/config.json (model below a 0700 directory?): put the model where uid 12345 can read it

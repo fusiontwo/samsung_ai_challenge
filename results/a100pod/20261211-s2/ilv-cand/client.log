@@ -1,0 +1,5 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] scenario t5-interleave (T5, release): --tasks official-sample --order interleave --arrival poisson --rate 0.1
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147] requests=60 input_tokens_sum=7189677
+[loadgen] offered: poisson 0.1 req/s | arrival window 591.159 s | class release
+{"num_requests": 60, "num_errors": 0, "duration_s": 618.12, "req_throughput": 0.0971, "output_tok_throughput": 16.0, "accuracy": 0.8479}

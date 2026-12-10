@@ -1,0 +1,9 @@
+OVERLAY OK image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 files=156 site_drift=2
+model_ro: write bits cleared (enforced for uid 12345)
+caches: warm (kept)
+STARTUP FAIL server exited before readiness (tail of server.log):
+  File "/usr/local/lib/python3.12/dist-packages/pydantic/_internal/_dataclasses.py", line 121, in __init__
+    s.__pydantic_validator__.validate_python(ArgsKwargs(args, kwargs), self_instance=s)
+pydantic_core._pydantic_core.ValidationError: 1 validation error for ModelConfig
+  Value error, Model architectures ['Qwen3_5ForConditionalGeneration'] failed to be inspected. Please check the logs for more details. [type=value_error, input_value=ArgsKwargs((), {'model': ...nderer_num_workers': 4}), input_type=ArgsKwargs]
+    For further information visit https://errors.pydantic.dev/2.14/v/value_error

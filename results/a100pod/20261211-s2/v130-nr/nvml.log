@@ -1,0 +1,3 @@
+/root/hermes/benchmarks/evaluation/nvml_sampler.py:15: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml
+{"device": "NVIDIA A100 80GB PCIe", "total_GiB": 80.0, "peak_device_used_GiB": 23.277, "peak_process_sum_GiB": 22.039, "baseline_used_GiB": 0.0, "peak_used_GiB": 23.277, "mean_util_pct": 62.8, "foreign_events": [[460.66, 461.4, 0.414]], "peak_device_used_excl_foreign_GiB": 22.89, "samples": 12731, "duration_s": 654.9}

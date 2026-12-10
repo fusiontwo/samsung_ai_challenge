@@ -1,0 +1,202 @@
+{
+ "campaign_id": "hx-s2-20261211",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100 80GB PCIe (community cloud)",
+   "request_files": [
+    "~/.runpod/podreq_a100pcie_community.json"
+   ],
+   "note": "A100 40GB PCIe (the evaluator's card) is not offered by RunPod: its GPU list has only A100 80GB PCIe and A100-SXM4-80GB (read 2026-12-10 23:20 KST). Hardware difference: 80 GB card, the 24 GiB cap is the memory plan of the image (gpu_memory_utilization) and is judged on the process's own peak."
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe (secure cloud)",
+   "request_files": [
+    "~/.runpod/podreq_a100pcie_secure.json"
+   ],
+   "note": "same card as session 1 and as the reference line of S12 (2.09 $/h). SXM4 is not requested: the reference anchor was measured on the PCIe card."
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 163,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "2026-12-10 13:40 KST (192 min, ~6.7 $, both sessions; session 1 used 28.3 min = 0.99 $; 163.7 min remain)"
+ },
+ "maximum_runtime": {
+  "cap_min": 155,
+  "deadman_min": 163
+ },
+ "images": {
+  "candidate": "v1.3.2-rc11",
+  "fallback": "v1.3.2-rc8",
+  "arm": "v1.3.2-rc11"
+ },
+ "runtime_configs": [
+  "baseline/ref_bf16_uncapped_cold.yaml",
+  "experiments/a100/exp_v132_mtp2mq.yaml",
+  "experiments/a100/exp_v132_mtp2.yaml",
+  "experiments/a100/exp_v132_ngram3mq.yaml"
+ ],
+ "reference_ids": {
+  "R1": {
+   "config": "configs/baseline/ref_bf16_uncapped_cold.yaml",
+   "definition": "organizers' Baseline (stock vLLM, BF16 / BF16), no 24 GiB cap, every request alone and cold, measured on this pod (official Q&A 2026-12-10)"
+  },
+  "R1-nr": {
+   "config": "configs/baseline/ref_bf16_uncapped_cold.yaml",
+   "definition": "the same engine on the 22 requests of the no-reuse set, sequential (every request cold by construction)"
+  }
+ },
+ "workload_ids": {
+  "T1": "official client, public sample (60 requests, 0.1 req/s), unmodified",
+  "T5": "loadgen --scenario t5-interleave (the sample's requests round-robin over the 10 books, Poisson 0.1 req/s)",
+  "T2": "loadgen --scenario t2-burst (the 60 sample requests at t = 0)",
+  "T8": "loadgen --scenario t8-overload (22 held-out books, one request each, Poisson 0.1 req/s: no prefix reuse)",
+  "T6p": "loadgen --tasks official-sample --arrival poisson --rate 0.2"
+ },
+ "queues": [
+  "scripts/runpod/q29_hx_core.sh",
+  "scripts/runpod/q33_hx_fallback.sh",
+  "scripts/runpod/q31_hx_final.sh",
+  "scripts/runpod/q32_hx_stress.sh",
+  "scripts/runpod/q30_hx_arms.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "img-official-1",
+   "queue": "scripts/runpod/q29_hx_core.sh",
+   "what": "candidate image, cold start (empty JIT caches), T1, release mode",
+   "est_min": 15,
+   "decides": "does the candidate start under the cap and serve the sample; if not, the fallback image takes the session"
+  },
+  {
+   "run": "ref-cold",
+   "queue": "scripts/runpod/q29_hx_core.sh",
+   "what": "R1 on this pod, T1 one request at a time, cold",
+   "est_min": 25,
+   "decides": "the reference of every verdict of the session"
+  },
+  {
+   "run": "ilv-cand",
+   "queue": "scripts/runpod/q29_hx_core.sh",
+   "what": "candidate, T5 returning books (trace on)",
+   "est_min": 14,
+   "decides": "host-tier restore vs recompute and preemptions on an A100 (never measured); S13 step cap"
+  },
+  {
+   "run": "w03s-cand",
+   "queue": "scripts/runpod/q29_hx_core.sh",
+   "what": "candidate, T2 burst (trace on)",
+   "est_min": 8,
+   "decides": "SLO under saturation; S13 slack"
+  },
+  {
+   "run": "nonroot",
+   "queue": "scripts/runpod/q29_hx_core.sh",
+   "what": "candidate image started as a non-root uid",
+   "est_min": 4,
+   "decides": "D7 of the forensics record"
+  },
+  {
+   "run": "fb-ilv, fb-w03s",
+   "queue": "scripts/runpod/q33_hx_fallback.sh",
+   "what": "fallback image on T5 and T2, ONLY the workloads where the candidate is not entirely within the SLO",
+   "est_min": 22,
+   "decides": "which image q31 measures as the final artifact (rule in q33: fallback only with more requests within the SLO; tie = candidate)"
+  },
+  {
+   "run": "fin-official-2, fin-official-3",
+   "queue": "scripts/runpod/q31_hx_final.sh",
+   "what": "final image, T1 again (warm start), release mode",
+   "est_min": 24,
+   "decides": "run-to-run stability of the deciding workload (v1.3.0: 1 of 2 runs over on one short answer)"
+  },
+  {
+   "run": "nr-ref, nr-cand, p02-cand",
+   "queue": "scripts/runpod/q32_hx_stress.sh",
+   "what": "T8 reference (sequential) and final image; then T6p",
+   "est_min": 31,
+   "decides": "attainment without prefix reuse above capacity (forensics H13, the only modelled match of the official 57%)"
+  },
+  {
+   "run": "cap-mtp2mq, w03s-<arm>",
+   "queue": "scripts/runpod/q30_hx_arms.sh",
+   "what": "speculative arms from the candidate image's files (--config): capacity probe of native MTP, then bursts as far as the marks allow",
+   "est_min": 10,
+   "decides": "speculative gate table (acceptance, tokens per forward, pool, TPOT, QPS); NOT a release configuration"
+  }
+ ],
+ "expected_measurements": [
+  "T1 candidate from a cold start: joint SLO against R1 of this pod, worst TTFT / TPOT ratio, accuracy against R1's outputs, own peak memory, features active, image identity",
+  "R1: per-request TTFT / TPOT of the uncapped Baseline on this pod; reference line (dec0, per-Mtok slope) against the constants baked in the image",
+  "T5: prompt tokens by source (device cache / host tier / computed), preemptions, recomputed tokens, worst TTFT ratio",
+  "T2: joint SLO, worst TPOT ratio (design bound 6.0x), QPS",
+  "T8: requests within the SLO of 22, overload-order counters",
+  "arms: KV pool under the 24 GiB plan, acceptance, tokens per verification step, TPOT, QPS"
+ ],
+ "stop_conditions": [
+  "neither the candidate nor the fallback image gives a valid official-sample run: q29 stops, the chain ends, the watcher terminates the pod",
+  "no cold reference on this pod: q29 stops (nothing after it can be judged)",
+  "a block starts only while the pod is younger than its mark (q29: 120 / 130 / 140; q33: 138 / 144; q31: 125 / 140 / 144; q32: 130 / 148; q30: 148 / 144 / 139 min)",
+  "watcher cap 155 min after its start; deadman 163 min after pod creation; any failure after creation terminates the pod",
+  "402 at creation: stop at once, nothing retried",
+  "candidate AND fallback both outside the SLO on a release-deciding run: the operator removes the remaining queue and ends the session, so that the unused approved minutes can validate a repaired image"
+ ],
+ "fallback_conditions": [
+  "candidate image fails its cold start or its official-sample run: fallback image (v1.3.2-rc8, measured 60 / 60 in session 1) for the whole session",
+  "candidate not entirely within the SLO on T5 or T2: the fallback runs that workload; it becomes the final image only with more requests within the SLO",
+  "no A100 80GB PCIe in either cloud until 02:30 KST: no session (reported; no other SKU without a new decision)"
+ ],
+ "artifact_output_path": "results/a100pod/20261211-s2",
+ "watchdog_configuration": {
+  "watcher": "scripts/runpod/pod_watch.sh (cap 155 min, ends when the chain prints done)",
+  "deadman": "at creation + 163 min (pod_up.sh DEADMAN_MIN)",
+  "queue": "QUEUE_AFTER = q33 q31, placed in /root/queue before the chain starts; q32 and q30 are added by the operator only after the core verdicts are read",
+  "marks": "pod age, see stop_conditions",
+  "sync": "SYNC_DIRS=artifacts/image_overlay"
+ },
+ "derived": {
+  "git_commits": {
+   "head": "df57c527b92bc8499c003bc17b95b0eb9a5dab1d",
+   "branch": "research/bubble-1210",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.2-rc11",
+    "image_id": "sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089",
+    "revision": "70aff86529a83d04e64dc9927aca0cefe86589e9",
+    "manifest_sha256": "2e6e6874f8f3ca445f9ae79e8bda4490921a269e1bbd57b5101579e0aff4ebae"
+   },
+   "fallback": {
+    "bundle": "v1.3.2-rc8",
+    "image_id": "sha256:261a738a31086d43a18b968e553db9203a9df17c7bf91330750452809dfc9eb2",
+    "revision": "552e1bd4b0cfa8f605438c296e1eae22196db58d",
+    "manifest_sha256": "536ff172577fe933b7e7ee756974506307f595a75de60dc74904aed9ad8a80d0"
+   },
+   "arm": {
+    "bundle": "v1.3.2-rc11",
+    "image_id": "sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089",
+    "revision": "70aff86529a83d04e64dc9927aca0cefe86589e9",
+    "manifest_sha256": "2e6e6874f8f3ca445f9ae79e8bda4490921a269e1bbd57b5101579e0aff4ebae"
+   }
+  },
+  "config_sha256": {
+   "baseline/ref_bf16_uncapped_cold.yaml": "7ce8d76aae5cf64cf89779ff442a00c5d39dcc3efaa87f9cac294d7643c1a38a",
+   "experiments/a100/exp_v132_mtp2mq.yaml": "6c120e47f3b4c555effa4bcc47bd79a86f19f0bf8be83ca8067981a5ee497bc6",
+   "experiments/a100/exp_v132_mtp2.yaml": "a2382f92bf1c874b334530c16b31574ed4862a53f6dd8de3b748ff52f8aecdbc",
+   "experiments/a100/exp_v132_ngram3mq.yaml": "4eb9a1e7cd8da76fead4f004395ef3bc2348f4bbf5602fef094d906073dabf78"
+  },
+  "reference_sha256": {
+   "R1": "7ce8d76aae5cf64cf89779ff442a00c5d39dcc3efaa87f9cac294d7643c1a38a",
+   "R1-nr": "7ce8d76aae5cf64cf89779ff442a00c5d39dcc3efaa87f9cac294d7643c1a38a"
+  },
+  "queue_sha256": {
+   "scripts/runpod/q29_hx_core.sh": "7a61e773ab1ba45477d0c567dd3d8c741e3678bfca2b84c93c4ab21b5e6cb773",
+   "scripts/runpod/q33_hx_fallback.sh": "3e1d482bd9197c1255d4778265897966f9402e5c52f1a6bfbc3fe9b442c5ebfe",
+   "scripts/runpod/q31_hx_final.sh": "6d98791e3bbd97d0d6236514c3d0adab96a18fd97c4318d57155f1f622de3626",
+   "scripts/runpod/q32_hx_stress.sh": "a8268f50725608944ce5938ff85c1b39e670b6754ab2ece234f6c4c86603ff7b",
+   "scripts/runpod/q30_hx_arms.sh": "f19aa0b05ebe249aa51dbfd393c54734bf4397581acfb8b66f5d6f45576b6660"
+  }
+ }
+}

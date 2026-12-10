@@ -14,6 +14,7 @@ results/**/requests.jsonl
 results/**/requests.partial.jsonl
 results/**/server.log
 results/**/trace.json
+results/**/stream_probe.json
 experiments/**/raw/
 artifacts/**/*.nsys-rep
 artifacts/**/*.ncu-rep

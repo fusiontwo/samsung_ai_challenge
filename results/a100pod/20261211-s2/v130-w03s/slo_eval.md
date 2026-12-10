@@ -1,0 +1,1 @@
+| v1.3.0-exact | NVIDIA A100 80GB PCIe | T2 burst of the 60 sample requests (v1.3.0) | R1 BF16 cold uncapped (official definition) | 0.2404 | 0.2404 | 60/60 | 60/60 | 100% | 8.71x | 5.75x | mean 1.002 min 0.815 PASS | 22.88 GiB |

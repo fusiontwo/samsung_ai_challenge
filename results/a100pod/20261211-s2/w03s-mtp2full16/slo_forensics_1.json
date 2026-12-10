@@ -1,0 +1,60 @@
+{
+ "candidate": "results/a100pod/20261211-s2/w03s-mtp2full16",
+ "reference": "results/a100pod/20261211-s2/ref-cold",
+ "factor": 10.0,
+ "num_requests": 60,
+ "violating_requests": 3,
+ "joint_attainment": 0.95,
+ "arrival_trace": true,
+ "clusters": {
+  "tiny_answer": 3
+ },
+ "unavoidable_under_this_reference": 0,
+ "rows": [
+  {
+   "id": "en_sum_blank/5/0",
+   "kind": "en_sum_blank",
+   "output_tokens": 4,
+   "ttft_s": 22.888,
+   "ref_ttft_s": 21.874,
+   "ttft_ratio": 1.05,
+   "tpot_ms": 270.8,
+   "ref_tpot_ms": 0.7,
+   "tpot_ratio": 386.86,
+   "causes": [
+    "tiny_answer"
+   ],
+   "stall_s": null
+  },
+  {
+   "id": "en_sum_blank/5/1",
+   "kind": "en_sum_blank",
+   "output_tokens": 6,
+   "ttft_s": 22.886,
+   "ref_ttft_s": 21.88,
+   "ttft_ratio": 1.05,
+   "tpot_ms": 162.9,
+   "ref_tpot_ms": 4.2,
+   "tpot_ratio": 38.79,
+   "causes": [
+    "tiny_answer"
+   ],
+   "stall_s": null
+  },
+  {
+   "id": "en_sum_blank/147/1",
+   "kind": "en_sum_blank",
+   "output_tokens": 4,
+   "ttft_s": 142.304,
+   "ref_ttft_s": 16.899,
+   "ttft_ratio": 8.42,
+   "tpot_ms": 9.0,
+   "ref_tpot_ms": 0.7,
+   "tpot_ratio": 12.86,
+   "causes": [
+    "tiny_answer"
+   ],
+   "stall_s": null
+  }
+ ]
+}

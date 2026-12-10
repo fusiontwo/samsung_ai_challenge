@@ -1,0 +1,13 @@
+OVERLAY OK image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 files=156 site_drift=2
+ARM: config override /root/hermes/configs/experiments/a100/exp_v133_mtp2full16.yaml (not the release configuration)
+TRACE: HERMES_STEP_TRACE=2 HERMES_SCHED_PROF=1 added (diagnostic run)
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=172
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] scenario t2-burst (T2, capacity): --tasks official-sample --arrival burst --burst 60
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147] requests=60 input_tokens_sum=7189677
+[loadgen] offered: one burst of 60 at t=0 | arrival window 0.0 s | class capacity
+{"num_requests": 60, "num_errors": 0, "duration_s": 232.85, "req_throughput": 0.2577, "output_tok_throughput": 40.8, "accuracy": 0.8482}
+/root/hermes/results/a100pod/20261211-s2/w03s-mtp2full16: features ALL_ACTIVE (35/35 requested features active)
+IMAGE BENCH DONE mode=image-overlay-arm image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 client=stress:--scenario t2-burst startup_s=172 jit_cache=275->277 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-s2/w03s-mtp2full16

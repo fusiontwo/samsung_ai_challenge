@@ -56,8 +56,8 @@ layer does not need the whole book; MTP-W computes it for the end of the prompt 
 - Both servers generate at the same rate: 13.8-16.1 ms per token (rc11), 13.3-15.8 (reference); next to a running summary rc11 is
   **faster**: 16.0 vs 19.0 ms.
 - vLLM's API process primes its detokenizer with the whole prompt when the first token arrives: 30-36 ms at 71K tokens, 84-99 ms at 208K.
-  The first token reaches the client 32-101 ms late (one reference request: 131 ms), and by then most of the answer is ready.
-- So the client's TPOT of such an answer is 0.22-0.36 ms (reference, prompts >= 144K) although a token takes ~15 ms. The 10x limit is
+  The first token reaches the client 32-102 ms late (one reference request: 131 ms), and by then most of the answer is ready.
+- So the client's TPOT of such an answer is 0.22-0.36 ms (reference, 5-6 tokens, prompts >= 144K) although a token takes ~15 ms. The 10x limit is
   then 2-4 ms per token: **any** step that interrupts a 4-6 token answer for more than the priming time breaks the limit.
 - This is stock vLLM behaviour on both sides; nothing in HERMES delays a chunk, and nothing will be changed to do so. The fair
   defence is to finish short answers without interruption, which rc11's whole-answer sprint does, and to have no compile

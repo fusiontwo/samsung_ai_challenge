@@ -1,0 +1,3 @@
+OVERLAY OK image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 files=156 site_drift=2
+model_ro: write bits cleared (enforced for uid 12345)
+IMAGE BENCH FAIL uid 12345 cannot read /model/config.json (model below a 0700 directory?): put the model where uid 12345 can read it

@@ -1,0 +1,1 @@
+| v1.3.2-parity | NVIDIA A100 80GB PCIe | T6 compound bursts | R1 BF16 cold uncapped (official definition) | 0.1679 | 0.1679 | 60/60 | 60/60 | 100% | 2.54x | 5.00x | mean 1.005 min 1.000 PASS | 22.77 GiB |

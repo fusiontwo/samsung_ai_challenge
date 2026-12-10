@@ -1,0 +1,1 @@
+| v1.3.2-parity | NVIDIA A100 80GB PCIe | T8 overload: 22 cold requests | R1 BF16 cold uncapped (sequential) | 0.0504 | 0.0504 | 22/22 | 22/22 | 100% | 7.75x | 6.00x | mean 0.995 min 0.824 PASS | 22.86 GiB |

@@ -1,0 +1,3 @@
+0 of 22 requests over 10x (attainment 100%) | clusters {} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+| Request | TTFT Ratio | TPOT Ratio | Primary Cause | Critical Stall | Out tokens |
+|---|---:|---:|---|---:|---:|

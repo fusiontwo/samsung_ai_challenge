@@ -1,0 +1,1 @@
+| v1.3.2-parity | NVIDIA A100 80GB PCIe | T1 official sample 0.1 rps (v1.3.2-rc11 | R1 BF16 cold uncapped (official definition) | 0.1082 | 0.1082 | 60/60 | 60/60 | 100% | 3.23x | 7.25x | mean 1.001 min 0.918 PASS | 22.77 GiB |

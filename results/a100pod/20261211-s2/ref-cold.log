@@ -1,0 +1,69 @@
+OVERLAY OK image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 files=156 site_drift=2
+ARM: config override /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml (not the release configuration)
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=64
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[single] 1/60 en_sum/5/0 in=144436 ttft=21.65s e2e=32.45s err=None
+[single] 2/60 en_sum_next/5/0 in=144619 ttft=21.82s e2e=22.1s err=None
+[single] 3/60 en_sum_next/5/1 in=144630 ttft=21.84s e2e=22.11s err=None
+[single] 4/60 en_sum_next/5/2 in=144726 ttft=21.95s e2e=22.6s err=None
+[single] 5/60 en_sum_blank/5/0 in=144504 ttft=21.87s e2e=21.88s err=None
+[single] 6/60 en_sum_blank/5/1 in=144504 ttft=21.88s e2e=21.9s err=None
+[single] 7/60 en_sum/14/0 in=208473 ttft=38.26s e2e=52.92s err=None
+[single] 8/60 en_sum_next/14/0 in=208710 ttft=38.36s e2e=38.56s err=None
+[single] 9/60 en_sum_next/14/1 in=208699 ttft=38.35s e2e=38.96s err=None
+[single] 10/60 en_sum_next/14/2 in=208705 ttft=38.31s e2e=38.81s err=None
+[single] 11/60 en_sum_blank/14/0 in=208559 ttft=38.22s e2e=38.22s err=None
+[single] 12/60 en_sum_blank/14/1 in=208571 ttft=38.16s e2e=38.16s err=None
+[single] 13/60 en_sum/32/0 in=73727 ttft=8.62s e2e=20.72s err=None
+[single] 14/60 en_sum_next/32/0 in=73922 ttft=8.65s e2e=8.76s err=None
+[single] 15/60 en_sum_next/32/1 in=73902 ttft=8.65s e2e=9.11s err=None
+[single] 16/60 en_sum_next/32/2 in=73906 ttft=8.65s e2e=8.8s err=None
+[single] 17/60 en_sum_blank/32/0 in=73793 ttft=8.64s e2e=8.65s err=None
+[single] 18/60 en_sum_blank/32/1 in=73797 ttft=8.66s e2e=8.66s err=None
+[single] 19/60 en_sum/39/0 in=76139 ttft=8.99s e2e=25.06s err=None
+[single] 20/60 en_sum_next/39/0 in=76381 ttft=9.05s e2e=9.58s err=None
+[single] 21/60 en_sum_next/39/1 in=76348 ttft=9.04s e2e=9.28s err=None
+[single] 22/60 en_sum_next/39/2 in=76396 ttft=9.03s e2e=9.67s err=None
+[single] 23/60 en_sum_blank/39/0 in=76218 ttft=9.0s e2e=9.03s err=None
+[single] 24/60 en_sum_blank/39/1 in=76210 ttft=9.02s e2e=9.05s err=None
+[single] 25/60 en_sum/43/0 in=179868 ttft=30.47s e2e=42.09s err=None
+[single] 26/60 en_sum_next/43/0 in=180051 ttft=30.47s e2e=30.67s err=None
+[single] 27/60 en_sum_next/43/1 in=180116 ttft=30.53s e2e=31.37s err=None
+[single] 28/60 en_sum_next/43/2 in=180066 ttft=30.51s e2e=30.8s err=None
+[single] 29/60 en_sum_blank/43/0 in=179950 ttft=30.49s e2e=30.49s err=None
+[single] 30/60 en_sum_blank/43/1 in=179944 ttft=30.48s e2e=30.48s err=None
+[single] 31/60 en_sum/48/0 in=105032 ttft=13.92s e2e=22.39s err=None
+[single] 32/60 en_sum_next/48/0 in=105250 ttft=13.92s e2e=14.04s err=None
+[single] 33/60 en_sum_next/48/1 in=105235 ttft=13.9s e2e=14.27s err=None
+[single] 34/60 en_sum_next/48/2 in=105263 ttft=13.9s e2e=14.41s err=None
+[single] 35/60 en_sum_blank/48/0 in=105110 ttft=13.87s e2e=13.88s err=None
+[single] 36/60 en_sum_blank/48/1 in=105120 ttft=13.88s e2e=13.91s err=None
+[single] 37/60 en_sum/86/0 in=117536 ttft=16.24s e2e=25.72s err=None
+[single] 38/60 en_sum_next/86/0 in=117762 ttft=16.32s e2e=16.78s err=None
+[single] 39/60 en_sum_next/86/1 in=117738 ttft=16.3s e2e=16.53s err=None
+[single] 40/60 en_sum_next/86/2 in=117791 ttft=16.31s e2e=16.75s err=None
+[single] 41/60 en_sum_blank/86/0 in=117607 ttft=16.31s e2e=16.34s err=None
+[single] 42/60 en_sum_blank/86/1 in=117598 ttft=16.27s e2e=16.29s err=None
+[single] 43/60 en_sum/114/0 in=100010 ttft=12.93s e2e=28.3s err=None
+[single] 44/60 en_sum_next/114/0 in=100233 ttft=13.01s e2e=13.45s err=None
+[single] 45/60 en_sum_next/114/1 in=100175 ttft=13.0s e2e=13.15s err=None
+[single] 46/60 en_sum_next/114/2 in=100256 ttft=13.0s e2e=13.4s err=None
+[single] 47/60 en_sum_blank/114/0 in=100075 ttft=13.0s e2e=13.01s err=None
+[single] 48/60 en_sum_blank/114/1 in=100081 ttft=12.98s e2e=12.99s err=None
+[single] 49/60 en_sum/134/0 in=71051 ttft=8.21s e2e=19.02s err=None
+[single] 50/60 en_sum_next/134/0 in=71337 ttft=8.24s e2e=8.51s err=None
+[single] 51/60 en_sum_next/134/1 in=71295 ttft=8.21s e2e=8.69s err=None
+[single] 52/60 en_sum_next/134/2 in=71315 ttft=8.23s e2e=8.81s err=None
+[single] 53/60 en_sum_blank/134/0 in=71125 ttft=8.2s e2e=8.23s err=None
+[single] 54/60 en_sum_blank/134/1 in=71128 ttft=8.19s e2e=8.21s err=None
+[single] 55/60 en_sum/147/0 in=120648 ttft=16.85s e2e=27.36s err=None
+[single] 56/60 en_sum_next/147/0 in=120873 ttft=16.98s e2e=17.2s err=None
+[single] 57/60 en_sum_next/147/1 in=120870 ttft=16.95s e2e=17.12s err=None
+[single] 58/60 en_sum_next/147/2 in=120843 ttft=16.95s e2e=17.44s err=None
+[single] 59/60 en_sum_blank/147/0 in=120720 ttft=16.88s e2e=16.9s err=None
+[single] 60/60 en_sum_blank/147/1 in=120730 ttft=16.9s e2e=16.9s err=None
+{"num_requests": 60, "num_errors": 0, "duration_s": 1192.54, "req_throughput": 0.0503, "output_tok_throughput": 7.9, "accuracy": 0.8456}
+/root/hermes/results/a100pod/20261211-s2/ref-cold: features ALL_ACTIVE (0/0 requested features active)
+IMAGE BENCH DONE mode=image-overlay-arm image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 client=single startup_s=64 jit_cache=196->196 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-s2/ref-cold

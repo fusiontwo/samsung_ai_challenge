@@ -1,0 +1,16 @@
+OVERLAY OK image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 files=156 site_drift=2
+model_ro: not enforceable as root
+caches: cold (removed 1: /root/.cache/flashinfer)
+startup_s=277
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[bench] seed=20261201 requests=60
+[bench] connected: http://127.0.0.1:8000  models=['submission']
+[bench] stage 'sample': 60 requests
+
+stage         reqs  err   req/s  out tok/s    acc
+sample          60    0    0.11         16  0.845
+OVERALL         60    0    0.11         16  0.845
+
+[bench] results -> /root/hermes/results/a100pod/20261211-s2/img-official-1/summary.json, /root/hermes/results/a100pod/20261211-s2/img-official-1/requests.jsonl, /root/hermes/results/a100pod/20261211-s2/img-official-1/tasks.log, /root/hermes/results/a100pod/20261211-s2/img-official-1/tasks.json
+/root/hermes/results/a100pod/20261211-s2/img-official-1: features ALL_ACTIVE (34/34 requested features active)
+IMAGE BENCH DONE mode=image-overlay image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 client=official startup_s=277 jit_cache=182->187 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-s2/img-official-1

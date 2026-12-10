@@ -1,0 +1,157 @@
+2026-12-10T16:12:38Z	note	src	-	-	OK	q29_hx_core.sh: 
+2026-12-10T16:12:39Z	note	q29	-	-	OK	pod age 4 min; primary v1.3.2-rc11 sha256:724b3ee44063; fallback v1.3.2-rc8
+2026-12-10T16:12:41Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T16:27:13Z	run	img-official-1	image:v1.3.2-rc11	official	OK	requests=60 lines=60 errors=0 qps=0.1082 mode=image-overlay startup_s=277 image=sha256:724b3ee44063
+2026-12-10T16:27:13Z	analyse	img-official-1-start	-	-	OK	mode image-overlay startup_s 277 image sha256:724b3ee44063 config v1.3.2-parity model_ro not enforceable as root jit {"dir":"/tmp/.cache/triton","at_ready":182,"at_end":187} OVERLAY OK image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 files=156 site_drift=2
+2026-12-10T16:27:13Z	analyse	img-official-1-artifact	-	-	OK	ARTIFACT OK results/a100pod/20261211-s2/img-official-1: mode image-overlay image sha256:724b3ee44063 startup_s 277 config v1.3.2-parity   note: site drift: 2 python module entries of the pod differ from the base image (recorded; first: +/usr/lib/python3/dist-packages/ssh_import_id) 
+2026-12-10T16:27:13Z	analyse	img-official-1-jit	-	-	OK	compiled while serving: 3 (      1 _fused_gdn_gated_rms_norm_kernel       1 _merge_kernel       1 kernel_unified_attention ) cache {"dir": "/tmp/.cache/triton", "at_ready": 182, "at_end": 187}
+2026-12-10T16:27:13Z	analyse	cand-kvpool	-	-	OK	candidate pool: 290799 274 (tokens blocks)
+2026-12-10T16:27:16Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T16:48:38Z	run	ref-cold	image:v1.3.2-rc11 --warm --config /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml	single	OK	requests=60 lines=60 errors=0 qps=0.0503 mode=image-overlay-arm startup_s=64 image=sha256:724b3ee44063
+2026-12-10T16:48:39Z	analyse	ref-cold-start	-	-	OK	mode image-overlay-arm startup_s 64 image sha256:724b3ee44063 config ref-bf16-uncapped-cold model_ro not enforceable as root jit {"dir":"/tmp/.cache/triton","at_ready":196,"at_end":196} OVERLAY OK image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 files=156 site_drift=2
+2026-12-10T16:48:39Z	analyse	ref-cold-line	-	-	OK	ref-cold: ref TPOT = 0.01192 + 0.01953 x Mtok s (10 answers, 71K-208K tokens, max residual 0.3%); configured 0.01186 + 0.01986 x Mtok = 0.998x / 1.001x of it at the ends 
+2026-12-10T16:48:39Z	slo	img-official-1	R1 BF16 cold uncapped (official definition)	ALL	EVALUATED	joint 100% ttft_viol 0 tpot_viol 0 worst_ttft 3.082 worst_tpot 7.75 internal7x FAIL qps 0.1082 valid_qps 0.1082 acc mean 0.9995 min 0.8681 peak 22.746 | joint pass at reference x m: 1.0:60 0.9:60 0.8:60 0.7:59 0.6:59 0.5:59
+2026-12-10T16:48:39Z	analyse	img-official-1-sustain	-	-	OK	| img-official-1 | sustainable | 0.1074 | 0.97 | +0.0001 (+0%) | 7 | 100% R1 BF16 cold uncapped (official definition) | - |
+2026-12-10T16:48:39Z	analyse	img-official-1-violations	R1 BF16 cold uncapped (official definition)	-	OK	0 of 60 requests over 10x (attainment 100%) | clusters {} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+2026-12-10T16:48:41Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T17:01:18Z	run	ilv-cand	image:v1.3.2-rc11 --warm --trace	stress:--scenario t5-interleave	OK	requests=60 lines=60 errors=0 qps=0.0971 mode=image-overlay startup_s=100 image=sha256:724b3ee44063
+2026-12-10T17:01:18Z	slo	ilv-cand	R1 BF16 cold uncapped (official definition)	ALL	EVALUATED	joint 100% ttft_viol 0 tpot_viol 0 worst_ttft 8.004 worst_tpot 2.96 internal7x FAIL qps 0.0971 valid_qps 0.0971 acc mean 1.0027 min 0.9203 peak 22.785 | joint pass at reference x m: 1.0:60 0.9:60 0.8:59 0.7:54 0.6:52 0.5:52
+2026-12-10T17:01:18Z	analyse	ilv-cand-sustain	-	-	OK	| ilv-cand | sustainable | 0.0998 | 0.96 | +0.0001 (+0%) | 15 | 100% R1 BF16 cold uncapped (official definition) | - |
+2026-12-10T17:01:18Z	analyse	ilv-cand-violations	R1 BF16 cold uncapped (official definition)	-	OK	0 of 60 requests over 10x (attainment 100%) | clusters {} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+2026-12-10T17:01:19Z	analyse	ilv-cand	-	-	OK	 class   wall s as logged s;  empty/idle   331.0 s;  mixed   94.0 s;  decode-only, blocked, policy (S6 budget/sprint, other)   56.7 s;  decode-only, blocked, kv-paced (admitted prefill waits for blocks)   53.7 s;  prefill-only   45.2 s;  decode-only, nothing waiting   8.5 s;  decode-only, blocked, kv-admission (head prompt does not fit)   1.7 s; 
+2026-12-10T17:01:19Z	analyse	ilv-cand-kv	-	-	OK	kv_offload_total_bytes_total{transfer_type="CPU_to_GPU"} 7.947452416e+010 kv_offload_total_bytes_total{transfer_type="GPU_to_CPU"} 2.1156626432e+010 kv_offload_total_time_total{transfer_type="CPU_to_GPU"} 3.304654415130615 kv_offload_total_time_total{transfer_type="GPU_to_CPU"} 1.9781867814064034 prompt_tokens_total 7.189678e+06 prompt_tokens_cached_by_source_total{source="device"} 1.299072e+06 prompt_tokens_cached_by_source_total{source="host"} 4.652288e+06 prompt_tokens_cached_by_source_total{ | preempt lines 61
+2026-12-10T17:01:19Z	analyse	ilv-cand-order	-	-	OK	preemptions 0; 'oc_admits': 5 'edf_reorders': 76 'tmax_capped_steps': 10 
+2026-12-10T17:01:21Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T17:07:35Z	run	w03s-cand	image:v1.3.2-rc11 --warm --trace	stress:--scenario t2-burst	OK	requests=60 lines=60 errors=0 qps=0.2537 mode=image-overlay startup_s=100 image=sha256:724b3ee44063
+2026-12-10T17:07:35Z	slo	w03s-cand	R1 BF16 cold uncapped (official definition)	ALL	EVALUATED	joint 100% ttft_viol 0 tpot_viol 0 worst_ttft 8.317 worst_tpot 7.75 internal7x FAIL qps 0.2537 valid_qps 0.2537 acc mean 1.0006 min 0.9407 peak 22.746 | joint pass at reference x m: 1.0:60 0.9:60 0.8:54 0.7:41 0.6:35 0.5:12
+2026-12-10T17:07:35Z	analyse	w03s-cand-sustain	-	-	OK	| w03s-cand | not_sustainable | 476.5751 | 0.00 | +514.4991 (+100%) | 60 | 100% R1 BF16 cold uncapped (official definition) | backlog grows: slope +514.4991 req/s = 100% of the arrival rate (tolerance 10%) |
+2026-12-10T17:07:36Z	analyse	w03s-cand-violations	R1 BF16 cold uncapped (official definition)	-	OK	0 of 60 requests over 10x (attainment 100%) | clusters {} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+2026-12-10T17:07:36Z	analyse	w03s-cand	-	-	OK	 class   wall s as logged s;  mixed   97.7 s;  prefill-only   44.7 s;  decode-only, blocked, kv-paced (admitted prefill waits for blocks)   49.8 s;  decode-only, nothing waiting   16.5 s;  decode-only, blocked, held (S3, all waiting)   12.2 s;  decode-only, blocked, policy (S6 budget/sprint, other)   12.7 s;  decode-only, blocked, kv-admission (head prompt does not fit)   2.3 s; 
+2026-12-10T17:07:36Z	analyse	w03s-cand-jit	-	-	OK	compiled while serving: 3 (      1 _fused_gdn_gated_rms_norm_kernel       1 _merge_kernel       1 kernel_unified_attention ) cache {"dir": "/tmp/.cache/triton", "at_ready": 196, "at_end": 196}
+2026-12-10T17:07:36Z	analyse	w03s-cand-order	-	-	OK	preemptions 0; 'edf_reorders': 8 'tmax_capped_steps': 302 'oc_admits': 8 
+2026-12-10T17:07:38Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T17:07:39Z	run	img-uid	image:v1.3.2-rc11 --warm --uid 12345	none	FAIL	rc=1 no summary (FileNotFoundError) IMAGE BENCH FAIL uid 12345 cannot read /model/config.json (model below a 0700 directory?): put the model where uid 12345 can read it
+2026-12-10T17:07:39Z	analyse	img-uid-start	-	-	OK	Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: 'results/a100pod/20261211-s2/img-uid/provenance.json' jit  OVERLAY OK image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 files=156 site_drift=2
+2026-12-10T17:07:39Z	analyse	slo-matrix	-	-	OK	results/a100pod/20261211-s2/slo_matrix.md (55 lines)
+2026-12-10T17:07:39Z	note	q29	-	-	OK	core finished after 55 min, pod age 59 min, candidate v1.3.2-rc11
+2026-12-10T17:07:41Z	note	src	-	-	OK	q33_hx_fallback.sh: 
+2026-12-10T17:07:41Z	note	q33	-	-	SKIPPED	candidate v1.3.2-rc11 is entirely within the SLO on returning books and on the burst: no fallback runs
+2026-12-10T17:07:44Z	note	src	-	-	OK	q31_hx_final.sh: 
+2026-12-10T17:07:44Z	note	q31	-	-	OK	pod age 59 min; final v1.3.2-rc11 sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 (session candidate v1.3.2-rc11)
+2026-12-10T17:07:46Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T17:19:17Z	run	fin-official-2	image:v1.3.2-rc11 --warm	official	OK	requests=60 lines=60 errors=0 qps=0.1082 mode=image-overlay startup_s=100 image=sha256:724b3ee44063
+2026-12-10T17:19:18Z	analyse	fin-official-2-artifact	-	-	OK	ARTIFACT OK results/a100pod/20261211-s2/fin-official-2: mode image-overlay image sha256:724b3ee44063 startup_s 100 config v1.3.2-parity   note: site drift: 2 python module entries of the pod differ from the base image (recorded; first: +/usr/lib/python3/dist-packages/ssh_import_id) 
+2026-12-10T17:19:18Z	slo	fin-official-2	R1 BF16 cold uncapped (official definition)	ALL	EVALUATED	joint 100% ttft_viol 0 tpot_viol 0 worst_ttft 3.229 worst_tpot 7.25 internal7x FAIL qps 0.1082 valid_qps 0.1082 acc mean 1.0013 min 0.918 peak 22.767 | joint pass at reference x m: 1.0:60 0.9:60 0.8:60 0.7:59 0.6:59 0.5:59
+2026-12-10T17:19:18Z	analyse	fin-official-2-sustain	-	-	OK	| fin-official-2 | sustainable | 0.1074 | 0.97 | -0.0001 (-0%) | 7 | 100% R1 BF16 cold uncapped (official definition) | - |
+2026-12-10T17:19:18Z	analyse	fin-official-2-violations	R1 BF16 cold uncapped (official definition)	-	OK	0 of 60 requests over 10x (attainment 100%) | clusters {} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+2026-12-10T17:19:18Z	analyse	fin-official-2-spec	-	-	OK	 | generation_tokens 9687.0
+2026-12-10T17:19:20Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T17:30:52Z	run	fin-official-3	image:v1.3.2-rc11 --warm	official	OK	requests=60 lines=60 errors=0 qps=0.1082 mode=image-overlay startup_s=100 image=sha256:724b3ee44063
+2026-12-10T17:30:52Z	analyse	fin-official-3-artifact	-	-	OK	ARTIFACT OK results/a100pod/20261211-s2/fin-official-3: mode image-overlay image sha256:724b3ee44063 startup_s 100 config v1.3.2-parity   note: site drift: 2 python module entries of the pod differ from the base image (recorded; first: +/usr/lib/python3/dist-packages/ssh_import_id) 
+2026-12-10T17:30:52Z	slo	fin-official-3	R1 BF16 cold uncapped (official definition)	ALL	EVALUATED	joint 100% ttft_viol 0 tpot_viol 0 worst_ttft 3.298 worst_tpot 6.75 internal7x PASS qps 0.1082 valid_qps 0.1082 acc mean 1.0052 min 0.9552 peak 22.769 | joint pass at reference x m: 1.0:60 0.9:60 0.8:60 0.7:60 0.6:59 0.5:59
+2026-12-10T17:30:52Z	analyse	fin-official-3-sustain	-	-	OK	| fin-official-3 | sustainable | 0.1074 | 0.97 | +0.0005 (+0%) | 7 | 100% R1 BF16 cold uncapped (official definition) | - |
+2026-12-10T17:30:52Z	analyse	fin-official-3-violations	R1 BF16 cold uncapped (official definition)	-	OK	0 of 60 requests over 10x (attainment 100%) | clusters {} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+2026-12-10T17:30:52Z	analyse	fin-official-3-spec	-	-	OK	 | generation_tokens 10070.0
+2026-12-10T17:30:52Z	analyse	slo-matrix	-	-	OK	results/a100pod/20261211-s2/slo_matrix.md (89 lines)
+2026-12-10T17:30:52Z	note	q31	-	-	OK	final-artifact runs finished after 23 min, pod age 82 min
+2026-12-10T17:30:55Z	note	src	-	-	OK	q35_hx_nonroot.sh: 
+2026-12-10T17:30:57Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T17:31:37Z	run	img-uid2	image:v1.3.2-rc11 --warm --uid 12345	none	FAIL	rc=3 no summary (FileNotFoundError) STARTUP FAIL server exited before readiness (tail of server.log):
+2026-12-10T17:31:37Z	analyse	img-uid2-start	-	-	OK	Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: 'results/a100pod/20261211-s2/img-uid2/provenance.json' jit  OVERLAY OK image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 files=156 site_drift=2
+2026-12-10T17:31:37Z	note	q35	-	-	OK	non-root start finished after 0 min, pod age 83 min
+2026-12-10T17:31:39Z	note	src	-	-	OK	q32_hx_stress.sh: 
+2026-12-10T17:31:39Z	note	q32	-	-	OK	pod age 83 min; image v1.3.2-rc11
+2026-12-10T17:31:41Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T17:42:05Z	run	nr-ref	image:v1.3.2-rc11 --warm --config /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml	stress:--scenario t8-overload --arrival closed --concurrency 1	OK	requests=22 lines=22 errors=0 qps=0.043 mode=image-overlay-arm startup_s=61 image=sha256:724b3ee44063
+2026-12-10T17:42:05Z	analyse	nr-ref-line	-	-	OK	nr-ref: ref TPOT = 0.01198 + 0.01905 x Mtok s (8 answers, 76K-185K tokens, max residual 0.2%); configured 0.01186 + 0.01986 x Mtok = 0.995x / 1.002x of it at the ends 
+2026-12-10T17:42:08Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T17:52:20Z	run	nr-cand	image:v1.3.2-rc11 --warm --trace	stress:--scenario t8-overload	OK	requests=22 lines=22 errors=0 qps=0.0504 mode=image-overlay startup_s=103 image=sha256:724b3ee44063
+2026-12-10T17:52:20Z	slo	nr-cand	R1 BF16 cold uncapped (sequential)	ALL	EVALUATED	joint 100% ttft_viol 0 tpot_viol 0 worst_ttft 7.755 worst_tpot 6.0 internal7x FAIL qps 0.0504 valid_qps 0.0504 acc mean 0.9949 min 0.8239 peak 22.863 | joint pass at reference x m: 1.0:22 0.9:22 0.8:22 0.7:16 0.6:15 0.5:12
+2026-12-10T17:52:20Z	analyse	nr-cand-sustain	-	-	OK	| nr-cand | not_sustainable | 0.1323 | 0.46 | +0.0853 (+52%) | 12 | 100% R1 BF16 cold uncapped (sequential) | backlog grows: slope +0.0853 req/s = 52% of the arrival rate (tolerance 10%) |
+2026-12-10T17:52:21Z	analyse	nr-cand-violations	R1 BF16 cold uncapped (sequential)	-	OK	0 of 22 requests over 10x (attainment 100%) | clusters {} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+2026-12-10T17:52:21Z	analyse	nr-cand	-	-	OK	 class   wall s as logged s;  prefill-only   181.4 s;  mixed   140.8 s;  decode-only, blocked, kv-paced (admitted prefill waits for blocks)   44.4 s;  decode-only, blocked, policy (S6 budget/sprint, other)   27.0 s;  decode-only, nothing waiting   10.5 s;  decode-only, blocked, kv-admission (head prompt does not fit)   5.6 s;  empty/idle (waiting>0)   0.2 s; 
+2026-12-10T17:52:21Z	analyse	nr-cand-order	-	-	OK	preemptions 0; 'edf_reorders': 15 'oc_admits': 6 'tmax_capped_steps': 580 
+2026-12-10T17:52:21Z	note	p02-cand	-	-	SKIPPED	pod age 104 min >= 0 min mark
+2026-12-10T17:52:21Z	analyse	slo-matrix	-	-	OK	results/a100pod/20261211-s2/slo_matrix.md (106 lines)
+2026-12-10T17:52:21Z	note	q32	-	-	OK	stress finished after 20 min, pod age 104 min
+2026-12-10T17:52:23Z	note	src	-	-	OK	q34_hx_v130_control.sh: 
+2026-12-10T17:52:26Z	note	overlay-drift	image:v1.3.0	-	RECORDED	site_drift=2 
+2026-12-10T18:03:35Z	run	v130-nr	image:v1.3.0 --warm	stress:--scenario t8-overload	OK	requests=22 lines=22 errors=0 qps=0.0505 mode=image-overlay startup_s=169 image=sha256:62987ac7efa5
+2026-12-10T18:03:36Z	slo	v130-nr	R1 BF16 cold uncapped (sequential)	ALL	EVALUATED	joint 100% ttft_viol 0 tpot_viol 0 worst_ttft 7.649 worst_tpot 9.833 internal7x FAIL qps 0.0505 valid_qps 0.0505 acc mean 1.0082 min 0.8796 peak 22.89 | joint pass at reference x m: 1.0:22 0.9:21 0.8:21 0.7:14 0.6:14 0.5:13
+2026-12-10T18:03:36Z	analyse	v130-nr-sustain	-	-	OK	| v130-nr | not_sustainable | 0.1324 | 0.46 | +0.0820 (+50%) | 12 | 100% R1 BF16 cold uncapped (sequential) | backlog grows: slope +0.0820 req/s = 50% of the arrival rate (tolerance 10%) |
+2026-12-10T18:03:36Z	analyse	v130-nr-violations	R1 BF16 cold uncapped (sequential)	-	OK	0 of 22 requests over 10x (attainment 100%) | clusters {} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+2026-12-10T18:03:36Z	analyse	slo-matrix	-	-	OK	results/a100pod/20261211-s2/slo_matrix.md (123 lines)
+2026-12-10T18:03:36Z	note	q34	-	-	OK	v1.3.0 control finished after 11 min, pod age 115 min
+2026-12-10T18:03:38Z	note	src	-	-	OK	q37_hx_diag.sh: 
+2026-12-10T18:03:38Z	note	stream-cand	-	-	SKIPPED	pod age 115 min >= 0 min mark
+2026-12-10T18:03:38Z	note	stream-ref	-	-	SKIPPED	pod age 115 min >= 0 min mark
+2026-12-10T18:03:41Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T18:06:41Z	run	w03s-mtp2full	image:v1.3.2-rc11 --warm --trace --config /root/hermes/configs/experiments/a100/exp_v133_mtp2full.yaml	stress:--scenario t2-burst	FAIL	rc=3 no summary (FileNotFoundError) STARTUP FAIL server exited before readiness (tail of server.log):
+2026-12-10T18:06:41Z	analyse	w03s-mtp2full-kvpool	-	-	INFEASIBLE	253 KV cache blocks (4.8 GiB);KV cache is needed, which is larger than the available KV cache memory (4;estimated maximum model length is 261120;
+2026-12-10T18:06:44Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T18:09:18Z	run	w03s-mtp2mq	image:v1.3.2-rc11 --warm --trace --config /root/hermes/configs/experiments/a100/exp_v132_mtp2mq.yaml	stress:--scenario t2-burst	FAIL	rc=3 no summary (FileNotFoundError) STARTUP FAIL server exited before readiness (tail of server.log):
+2026-12-10T18:09:18Z	analyse	w03s-mtp2mq-kvpool	-	-	INFEASIBLE	207 KV cache blocks (3.93 GiB);KV cache is needed, which is larger than the available KV cache memory (3;estimated maximum model length is 211072;
+2026-12-10T18:09:18Z	note	img-uid3	-	-	SKIPPED	pod age 121 min >= 0 min mark
+2026-12-10T18:09:18Z	analyse	slo-matrix	-	-	OK	results/a100pod/20261211-s2/slo_matrix.md (123 lines)
+2026-12-10T18:09:18Z	note	q37	-	-	OK	diagnostics finished after 5 min, pod age 121 min
+2026-12-10T18:09:20Z	note	src	-	-	OK	q36_hx_compare.sh: 
+2026-12-10T18:09:22Z	note	overlay-drift	image:v1.3.0	-	RECORDED	site_drift=2 
+2026-12-10T18:15:55Z	run	v130-w03s	image:v1.3.0 --warm --trace	stress:--scenario t2-burst	OK	requests=60 lines=60 errors=0 qps=0.2404 mode=image-overlay startup_s=103 image=sha256:62987ac7efa5
+2026-12-10T18:15:55Z	slo	v130-w03s	R1 BF16 cold uncapped (official definition)	ALL	EVALUATED	joint 100% ttft_viol 0 tpot_viol 0 worst_ttft 8.71 worst_tpot 5.75 internal7x FAIL qps 0.2404 valid_qps 0.2404 acc mean 1.0017 min 0.8145 peak 22.875 | joint pass at reference x m: 1.0:60 0.9:60 0.8:54 0.7:42 0.6:23 0.5:12
+2026-12-10T18:15:55Z	analyse	v130-w03s-sustain	-	-	OK	| v130-w03s | not_sustainable | 490.0332 | 0.00 | +542.7257 (+102%) | 60 | 100% R1 BF16 cold uncapped (official definition) | backlog grows: slope +542.7257 req/s = 102% of the arrival rate (tolerance 10%) |
+2026-12-10T18:15:55Z	analyse	v130-w03s-violations	R1 BF16 cold uncapped (official definition)	-	OK	0 of 60 requests over 10x (attainment 100%) | clusters {} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+2026-12-10T18:15:55Z	analyse	v130-w03s	-	-	OK	 class   wall s as logged s;  mixed   99.3 s;  decode-only, blocked, kv-paced (admitted prefill waits for blocks)   62.2 s;  prefill-only   44.6 s;  decode-only, nothing waiting   16.9 s;  decode-only, blocked, held (S3, all waiting)   16.7 s;  decode-only, blocked, policy (S6 budget/sprint, other)   7.6 s;  decode-only, blocked, kv-admission (head prompt does not fit)   2.1 s; 
+2026-12-10T18:15:55Z	analyse	v130-w03s-order	-	-	OK	preemptions 0; 'edf_reorders': 12 'oc_admits': 8 
+2026-12-10T18:15:55Z	note	mmpp-cand	-	-	SKIPPED	pod age 127 min >= 0 min mark
+2026-12-10T18:15:55Z	note	lag-cand	-	-	SKIPPED	pod age 127 min >= 0 min mark
+2026-12-10T18:15:55Z	analyse	slo-matrix	-	-	OK	results/a100pod/20261211-s2/slo_matrix.md (140 lines)
+2026-12-10T18:15:55Z	note	q36	-	-	OK	comparison runs finished after 6 min, pod age 127 min
+2026-12-10T18:15:58Z	note	src	-	-	OK	q39_hx_mtp.sh: 
+2026-12-10T18:16:00Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T18:23:25Z	run	w03s-mtp2full16	image:v1.3.2-rc11 --warm --trace --config /root/hermes/configs/experiments/a100/exp_v133_mtp2full16.yaml	stress:--scenario t2-burst	OK	requests=60 lines=60 errors=0 qps=0.2577 mode=image-overlay-arm startup_s=172 image=sha256:724b3ee44063
+2026-12-10T18:23:25Z	analyse	w03s-mtp2full16-kvpool	-	-	OK	1.1 GiB kept for transient;262 KV cache blocks (4.97 GiB);
+2026-12-10T18:23:26Z	slo	w03s-mtp2full16	R1 BF16 cold uncapped (official definition)	PARTIAL	EVALUATED	joint 95% ttft_viol 0 tpot_viol 3 worst_ttft 8.447 worst_tpot 386.857 internal7x FAIL qps 0.2577 valid_qps 0.0 acc mean 1.0031 min 0.9919 peak 23.77 | joint pass at reference x m: 1.0:57 0.9:57 0.8:52 0.7:46 0.6:28 0.5:10
+2026-12-10T18:23:26Z	analyse	w03s-mtp2full16-sustain	-	-	OK	| w03s-mtp2full16 | not_sustainable | 482.4203 | 0.00 | +508.7215 (+100%) | 60 | 95% R1 BF16 cold uncapped (official definition) | backlog grows: slope +508.7215 req/s = 100% of the arrival rate (tolerance 10%); joint 95% vs R1 BF16 cold uncapped (official definition) |
+2026-12-10T18:23:26Z	analyse	w03s-mtp2full16-violations	R1 BF16 cold uncapped (official definition)	-	OK	3 of 60 requests over 10x (attainment 95%) | clusters {'tiny_answer': 3} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+2026-12-10T18:23:26Z	analyse	w03s-mtp2full16	-	-	OK	 class   wall s as logged s;  prefill-only   230.9 s;  empty/idle (waiting>0)   1.0 s;  empty/idle   0.0 s;  decode reqs   mean ms s;  book   leader first s s; 
+2026-12-10T18:23:26Z	analyse	w03s-mtp2full16-spec	-	-	OK	num_drafts_total 4232.0 num_draft_tokens_total 8464.0 num_accepted_tokens_total 5348.0 num_accepted_tokens_per_pos_total{position="0"} 3182.0 num_accepted_tokens_per_pos_total{position="1"} 2166.0  | generation_tokens 9572.0
+2026-12-10T18:23:26Z	note	q39	-	-	OK	MTP burst finished after 7 min, pod age 135 min
+2026-12-10T18:23:28Z	note	src	-	-	OK	q37_hx_diag.sh: 
+2026-12-10T18:23:31Z	note	overlay-drift	image:v1.3.2-diag1	-	RECORDED	site_drift=2 
+2026-12-10T18:28:40Z	run	stream-cand	image:v1.3.2-diag1 --warm --config /root/hermes/configs/experiments/a100/exp_v132_streamtrace.yaml	streamprobe:prime=en_sum_blank/14/0,en_sum_blank/43/0,en_sum_blank/5/0,en_sum_blank/134/0;repeat=2;with=en_sum/14/0;with_ids=en_sum_blank/14/0,en_sum_blank/14/1,en_sum_blank/14/0,en_sum_blank/14/1;ids=en_sum_blank/14/0,en_sum_blank/14/1,en_sum_blank/43/0,en_sum_blank/43/1,en_sum_blank/5/0,en_sum_blank/5/1,en_sum_blank/134/0,en_sum_blank/134/1	OK	summary without requests mode=image-overlay-arm startup_s=166 image=sha256:595240eb7368
+2026-12-10T18:28:42Z	note	overlay-drift	image:v1.3.2-diag1	-	RECORDED	site_drift=2 
+2026-12-10T18:33:52Z	run	stream-ref	image:v1.3.2-diag1 --warm --config /root/hermes/configs/experiments/a100/ref_bf16_streamtrace.yaml	streamprobe:prime=en_sum_blank/14/0,en_sum_blank/43/0,en_sum_blank/5/0,en_sum_blank/134/0;repeat=2;with=en_sum/14/0;with_ids=en_sum_blank/14/0,en_sum_blank/14/1,en_sum_blank/14/0,en_sum_blank/14/1;ids=en_sum_blank/14/0,en_sum_blank/14/1,en_sum_blank/43/0,en_sum_blank/43/1,en_sum_blank/5/0,en_sum_blank/5/1,en_sum_blank/134/0,en_sum_blank/134/1	OK	summary without requests mode=image-overlay-arm startup_s=61 image=sha256:595240eb7368
+2026-12-10T18:33:52Z	note	img-uid3	-	-	SKIPPED	pod age 145 min >= 0 min mark
+2026-12-10T18:33:53Z	analyse	slo-matrix	-	-	OK	results/a100pod/20261211-s2/slo_matrix.md (157 lines)
+2026-12-10T18:33:53Z	note	q37	-	-	OK	diagnostics finished after 10 min, pod age 145 min
+2026-12-10T18:33:55Z	note	src	-	-	OK	q36_hx_compare.sh: 
+2026-12-10T18:33:55Z	note	v130-w03s	-	-	SKIPPED	pod age 145 min >= 140 min mark
+2026-12-10T18:33:55Z	note	mmpp-cand	-	-	SKIPPED	pod age 145 min >= 145 min mark
+2026-12-10T18:33:55Z	note	lag-cand	-	-	SKIPPED	pod age 145 min >= 0 min mark
+2026-12-10T18:33:55Z	analyse	slo-matrix	-	-	OK	results/a100pod/20261211-s2/slo_matrix.md (157 lines)
+2026-12-10T18:33:55Z	note	q36	-	-	OK	comparison runs finished after 0 min, pod age 145 min
+2026-12-10T18:34:37Z	note	src	-	-	OK	q37_hx_diag.sh: 
+2026-12-10T18:34:37Z	note	stream-cand	-	-	SKIPPED	pod age 146 min >= 0 min mark
+2026-12-10T18:34:37Z	note	stream-ref	-	-	SKIPPED	pod age 146 min >= 0 min mark
+2026-12-10T18:34:39Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T18:36:36Z	run	img-uid3	image:v1.3.2-rc11 --warm --uid 12345	none	OK	summary without requests mode=image-overlay startup_s=103 image=sha256:724b3ee44063
+2026-12-10T18:36:36Z	analyse	img-uid3-start	-	-	OK	mode image-overlay startup_s 103 image sha256:724b3ee44063 config v1.3.2-parity model_ro write bits cleared (enforced for uid 12345) jit {"dir":"/tmp/.cache/triton","at_ready":281,"at_end":281} OVERLAY OK image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 files=156 site_drift=2
+2026-12-10T18:36:36Z	analyse	slo-matrix	-	-	OK	results/a100pod/20261211-s2/slo_matrix.md (157 lines)
+2026-12-10T18:36:36Z	note	q37	-	-	OK	diagnostics finished after 1 min, pod age 148 min
+2026-12-10T18:36:39Z	note	src	-	-	OK	q36_hx_compare.sh: 
+2026-12-10T18:36:39Z	note	v130-w03s	-	-	SKIPPED	pod age 148 min >= 140 min mark
+2026-12-10T18:36:41Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-10T18:45:03Z	run	mmpp-cand	image:v1.3.2-rc11 --warm --trace	stress:--scenario t6-mmpp-r02	OK	requests=60 lines=60 errors=0 qps=0.1679 mode=image-overlay startup_s=103 image=sha256:724b3ee44063
+2026-12-10T18:45:03Z	slo	mmpp-cand	R1 BF16 cold uncapped (official definition)	ALL	EVALUATED	joint 100% ttft_viol 0 tpot_viol 0 worst_ttft 2.544 worst_tpot 5.0 internal7x PASS qps 0.1679 valid_qps 0.1679 acc mean 1.0052 min 0.9995 peak 22.766 | joint pass at reference x m: 1.0:60 0.9:60 0.8:60 0.7:60 0.6:60 0.5:60
+2026-12-10T18:45:03Z	analyse	mmpp-cand-sustain	-	-	OK	| mmpp-cand | sustainable | 0.2011 | 0.81 | -0.0427 (-20%) | 12 | 100% R1 BF16 cold uncapped (official definition) | - |
+2026-12-10T18:45:03Z	analyse	mmpp-cand-violations	R1 BF16 cold uncapped (official definition)	-	OK	0 of 60 requests over 10x (attainment 100%) | clusters {} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+2026-12-10T18:45:04Z	analyse	mmpp-cand	-	-	OK	 class   wall s as logged s;  prefill-only   138.8 s;  decode-only, nothing waiting   91.5 s;  mixed   55.7 s;  decode-only, blocked, held (S3, all waiting)   39.7 s;  decode-only, blocked, policy (S6 budget/sprint, other)   2.2 s;  decode-only, blocked, kv-paced (admitted prefill waits for blocks)   1.4 s;  decode-only, blocked, kv-admission (head prompt does not fit)   1.2 s; 
+2026-12-10T18:45:04Z	analyse	mmpp-cand-kv	-	-	OK	kv_offload_total_bytes_total{transfer_type="CPU_to_GPU"} 0.0 kv_offload_total_bytes_total{transfer_type="GPU_to_CPU"} 2.1156626432e+010 kv_offload_total_time_total{transfer_type="CPU_to_GPU"} 0.0 kv_offload_total_time_total{transfer_type="GPU_to_CPU"} 1.6459218906164168 prompt_tokens_total 7.189678e+06 prompt_tokens_cached_by_source_total{source="device"} 5.95136e+06 prompt_tokens_cached_by_source_total{source="host"} 0.0 prompt_tokens_cached_by_source_total{source="p2p"} 0.0 prompt_tokens_cache | preempt lines 61
+2026-12-10T18:45:04Z	analyse	mmpp-cand-order	-	-	OK	preemptions 0; 'tmax_capped_steps': 20 'edf_reorders': 6 'oc_admits': 1 
+2026-12-10T18:45:04Z	note	lag-cand	-	-	SKIPPED	pod age 157 min >= 0 min mark
+2026-12-10T18:45:04Z	analyse	slo-matrix	-	-	OK	results/a100pod/20261211-s2/slo_matrix.md (174 lines)
+2026-12-10T18:45:04Z	note	q36	-	-	OK	comparison runs finished after 8 min, pod age 157 min

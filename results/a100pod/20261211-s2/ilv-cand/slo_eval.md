@@ -1,0 +1,1 @@
+| v1.3.2-parity | NVIDIA A100 80GB PCIe | T5 interleave 0.1 rps | R1 BF16 cold uncapped (official definition) | 0.0971 | 0.0971 | 60/60 | 60/60 | 100% | 8.00x | 2.96x | mean 1.003 min 0.920 PASS | 22.79 GiB |

@@ -1,0 +1,6 @@
+3 of 60 requests over 10x (attainment 95%) | clusters {'tiny_answer': 3} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+| Request | TTFT Ratio | TPOT Ratio | Primary Cause | Critical Stall | Out tokens |
+|---|---:|---:|---|---:|---:|
+| en_sum_blank/5/0 | 1.05x | 386.86x | tiny_answer | - | 4 |
+| en_sum_blank/5/1 | 1.05x | 38.79x | tiny_answer | - | 6 |
+| en_sum_blank/147/1 | 8.42x | 12.86x | tiny_answer | - | 4 |

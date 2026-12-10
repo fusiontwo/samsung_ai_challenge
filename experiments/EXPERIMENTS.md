@@ -1052,3 +1052,49 @@ Nsight Compute 2026.1 in a container with the profiling capability; the host's d
   L2 (hit rate 71%); what the multi-query kernel removes is that L2 traffic (-65%) and the repeated decompression.
 - Attention is 8 of 32 layers: end-to-end effect = w03s-mtp2mq against w03s-mtp2 (A100). The kernel runs only under
   speculation: **it is off in hermes:v1.3.2-rc11.**
+
+### Pod session 2 — final image rc11, v1.3.0 control, native MTP at full context (RunPod A100 80GB PCIe, 2026-12-11 01:09:57-03:46 KST)
+
+Pod o2swrwozdxq6jc, secure cloud, 2.09 $/h, EPYC 7763; about 157 min (~5.5 $); results pulled, 0 pods on the account (API, 03:46 and
+03:52 KST). Image `hermes:v1.3.2-rc11` (sha256:724b3ee4..., commit 70aff86). Reference `ref-cold`: BF16, uncapped, every request
+alone and cold, same pod. Run dir `results/a100pod/20261211-s2`. The plan in the manifest covers the first part; queues q34-q39
+and the repeat of `mmpp-cand` were added by the operator during the session. **Not the evaluator's 40GB card.**
+
+| Build | Workload | Raw = valid QPS | Joint SLO | Worst TTFT | Worst TPOT | Accuracy mean / min | Peak GiB |
+|---|---|---:|---|---:|---:|---|---:|
+| rc11 | official sample, cold start | 0.1082 | 60/60 | 3.08x | 7.75x | 0.9995 / 0.8681 | 22.746 |
+| rc11 | official sample | 0.1082 | 60/60 | 3.23x | 7.25x | 1.0013 / 0.918 | 22.767 |
+| rc11 | official sample | 0.1082 | 60/60 | 3.30x | 6.75x | 1.0052 / 0.9552 | 22.769 |
+| rc11 | returning books, 0.1 req/s | 0.0971 | 60/60 | 8.00x | 2.96x | 1.0027 / 0.9203 | 22.785 |
+| rc11 | compound bursts (Poisson with bursts of 6), mean 0.2 req/s | 0.1679 | 60/60 | 2.54x | 5.00x | 1.0052 / 0.9995 | 22.766 |
+| rc11 | burst of 60 | 0.2537 | 60/60 | 8.32x | 7.75x | 1.0006 / 0.9407 | 22.746 |
+| v1.3.0 | burst of 60 | 0.2404 | 60/60 | 8.71x | 5.75x | 1.0017 / 0.8145 | 22.875 |
+| rc11 | 22 books without reuse | 0.0504 | 22/22 | 7.76x | 6.00x | 0.9949 / 0.8239 | 22.863 |
+| v1.3.0 | 22 books without reuse | 0.0505 | 22/22 | 7.65x | 9.83x | 1.0082 / 0.8796 | 22.89 |
+| rc11 + MTP (`exp_v133_mtp2full16`) | burst of 60 | 0.2577, **valid 0** | 57/60 | 8.45x | 386.9x | 1.0031 / 0.9919 | 23.77 |
+
+- 0 errors in every completed run. `exp_v133_mtp2full` and `exp_v132_mtp2mq` did not start (one / a few KV blocks short).
+- **rc11 is not faster than v1.3.0:** the raw difference of 5.5% is the output length (9,222 against 10,610 tokens). At equal length
+  (MODEL) 0.252 against 0.251.
+- The overload without reuse does not reproduce the official failure: v1.3.0 passes 22/22. Cause still NOT DETERMINED.
+- Non-root start (uid 12345, third attempt): ready after 100 s. The first two attempts failed on the pod's set-up.
+- Returning books: host KV tier served 4.652M of 7.190M prompt tokens (79% of the queries left after the device cache), 79.5 GB
+  restored in 3.3 s, 21.2 GB stored in 2.0 s.
+- **Native MTP, why +2-3% only:** decode-only steps 5,140 -> 2,746 (2.26 tokens per step; 63% of the drafts accepted), but
+  prefill-carrying time 154.4 -> 169.4 s (attributed): the MTP layer runs over the whole prompt and LL-DCE is off. Two of the three TPOT
+  violations are one 0.95 s stall, `reduce_segments` compiled while serving.
+- **Kernels (one layer):** attention segment size 4K-32K = 165-178 TFLOP/s, 16K (today) 176: rejected. Multi-query decode, 3 tokens
+  per row: 1.06-1.11x of one token, 4.3-5.5x faster than stock for 1-2 rows, 15.6x for 4 rows.
+
+### EXP-080 — short answers on one clock (image `v1.3.2-diag1` = rc11 + stream trace, A100 80GB PCIe, session 2, `stream-cand` / `stream-ref`)
+
+24 requests each. Token generation 13.8-16.1 ms (rc11) and 13.3-15.8 ms (reference); next to a running summary 16.0 against 19.0 ms.
+vLLM primes the detokenizer with the whole prompt at the first token (30-99 ms, growing with the prompt), on both servers, so the
+client receives most of a 5-6 token answer at once: client TPOT 0.22-0.36 ms for prompts >= 144K. Details
+`docs/research/hx_1211/root_cause.md` section 4. No change of the stream path follows from this.
+
+### EXP-083 / 084 — MTP controls on the dev GPU (RTX 5080, FUNCTIONAL ONLY, 2026-12-11)
+
+- EXP-083 (`dev_spec_mtp_mq_trim16`): did not start, dev GPU memory held by another project's process. NOT MEASURED.
+- EXP-084 (`dev_spec_mtp_mq`, control for MTP-W): 19 / 19 requests, 0 errors, repeats identical; 601 drafts, accepted 73% at the first and
+  54% at the second position, 2.27 tokens per step.

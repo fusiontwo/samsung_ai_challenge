@@ -1,0 +1,12 @@
+{
+ "candidate": "results/a100pod/20261211-s2/img-official-1",
+ "reference": "results/a100pod/20261211-s2/ref-cold",
+ "factor": 10.0,
+ "num_requests": 60,
+ "violating_requests": 0,
+ "joint_attainment": 1.0,
+ "arrival_trace": true,
+ "clusters": {},
+ "unavoidable_under_this_reference": 0,
+ "rows": []
+}
