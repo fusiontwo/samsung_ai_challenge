@@ -1,0 +1,15 @@
+# RESEARCH ARM (v1.3.3 line): native MTP (k = 2, multi-query decode kernel) at the model's FULL context length, the
+# condition for MTP in a release (no request refused for its length). Ledger, A100 80GB PCIe, rc11 (measured, GiB):
+# budget 21.48 = 15.26 weights + context, 0.98 transient, 0.26 graphs, 4.62 KV (274 blocks); device peak 22.75 of 24.
+# MTP adds (dev GPU delta) 0.51 + 0.26 + 0.09 and makes a block 9/8 as large; one 262,144-token request needs 253
+# blocks = 4.69 GiB. So: margin 1.7 -> 0.9 (MODEL: device peak ~23.55) and graphs only for the row counts that occur
+# (a decode step of the burst has <= 8 rows x 3 tokens). NOT MEASURED; does it start at all is the first question.
+extends: exp_v132_mtp2mq.yaml
+name: exp-v133-mtp2full
+vllm_args:
+  max_model_len: 262144
+  max_num_seqs: 32
+  compilation_config:
+    cudagraph_capture_sizes: [1, 2, 3, 4, 6, 8, 12, 24, 48]
+hermes:
+  memory_margin_gib: 0.9

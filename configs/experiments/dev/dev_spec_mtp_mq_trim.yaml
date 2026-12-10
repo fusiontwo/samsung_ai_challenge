@@ -1,0 +1,8 @@
+# DEV ONLY (RTX 5080, functional only): dev_spec_mtp_mq + the trimmed graph list of exp_v133_mtp2full (does the engine take
+# it, what do the graphs cost, do decode rows still replay graphs).
+extends: dev_spec_mtp_mq.yaml
+name: dev-spec-mtp-mq-trim
+vllm_args:
+  max_num_seqs: 32
+  compilation_config:
+    cudagraph_capture_sizes: [1, 2, 3, 4, 6, 8, 12, 24, 48]

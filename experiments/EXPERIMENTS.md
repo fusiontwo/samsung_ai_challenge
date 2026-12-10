@@ -1030,3 +1030,25 @@ the follow-up of document 0 after five other documents. Run dir `results/dev-rtx
 - Documents 1 and 4 also share their 16-token answer when served from the device, so the equal hashes in EXP-078 were
   not a wrong prefix.
 - Limits: follow-up answers are 16 tokens long; greedy text, not logits, was compared.
+
+### EXP-081 — multi-query decode kernel: latency, DRAM reads, L2 (dev GPU RTX 5080, one attention layer, 2026-12-11 02:41-02:45 KST)
+
+`benchmarks/micro/pth_decode_mq_bench.py`, int8 per-token-head KV, rows of 3 query tokens (1 + k, k = 2), every row with its
+own KV pages (no prefix shared between rows: the kernel shares a KV tile between the tokens of ONE request). Counters:
+Nsight Compute 2026.1 in a container with the profiling capability; the host's driver setting is unchanged. Files
+`results/dev-rtx5080/exp081-mq-kernel/` (`latency.json`, `ncu.csv`, `ncu.md`). **Not an A100 measurement.**
+
+| rows x context | stock, ms | pseudo-rows, ms | **multi-query, ms** | one token per row, ms | DRAM read stock / pseudo / mq / one, MB | L2 read stock / pseudo / mq / one, MB |
+|---|---:|---:|---:|---:|---|---|
+| 1 x 200K | 1.602 | 1.009 | **0.560** | 0.524 | 417 / 419 / 429 / 420 | 419 / 1453 / 505 / 487 |
+| 1 x 120K | 0.982 | 0.627 | **0.361** | 0.350 | 251 / 257 / 263 / 254 | 253 / 878 / 315 / 296 |
+| 1 x 70K | 0.590 | 0.385 | **0.220** | 0.213 | 147 / 149 / 158 / 150 | 148 / 512 / 196 / 176 |
+| 100K + 70K | 1.203 | 0.881 | **0.464** | 0.472 | 356 / 357 / 367 / 358 | 362 / 1237 / 423 / 412 |
+| 4 x 40K | 3.589 | 0.826 | **0.456** | 0.428 | 333 / 336 / 346 / 337 | 338 / 1165 / 399 / 388 |
+
+- Three query tokens cost 0.98-1.07x of one. Against the stock kernel 2.6-2.9x faster (7.9x with 4 rows), against
+  pseudo-rows 1.7-1.9x.
+- **DRAM reads are not lower:** every path reads the KV once from DRAM. Pseudo-rows get their second and third read from
+  L2 (hit rate 71%); what the multi-query kernel removes is that L2 traffic (-65%) and the repeated decompression.
+- Attention is 8 of 32 layers: end-to-end effect = w03s-mtp2mq against w03s-mtp2 (A100). The kernel runs only under
+  speculation: **it is off in hermes:v1.3.2-rc11.**

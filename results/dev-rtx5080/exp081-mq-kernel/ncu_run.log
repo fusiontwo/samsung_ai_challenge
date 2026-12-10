@@ -1,0 +1,8 @@
+W1210 17:42:06.613000 70 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1210 17:42:06.613000 70 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1210 17:42:06.614000 70 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+{"lens": [200000], "qt": 3, "kv_MB_once": 416.0}
+{"lens": [120000], "qt": 3, "kv_MB_once": 249.6}
+{"lens": [70000], "qt": 3, "kv_MB_once": 145.6}
+{"lens": [100000, 70000], "qt": 3, "kv_MB_once": 353.6}
+{"lens": [40000, 40000, 40000, 40000], "qt": 3, "kv_MB_once": 332.8}

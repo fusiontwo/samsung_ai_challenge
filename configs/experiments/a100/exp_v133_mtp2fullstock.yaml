@@ -1,0 +1,7 @@
+# RESEARCH ARM: exp_v133_mtp2full with speculative rows on vLLM's stock kernel (HERMES_PTH_DEC_SPEC=0): the end-to-end
+# value of the multi-query decode kernel, everything else equal.
+extends: exp_v133_mtp2full.yaml
+name: exp-v133-mtp2fullstock
+hermes:
+  env:
+    HERMES_PTH_DEC_SPEC: "0"

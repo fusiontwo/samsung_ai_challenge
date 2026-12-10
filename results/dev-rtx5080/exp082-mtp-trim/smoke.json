@@ -1,0 +1,48 @@
+{
+ "summary": {
+  "requests": 3,
+  "errors": 0,
+  "repeat_identical": true,
+  "ended_before_half_max_tokens": 0,
+  "finish_reasons": {
+   "length": 3
+  },
+  "max_tpot_ms": 84.5031100317202,
+  "max_ttft_s": 11.586538964002102
+ },
+ "requests": [
+  {
+   "doc": 0,
+   "k": 0,
+   "tokens": 64,
+   "ttft_s": 11.586538964002102,
+   "tpot_ms": 84.5031100317202,
+   "error": null,
+   "max_tokens": 64,
+   "finish": "length",
+   "output_sha1": "9c980d55529d6be8"
+  },
+  {
+   "doc": 0,
+   "k": 1,
+   "tokens": 16,
+   "ttft_s": 11.304147628994542,
+   "tpot_ms": 65.38035120029235,
+   "error": null,
+   "max_tokens": 16,
+   "finish": "length",
+   "output_sha1": "1e21fd0488757409"
+  },
+  {
+   "doc": 0,
+   "k": "repeat",
+   "tokens": 16,
+   "ttft_s": 3.1703600870023365,
+   "tpot_ms": 65.45476366639681,
+   "error": null,
+   "max_tokens": 16,
+   "finish": "length",
+   "output_sha1": "1e21fd0488757409"
+  }
+ ]
+}
