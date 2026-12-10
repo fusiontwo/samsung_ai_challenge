@@ -3,11 +3,15 @@
 ## Goal
 Highest **valid** QPS in the Samsung AI System Challenge 26/27: serve Qwen3.5-9B (BF16 weights) on one A100 40GB
 with ≤24GiB GPU memory, zero errors, accuracy ≥95% of the BF16/BF16 baseline on average and ≥60% per request,
-TTFT and TPOT ≤10× single-run values. Full rules: `docs/competition_rules.md`; allowed/forbidden: `docs/compliance_matrix.md`.
+TTFT and TPOT ≤10× single-run values (reference = the organizers' uncapped Baseline, each request alone and cold;
+official Q&A 2026-12-10). Full rules: `docs/competition_rules.md`; allowed/forbidden: `docs/compliance_matrix.md`.
 
 ## Hard prohibitions (never, in any config that can be released)
-- Weight quantization/pruning, a different model, training/distillation, any draft model; built-in MTP stays **off**
-  until the organizers confirm in writing.
+- Weight quantization/pruning, a different model, training/distillation, any separate draft model. (The model's own
+  MTP head and prompt lookup are ALLOWED since the official Q&A of 2026-12-10, compliance rows 4 / 4b; they go into
+  a release only after an A100 measurement of the image that carries them.)
+- Sparse / approximate attention, activation INT8, DFloat11-style weight compression: no explicit permission, never in
+  an official candidate (compliance row 23).
 - Changing/ignoring prompt, max_tokens, temperature; re-applying the chat template (prompts arrive templated).
 - Dummy tokens or fake stream timing; retries/dummy answers that hide failures.
 - UVM/managed memory, hiding GPU memory in other processes, UVA zero-copy weight access (dev-only, see matrix row 9).

@@ -1,0 +1,10 @@
+# DEV (RTX 5080, functional only): the production config + the model's NATIVE MTP head as the speculator
+# (vLLM `qwen3_5_mtp`; no other weights). Allowed by the official Q&A relayed by the user on 2026-12-10 ~21:30 KST
+# (docs/competition_rules.md, compliance row 4). Question of this config: does it run with the HERMES kernels and
+# scheduler at all, are greedy outputs unchanged, how many forwards does it save.
+extends: dev_prod_graph_hostkv4.yaml
+name: dev-spec-mtp
+vllm_args:
+  speculative_config:
+    method: mtp
+    num_speculative_tokens: 2

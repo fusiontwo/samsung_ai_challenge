@@ -17,6 +17,8 @@
 #   B3-B5 (evening of 2026-12-10, from the closed-loop simulator, all MODEL): see configs/production/submission.yaml
 #       (S10 robust decode reference for the TPOT target, S11 overload order, deadline factor 10). Arms: exp_v132_rc4
 #       (none of them = what hermes:v1.3.2-rc4 bakes), exp_v132_noshed, exp_v132_edf7.
+#   B6  (S12, after the official Q&A of 2026-12-10: reference = uncapped Baseline, per request, cold): see the
+#       production config. Arms: exp_v132_s7ref (S12 off = rc6), exp_v132_pf100 (TTFT deadlines on our own prefill).
 extends: release_v131.yaml
 name: v1.3.2-parity
 hermes:
@@ -28,3 +30,8 @@ hermes:
     HERMES_SLO_SPRINT_GUARD_NEXT: "1" # B4 (S10): sprint guard counts the step that decodes the paused request
     HERMES_SLO_DEC_REF_Q: "0.25"      # B4 (S10): TPOT target from the lower quartile of the decode-only steps
     HERMES_SLO_EDF_SHED: "1"          # B5 (S11): overload order (Moore-Hodgson); EDF while every bound is reachable
+    HERMES_SLO_REF_DEC0: "0.01186"    # B6 (S12): TPOT target = kappa x the measured cold reference TPOT of the request
+    HERMES_SLO_REF_DEC_CTX: "0.01986"
+    HERMES_SLO_OWN_CAL0: "0.01344"
+    HERMES_SLO_OWN_CAL_CTX: "0.0126"
+    HERMES_SLO_REF_PF_RATIO: "1.08"   # B6 (S12): TTFT deadlines = multiples of 1.08 x own cold prefill (reference's cold TTFT)

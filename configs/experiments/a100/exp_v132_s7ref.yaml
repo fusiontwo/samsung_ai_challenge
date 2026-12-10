@@ -1,0 +1,9 @@
+# ARM of the v1.3.2 candidate: S12 OFF (TPOT target = kappa x 0.85 x own step, TTFT deadlines = multiples of our own
+# cold prefill) = the scheduling of hermes:v1.3.2-rc6. NOT MEASURED.
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-s7ref
+hermes:
+  env:
+    HERMES_SLO_REF_DEC0: "0"
+    HERMES_SLO_REF_DEC_CTX: "0"
+    HERMES_SLO_REF_PF_RATIO: "1.0"

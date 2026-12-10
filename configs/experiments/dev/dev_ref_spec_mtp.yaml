@@ -1,0 +1,9 @@
+# DEV (RTX 5080, functional only): STOCK vLLM (BF16 / BF16, no HERMES kernel, eager) + the native MTP head.
+# Control for dev_spec_mtp: does vLLM v0.34 itself run MTP on this checkpoint on this host.
+extends: dev_ref_bf16.yaml
+name: dev-ref-spec-mtp
+vllm_args:
+  max_model_len: 32768
+  speculative_config:
+    method: mtp
+    num_speculative_tokens: 2

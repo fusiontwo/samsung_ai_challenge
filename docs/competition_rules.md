@@ -62,14 +62,35 @@ Sources read on 2026-12-04 (KST). No page shows a last-updated date. If the offi
 - Multiple GPUs, external nodes or networks; tampering with the evaluation client or harness or with measured values.
 - Sharing code with other teams during the competition.
 
+## Official Q&A, confirmed 2026-12-10 (relayed by the user at ~21:30 KST; the text of the answers is not in this repo)
+These answers override anything below or elsewhere in the repo that says otherwise.
+1. **SLO reference** = the organizers' **Baseline**, each request run **alone and cold**. The Baseline has **no 24 GiB
+   GPU memory cap**. -> our reference is stock vLLM, BF16 weights / BF16 KV, uncapped, prefix cache off, one request
+   at a time, on the same GPU: `configs/baseline/ref_bf16_uncapped_cold.yaml`. A reference measured under the 24 GiB
+   cap is not the official one.
+2. **Warm cache is not an official SLO condition.** A cache-hit follow-up is judged against its own cold single run.
+3. **The SLO is judged per request** (TTFT and TPOT of each request against 10x its own reference values).
+4. **Allowed: native MTP speculative decoding**, and **candidate tokens taken from the request's own prompt or output
+   and verified by the designated model** (prompt lookup / n-gram). A separate draft model stays prohibited.
+5. **Allowed: BF16 embedding table offloaded to the CPU.**
+6. **Allowed: calibration files** made from public, general data unrelated to the evaluation data.
+7. **Evaluator:** 512 GiB CPU memory, 512 GiB shm, 1 TB NVMe, NVIDIA driver 590.48.01, no GPUDirect Storage; the
+   container must be ready within **15 minutes**; the **24 GiB cap applies from initialization** through the run.
+8. **Accuracy metric = ROUGE-Lsum F1.** (Checked 2026-12-10: every internal client scores with the unmodified official
+   `sample_workloads.score()` = `rouge_scorer.RougeScorer(["rougeLsum"], use_stemmer=False)`, F-measure, maximum
+   over the references when there are several: `bench.py`, `benchmarks/official/single_run.py`,
+   `benchmarks/stress/loadgen.py`; `gates.py` and `slo_eval.py` read those scores.)
+9. Not explicitly allowed, therefore kept out of every official candidate: sparse / approximate attention,
+   activation INT8, DFloat11-style weight compression.
+
 ## Open questions (send to organizers via /qna before relying on these)
-1. Is the model's **built-in MTP head** (self-speculative decoding, no separate model) allowed? Not mentioned by name.
-   **Decision: disabled in every submission config until answered.**
+1. ~~Is the model's built-in MTP head allowed?~~ **Answered 2026-12-10: allowed** (Q&A item 4 above), as is
+   prompt lookup. The launcher guard allows exactly these methods (`launch.check_speculative`).
 2. Is the per-request 60% floor part of ranking eligibility? (We assume yes.)
 3. How is the 24GiB cap measured (NVML per-process, total used, cgroup)? Does pinned host memory mapped into the GPU
    address space (zero-copy UVA, used by vLLM `--cpu-offload-gb`) count as circumvention? **Decision: we do not use UVA
    zero-copy weight access in submissions; host-side data reaches the GPU only through explicit copies.**
-4. Container host-memory limit (rules say offload must stay "within the container memory limit"; the limit is not published).
+4. ~~Container host-memory limit~~ **Answered 2026-12-10:** 512 GiB CPU memory and 512 GiB shm (Q&A item 7).
 
 ## Timeline (KST)
 - Stage 1 online: 2026-12-01 14:00 → 2027-01-02 23:59:59.

@@ -67,7 +67,9 @@ SLO_NUM = {"HERMES_SLO_REF_STEP_RATIO": "ref_step_ratio", "HERMES_SLO_TMAX_S": "
            "HERMES_SLO_EDF_FACTOR": "edf_factor", "HERMES_SLO_TTFT_TARGET": "ttft_target",
            "HERMES_SLO_PARITY_GAIN": "parity_gain", "HERMES_SLO_DEFER_S": "defer",
            "HERMES_SLO_DEC_REF_Q": "dec_ref_q", "HERMES_SLO_SHED_FACTOR": "shed_factor",
-           "HERMES_SLO_SHED_MAX_WAIT_S": "shed_max_wait"}
+           "HERMES_SLO_SHED_MAX_WAIT_S": "shed_max_wait", "HERMES_SLO_REF_DEC0": "ref_dec0",
+           "HERMES_SLO_REF_DEC_CTX": "ref_dec_ctx", "HERMES_SLO_OWN_CAL0": "own_cal0",
+           "HERMES_SLO_OWN_CAL_CTX": "own_cal_ctx", "HERMES_SLO_REF_PF_RATIO": "ref_pf_ratio"}
 SLO_NUM_S7 = {"HERMES_SLO_KAPPA": "kappa", "HERMES_SLO_KAPPA_MAX": "kappa_max", "HERMES_SLO_KAPPA_EMERG": "kappa_emerg"}   # checked when S7 is requested
 
 

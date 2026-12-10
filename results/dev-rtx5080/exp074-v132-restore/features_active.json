@@ -1,0 +1,47 @@
+{
+ "features_line": true,
+ "requested": {
+  "HERMES_EMBED_ON_CPU": "ACTIVE",
+  "HERMES_EMB_SO": "ACTIVE",
+  "HERMES_GDN_BV8": "ACTIVE",
+  "HERMES_FE_TOK": "ACTIVE",
+  "HERMES_PREFIX_DEFER": "ACTIVE",
+  "HERMES_PREFIX_PIN": "ACTIVE",
+  "HERMES_HOSTKV_PRIVATE": "ACTIVE",
+  "HERMES_PTH_SEG": "ACTIVE",
+  "HERMES_PTH_DEC": "ACTIVE",
+  "HERMES_PTH_LLDCE": "ACTIVE",
+  "HERMES_SLO": "ACTIVE",
+  "HERMES_EXPANDABLE_SEGMENTS": "ACTIVE",
+  "HERMES_SLO_OVERCOMMIT": "ACTIVE",
+  "HERMES_SLO_SIB_RESERVE": "ACTIVE",
+  "HERMES_SLO_OC_PACE_IDLE": "ACTIVE",
+  "HERMES_SLO_READY_FIRST": "ACTIVE",
+  "HERMES_SLO_SPRINT_GUARD": "ACTIVE",
+  "HERMES_SLO_KAPPA_PARITY": "ACTIVE",
+  "HERMES_SLO_SPRINT_GUARD_NEXT": "ACTIVE",
+  "HERMES_SLO_EDF_SHED": "ACTIVE",
+  "HERMES_SLO_REF_STEP_RATIO": "ACTIVE",
+  "HERMES_SLO_TMAX_S": "ACTIVE",
+  "HERMES_SLO_EDF_FACTOR": "ACTIVE",
+  "HERMES_SLO_TTFT_TARGET": "ACTIVE",
+  "HERMES_SLO_DEC_REF_Q": "ACTIVE",
+  "HERMES_SLO_KAPPA": "ACTIVE",
+  "HERMES_SLO_KAPPA_MAX": "ACTIVE",
+  "HERMES_SLO_BANK": "ACTIVE"
+ },
+ "not_active": [],
+ "unverified": [],
+ "jit_first_use_in_serving": [
+  "_fused_gdn_gated_rms_norm_kernel",
+  "_merge_kernel",
+  "kernel_unified_attention"
+ ],
+ "jit_cache": {
+  "dir": "/tmp/.cache/triton",
+  "at_ready": 74,
+  "at_end": 79
+ },
+ "run": "results/dev-rtx5080/exp074-v132-restore",
+ "verdict": "ALL_ACTIVE"
+}

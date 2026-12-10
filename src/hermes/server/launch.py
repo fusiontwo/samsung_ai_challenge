@@ -25,11 +25,38 @@ GiB = 1 << 30
 # Keys that may never appear in any config that can be released.
 FORBIDDEN_ALWAYS = {
     "quantization": "weight quantization is prohibited (BF16 fixed)",
-    "speculative_config": "speculative decoding (draft model / built-in MTP) disabled until organizers confirm",
     "speculative_model": "separate draft model is prohibited",
-    "num_speculative_tokens": "speculative decoding disabled",
+    "num_speculative_tokens": "set it inside speculative_config",
     "load_format": "weights must be loaded unchanged from /model",
 }
+# Speculative decoding. Official Q&A (relayed by the user 2026-12-10 ~21:30 KST, docs/competition_rules.md): ALLOWED are
+# the model's native MTP head and candidates taken from the request's own prompt / output, verified by the designated
+# model; a separate draft model stays prohibited. So: only these methods, never a `model` entry that names other
+# weights, and no cache of OTHER requests' outputs (suffix decoding's global cache).
+SPEC_METHODS_ALLOWED = {
+    "mtp": "native MTP head of the served checkpoint",
+    "qwen3_5_mtp": "native MTP head of the served checkpoint",
+    "ngram": "prompt lookup: n-grams of the request's own prompt and output",
+    "ngram_gpu": "prompt lookup: n-grams of the request's own prompt and output",
+    "suffix": "suffix match over the request's own prompt and output (global cache must be 0)",
+}
+
+
+def check_speculative(sc) -> list[str]:
+    if not isinstance(sc, dict):
+        return ["speculative_config: must be a mapping with an allowed method"]
+    errs = []
+    method = sc.get("method")
+    if method not in SPEC_METHODS_ALLOWED:
+        errs.append(f"speculative_config.method={method}: only {sorted(SPEC_METHODS_ALLOWED)} are allowed "
+                    "(native MTP, or candidates from the request's own prompt / output); a draft model is prohibited")
+    model = sc.get("model")
+    if model not in (None, "/model", "${MODEL_PATH}"):
+        errs.append(f"speculative_config.model={model}: no weights other than the served checkpoint")
+    if method == "suffix" and int(sc.get("suffix_decoding_max_cached_requests", 0) or 0) != 0:
+        errs.append("speculative_config: suffix decoding must not cache other requests' outputs "
+                    "(suffix_decoding_max_cached_requests: 0)")
+    return errs
 # Keys allowed only in dev configs (configs/experiments with dev_only: true).
 FORBIDDEN_PRODUCTION = {
     "cpu_offload_gb": "zero-copy UVA weight access: compliance unclear, dev-only",
@@ -62,6 +89,8 @@ def check_compliance(cfg: dict) -> list[str]:
     for k, why in FORBIDDEN_ALWAYS.items():
         if k in va:
             errs.append(f"{k}: {why}")
+    if "speculative_config" in va:
+        errs += check_speculative(va["speculative_config"])
     h = cfg.get("hermes", {}) or {}
     if str(h.get("embed_on_cpu", "")).lower() == "uva" and not h.get("dev_only"):
         errs.append("embed_on_cpu=uva: zero-copy UVA weight access, compliance unclear, dev-only")

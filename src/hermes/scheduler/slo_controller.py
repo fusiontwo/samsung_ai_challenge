@@ -139,6 +139,31 @@ KAPPA_KV = float(os.environ.get("HERMES_SLO_KAPPA_KV", "0"))
 #   whole answer ends at 10.0-11.7x the reference: over the limit by construction. tau = kappa x REF_STEP_RATIO x step
 #   makes kappa a multiple of the reference's TPOT.
 REF_STEP_RATIO = float(os.environ.get("HERMES_SLO_REF_STEP_RATIO", "1.0"))
+# S12 (2026-12-10 21:30 KST). Official Q&A: the SLO reference is the organizers' Baseline, every request ALONE and
+# COLD, without the 24 GiB cap, judged per request. So both limits are anchored to that reference, per request:
+#   TPOT  REF_DEC0 + REF_DEC_CTX x (context in Mtok) is the reference's TPOT, OWN_CAL0 + OWN_CAL_CTX x context our own
+#         batch-1 decode step ON THE SAME GPU (calibration pair). Their quotient replaces the constant REF_STEP_RATIO:
+#         tau = kappa x (reference TPOT / own step at this context) x own step as measured online, i.e. kappa is a
+#         multiple of the reference's TPOT of THIS request on whatever GPU runs (both stacks scale with the GPU).
+#         Measured, uncapped BF16 baseline, per-request cold: A100 80GB PCIe 2026-12-10 0.01186 + 0.01986 c (10 long
+#         answers, 71K-208K tokens, residual <= 0.5%); A100-SXM4 2026-12-08 0.01148 + 0.01842 c. Own step on the PCIe
+#         pod (v1.3.0 source build, 1 row): 0.01344 + 0.0126 c. Quotient 0.93 at 71K .. 0.99 at 208K (S7 assumed 0.85
+#         from steps with 1-2 rows and larger contexts). REF_DEC0 = 0 = off (S7's constant).
+#   TTFT  REF_PF_RATIO = reference cold TTFT / our own cold prefill of the same prompt (measured 1.12-1.22 on the
+#         PCIe pod: our prefill is faster). It scales the single-run time every TTFT deadline is a multiple of (EDF
+#         order, S11 feasibility, the projection that drives kappa). 1.0 = our own prefill time (tighter than the rule).
+REF_DEC0 = float(os.environ.get("HERMES_SLO_REF_DEC0", "0"))
+REF_DEC_CTX = float(os.environ.get("HERMES_SLO_REF_DEC_CTX", "0"))
+OWN_CAL0 = float(os.environ.get("HERMES_SLO_OWN_CAL0", "0.01344"))
+OWN_CAL_CTX = float(os.environ.get("HERMES_SLO_OWN_CAL_CTX", "0.0126"))
+REF_PF_RATIO = float(os.environ.get("HERMES_SLO_REF_PF_RATIO", "1.0"))
+
+
+def ref_ratio(c_mtok: float) -> float:
+    """Reference TPOT / our own batch-1 decode step for a request with c_mtok of context (S12), else S7's constant."""
+    if REF_DEC0 > 0:
+        return min(max((REF_DEC0 + REF_DEC_CTX * c_mtok) / (OWN_CAL0 + OWN_CAL_CTX * c_mtok), 0.5), 1.5)
+    return REF_STEP_RATIO
 # READY_FIRST: a waiting request that needs only its own short remainder (prefix already on the GPU) is served as
 #   soon as the TPOT allowance covers that remainder; without it, full-chunk banking (I-19) makes it wait for up to
 #   BANK_MAX decode-only steps and then ride a full chunk of another document (~0.5 s + 0.6-1.6 s on an A100).
@@ -411,7 +436,7 @@ def shed_order(st: _State, sched, head, order, now, wall_now):
     if PARITY_DUTY and any(r.num_computed_tokens >= r.num_prompt_tokens
                            and (getattr(getattr(r, "sampling_params", None), "max_tokens", None) is None
                                 or r.sampling_params.max_tokens > SHORT_MAX) for r in sched.running):
-        stretch = 1.0 / max(1.0 - 1.0 / max(st.kappa * REF_STEP_RATIO, 1.01), 0.25)
+        stretch = 1.0 / max(1.0 - 1.0 / max(st.kappa * ref_ratio(0.1), 1.01), 0.25)
     t = st.inflight_remaining(now)                  # time until the GPU is free for the first waiting document
     for r in sched.running:
         left = r.num_prompt_tokens - r.num_computed_tokens
@@ -421,7 +446,7 @@ def shed_order(st: _State, sched, head, order, now, wall_now):
     for i in order:
         r = head[i]
         h = getattr(r, "block_hashes", None) or ()
-        single = model.prefill_time(0, r.num_prompt_tokens, b)
+        single = REF_PF_RATIO * model.prefill_time(0, r.num_prompt_tokens, b)
         due = r.arrival_time + SHED_FACTOR * single - wall_now
         j = by_doc.get(h[0]) if h else None
         if j is None:
@@ -483,7 +508,7 @@ def edf_reorder(st: _State, sched, now=None, wall_now=None) -> bool:
     if len(slots) < 2:
         return False
     b = sched.max_num_scheduled_tokens
-    key = {i: head[i].arrival_time + EDF_FACTOR * st.model.prefill_time(0, head[i].num_prompt_tokens, b)
+    key = {i: head[i].arrival_time + EDF_FACTOR * REF_PF_RATIO * st.model.prefill_time(0, head[i].num_prompt_tokens, b)
            for i in slots}
     order = sorted(slots, key=lambda i: (key[i], i))
     if EDF_SHED and now is not None and wall_now is not None:
@@ -914,7 +939,8 @@ def decode_allowance(st: _State, r, now, t_start, model):
             STATS["first_fallback"] += 1
         else:
             f = t_start
-    tau = st.kappa * REF_STEP_RATIO * min(model.decode_ref(r.num_computed_tokens / 1e6), DEC_CAP_S)
+    c_mtok = r.num_computed_tokens / 1e6
+    tau = st.kappa * ref_ratio(c_mtok) * min(model.decode_ref(c_mtok), DEC_CAP_S)
     # The client divides by (text tokens - 1) and the final EOS step carries no text, so the token this step
     # produces may be EOS: worst case is n-1 counted intervals spanning n steps (n >= 2); for n == 1 the
     # client's TPOT exists only if this token is text (1 interval).
@@ -957,10 +983,10 @@ def plan_step(st: _State, sched, now, wall_now):
                 or r.sampling_params.max_tokens > SHORT_MAX for r in decodes):
             # a long decode shares every tau with the prefill: the queue advances at the duty cycle of the kappa in
             # force (previous step's value; bounded so a floor near 1/REF_STEP_RATIO cannot blow the projection up)
-            stretch = 1.0 / max(1.0 - 1.0 / max(kappa_prev * REF_STEP_RATIO, 1.01), 0.25)
+            stretch = 1.0 / max(1.0 - 1.0 / max(kappa_prev * ref_ratio(0.1), 1.01), 0.25)
         for r, start in queue:
             t += stretch * model.prefill_time(start, r.num_prompt_tokens - start, budget0)
-            single = model.prefill_time(0, r.num_prompt_tokens, budget0)
+            single = REF_PF_RATIO * model.prefill_time(0, r.num_prompt_tokens, budget0)
             if single > 0:
                 worst = max(worst, (wall_now - r.arrival_time + t) / single)
         if KAPPA_PARITY:
@@ -1283,4 +1309,5 @@ def install() -> None:
          f"ref_step_ratio={REF_STEP_RATIO}, ready_first={READY_FIRST}, edf_factor={EDF_FACTOR}, "
          f"kappa_parity={KAPPA_PARITY}, parity_gain={PARITY_GAIN}, parity_duty={PARITY_DUTY}, defer={DEFER_S}, "
          f"dec_ref_q={DEC_REF_Q}, sprint_guard_next={SPRINT_GUARD_NEXT}, edf_shed={EDF_SHED}, "
-         f"shed_factor={SHED_FACTOR}, shed_max_wait={SHED_MAX_WAIT_S})")
+         f"shed_factor={SHED_FACTOR}, shed_max_wait={SHED_MAX_WAIT_S}, ref_dec0={REF_DEC0}, ref_dec_ctx={REF_DEC_CTX}, "
+         f"own_cal0={OWN_CAL0}, own_cal_ctx={OWN_CAL_CTX}, ref_pf_ratio={REF_PF_RATIO})")

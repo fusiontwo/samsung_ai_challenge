@@ -753,6 +753,10 @@ class _PinnedRing:
 QWEN35_IMPLS = ("vllm.models.qwen3_5.nvidia.model", "vllm.model_executor.models.qwen3_5")
 
 
+QWEN35_MTP_IMPLS = ("vllm.models.qwen3_5.nvidia.mtp",)
+_HOST_EMBED: dict = {}      # "cpu": the pinned host table (set by the target's load_weights hook), "so": MTP gatherer
+
+
 def _patch_embed_on_cpu(mode: str) -> None:
     import importlib
 
@@ -763,6 +767,81 @@ def _patch_embed_on_cpu(mode: str) -> None:
             _log("skip %s (%s)", modname, type(e).__name__)
             continue
         _patch_embed_class(mod.Qwen3_5ForConditionalGeneration, mode)
+    if mode == "copy":
+        _patch_mtp_embed_on_cpu()
+
+
+def _patch_mtp_embed_on_cpu() -> None:
+    """Native MTP head (speculative_config method mtp) with the embedding table in host memory. vLLM lets the draft
+    model share the TARGET's embed_tokens module (maybe_share_target_embed), whose GPU storage the load hook below
+    releases; so the draft's lookups read the same pinned host table (same BF16 rows: exact). A host gather cannot
+    be recorded in a CUDA graph, so the draft model's own graphs are off (it is one decoder layer; the target model's
+    graphs are unchanged: its embeddings are computed outside the graph already). No effect without a speculator."""
+    import importlib
+
+    import torch
+
+    for modname in QWEN35_MTP_IMPLS:
+        try:
+            cls = importlib.import_module(modname).Qwen3_5MultiTokenPredictor
+        except Exception as e:  # pragma: no cover - depends on the vLLM build
+            _log("skip %s (%s)", modname, type(e).__name__)
+            continue
+        orig = cls.embed_input_ids
+
+        def embed_input_ids(self, input_ids, _orig=orig):
+            cpu = _HOST_EMBED.get("cpu")
+            if cpu is None or self.embed_tokens.weight.shape[0] != 0:
+                return _orig(self, input_ids)
+            shape = tuple(input_ids.shape)
+            ids = input_ids.reshape(-1)
+            so = _HOST_EMBED.get("so")
+            if so is None and "so" not in _HOST_EMBED and os.environ.get("HERMES_EMB_SO", "0") == "1":
+                try:
+                    from hermes.engine import emb_so
+                    # its own slots: target and draft lookups of two steps in flight never wait for each other
+                    so = _HOST_EMBED["so"] = emb_so.Gatherer(cpu, slots=8)
+                    _log("plugin: MTP draft embeddings from the host table, EMB-SO stream-ordered gather active")
+                except Exception as e:  # noqa: BLE001
+                    _HOST_EMBED["so"] = None
+                    _log("plugin: MTP draft embeddings from the host table, synchronous gather (%s: %s)",
+                         type(e).__name__, e)
+            if so is not None:
+                try:
+                    return so(ids).view(*shape, cpu.shape[1])
+                except Exception as e:  # noqa: BLE001
+                    if torch.cuda.is_current_stream_capturing():
+                        raise
+                    _HOST_EMBED["so"] = None        # zero-error rule: same rows through the synchronous gather
+                    _HOST_EMBED["so_failed"] = so
+                    try:
+                        so.drain()
+                        torch.cuda.current_stream().synchronize()
+                    except Exception as e2:  # noqa: BLE001
+                        _log("plugin: MTP EMB-SO drain after failure: %s: %s", type(e2).__name__, e2)
+                    _log("plugin: MTP EMB-SO disabled after a runtime error, synchronous gather from now on (%s: %s)",
+                         type(e).__name__, e)
+            rows = torch.index_select(cpu, 0, ids.to("cpu").long())
+            return rows.to(input_ids.device).view(*shape, cpu.shape[1])
+
+        cls.embed_input_ids = embed_input_ids
+        _log("plugin: embed_on_cpu=copy patch installed on %s.%s", cls.__module__, cls.__name__)
+    try:
+        from vllm.config.compilation import CUDAGraphMode
+        from vllm.v1.worker.gpu.spec_decode.target_dependent_ar.speculator import TargetDependentARSpeculator as spec
+    except Exception as e:  # pragma: no cover - depends on the vLLM build
+        _log("skip draft-graph patch (%s)", type(e).__name__)
+        return
+    orig_init = spec.init_cudagraph_manager
+
+    def init_cudagraph_manager(self, cudagraph_mode):
+        if cudagraph_mode != CUDAGraphMode.NONE:    # installed only with HERMES_EMBED_ON_CPU=copy
+            _log("plugin: draft model CUDA graphs off (%s -> NONE): its embeddings are gathered from host memory",
+                 cudagraph_mode.name)
+            cudagraph_mode = CUDAGraphMode.NONE
+        return orig_init(self, cudagraph_mode)
+
+    spec.init_cudagraph_manager = init_cudagraph_manager
 
 
 def _patch_embed_class(cls, mode: str) -> None:
@@ -781,6 +860,8 @@ def _patch_embed_class(cls, mode: str) -> None:
         cpu = torch.empty(w.shape, dtype=w.dtype, pin_memory=True)
         cpu.copy_(w.detach())
         self._hermes_embed_cpu = cpu
+        if mode == "copy":
+            _HOST_EMBED["cpu"] = cpu
         if mode == "uva":
             from vllm.utils.torch_utils import get_accelerator_view_from_cpu_tensor
             w.data = get_accelerator_view_from_cpu_tensor(cpu)

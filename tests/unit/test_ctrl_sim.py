@@ -189,21 +189,36 @@ def test_restored_prefix_is_not_blocked_behind_a_preempted_request():
 # ----------------------------------------------------------------------------------------------------------------
 V131_BOUND = cs.POLICIES["v131"]["KAPPA_MAX"] * cs.POLICIES["v131"]["REF_STEP_RATIO"]      # 6.5 x 0.85 own steps
 TOL = 1.05      # step noise (sd 3%) and the error of the online step model; observed excess 0.2-2.3%
+MEASURED_REF = dict(ref_dec0=0.01186, ref_dec_ctx=0.01986)      # the cold reference TPOT S12 is calibrated to
+
+
+def _own_step_bound(policy):
+    """Ceiling of the mean TPOT in units of our own batch-1 decode step. S7: kappa_max x REF_STEP_RATIO. S12: kappa_max
+    x reference TPOT / own step, which depends on the context (0.89 at 0 .. 0.99 at 208K tokens): its largest value."""
+    pol = cs.POLICIES[policy]
+    if pol.get("REF_DEC0", 0) > 0:
+        return pol["KAPPA_MAX"] * max((pol["REF_DEC0"] + pol["REF_DEC_CTX"] * c) / (pol["OWN_CAL0"] + pol["OWN_CAL_CTX"] * c)
+                                      for c in (0.0, 0.07, 0.21))
+    return pol["KAPPA_MAX"] * pol["REF_STEP_RATIO"]
 
 
 @pytest.mark.parametrize("policy", ["v131", "v132", "v132d"])
 def test_mean_tpot_bound_at_every_stopping_point(policy):
-    """Sustained prefill, no stalls: wherever a request stops, its mean TPOT so far is at most kappa_max x
-    REF_STEP_RATIO x its true batch-1 decode step (TOL: step noise and the online step model). v131: 6.5 x 0.85,
-    v132 (margin parity, ceiling 6.0) and v132d (+ late binding): 6.0 x 0.85."""
-    bound = cs.POLICIES[policy]["KAPPA_MAX"] * cs.POLICIES[policy]["REF_STEP_RATIO"]
-    res, sim = cs.run_one("no-reuse", policy, seed=0, specs=_no_reuse(), keep_sim=True)
+    """Sustained prefill, no stalls: wherever a request stops, its mean TPOT so far is at most kappa_max x the
+    reference's TPOT (TOL: step noise and the online step model). v131: 6.5 x 0.85 own steps (S7's constant); v132
+    (margin parity, ceiling 6.0, S12) and v132d (+ late binding): 6.0 x the measured cold reference TPOT of the
+    request, i.e. 6.0 x 0.93-0.99 own steps."""
+    s12 = cs.POLICIES[policy].get("REF_DEC0", 0) > 0
+    bound = _own_step_bound(policy)
+    res, sim = cs.run_one("no-reuse", policy, seed=0, specs=_no_reuse(), keep_sim=True,
+                          cfg=cs.SimConfig(**MEASURED_REF) if s12 else None)
     assert res["steps"]["stalls"] == 0 and res["controller"]["stats"]["bank_steps"] > 100
     x, rid, k = _worst_mean_tpot(sim)
     assert x <= TOL * bound, (x, rid, k)
     assert x >= 0.9 * bound, "the scenario no longer makes the allowance bind"
-    # the same quantity in the report, in units of the R1 reference TPOT (ref_decode_ratio = REF_STEP_RATIO = 0.85,
-    # so the bound there is the ceiling itself), and the reference tolerance the matrix prints
+    # the same quantity in the report, in units of the R1 reference TPOT (S7: ref_decode_ratio = REF_STEP_RATIO =
+    # 0.85; S12: the measured reference line in both), where the bound is the ceiling itself, and the reference
+    # tolerance the matrix prints
     r1 = res["slo"]["R1"]
     assert 0.9 * cs.POLICIES[policy]["KAPPA_MAX"] <= r1["worst_stop_tpot"] <= TOL * cs.POLICIES[policy]["KAPPA_MAX"]
     assert r1["worst_stop_tpot"] >= r1["worst_tpot"]
@@ -242,7 +257,7 @@ def test_v132_bound_is_strict_with_the_sprint(seed):
     stays within the bound at every token, the second one included (the xfail above is the rc4 guard)."""
     _, sim = cs.run_one("T5", "v132", seed=seed, keep_sim=True)
     x, rid, k = _worst_mean_tpot(sim)
-    assert x <= TOL * cs.POLICIES["v132"]["KAPPA_MAX"] * cs.POLICIES["v132"]["REF_STEP_RATIO"], (x, rid, k)
+    assert x <= TOL * _own_step_bound("v132"), (x, rid, k)
 
 
 def test_v130_sprint_pauses_the_summary_without_a_guard():

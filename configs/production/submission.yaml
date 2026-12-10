@@ -21,6 +21,16 @@
 #                moved back). ctrl_sim (MODEL, no reuse, 0.04 / 0.05 / 0.07 req/s): 298 / 291 / 265 of 300 within
 #                the SLO instead of 283 / 265 / 172; every scenario without overload: identical
 #   deadline order factor 10 (v1.3.0) instead of S7's 7: ctrl_sim (MODEL) 7 loses requests under sustained load
+#   S12          (official Q&A relayed 2026-12-10 21:30 KST: the SLO reference is the organizers' Baseline, every
+#                request ALONE and COLD, no 24 GiB cap, judged per request.) Both limits are anchored to that
+#                reference per request: TPOT target = kappa x the reference's TPOT at this request's context
+#                (measured line 11.86 ms + 19.86 ms per Mtok, uncapped BF16 baseline, A100 80GB PCIe 2026-12-10,
+#                residual <= 0.5%; carried to the running GPU by our own measured step) instead of 0.85 x own step
+#                -> worst TPOT 6.0x the reference at every context; TTFT deadlines (EDF, S11, parity projection)
+#                = multiples of 1.08 x our own cold prefill (the reference's cold TTFT measured 1.08-1.12x ours on
+#                the PCIe pod, 1.03-1.14x on the SXM4 pod). ctrl_sim (MODEL, reference 1.10x): burst 180 / 180
+#                within the SLO instead of 162 / 180 with the belief 1.0 (S11 moved a book back that would have
+#                made it); overload rows within +-2 requests of 180.
 # Not in it (arms in configs/experiments/a100/exp_v132_*.yaml): S9 late binding (HERMES_SLO_DEFER_S), step cap
 # 0.75 / 0.5 s, ceiling 5.5 / 7 / 8, full JIT prewarm, memory margin 1.3. Arms that switch parts of it off: noshed
 # (S11 off), edf7, rc4 (the candidate as baked into hermes:v1.3.2-rc4: no S10, no S11, factor 7).
@@ -62,7 +72,12 @@ hermes:
     HERMES_SLO_KAPPA: "3.0"            # S8: floor (no TTFT pressure); v1.3.0: 9.0
     HERMES_SLO_KAPPA_MAX: "6.0"        #     ceiling; v1.3.0: 9.5
     HERMES_SLO_KAPPA_PARITY: "1"       #     kappa follows the projected worst TTFT ratio
-    HERMES_SLO_REF_STEP_RATIO: "0.85"  # S7 A1: tau = kappa x 0.85 x own batch-1 decode step
+    HERMES_SLO_REF_STEP_RATIO: "0.85"  # S7 A1: tau = kappa x 0.85 x own batch-1 decode step (used only if S12 is off)
+    HERMES_SLO_REF_DEC0: "0.01186"     # S12: reference TPOT [s] = 0.01186 + 0.01986 x context [Mtok] (measured, cold,
+    HERMES_SLO_REF_DEC_CTX: "0.01986"  #      uncapped BF16 baseline, same pod as the calibration step below)
+    HERMES_SLO_OWN_CAL0: "0.01344"     #      own batch-1 decode step on that pod = 0.01344 + 0.0126 x context
+    HERMES_SLO_OWN_CAL_CTX: "0.0126"
+    HERMES_SLO_REF_PF_RATIO: "1.08"    # S12: reference cold TTFT / own cold prefill (low end of the measurements)
     HERMES_SLO_READY_FIRST: "1"        # S7 A2
     HERMES_SLO_TMAX_S: "1.0"           # S7 A3
     HERMES_SLO_TTFT_TARGET: "4.0"      # S7 A4

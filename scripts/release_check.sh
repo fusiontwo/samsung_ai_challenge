@@ -2,8 +2,11 @@
 # Everything that must hold before asking the user to approve a submission. Never pushes.
 # Usage: scripts/release_check.sh IMAGE
 # Env:   CAND_RESULT (official-client result dir of IMAGE ITSELF on an A100: pod_image_bench.sh release mode),
-#        REF_RESULT (BF16/BF16 reference),
-#        SINGLE_RESULT (single-run of IMAGE for the SLO proxy), DEV_CONFIG (dev GPUs only; makes the check NOT releasable)
+#        REF_RESULT (BF16/BF16 reference of the same task set: accuracy),
+#        SINGLE_RESULT (the SLO reference: per-request single-run values the limits are 10x of. Official definition,
+#        Q&A relayed 2026-12-10: the organizers' Baseline = stock vLLM BF16, NO 24 GiB cap, every request alone and
+#        COLD, same GPU -> configs/baseline/ref_bf16_uncapped_cold.yaml; normally the same directory as REF_RESULT.
+#        An own or a warm single run is diagnostic only), DEV_CONFIG (dev GPUs only; makes the check NOT releasable)
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE="$1"

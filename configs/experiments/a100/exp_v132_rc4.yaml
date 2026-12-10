@@ -9,3 +9,6 @@ hermes:
     HERMES_SLO_SPRINT_GUARD_NEXT: "0"
     HERMES_SLO_DEC_REF_Q: "0"
     HERMES_SLO_EDF_SHED: "0"
+    HERMES_SLO_REF_DEC0: "0"           # no S12 either
+    HERMES_SLO_REF_DEC_CTX: "0"
+    HERMES_SLO_REF_PF_RATIO: "1.0"

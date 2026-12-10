@@ -1,0 +1,11 @@
+# DEV (RTX 5080, functional only): the production config + prompt lookup (n-grams of the request's own prompt and
+# output as draft tokens, verified by the model; no other weights). Allowed by the official Q&A relayed by the user
+# on 2026-12-10 ~21:30 KST (compliance row 4).
+extends: dev_prod_graph_hostkv4.yaml
+name: dev-spec-ngram
+vllm_args:
+  speculative_config:
+    method: ngram
+    num_speculative_tokens: 4
+    prompt_lookup_max: 4
+    prompt_lookup_min: 2

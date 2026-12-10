@@ -16,13 +16,23 @@ def test_releasable_configs_are_compliant(path):
     assert check_compliance(cfg) == []
     argv = build_argv(cfg, None)
     joined = " ".join(argv)
-    for bad in ("--quantization", "--speculative", "--cpu-offload-gb", "--load-format"):
+    for bad in ("--quantization", "--speculative-model", "--cpu-offload-gb", "--load-format"):
         assert bad not in joined
+    assert check_compliance(cfg) == [] and "draft_model" not in joined
 
 
 def test_guard_rejects_forbidden():
     assert check_compliance({"vllm_args": {"quantization": "fp8"}})
-    assert check_compliance({"vllm_args": {"speculative_config": {"method": "qwen3_next_mtp"}}})
+    # speculative decoding: native MTP and own-prompt lookup are allowed (official Q&A 2026-12-10); a draft model,
+    # another model's head, other weights, or a cache of other requests' outputs are not
+    spec = lambda **kw: check_compliance({"vllm_args": {"speculative_config": kw}})
+    assert spec(method="qwen3_next_mtp") and spec(method="draft_model", model="x") and spec(method="eagle3", model="x")
+    assert spec(method="mtp", model="/weights/other") and spec(method="suffix", suffix_decoding_max_cached_requests=100)
+    assert check_compliance({"vllm_args": {"speculative_config": "ngram"}})
+    assert check_compliance({"vllm_args": {"speculative_model": "x"}})
+    assert not spec(method="mtp", num_speculative_tokens=2) and not spec(method="qwen3_5_mtp", num_speculative_tokens=1)
+    assert not spec(method="ngram", num_speculative_tokens=4, prompt_lookup_max=4, prompt_lookup_min=2)
+    assert not spec(method="ngram_gpu", num_speculative_tokens=4) and not spec(method="suffix", num_speculative_tokens=8)
     assert check_compliance({"vllm_args": {"dtype": "float16"}})
     assert check_compliance({"vllm_args": {"cpu_offload_gb": 4}})
     assert not check_compliance({"vllm_args": {"cpu_offload_gb": 4}, "hermes": {"dev_only": True}})

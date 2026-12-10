@@ -443,7 +443,9 @@ _V131 = dict(_V130, REF_STEP_RATIO=0.85, KAPPA=3.5, KAPPA_MAX=6.5, READY_FIRST=T
              EDF_FACTOR=7.0, SPRINT_GUARD=True)
 _V132_RC4 = dict(_V131, KAPPA=3.0, KAPPA_MAX=6.0, KAPPA_PARITY=True)       # S7 + S8, as baked into hermes:v1.3.2-rc4
 # + deadline factor 10 (v1.3.0's), S10 (robust decode reference, sprint guard with the following step), S11 (overload order)
-_V132 = dict(_V132_RC4, EDF_FACTOR=10.0, DEC_REF_Q=0.25, SPRINT_GUARD_NEXT=True, EDF_SHED=True)
+_V132_RC6 = dict(_V132_RC4, EDF_FACTOR=10.0, DEC_REF_Q=0.25, SPRINT_GUARD_NEXT=True, EDF_SHED=True)
+# + S12: both limits anchored to the measured cold reference per request (official definition, 2026-12-10 21:30 KST)
+_V132 = dict(_V132_RC6, REF_DEC0=0.01186, REF_DEC_CTX=0.01986, OWN_CAL0=0.01344, OWN_CAL_CTX=0.0126, REF_PF_RATIO=1.08)
 POLICIES = {
     # configs/production/submission.yaml (= configs/candidates/release_v130.yaml)
     "v130": _V130,
@@ -461,6 +463,8 @@ POLICIES = {
     "v132-rc4": _V132_RC4,                                # exp_v132_rc4: the candidate before S10 / S11 / factor 10
     "v132-noshed": dict(_V132, EDF_SHED=False),           # exp_v132_noshed: S11 off
     "v132-edf7": dict(_V132, EDF_FACTOR=7.0),             # exp_v132_edf7
+    "v132-s7ref": _V132_RC6,                              # exp_v132_s7ref: S12 off (= hermes:v1.3.2-rc6)
+    "v132-pf100": dict(_V132, REF_PF_RATIO=1.0),          # exp_v132_pf100: TTFT deadlines on our own prefill
     # stock vLLM (no HERMES scheduler feature): contrast only
     "stock": dict(SLO=False, PREFIX_DEFER=False, PREFIX_PIN=False),
 }
@@ -474,6 +478,8 @@ POLICY_CONFIGS = {       # where each preset comes from (tests/unit/test_ctrl_si
     "v132-rc4": "configs/experiments/a100/exp_v132_rc4.yaml",
     "v132-noshed": "configs/experiments/a100/exp_v132_noshed.yaml",
     "v132-edf7": "configs/experiments/a100/exp_v132_edf7.yaml",
+    "v132-s7ref": "configs/experiments/a100/exp_v132_s7ref.yaml",
+    "v132-pf100": "configs/experiments/a100/exp_v132_pf100.yaml",
 }
 
 
@@ -1180,6 +1186,11 @@ class SimConfig:
     # time / ours; ref_fe_tok: the BF16 reference's own frontend (its warm TTFT is 0.33-1.05 s at 71-208K tokens)
     ref_decode_ratio: float = 0.85
     ref_prefill_ratio: float = 1.0
+    # measured reference TPOT as a line in the context (uncapped BF16 baseline, per-request cold, A100 80GB PCIe
+    # 2026-12-10: 0.01186 + 0.01986 x Mtok), relative to the calibration step 0.01344 + 0.0126 x Mtok of the same pod;
+    # 0 = the constant ref_decode_ratio. Scales with the simulated GPU like the constant does.
+    ref_dec0: float = 0.0
+    ref_dec_ctx: float = 0.0
     ref_fe_tok: float = 4.0e-6
     factor: float = 10.0
     tiny_tokens: int = TINY_TOKENS
@@ -1334,7 +1345,9 @@ class Sim:
             cold = fe + c.ref_prefill_ratio * alone_prefill(cost, 0, r.num_prompt_tokens)
             warm = cold if first[r.book] is r else \
                 fe + c.ref_prefill_ratio * alone_prefill(cost, r.spec.shared // BLOCK * BLOCK, r.num_prompt_tokens)
-            tpot = c.ref_decode_ratio * cost.decode(1, (r.num_prompt_tokens + r.out / 2.0) / 1e6) if r.out > 1 else None
+            cm = (r.num_prompt_tokens + r.out / 2.0) / 1e6
+            ratio = (c.ref_dec0 + c.ref_dec_ctx * cm) / (0.01344 + 0.0126 * cm) if c.ref_dec0 > 0 else c.ref_decode_ratio
+            tpot = ratio * cost.decode(1, cm) if r.out > 1 else None
             refs[r.request_id] = {"R1": (cold, tpot), "R2": (warm, tpot), "first_of_book": first[r.book] is r}
         return refs
 
@@ -1813,6 +1826,9 @@ def main(argv=None):
     g = ap.add_argument_group("references")
     g.add_argument("--ref-decode-ratio", type=float, default=SimConfig.ref_decode_ratio)
     g.add_argument("--ref-prefill-ratio", type=float, default=SimConfig.ref_prefill_ratio)
+    g.add_argument("--ref-dec-linear", type=float, nargs=2, metavar=("A", "B"),
+                   help="reference TPOT = A + B x Mtok on the calibration pod (measured: 0.01186 0.01986) instead of "
+                        "the constant --ref-decode-ratio")
     g.add_argument("--include-tiny", action="store_true", help=f"count answers of <= {TINY_TOKENS} tokens in TPOT")
     g.add_argument("--tiny-tokens", type=int, default=TINY_TOKENS)
     a = ap.parse_args(argv)
@@ -1830,6 +1846,8 @@ def main(argv=None):
     cfg = SimConfig(depth=a.depth, pool_tokens=a.pool_tokens, host_tier_gib=a.host_tier_gib,
                     restore_gbps=a.restore_gbps, ref_decode_ratio=a.ref_decode_ratio,
                     ref_prefill_ratio=a.ref_prefill_ratio, include_tiny=a.include_tiny, tiny_tokens=a.tiny_tokens)
+    if a.ref_dec_linear:
+        cfg.ref_dec0, cfg.ref_dec_ctx = a.ref_dec_linear
     overrides = {}
     for item in a.set:
         name, _, val = item.partition("=")

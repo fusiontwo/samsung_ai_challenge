@@ -404,6 +404,13 @@ rules) has first priority if the provider has one; the request files on this hos
 
 ## 9. Inquiry to the organizers (final text, ready to send; NOT SENT: needs the user's approval)
 
+**Update 2026-12-10 21:30 KST:** the official Q&A (relayed by the user, `docs/competition_rules.md`) answers
+questions 1 and 2 below (reference = the organizers' uncapped Baseline, every request alone and cold) and states that
+the SLO is judged per request. Still open, and not answered by anything we hold: question 3 (is one request over the
+limit a failure, or is there a minimum attainment), 4 (what the 57% counts), 5 (TPOT of answers of 2-6 tokens),
+6 (how many runs define a reference value). The text below is kept as it was written; if it is sent, questions 1-2
+should be dropped. Sending it remains the user's decision.
+
 Channel: reply to the organizers' result e-mail of 2026-12-10 12:27 KST (the /qna/ page of the official site also names a
 contact address; check it there before use). No hidden data, scenario content or answers are requested. Revised
 2026-12-10 evening to the six questions of the user's directive.
@@ -437,14 +444,75 @@ No tag is pushed unless all of this holds for THE IMAGE THAT IS PUSHED (not a re
 - `benchmarks/evaluation/artifact_check.py`: the A100 result is a release-mode run of that image id (image-overlay
   or docker; no source install, no config override, no tracing), started from empty JIT caches within 900 s;
   `feature_check.py` says ALL_ACTIVE;
-- the official sample passes 100% against R1-R4 measured on the same pod, except violations classified
-  `prefix_in_flight` (reported, never hidden) and with the tiny-answer TPOT question stated; worst ratios <= 7x on
-  the sample and on the release-class scenarios that were run (returning books at the sample's rate); the
-  sensitivity table (reference x 0.9 ... 0.5) is reported next to it;
+- the official sample passes 100% against **R1 = the uncapped BF16 Baseline, every request alone and cold, measured
+  on the same pod** (the official definition since the Q&A of 2026-12-10 21:30 KST, section 11; the earlier wording
+  "R1-R4" is replaced: a warm or an own single run is diagnostic, reported, never a gate), with the tiny-answer TPOT
+  question stated; worst ratios <= 7x on the sample and on the release-class scenarios that were run (returning
+  books at the sample's rate); the sensitivity table (reference x 0.9 ... 0.5) is reported next to it;
 - accuracy mean >= 0.98 / min >= 0.80; own peak <= 23.5 GiB; 0 errors;
 - >= 3 runs of the deciding workload (official sample, release mode) of that image. `q27_final_image.sh` gives two
   (cold and warm start); if the final image is the image `q26_slo_s8.sh` measured, its cold-start run is the third.
   Fewer than three is an OPEN gate: stated in the approval question, never counted as passed;
 - `make validate-image` and `make release-check` (which now includes the artifact check);
 - the user's explicit approval of that tag wherever a gate above is open.
-If the organizers answer the questions of section 9, their definition replaces ours.
+If the organizers answer the questions of section 9, their definition replaces ours (done for the reference
+definition on 2026-12-10 21:30 KST: section 11).
+
+## 11. Re-analysis under the official reference definition (Q&A relayed 2026-12-10 21:30 KST)
+
+**Definition (FACT, official Q&A):** the SLO reference of a request is the organizers' Baseline running that request
+alone and cold; the Baseline has no 24 GiB cap; warm cache is not an SLO condition; the judgement is per request.
+
+**Which of our references is that one.** `configs/baseline/ref_bf16_uncapped_cold.yaml`: stock vLLM v0.34.0, BF16
+weights, BF16 KV (`kv_cache_dtype auto`), `--disable-prefix-caching`, one request at a time, memory budget 39 GiB.
+Two runs exist and both are this definition (verified in their `provenance.json` / `server.log` / `gpu_mem.json`:
+config `ref-bf16-uncapped-cold`, peak 38.7-39.2 GiB): `results/a100pod/20261210/ref-single-cold` (A100 80GB PCIe,
+the pod of every v1.3.0 run) and `results/a100pod/20261208/ref-single-cold` (A100-SXM4-80GB). Difference to the
+official example entrypoint (`third_party/.../submissions/team_vllm/entrypoint.sh`): ours adds
+`--language-model-only`, `--max-num-seqs 8`, `--generation-config vllm`, and takes 39 GiB instead of min(0.90,
+free - 1 GiB); none of them changes a single request's prefill or decode kernels (NOT MEASURED against the literal
+entrypoint). The evaluator's GPU is an A100 40GB: neither pod is that card. No reference in this repo was ever
+measured under the 24 GiB cap, so nothing has to be discarded; what is discarded is the ROLE of R2-R4 (BF16 warm, own
+cold, own warm) as gates.
+
+**What the reference looks like (MEASURED, 60 requests of the public sample, per-request cold):**
+
+| | A100 80GB PCIe 2026-12-10 | A100-SXM4 2026-12-08 |
+|---|---|---|
+| reference TPOT, answers >= 300 tokens | 11.86 ms + 19.86 ms per Mtok of context (13.3 ms at 71K, 16.0 ms at 208K; residual <= 0.5%) | 11.48 ms + 18.42 ms per Mtok (residual <= 0.3%) |
+| our own decode alone / reference TPOT (least-loaded long answer of each burst run) | 1.02-1.07 | 0.88-1.03 (older builds) |
+| our first cold TTFT of a burst / reference cold TTFT of that request | 0.89-0.93 (v1.3.0 builds): the reference is 1.08-1.12x slower | 0.88-0.97 (v1.0.6-v1.2.2): 1.03-1.14x |
+
+**The v1.3.0 runs under this definition (same-pod R1; these rows already were in section 2):** official sample
+60 / 60 in both runs (worst TTFT 3.33-3.73x, worst TPOT 4.43-4.57x), W03 burst 60 / 60 in all three runs (worst TTFT
+8.31-8.42x, worst TPOT 5.25-6.00x). **So the public sample and the saturated burst of the sample do NOT reproduce the
+official 57%**, and every explanation that needs a warm reference (the 77-78% / 17% rows of section 2, sections 2.1,
+D2 as far as it concerns cache-hit follow-ups) is excluded as the official cause: against a cold reference a
+cache-hit follow-up has a TTFT allowance of 10 x a full cold prefill (hundreds of seconds).
+
+**What can still fail a request under this definition (and only this):**
+1. TTFT of a request that must prefill a document while other documents are queued before it: more than 10 x
+   (reference cold TTFT) of waiting + own prefill. Needs offered prefill work above capacity for a sustained time.
+2. TPOT of a long answer that is paced for most of its length: v1.3.0 holds kappa 9.0-9.5 x its OWN batch-1 step,
+   which is 1.02-1.08x the reference's TPOT (table above) = **9.2-10.3x the reference** (D1; the earlier figure
+   10.0-11.7x used steps with 1-2 rows). Needs prefill work queued for the whole answer: the same condition as 1.
+3. TPOT of an answer of 2-6 tokens (chunking artefact, section 3; the reference's own value varies 0.3-8 ms).
+The official QPS (0.0383 req/s against 0.108 req/s on the sample) says the hidden run was far slower per request
+than the sample, which is what condition 1 / 2 looks like. H13 (section 3: no prefix reuse, Poisson 0.055 req/s,
+GPU 15% slower than the prior: 0.0370 req/s and 58% in the simulator) remains the only modelled scenario that matches
+both numbers. **Cause: still NOT DETERMINED** (scenario, hardware ratio and pass rule unpublished); what changed is
+that the candidate explanations are now confined to sustained load above capacity.
+
+**What was changed because of it (2026-12-10 21:30-22:30 KST):**
+- S12 (`HERMES_SLO_REF_DEC0 / REF_DEC_CTX / OWN_CAL0 / OWN_CAL_CTX / REF_PF_RATIO`, compliance row 12e): the TPOT
+  target is kappa x the measured reference TPOT of the request's context (carried to the running GPU by our own
+  measured step) and every TTFT deadline is a multiple of 1.08 x our own cold prefill. Worst TPOT by construction 6.0x
+  the reference at every context. ctrl_sim (MODEL, reference 1.10x our prefill, measured TPOT line, 3 seeds): burst
+  180 / 180 (belief 1.0: 162 / 180, because S11 moved a book back that would have made it), t8-overload 179 / 180,
+  no-reuse 0.05 / 0.07 req/s 172 / 157 of 180 (S7 reference: 171 / 155); worst TPOT at any stop 5.94-6.00x.
+  `results/sim/ctrl_sim/s12_reference_anchor.txt`.
+- Queues and gates: `q26_slo_s8.sh` block 2 and `q27_final_image.sh` step 2 measure the uncapped per-request cold
+  reference on the pod (no derivation from a warm run); `release_check.sh` takes that run as the SLO reference;
+  `benchmarks/analysis/ref_line.py` prints the pod's reference TPOT line next to the configured one (also from the
+  held-out task set).
+- Native MTP and prompt lookup are allowed (Q&A item 4): launcher guard `check_speculative`, dev experiments EXP-075.

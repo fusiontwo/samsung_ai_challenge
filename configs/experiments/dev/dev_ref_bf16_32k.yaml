@@ -1,0 +1,6 @@
+# DEV (RTX 5080, functional only): STOCK vLLM (BF16 / BF16, no HERMES kernel, eager), 32K context. Control of
+# dev_ref_spec_mtp (same engine without the speculator): output identity and decode steps.
+extends: dev_ref_bf16.yaml
+name: dev-ref-bf16-32k
+vllm_args:
+  max_model_len: 32768

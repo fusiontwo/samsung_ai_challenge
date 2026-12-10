@@ -1,0 +1,23 @@
+# python benchmarks/sim/ctrl_sim.py --matrix --scenarios T8S@0.03 T8S@0.04 T8S@0.05 T8S@0.07 --policies v130 v132-rc4 v132-noshed v132 --seeds 5
+MODEL (ctrl_sim: real controller code, simulated A100 80GB PCIe costs) - not a measurement
+
+R1 = simulated cold single run, R2 = simulated warm single run (prefix resident); joint = TTFT and TPOT within 10x; '@ x0.9 / x0.8 / x0.7' = joint pass count if the reference were that much faster on both metrics; tolerance = 10 / max(worst TTFT, worst TPOT) against R1; 'TPOT at any stop' = worst mean TPOT had an answer ended at any token behind the first 7; pass counts are sums over the seeds, worst ratios the maximum over the seeds.
+
+| scenario | policy | QPS | R1 joint | R1 worst TTFT | R1 worst TPOT | R1 TPOT at any stop | R1 tolerance | R1 joint @ x0.9 / x0.8 / x0.7 | R2 joint | R2 worst TTFT | R2 worst TPOT | R2 joint @ x0.9 / x0.8 / x0.7 | decode rows | decode-only s | notes |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| T8S@0.03 | v130 | 0.0303 | 293/300 | 11.43x sum | 4.57x sum | 29.28x | 0.875 | 291 / 287 / 275 | 293/300 | 11.4x sum | 4.57x sum | 291 / 287 / 275 | 1.38 | 645.0 | R1: cold_queued 7; R2: cold_queued 7; preemptions 1, recomputed 7616 tok |
+| T8S@0.03 | v132-rc4 | 0.0302 | 291/300 | 17.14x sum | 4.28x sum | 14.62x | 0.583 | 288 / 281 / 269 | 291/300 | 17.1x sum | 4.28x sum | 288 / 281 / 269 | 1.31 | 674.2 | R1: cold_queued 9; R2: cold_queued 9; preemptions 2, recomputed 14144 tok |
+| T8S@0.03 | v132-noshed | 0.0302 | 292/300 | 13.96x sum | 4.27x sum | 5.99x | 0.716 | 291 / 288 / 273 | 292/300 | 14.0x sum | 4.27x sum | 291 / 288 / 273 | 1.31 | 673.7 | R1: cold_queued 8; R2: cold_queued 8 |
+| T8S@0.03 | v132 | 0.0302 | 298/300 | 21.69x sum | 4.27x sum | 5.99x | 0.461 | 295 / 290 / 274 | 298/300 | 21.7x sum | 4.27x sum | 295 / 290 / 274 | 1.31 | 672.3 | R1: cold_queued 2; R2: cold_queued 2 |
+| T8S@0.04 | v130 | 0.0345 | 234/300 | 36.68x sum | 4.29x sum | 28.72x | 0.273 | 225 / 212 / 188 | 234/300 | 36.7x sum | 4.29x sum | 225 / 212 / 188 | 1.47 | 613.2 | R1: cold_queued 66; R2: cold_queued 66 |
+| T8S@0.04 | v132-rc4 | 0.0340 | 211/300 | 40.02x sum | 3.96x sum | 14.63x | 0.250 | 206 / 187 / 166 | 211/300 | 40.0x sum | 3.96x sum | 206 / 187 / 166 | 1.40 | 635.3 | R1: cold_queued 89; R2: cold_queued 89; preemptions 1, recomputed 7616 tok |
+| T8S@0.04 | v132-noshed | 0.0341 | 225/300 | 39.51x sum | 4.17x sum | 6.03x | 0.253 | 215 / 198 / 178 | 225/300 | 39.5x sum | 4.17x sum | 215 / 198 / 178 | 1.41 | 633.1 | R1: cold_queued 75; R2: cold_queued 75 |
+| T8S@0.04 | v132 | 0.0339 | 276/300 | 64.91x sum | 4.17x sum | 6.02x | 0.154 | 261 / 230 / 202 | 276/300 | 64.9x sum | 4.17x sum | 261 / 230 / 202 | 1.39 | 641.1 | R1: cold_queued 24; R2: cold_queued 24 |
+| T8S@0.05 | v130 | 0.0355 | 155/300 | 53.18x sum | 4.56x sum | 28.18x | 0.188 | 147 / 139 / 127 | 155/300 | 53.2x sum | 4.56x sum | 147 / 139 / 127 | 1.47 | 611.5 | R1: cold_queued 145; R2: cold_queued 145 |
+| T8S@0.05 | v132-rc4 | 0.0349 | 137/300 | 65.89x sum | 4.56x sum | 14.17x | 0.152 | 130 / 123 / 117 | 137/300 | 65.9x sum | 4.56x sum | 130 / 123 / 117 | 1.41 | 631.6 | R1: cold_queued 163; R2: cold_queued 163 |
+| T8S@0.05 | v132-noshed | 0.0350 | 146/300 | 54.08x sum | 4.53x sum | 6.03x | 0.185 | 139 / 129 / 121 | 146/300 | 54.1x sum | 4.53x sum | 139 / 129 / 121 | 1.43 | 626.4 | R1: cold_queued 154; R2: cold_queued 154; preemptions 1, recomputed 7616 tok |
+| T8S@0.05 | v132 | 0.0351 | 250/300 | 97.77x sum | 4.53x sum | 6.06x | 0.102 | 226 / 187 / 160 | 250/300 | 97.8x sum | 4.53x sum | 226 / 187 / 160 | 1.44 | 620.7 | R1: cold_queued 50; R2: cold_queued 50 |
+| T8S@0.07 | v130 | 0.0359 | 105/300 | 76.43x sum | 4.30x sum | 29.76x | 0.131 | 92 / 85 / 80 | 105/300 | 76.4x sum | 4.30x sum | 92 / 85 / 80 | 1.49 | 605.2 | R1: cold_queued 195; R2: cold_queued 195 |
+| T8S@0.07 | v132-rc4 | 0.0354 | 93/300 | 85.25x sum | 4.42x sum | 14.80x | 0.117 | 84 / 77 / 71 | 93/300 | 85.2x sum | 4.42x sum | 84 / 77 / 71 | 1.45 | 616.3 | R1: cold_queued 207; R2: cold_queued 207; preemptions 2, recomputed 10880 tok |
+| T8S@0.07 | v132-noshed | 0.0355 | 102/300 | 77.44x sum | 4.27x sum | 6.03x | 0.129 | 92 / 87 / 82 | 102/300 | 77.4x sum | 4.27x sum | 92 / 87 / 82 | 1.46 | 612.9 | R1: cold_queued 198; R2: cold_queued 198 |
+| T8S@0.07 | v132 | 0.0355 | 219/300 | 67.57x sum | 4.10x sum | 5.96x | 0.148 | 184 / 147 / 113 | 219/300 | 67.6x sum | 4.10x sum | 184 / 147 / 113 | 1.47 | 612.8 | R1: cold_queued 81; R2: cold_queued 81; preemptions 2, recomputed 8704 tok |

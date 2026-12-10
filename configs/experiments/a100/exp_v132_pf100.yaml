@@ -1,0 +1,8 @@
+# ARM of the v1.3.2 candidate: TTFT deadlines as multiples of our OWN cold prefill (REF_PF_RATIO 1.0; the candidate
+# believes the reference's cold TTFT is 1.08x ours). The pair on the burst and on the overload workload is the
+# measurement of that belief. NOT MEASURED.
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-pf100
+hermes:
+  env:
+    HERMES_SLO_REF_PF_RATIO: "1.0"

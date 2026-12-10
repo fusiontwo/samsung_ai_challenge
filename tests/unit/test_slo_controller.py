@@ -1271,3 +1271,40 @@ def test_shed_order_compares_block_hashes_once_per_pair(monkeypatch):
                                       hash_block_size=1000, kv_cache_manager=None)
         slo.shed_order(st, sched, list(sched.waiting), list(range(6)), 0.0, 1000.0)
     assert len(calls) == 5 and len(st.shed_shared) == 5
+
+
+def test_s12_tpot_target_is_a_multiple_of_the_reference_tpot_of_the_request(monkeypatch):
+    """Official definition (2026-12-10): the reference is the uncapped baseline, per request, cold. tau = kappa x the
+    reference's TPOT at this request's context, scaled by how our own measured step relates to the calibration."""
+    monkeypatch.setattr(slo, "REF_DEC0", 0.01186)
+    monkeypatch.setattr(slo, "REF_DEC_CTX", 0.01986)
+    monkeypatch.setattr(slo, "OWN_CAL0", 0.01344)
+    monkeypatch.setattr(slo, "OWN_CAL_CTX", 0.0126)
+    monkeypatch.setattr(slo, "REF_STEP_RATIO", 0.85)                 # ignored once the reference model is set
+    assert abs(slo.ref_ratio(0.071) - 13.27 / 14.33) < 0.005 and abs(slo.ref_ratio(0.208) - 15.99 / 16.06) < 0.005
+    st = slo._State()
+    st.kappa = 6.0
+    for c, ref_ms in ((71_000, 13.27), (208_000, 15.99)):
+        # on the calibration GPU our measured step is the calibration step: tau = 6 x the reference TPOT
+        st.model.dec = [0.0130, 0.00044, 0.0126]
+        r = FakeReq("r", c, 1200, 0.0)
+        r.num_computed_tokens, r._produced = c, 10
+        st.first["r"] = 0.0
+        tau = slo.decode_allowance(st, r, 1.0, 1.0, st.model)[1]
+        assert abs(tau - 6.0 * ref_ms / 1000) < 0.0008, (c, tau)
+        # a GPU on which every step is 20% slower: the reference is 20% slower too
+        st.model.dec = [1.2 * v for v in (0.0130, 0.00044, 0.0126)]
+        tau = slo.decode_allowance(st, r, 1.0, 1.0, st.model)[1]
+        assert abs(tau - 1.2 * 6.0 * ref_ms / 1000) < 0.001, (c, tau)
+    monkeypatch.setattr(slo, "REF_DEC0", 0.0)                        # off: S7's constant
+    assert slo.ref_ratio(0.1) == 0.85
+
+
+def test_s12_ttft_deadlines_are_multiples_of_the_reference_cold_ttft(monkeypatch):
+    """REF_PF_RATIO scales the single-run time of every TTFT deadline: a document that would miss 10x our own prefill
+    but meets 10x the (slower) reference's cold TTFT is not moved back."""
+    reqs = lambda: [_doc("a", 10_000, 10), _doc("b", 6_000, 12), _doc("c", 6_000, 16)]
+    assert _shed_world(monkeypatch, reqs())[0] == ["b", "c", "a"]
+    monkeypatch.setattr(slo, "REF_PF_RATIO", 1.2)                    # bounds 20% later: 30 / 24 / 28 s from now
+    order, _ = _shed_world(monkeypatch, reqs())
+    assert order == ["b", "c", "a"]                                  # deadline order b (24) c (28) a (30); 6, 12, 22 s: all met

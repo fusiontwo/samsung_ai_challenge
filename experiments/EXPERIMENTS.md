@@ -824,3 +824,20 @@ was needed. What is known about the restore path from the A100: it worked in the
 because the book-major workloads never evicted a document that was still needed. The scheduler policies of v1.3.x
 with a document restored from the host tier: NOT EXERCISED anywhere so far. EXP-074 sizes the test by blocks
 (8 x 26 blocks > 183).
+
+### EXP-074 — second attempt at the returning-document path (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-10 21:18-21:40 KST)
+`hermes:v1.3.2-rc5` (sha256:472398cf..., built from b0e35d5: S10 + S11 baked), config override
+`configs/experiments/dev/dev_prod_graph_hostkv4.yaml`, smoke client `--docs 8 --doc-tokens 28000 --per-doc 2 --rate
+0.02 --order interleave`. Run dir `results/dev-rtx5080/exp074-v132-restore`.
+
+Result: 13 / 13 requests, 0 errors, 28 of 28 requested features active (S10 / S11 options echoed), ready after 175 s,
+host MemAvailable minimum 25 GB, 0 preemptions, `edf_reorders` 306, kappa 3.09 at the end, decode reference 163.7 ms
+against a fit of 167.9 ms (S10).
+
+**It again does NOT show the returning-document path: my second sizing mistake.** The smoke client has six books
+(`--docs 8` is cut to 6), so the run was EXP-073 again: 6 x 28,000 tokens = 156 blocks < the 183-block pool; every
+follow-up was a device cache hit (`prompt_tokens_cached_by_source{device}` 190,400, `{host}` 0, `CPU_to_GPU` 0 bytes,
+3.02 GB written to the host tier). With `max_model_len` 32,768 in the dev config six documents cannot exceed the pool
+at all; the test needs a larger dev context (6 x 40,000 tokens) and ~20 min of the dev GPU. Not repeated on the dev
+GPU: the time went to the speculative-decoding experiments (EXP-075), and the path is block 3 (`ilv-cand`) of the
+A100 queue. The scheduler policies of v1.3.x with a document restored from the host tier: still NOT EXERCISED.
