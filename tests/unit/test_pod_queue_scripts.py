@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-QUEUES = sorted((ROOT / "scripts/runpod").glob("q29_*.sh")) + sorted((ROOT / "scripts/runpod").glob("q3[0-3]_*.sh"))
+QUEUES = sorted((ROOT / "scripts/runpod").glob("q29_*.sh")) + sorted((ROOT / "scripts/runpod").glob("q3[0-5]_*.sh"))
 LIBS = [ROOT / "scripts/runpod" / n for n in ("lib_campaign.sh", "lib_slo.sh", "lib_image.sh", "lib_session.sh",
                                               "lib_ledger.sh", "image_overlay_ledger.sh")]
 
