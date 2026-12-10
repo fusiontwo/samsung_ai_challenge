@@ -150,10 +150,10 @@ def attend(impl, shared, query, key, value, md, output, hq: int, hkv: int, d: in
     n = len(rows)
     qsl = md.hermes_qsl.tolist()[: n + 1]
     if "base" not in st:
-        m = max(1, max(-(-(x + dq) // page) - b for x, b in zip(lens, rows)))
         st["base"] = _dev([s * r for s in slots], torch.int64, dev)
         st["b0"] = _dev([b * page for b in rows], torch.int64, dev)
-        st["bt"] = _dev([ring_blocks(s, b, min(m, r), r) for s, b in zip(slots, rows)], torch.int32, dev)
+        # always r columns: one argument class for the kernels (a 1-column table is a compile of its own)
+        st["bt"] = _dev([ring_blocks(s, b, r, r) for s, b in zip(slots, rows)], torch.int32, dev)
     uniform = qsl[n] == n                                        # draft steps 2..k, or a step without drafts
     if uniform:
         pos = md.seq_lens[:n].long() - 1

@@ -85,12 +85,14 @@ def _attention(shared, im, page: int, hq: int, d: int, max_rel: float, device, l
             if dec.splits(n) in seen:
                 continue
             seen.add(dec.splits(n))
-            b = bt.expand(n, -1).contiguous()
-            sl = torch.full((n,), ctx, device=device, dtype=torch.int32)
+            sl = torch.full((n,), min(ctx, 5 * page), device=device, dtype=torch.int32)
             q = torch.randn(n * dq, hq, d, device=device, dtype=torch.bfloat16, generator=g)
-            dec(q[:n], kc, vc, ksc, vsc, b, sl, torch.empty_like(q[:n]), im.scale, n)
-            for qt in range(2, min(dq, dec.max_qt) + 1):
-                dec.mq(q[:n * qt], kc, vc, ksc, vsc, b, sl, torch.empty_like(q[:n * qt]), im.scale, n, qt)
+            # block-table widths: Triton compiles a stride that is a multiple of 16 apart from any other (pool / draft ring)
+            for width in (16, 5):
+                b = bt[:, torch.arange(width, device=device) % bt.shape[1]].expand(n, -1).contiguous()
+                dec(q[:n], kc, vc, ksc, vsc, b, sl, torch.empty_like(q[:n]), im.scale, n)
+                for qt in range(2, min(dq, dec.max_qt) + 1):
+                    dec.mq(q[:n * qt], kc, vc, ksc, vsc, b, sl, torch.empty_like(q[:n * qt]), im.scale, n, qt)
     return worst
 
 
