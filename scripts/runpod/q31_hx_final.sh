@@ -24,7 +24,7 @@ IMG_ID=$(bundle_id "$FINB")
 _l note q31 - - OK "pod age $(age) min; final $FIN $IMG_ID (session candidate $SESS)"
 done_runs=0
 if [[ $FIN != "$SESS" ]]; then
-  if pod_within ${LIMIT_FIN_COLD:-142} fin-official-1; then
+  if pod_within ${LIMIT_FIN_COLD:-125} fin-official-1; then
     irun fin-official-1 "$FINB" official
     started fin-official-1
     art fin-official-1 "$IMG_ID"
@@ -33,7 +33,7 @@ if [[ $FIN != "$SESS" ]]; then
     spec fin-official-1
     ok_in_ledger fin-official-1 && done_runs=1
   fi
-  if pod_within ${LIMIT_FIN_BURST:-150} fin-w03s; then
+  if pod_within ${LIMIT_FIN_BURST:-144} fin-w03s; then
     irun fin-w03s "$FINB" "$W3S" --warm
     slo fin-w03s "T2 burst of the 60 sample requests ($FIN, release mode)" $OUT/ref-cold "${REFS[@]}"
     spec fin-w03s
@@ -43,7 +43,7 @@ else
 fi
 k=$((done_runs + 1))
 while (( k <= 3 )); do
-  pod_within ${LIMIT_REP:-146} "fin-official-$k" || break
+  pod_within ${LIMIT_REP:-140} "fin-official-$k" || break
   irun fin-official-$k "$FINB" official --warm
   art fin-official-$k "$IMG_ID"
   slo fin-official-$k "T1 official sample 0.1 rps ($FIN, release mode, warm start, run $k)" $OUT/ref-cold "${REFS[@]}"

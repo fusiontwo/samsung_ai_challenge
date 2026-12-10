@@ -1,0 +1,14 @@
+# DEV (RTX 5080, functional only): prompt lookup with k = 3 (rows of 4 tokens = the multi-query kernel's limit:
+# 4 tokens x GQA group 4 = its 16-row block) + HERMES_PTH_DEC_SPEC=2; LL-DCE stays on (prompt lookup reads token
+# ids, not hidden states). EXP-077.
+extends: dev_prod_graph_hostkv4.yaml
+name: dev-spec-ngram3-mq
+vllm_args:
+  speculative_config:
+    method: ngram
+    num_speculative_tokens: 3
+    prompt_lookup_max: 4
+    prompt_lookup_min: 2
+hermes:
+  env:
+    HERMES_PTH_DEC_SPEC: "2"

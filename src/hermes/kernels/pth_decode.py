@@ -102,6 +102,97 @@ def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, p
 
 
 @triton.jit
+def _pth_decode_split_mq(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, po_ptr, pm_ptr, pl_ptr, sm_scale,
+                         s_q_t, s_q_h,
+                         s_k_b, s_k_n, s_k_h, s_v_b, s_v_n, s_v_h,
+                         s_s_b, s_s_n, s_s_h,
+                         s_bt,
+                         PAGE: tl.constexpr, G: tl.constexpr, GP: tl.constexpr, D: tl.constexpr,
+                         SPLITS: tl.constexpr, TILE: tl.constexpr, FP8_BITS: tl.constexpr,
+                         K_ALIGN: tl.constexpr, V_ALIGN: tl.constexpr, QT: tl.constexpr,
+                         PAGE_SCALAR: tl.constexpr = False, EARLY_V: tl.constexpr = False):
+    """Rows of QT query tokens (speculative decoding: the last sampled token + QT-1 draft tokens of one request).
+
+    The single-token kernel above multiplies a [GP=16, D] query block of which only G=4 rows are used. Here the same
+    block carries G x QT rows (QT <= GP / G = 4): every KV tile of the row is read ONCE for all its query tokens,
+    so verifying QT tokens costs the HBM traffic of one decode row instead of QT of them. Row r = j * G + gg is
+    query token j (0 = oldest) and query head kvh * G + gg; token j sits at position L - QT + j and sees the first
+    L - (QT - 1 - j) keys (itself included; the K/V of all QT tokens are in the cache before attention). L is the
+    device-side length of the row including its QT tokens. Partials are filed under the pseudo-sequence
+    seq * QT + j, so the merge kernel above is used unchanged on a (nseq * QT, HQ) grid."""
+    seq = tl.program_id(0)
+    kvh = tl.program_id(1)
+    sp = tl.program_id(2)
+    L = tl.load(seqlen_ptr + seq)
+    per = tl.cdiv(tl.cdiv(L, SPLITS), TILE) * TILE
+    start = sp * per
+    end = tl.minimum(start + per, L)
+    g = tl.arange(0, GP)
+    d = tl.arange(0, D)
+    gmask = g < G * QT
+    j = g // G
+    gg = g % G
+    q = tl.load(q_ptr + (seq * QT + j)[:, None] * s_q_t + (kvh * G + gg)[:, None] * s_q_h + d[None, :],
+                mask=gmask[:, None], other=0.0)
+    q = (q.to(tl.float32) * sm_scale).to(tl.bfloat16)
+    lim = L - (QT - 1 - j)                                   # keys visible to row r: tok < lim
+    m = tl.full([GP], float("-inf"), tl.float32)
+    lsum = tl.zeros([GP], tl.float32)
+    acc = tl.zeros([GP, D], tl.float32)
+    t = tl.arange(0, TILE)
+    for a in range(start, end, TILE):
+        tok = a + t
+        tm = tok < end
+        if PAGE_SCALAR:
+            page = tl.load(bt_ptr + seq * s_bt + a // PAGE).to(tl.int64)
+            slot = (a % PAGE + t).to(tl.int64)
+            kp = tl.multiple_of(k_ptr + page * s_k_b + slot[:, None] * s_k_n + kvh * s_k_h + d[None, :],
+                                [K_ALIGN, 1])
+            vp = tl.multiple_of(v_ptr + page * s_v_b + slot[:, None] * s_v_n + kvh * s_v_h + d[None, :],
+                                [V_ALIGN, 1])
+            ksc = tl.load(ks_ptr + page * s_s_b + slot * s_s_n + kvh * s_s_h, mask=tm, other=0.0)
+            vsc = tl.load(vs_ptr + page * s_s_b + slot * s_s_n + kvh * s_s_h, mask=tm, other=0.0)
+        else:
+            page = tl.load(bt_ptr + seq * s_bt + tok // PAGE, mask=tm, other=0).to(tl.int64)
+            slot = (tok % PAGE).to(tl.int64)
+            ksc = tl.load(ks_ptr + page * s_s_b + slot * s_s_n + kvh * s_s_h, mask=tm, other=0.0)
+            vsc = tl.load(vs_ptr + page * s_s_b + slot * s_s_n + kvh * s_s_h, mask=tm, other=0.0)
+            kp = tl.multiple_of(k_ptr + page[:, None] * s_k_b + slot[:, None] * s_k_n + kvh * s_k_h + d[None, :],
+                                [K_ALIGN, 1])
+            vp = tl.multiple_of(v_ptr + page[:, None] * s_v_b + slot[:, None] * s_v_n + kvh * s_v_h + d[None, :],
+                                [V_ALIGN, 1])
+        kx = tl.load(kp, mask=tm[:, None], other=0)
+        if EARLY_V:
+            vx = tl.load(vp, mask=tm[:, None], other=0)
+        if FP8_BITS:
+            kb = e4m3_to_f32(kx).to(tl.bfloat16)
+        else:
+            kb = kx.to(tl.bfloat16)
+        s = tl.dot(q, tl.trans(kb)) * ksc[None, :]                     # [GP, TILE] fp32
+        ok = tm[None, :] & (tok[None, :] < lim[:, None])
+        s = tl.where(ok, s, float("-inf"))
+        m_new = tl.maximum(m, tl.max(s, 1))
+        # a row whose keys are all behind its limit in this split so far has m = m_new = -inf: no NaN from inf - inf
+        live = m_new > float("-inf")
+        alpha = tl.where(live, tl.exp(m - m_new), 1.0)
+        p = tl.where(ok & live[:, None], tl.exp(s - m_new[:, None]), 0.0)
+        lsum = lsum * alpha + tl.sum(p, 1)
+        if not EARLY_V:
+            vx = tl.load(vp, mask=tm[:, None], other=0)
+        if FP8_BITS:
+            vb = e4m3_to_f32(vx).to(tl.bfloat16)
+        else:
+            vb = vx.to(tl.bfloat16)
+        acc = acc * alpha[:, None] + tl.dot((p * vsc[None, :]).to(tl.bfloat16), vb)
+        m = m_new
+    qh = kvh * G + gg
+    base = ((seq * QT + j) * (G * 4) + qh) * SPLITS + sp
+    tl.store(po_ptr + base[:, None] * D + d[None, :], acc, mask=gmask[:, None])
+    tl.store(pm_ptr + base, m, mask=gmask)
+    tl.store(pl_ptr + base, lsum, mask=gmask)
+
+
+@triton.jit
 def _pth_decode_merge(po_ptr, pm_ptr, pl_ptr, out_ptr, s_o_t, s_o_h,
                       HQ: tl.constexpr, D: tl.constexpr, SPLITS: tl.constexpr):
     seq = tl.program_id(0)
@@ -136,7 +227,7 @@ class PthDecode:
 
     def __init__(self, max_seqs: int, hq: int = 16, hkv: int = 4, d: int = 256, max_splits: int = 256,
                  device="cuda", tile: int = 64, warps: int = 2, stages: int = 1, waves: int = 8,
-                 page_scalar: bool = False, early_v: bool = False):
+                 page_scalar: bool = False, early_v: bool = False, max_qt: int = 1):
         self.HQ, self.HKV, self.D, self.max_splits, self.waves = hq, hkv, d, max_splits, waves
         self.page_scalar, self.early_v = page_scalar, early_v
         self.tile, self.warps, self.stages = tile, warps, stages
@@ -144,7 +235,10 @@ class PthDecode:
             self.sms = torch.cuda.get_device_properties(device).multi_processor_count
         except Exception:  # noqa: BLE001
             self.sms = 108
-        rows = max(n * self.splits(n) for n in range(1, max_seqs + 1))
+        # max_qt > 1: rows of up to max_qt query tokens (mq): max_qt pseudo-sequences per sequence in the partials
+        assert 1 <= max_qt and max_qt * (hq // hkv) <= 16, max_qt
+        self.max_qt = max_qt
+        rows = max(n * self.splits(n) for n in range(1, max_seqs + 1)) * max_qt
         self.max_seqs = max_seqs
         self.po = torch.empty(rows * hq * d, device=device, dtype=torch.float32)
         self.pm = torch.empty(rows * hq, device=device, dtype=torch.float32)
@@ -181,4 +275,29 @@ class PthDecode:
             num_warps=self.warps, num_stages=self.stages)
         _pth_decode_merge[(nseq, HQ)](self.po, self.pm, self.pl, out, out.stride(0), out.stride(1),
                                       HQ=HQ, D=D, SPLITS=S, num_warps=4)
+        return out
+
+    def mq(self, q, k_cache, v_cache, k_scale, v_scale, block_table, seq_lens, out, sm_scale, nseq: int, qt: int):
+        """Rows of exactly `qt` query tokens each (speculative decoding). q, out: [nseq * qt, HQ, D], token-major
+        (row r's tokens are r*qt .. r*qt + qt - 1); seq_lens [>= nseq]: device-side length of each row INCLUDING its
+        qt tokens. Same launch shapes for a given (nseq, qt): graph-capturable."""
+        HQ, HKV, D = self.HQ, self.HKV, self.D
+        G = HQ // HKV
+        assert nseq <= self.max_seqs and 1 <= qt <= self.max_qt, (nseq, self.max_seqs, qt, self.max_qt)
+        S = self.splits(nseq)
+        kb, bits = as_bits(k_cache)
+        vb, _ = as_bits(v_cache)
+        PAGE = k_cache.shape[1]
+        _pth_decode_split_mq[(nseq, HKV, S)](
+            q, kb, vb, k_scale, v_scale, block_table, seq_lens, self.po, self.pm, self.pl, float(sm_scale),
+            q.stride(0), q.stride(1),
+            kb.stride(0), kb.stride(1), kb.stride(2), vb.stride(0), vb.stride(1), vb.stride(2),
+            k_scale.stride(0), k_scale.stride(1), k_scale.stride(2),
+            block_table.stride(0),
+            PAGE=PAGE, G=G, GP=16, D=D, SPLITS=S, TILE=self.tile, FP8_BITS=bits,
+            K_ALIGN=row_align(kb), V_ALIGN=row_align(vb), QT=qt,
+            PAGE_SCALAR=bool(self.page_scalar and PAGE % self.tile == 0), EARLY_V=bool(self.early_v),
+            num_warps=self.warps, num_stages=self.stages)
+        _pth_decode_merge[(nseq * qt, HQ)](self.po, self.pm, self.pl, out, out.stride(0), out.stride(1),
+                                           HQ=HQ, D=D, SPLITS=S, num_warps=4)
         return out

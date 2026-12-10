@@ -29,7 +29,7 @@ for arm in $ARMS; do
   SC=$(cfg experiments/a100/exp_v132_$arm.yaml)
   [[ -f $SC ]] || { _l note "arm-$arm" - - SKIPPED "no config $SC"; continue; }
   if grep -q "method: *mtp" "$SC"; then
-    pod_within ${LIMIT_PROBE:-140} "cap-$arm" || continue
+    pod_within ${LIMIT_PROBE:-148} "cap-$arm" || continue
     irun cap-$arm "$ARMB" none --warm --config "$SC"
     started cap-$arm
     read -r ptok pblk < <(kvpool cap-$arm)
@@ -43,7 +43,7 @@ for arm in $ARMS; do
 done
 for arm in "${RUN[@]}"; do
   SC=$(cfg experiments/a100/exp_v132_$arm.yaml)
-  pod_within ${LIMIT_ARM_BURST:-138} "w03s-$arm" || continue
+  pod_within ${LIMIT_ARM_BURST:-144} "w03s-$arm" || continue
   irun w03s-$arm "$ARMB" "$W3S" --warm --trace --config "$SC"
   slo w03s-$arm "T2 burst of the 60 sample requests ($arm)" $OUT/ref-cold "${REFS[@]}"
   cpa $OUT/w03s-$arm
@@ -52,7 +52,7 @@ for arm in "${RUN[@]}"; do
 done
 for arm in "${RUN[@]}"; do
   SC=$(cfg experiments/a100/exp_v132_$arm.yaml)
-  pod_within ${LIMIT_ARM_OS:-132} "os-$arm" || continue
+  pod_within ${LIMIT_ARM_OS:-139} "os-$arm" || continue
   irun os-$arm "$ARMB" official --warm --config "$SC"
   slo os-$arm "T1 official sample 0.1 rps ($arm)" $OUT/ref-cold "${REFS[@]}"
   spec os-$arm

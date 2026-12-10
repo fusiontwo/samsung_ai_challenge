@@ -1,0 +1,7 @@
+# DEV (RTX 5080, functional only): dev_spec_mtp + the multi-query split-KV decode kernel for the speculative rows
+# (HERMES_PTH_DEC_SPEC=2: the 1 + k = 3 tokens of a row share every KV tile read; EXP-077).
+extends: dev_spec_mtp.yaml
+name: dev-spec-mtp-mq
+hermes:
+  env:
+    HERMES_PTH_DEC_SPEC: "2"

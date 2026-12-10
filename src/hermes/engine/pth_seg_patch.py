@@ -17,7 +17,9 @@ decode kernel of hermes.kernels.pth_decode (int8 tiles converted, per-token scal
 probabilities; graph-safe: device seq_lens, launch shape fixed per batch size), also for the decode rows of mixed steps. Any failure disables the split for the
 process and serves the call with the stock kernel (zero-error rule).
 With a speculator (native MTP, k draft tokens) a decode row has up to 1 + k query tokens: such rows, and every
-step made only of them, take the stock kernel (their host-side lengths are upper bounds; EXP-075).
+step made only of them, take the stock kernel (their host-side lengths are upper bounds; EXP-075). With
+HERMES_PTH_DEC_SPEC=1 a step whose decode rows all carry exactly 1 + k tokens runs them on the split-KV decode
+kernel as (1 + k) pseudo-rows per request with device-side lengths.
 """
 from __future__ import annotations
 
@@ -38,6 +40,16 @@ DEC_MAX_SEQS = int(os.environ.get("HERMES_PTH_DEC_MAX_SEQS", "64"))   # = max_nu
 DEC_MAX_SPLITS = int(os.environ.get("HERMES_PTH_DEC_MAX_SPLITS", "256"))
 DEC_PAGE_SCALAR = os.environ.get("HERMES_PTH_DEC_PAGE_SCALAR", "0") == "1"   # one block-table read per KV tile
 DEC_EARLY_V = os.environ.get("HERMES_PTH_DEC_EARLY_V", "0") == "1"           # K and V tile loads issued together
+# Speculative decode rows (1 + k query tokens, native MTP / prompt lookup) on the split-KV decode kernel: each query
+# token becomes a pseudo-row of the same request (same block table, context length = the row's DEVICE-side length
+# minus the tokens behind it), so the kernel sees plain one-token rows. Device lengths only: graph-safe, and exact
+# where the host-side lengths are optimistic (EXP-075). Only for steps whose rows all carry exactly 1 + k tokens;
+# every other shape keeps the stock kernel. 0 = stock kernel for every speculative row (v1.3.2-rc9 behaviour).
+# 2 = the multi-query kernel (pth_decode._pth_decode_split_mq): the 1 + k tokens of a row share every KV tile read
+# (their G x (1 + k) query rows fit the kernel's 16-row block for 1 + k <= 4), so a verified row costs the HBM
+# traffic of one decode row; rows of more than 4 tokens fall back to pseudo-rows.
+DEC_SPEC = int(os.environ.get("HERMES_PTH_DEC_SPEC", "0") or 0)
+DEC_SPEC_MQ_MAX = 4          # GP (16) / GQA group (4)
 # LL-DCE on the I-14 path (hermes.engine.last_layer_dce semantics): in the model's last layer (full attention) only the
 # last LLDCE_ROWS rows of each prefill request are attended (the other rows' outputs are never read); set by the plugin
 _LLDCE = None
@@ -45,6 +57,18 @@ LLDCE_ROWS = int(os.environ.get("HERMES_LLDCE_ROWS", "2"))
 # K3-I14: hermes.engine.kv_compress when HERMES_KVC=1 on this path (block scores of a summary's final prompt chunk come
 # from the SEG-FA2 row LSE; the decode view and the block release live in kv_compress.install_triton)
 _KVC = None
+
+
+def spec_pseudo_rows(seq_lens, block_table, row, off, nreq: int, dq: int):
+    """Rows of exactly `dq` query tokens -> one-token pseudo-rows for a decode kernel.
+    seq_lens [>= nreq] (length of each row INCLUDING its dq query tokens), block_table [>= nreq, pages];
+    row = (0,)*dq + (1,)*dq + ... and off = (dq-1, ..., 0) repeated (both precomputed, >= nreq*dq entries).
+    Returns (block_table [nreq*dq, pages], lens [nreq*dq]): pseudo-row r*dq + j is token j of row r, which sits at
+    position L_r - dq + j and sees L_r - (dq - 1 - j) keys (itself included). Two gathers and a subtraction with
+    static shapes: capturable in a CUDA graph (works on torch tensors and numpy arrays alike)."""
+    P = nreq * dq
+    idx = row[:P]
+    return block_table[idx], seq_lens[idx] - off[:P]
 
 
 def install(log=print) -> None:
@@ -115,12 +139,24 @@ def install(log=print) -> None:
         shared["seg_out"] = torch.empty(qc, HQ, HEAD, device=dev, dtype=torch.bfloat16)
         if DEC:
             from hermes.kernels.pth_decode import PthDecode
+            dq = 1 + shared.get("spec_k", 0)
+            mq = dq if (DEC_SPEC == 2 and 1 < dq <= DEC_SPEC_MQ_MAX) else 1
             shared["dec"] = PthDecode(DEC_MAX_SEQS, HQ, HKV, HEAD, device=dev, tile=DEC_TILE, warps=DEC_WARPS,
                                       stages=DEC_STAGES, waves=DEC_WAVES, max_splits=DEC_MAX_SPLITS,
-                                      page_scalar=DEC_PAGE_SCALAR, early_v=DEC_EARLY_V)
+                                      page_scalar=DEC_PAGE_SCALAR, early_v=DEC_EARLY_V, max_qt=mq)
+            shared["spec_mq"] = mq > 1
             log("pth_seg: split-KV decode kernel on (tile %d, warps %d, stages %d, waves %d, max seqs %d, max splits "
                 "%d, page scalar %s, early V %s)" % (DEC_TILE, DEC_WARPS, DEC_STAGES, DEC_WAVES, DEC_MAX_SEQS,
                                                      DEC_MAX_SPLITS, DEC_PAGE_SCALAR, DEC_EARLY_V))
+            dq = 1 + shared.get("spec_k", 0)
+            if DEC_SPEC and dq > 1:
+                # offsets of the pseudo-rows, allocated once here (no allocation inside a captured step)
+                nmax = max(1, DEC_MAX_SEQS // dq)
+                shared["spec_off"] = torch.arange(dq - 1, -1, -1, device=dev, dtype=torch.int32).repeat(nmax)
+                shared["spec_row"] = torch.arange(nmax, device=dev, dtype=torch.int64).repeat_interleave(dq)
+                log("pth_seg: speculative rows on the split-KV decode kernel (k=%d: %s, up to %d requests per step)"
+                    % (dq - 1, "multi-query kernel, %d tokens share each KV tile read" % dq if shared["spec_mq"]
+                       else "%d pseudo-rows per request" % dq, DEC_MAX_SEQS // dq))
         log("pth_seg: SEG-FA2 scratch allocated for per-token-head KV (segment %d, max chunk %d)" % (SEG_TOKENS,
                                                                                                   MAX_CHUNK))
 
@@ -137,7 +173,8 @@ def install(log=print) -> None:
                 shared["spec_k"] = 0
             if shared["spec_k"]:
                 log("pth_seg: speculative decoding (k=%d): rows of <= %d query tokens take the stock kernel "
-                    "(device-side lengths)" % (shared["spec_k"], 1 + shared["spec_k"]))
+                    "(device-side lengths)%s" % (shared["spec_k"], 1 + shared["spec_k"],
+                                                 "; uniform steps: split-KV decode kernel" if DEC_SPEC else ""))
         if _LLDCE is not None and _LLDCE.STATE["n_layers"] is None:
             try:
                 from vllm.config import get_current_vllm_config
@@ -147,8 +184,16 @@ def install(log=print) -> None:
                 types = getattr(hf, "layer_types", None)
                 if types is not None and types[-1] != "full_attention":
                     _LLDCE.disable("last layer is %s, not full attention" % types[-1], log)
-                if cfg.speculative_config is not None:
-                    _LLDCE.disable("speculative decoding configured", log)
+                sc = cfg.speculative_config
+                # A speculator that reads the target's last hidden states at every prompt position (native MTP:
+                # its own attention layer keeps K/V of all of them) needs every row of the last layer. Prompt
+                # lookup proposes tokens from token ids alone: prefill rows still expose only their last rows,
+                # and its 1 + k decode rows are never cut (they are decode-like rows, not prefill rows).
+                if sc is not None and str(getattr(sc, "method", "")) not in ("ngram", "ngram_gpu"):
+                    _LLDCE.disable("speculative decoding with a hidden-state speculator configured", log)
+                elif sc is not None:
+                    log("lldce: kept with prompt-lookup speculation (decode rows of <= %d tokens are never cut)"
+                        % (1 + shared.get("spec_k", 0)))
                 if cfg.parallel_config.pipeline_parallel_size != 1:
                     _LLDCE.disable("pipeline parallel", log)
             except Exception as e:  # noqa: BLE001
@@ -179,6 +224,24 @@ def install(log=print) -> None:
                 shared.pop("dec", None)
                 _STATS["errors"] += 1
                 log("pth_seg: split-KV decode DISABLED, stock decode from now on: %s: %s" % (type(e).__name__, e))
+        dq = 1 + shared.get("spec_k", 0)
+        if (DEC_SPEC and dq > 1 and "dec" in shared and "spec_off" in shared and not shared["broken"]
+                and not shared.get("spec_dec_off") and md is not None and md.max_query_len == dq and getattr(self, "_is_per_token_head_quant", False)
+                and output_scale is None and output_block_scale is None and _dec_supported(self, md)
+                and getattr(md, "hermes_qsl", None) is not None):
+            nreq = int(md.hermes_num_reqs)
+            # host query lengths are exact (only the host sequence lengths are optimistic): every row has <= dq
+            # tokens, so a total of nreq * dq means every row has exactly dq
+            if (0 < nreq <= (DEC_MAX_SEQS if shared.get("spec_mq") else DEC_MAX_SEQS // dq)
+                    and int(md.hermes_qsl[nreq]) == nreq * dq):
+                try:
+                    _spec_decode(self, query, kv_cache, md, output, nreq, dq)
+                    return output
+                except Exception as e:  # noqa: BLE001
+                    shared["spec_dec_off"] = True
+                    _STATS["errors"] += 1
+                    log("pth_seg: speculative split-KV decode DISABLED, stock kernel for speculative rows from now "
+                        "on: %s: %s" % (type(e).__name__, e))
         # Speculative decode rows carry 1 + k query tokens. Their host-side lengths are optimistic (vLLM: "assumes
         # every draft was accepted ... not safe for kernels that need exact per-row context lengths on decode
         # rows"), and a batch of them is a uniform-decode batch that replays a FULL CUDA graph, where the python
@@ -229,6 +292,28 @@ def install(log=print) -> None:
         key_cache, value_cache = self._pth_key_value_caches(kv_cache)       # [B, N, H, padded]
         return key_cache, value_cache, self._k_scale_cache, self._v_scale_cache
 
+    def _spec_decode(self, query, kv_cache, md, output, nreq, dq):
+        """nreq rows of exactly dq query tokens each -> nreq * dq one-token pseudo-rows on the split-KV decode kernel.
+        Token j of a row sits at position L - dq + j and attends L - (dq - 1 - j) keys (its own included; the K/V
+        of all dq tokens are in the cache before attention, as for a plain decode). L is the DEVICE length."""
+        P = nreq * dq
+        if not shared.get("spec_dec_seen"):
+            shared["spec_dec_seen"] = True       # once: at graph capture or on the first eager step
+            log("pth_seg: speculative decode path first used (%d rows x %d tokens, %s)"
+                % (nreq, dq, "multi-query kernel" if shared.get("spec_mq") else "pseudo-rows"))
+        if shared.get("spec_mq"):
+            shared["dec"].mq(query.view(-1, HQ, HEAD)[:P], *_caches(self, kv_cache), md.block_table[:nreq],
+                             md.seq_lens[:nreq], output.view(-1, HQ, HEAD)[:P], self.scale, nreq, dq)
+            _STATS["spec_decode_rows"] += nreq
+            return
+        off = shared["spec_off"]
+        if off.dtype != md.seq_lens.dtype:
+            off = shared["spec_off"] = off.to(md.seq_lens.dtype)
+        bt, lens = spec_pseudo_rows(md.seq_lens, md.block_table, shared["spec_row"], off, nreq, dq)
+        shared["dec"](query.view(-1, HQ, HEAD)[:P], *_caches(self, kv_cache), bt, lens,
+                      output.view(-1, HQ, HEAD)[:P], self.scale, P)
+        _STATS["spec_decode_rows"] += nreq
+
     def _dec_supported(self, md):
         return (self.num_heads == HQ and self.num_kv_heads == HKV and self.head_size == HEAD
                 and self.sliding_window in (None, (-1, -1)) and not self.logits_soft_cap
@@ -268,6 +353,11 @@ def install(log=print) -> None:
         if nd and "dec" in shared and qsl[nd] == nd:       # every decode-like row is one token
             shared["dec"](query[:nd].view(nd, HQ, HEAD), key_cache, value_cache, ksc, vsc, md.block_table[:nd],
                           md.seq_lens[:nd], output[:nd].view(nd, HQ, HEAD), self.scale, nd)
+            _STATS["decode_rows"] += nd
+        elif (nd and DEC_SPEC and dq > 1 and "dec" in shared and "spec_off" in shared
+              and not shared.get("spec_dec_off")
+              and qsl[nd] == nd * dq and nd <= (DEC_MAX_SEQS if shared.get("spec_mq") else DEC_MAX_SEQS // dq)):
+            _spec_decode(self, query, kv_cache, md, output, nd, dq)   # an error disables the whole split (caller)
             _STATS["decode_rows"] += nd
         elif nd:
             dt = qsl[nd]

@@ -1,0 +1,8 @@
+# ARM: exp_v132_mtp2 (native MTP, 2 draft tokens, context limit 212,992, margin 1.3 GiB: A MEASUREMENT OF MTP, NOT A
+# RELEASE CONFIGURATION, see that file) + the multi-query split-KV decode kernel for its rows of 3 tokens
+# (HERMES_PTH_DEC_SPEC=2). NOT MEASURED on an A100.
+extends: exp_v132_mtp2.yaml
+name: exp-v132-mtp2mq
+hermes:
+  env:
+    HERMES_PTH_DEC_SPEC: "2"

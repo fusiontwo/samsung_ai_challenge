@@ -1,4 +1,4 @@
-"""The pod queue scripts of the current session (scripts/runpod/q29..q32) refer only to things that exist.
+"""The pod queue scripts of the current session (scripts/runpod/q29..q33) refer only to things that exist.
 
 A queue script runs on a rented GPU: a config path or a scenario name that does not exist costs approved minutes
 (2026-12-10 22:19 KST: the session was started with a script name that did not resolve and the chain ran nothing)."""
@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-QUEUES = sorted((ROOT / "scripts/runpod").glob("q29_*.sh")) + sorted((ROOT / "scripts/runpod").glob("q3[0-2]_*.sh"))
+QUEUES = sorted((ROOT / "scripts/runpod").glob("q29_*.sh")) + sorted((ROOT / "scripts/runpod").glob("q3[0-3]_*.sh"))
 LIBS = [ROOT / "scripts/runpod" / n for n in ("lib_campaign.sh", "lib_slo.sh", "lib_image.sh", "lib_session.sh",
                                               "lib_ledger.sh", "image_overlay_ledger.sh")]
 
@@ -46,7 +46,7 @@ def test_helpers_used_by_the_queues_are_defined():
         text = path.read_text()
         local = set(re.findall(r"^([a-z_0-9]+)\(\) *\{", text, flags=re.M))
         for name in ("irun", "slo", "slo_table", "started", "art", "jitstall", "kvsrc", "kvpool", "spec", "shed",
-                     "refline", "pod_within", "age", "bundle_id", "cpa", "ok_in_ledger", "elapsed_min", "_l", "cfg"):
+                     "refline", "pod_within", "age", "bundle_id", "cpa", "slo_all", "ok_in_ledger", "elapsed_min", "_l", "cfg"):
             if re.search(rf"(^|[ ;(\"]){name}( |$|\))", text, flags=re.M):
                 assert name in defined | local, (path.name, name)
 

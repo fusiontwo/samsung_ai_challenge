@@ -73,6 +73,7 @@ if pod_within ${LIMIT_ILV:-120} ilv-cand; then
   slo ilv-cand "T5 interleave 0.1 rps" $OUT/ref-cold "${REFS[@]}"
   cpa $OUT/ilv-cand
   kvsrc ilv-cand
+  shed ilv-cand
 fi
 
 # 4. saturated burst
@@ -81,6 +82,7 @@ if pod_within ${LIMIT_BURST:-130} w03s-cand; then
   slo w03s-cand "T2 burst of the 60 sample requests" $OUT/ref-cold "${REFS[@]}"
   cpa $OUT/w03s-cand
   jitstall w03s-cand
+  shed w03s-cand
 fi
 
 # 5. non-root start (the evaluator's uid is not published)

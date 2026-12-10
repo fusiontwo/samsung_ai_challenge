@@ -19,7 +19,7 @@ NRSEQ="stress:--scenario t8-overload --arrival closed --concurrency 1"
 P02="stress:--tasks official-sample --arrival poisson --rate 0.2 --class capacity"
 [[ -f $CAND/manifest.json ]] || { _l note q32 - - STOP "bundle missing: $CAND"; exit 3; }
 _l note q32 - - OK "pod age $(age) min; image $(basename "$CAND")"
-if pod_within ${LIMIT_NR:-134} nr-ref; then
+if pod_within ${LIMIT_NR:-130} nr-ref; then
   irun nr-ref "$CAND" "$NRSEQ" --warm --config "$BFC"
   if ok_in_ledger nr-ref; then
     NREFS=("R1 BF16 cold uncapped (sequential)=$OUT/nr-ref")

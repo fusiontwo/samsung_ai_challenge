@@ -1,0 +1,20 @@
+# ARM of the v1.3.2 candidate: + prompt lookup (vLLM `ngram`: the last 2-4 tokens of the request are searched in its
+# own prompt and output, the 3 tokens that followed the match are the draft; greedy verification by the model
+# itself; no other weights, no other request's text). Allowed by the official Q&A of 2026-12-10 (compliance row 4b).
+# What changes next to the candidate: every decode row carries 1 + 3 tokens (the speculator always fills its 3
+# slots; a row without a match verifies its last token three times and commits one token), the rows run on the
+# multi-query split-KV decode kernel (HERMES_PTH_DEC_SPEC=2: the 4 tokens of a row share every KV tile read),
+# 3 x k more GDN state blocks per running request, TPOT target on the reference line itself (REF_ABS: a step is no
+# longer one token). Context limit, memory margin, LL-DCE as the candidate. NOT MEASURED on an A100.
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-ngram3mq
+vllm_args:
+  speculative_config:
+    method: ngram
+    num_speculative_tokens: 3
+    prompt_lookup_max: 4
+    prompt_lookup_min: 2
+hermes:
+  env:
+    HERMES_SLO_REF_ABS: "1"
+    HERMES_PTH_DEC_SPEC: "2"

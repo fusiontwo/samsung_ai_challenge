@@ -63,6 +63,17 @@ for d in ${SYNC_DIRS:-}; do
   fi
   echo "$(date +%T) synced $d ($(du -sh "$d" | cut -f1))"
 done
+# QUEUE_AFTER: queue scripts (names under scripts/runpod) that follow the first one, in this order: wrappers are put
+# into /root/queue before the chain starts, so the session needs no upload while it runs (the operator can still
+# remove or add one: pod_chain.sh takes them in name order).
+qn=10
+for q in ${QUEUE_AFTER:-}; do
+  [[ -f scripts/runpod/$q ]] || { echo "$(date +%T) QUEUE_AFTER: no scripts/runpod/$q: pod_down"; scripts/runpod/pod_down.sh "$OUTD"; exit 7; }
+  ssh -F ~/.runpod/ssh_config a100 "mkdir -p /root/queue && printf '#!/usr/bin/env bash\\nbash /root/hermes/scripts/runpod/$q\\n' > /root/queue/${qn}_$q" \
+    || { echo "$(date +%T) could not queue $q: pod_down"; scripts/runpod/pod_down.sh "$OUTD"; exit 7; }
+  qn=$(( qn + 10 ))
+done
+[[ -n "${QUEUE_AFTER:-}" ]] && echo "$(date +%T) queued behind $SCRIPT: ${QUEUE_AFTER}"
 ssh -F ~/.runpod/ssh_config a100 "cd /root/hermes && (C19_OUT=$OUTD nohup scripts/runpod/pod_chain.sh $NAME $SCRIPT > /root/$NAME.log 2>&1 &)"
 echo "$(date '+%F %T') session $NAME started on the pod (first $SCRIPT, out $OUTD, hard cap $CAP min)"
 exec scripts/runpod/pod_watch.sh "$NAME" "/root/$NAME.log" "$OUTD" "$CAP"

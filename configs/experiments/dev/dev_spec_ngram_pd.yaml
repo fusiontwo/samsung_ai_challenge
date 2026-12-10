@@ -1,0 +1,7 @@
+# DEV (RTX 5080, functional only): dev_spec_ngram + speculative rows on the split-KV decode kernel (pseudo-rows,
+# HERMES_PTH_DEC_SPEC; EXP-077).
+extends: dev_spec_ngram.yaml
+name: dev-spec-ngram-pd
+hermes:
+  env:
+    HERMES_PTH_DEC_SPEC: "1"
