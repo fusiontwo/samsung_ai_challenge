@@ -104,6 +104,10 @@ case "$CLIENT" in
 esac
 "$PY" "$ROOT/scripts/provenance.py" --out "$OUT" --client "$CLIENT" --model-dir "$MODEL_DIR" \
   || { echo "ERROR provenance.json not written" >> "$OUT/warnings.txt"; exit 4; }
+# config fidelity (stdlib only): a requested feature that is not active = not a measurement of this config. The run
+# stays on disk; lib_ledger.sh `run` files it as MISMATCH instead of OK.
+fc_rc=0; python3 "$ROOT/benchmarks/evaluation/feature_check.py" "$OUT" || fc_rc=$?
+if [[ $fc_rc -eq 1 ]]; then echo "FEATURE MISMATCH (features_active.json)" >> "$OUT/warnings.txt"; fi
 python3 - "$OUT" "$CFG" <<'PY'
 import json, subprocess, sys
 o = sys.argv[1]

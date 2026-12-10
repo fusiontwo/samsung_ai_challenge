@@ -58,3 +58,23 @@ def test_memory_gate(tmp_path):
     ref = run(tmp_path, "ref", [0.5])
     assert evaluate(run(tmp_path, "c1", [0.5], peak=24.5), ref, ref, OFFICIAL)["checks"]["memory"] is False
     assert evaluate(run(tmp_path, "c2", [0.5]), ref, ref, OFFICIAL)["checks"]["memory"] is False  # unmeasured
+
+
+def test_config_fidelity_is_reported_but_not_part_of_the_verdict(tmp_path):
+    feats = '[hermes] features {"HERMES_EMB_SO": "1", "HERMES_FE_TOK": "1"}\n[hermes] config=x\n'
+    ok = feats + "[hermes] (pid 2) fe_tok: installed (min 65536 chars, 8 pieces)\n" \
+        "[hermes] (pid 2) plugin: EMB-SO stream-ordered embedding gather active (8 pool threads)\n"
+    bad = feats + "[hermes] (pid 2) fe_tok: installed (min 65536 chars, 8 pieces)\n" \
+        "[hermes] (pid 2) plugin: EMB-SO NOT active, synchronous gather kept (CalledProcessError: g++)\n"
+    from benchmarks.evaluation.gates import load_run
+    ref = run(tmp_path, "ref", [0.5, 0.4])
+    assert ref["features"] is None                                    # no server.log: not checked
+    res = {}
+    for name, text in (("ok", ok), ("bad", bad)):
+        run(tmp_path, name, [0.5, 0.4], peak=22.0)
+        (tmp_path / name / "server.log").write_text(text)
+        res[name] = evaluate(load_run(tmp_path / name), ref, ref, OFFICIAL)
+    assert res["ok"]["verdict"] == "VALID" and res["ok"]["measures_its_config"] is True
+    assert res["bad"]["verdict"] == "VALID" and res["bad"]["measures_its_config"] is False
+    assert res["bad"]["features"] == {"verdict": "MISMATCH", "not_active": ["HERMES_EMB_SO"]}
+    assert evaluate(ref, ref, ref, OFFICIAL)["measures_its_config"] is None

@@ -15,6 +15,12 @@ hermes = "hermes.engine.vllm_plugin:register"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# C++ sources of the optional host libraries (EMB-SO, KVX). The image compiles them at build time from the copied
+# source tree; a plain `pip install` (A100 pod runs) must carry them too, or the feature falls back silently
+# (2026-12-10: EMB-SO was inactive in every pod run of the night for this reason).
+[tool.setuptools.package-data]
+hermes = ["csrc/*.cpp"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]

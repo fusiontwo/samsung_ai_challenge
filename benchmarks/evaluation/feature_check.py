@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Was every feature the config switched on actually active in this run?
+
+    feature_check.py <run dir> [--json] [--strict]
+
+A HERMES feature that cannot start falls back to the stock path and logs one line (so a submission never fails to
+serve because of an optional optimisation). For a measurement that is a trap: the run finishes, the numbers look
+plausible and they are filed under a config that was not the one executed. 2026-12-10, A100 80GB PCIe pod: the pod's
+`pip install` carried no C++ sources, EMB-SO printed "NOT active, synchronous gather kept" in all 46 server starts of
+the night and every "bundle" / v1.3.0 number of that session was measured without it, while the image built from the
+same commit has it active (found 12 hours later by reading a log for another reason).
+
+The check reads `server.log`: the launcher's `[hermes] features {json}` line (the flags exported for the engine) and
+the plugin's activation lines. Per requested feature: ACTIVE (its activation line is there, no failure line),
+INACTIVE (a "NOT installed / NOT active / not installed" line, or no activation line at all), DEGRADED (it started and
+switched itself off later: runtime fallback). Exit status 1 when any requested feature is not ACTIVE, so campaign
+scripts can refuse to file the run under its config name. `--strict` also fails when the log has no features line.
+
+Only log lines are read: the tool cannot prove that a kernel ran, only that the feature did not report a fallback.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import re
+import sys
+
+# flag -> (value test, activation regex, failure regexes, runtime-degradation regexes)
+ON = lambda v: str(v) == "1"  # noqa: E731
+FEATURES = {
+    "HERMES_EMBED_ON_CPU": (lambda v: str(v).lower() in ("1", "copy", "uva"),
+                            r"embed_tokens moved to pinned host memory|embed_on_cpu=\w+ patch installed", [], []),
+    "HERMES_EMB_SO": (ON, r"EMB-SO stream-ordered embedding gather active",
+                      [r"EMB-SO NOT active"], [r"EMB-SO disabled after a runtime error"]),
+    "HERMES_GDN_BV8": (ON, r"GDN-BV8 installed", [r"GDN-BV8 NOT installed"], []),
+    "HERMES_FE_TOK": (ON, r"fe_tok: installed", [r"fe_tok:? not installed|fe_tok NOT installed"],
+                      [r"fe_tok: fallback after", r"fe_tok: disabled for this tokenizer"]),
+    "HERMES_PREFIX_DEFER": (ON, r"prefix_defer installed", [], []),
+    "HERMES_PREFIX_PIN": (ON, r"prefix_defer: junction pin on", [], []),
+    "HERMES_HOSTKV_PRIVATE": (ON, r"host KV tier uses a private pinned tensor", [r"host KV tier.*NOT"], []),
+    "HERMES_PTH_SEG": (ON, r"pth_seg: installed", [r"pth_seg NOT installed", r"pth_seg: DISABLED at setup"],
+                       [r"pth_seg: DISABLED: split output differs", r"pth_seg: DISABLED after error"]),
+    "HERMES_PTH_DEC": (ON, r"pth_seg: split-KV decode kernel on", [],
+                       [r"pth_seg: split-KV decode DISABLED"]),
+    "HERMES_PTH_LLDCE": (ON, r"lldce: installed \(enabled=True\)", [r"pth LL-DCE NOT installed"], []),
+    "HERMES_LLDCE": (ON, r"lldce: installed", [], []),
+    "HERMES_SEG_FA2": (ON, r"seg_fa2: FlashInfer prefill wrapper replaced", [],
+                       [r"seg_fa2: DISABLED after"]),
+    "HERMES_KVC": (ON, r"kvc: installed", [r"K3-I14 NOT installed"], [r"kvc: .*disabled"]),
+    "HERMES_KVX": (ON, r"kvx: installed", [], [r"kvx: .*disabled"]),
+    "HERMES_SPA": (lambda v: str(v).lower() in ("1", "on", "shadow"), r"spa: installed", [], [r"spa: .*disabled"]),
+    "HERMES_SLO": (ON, r"slo: installed", [],
+                   [r"controller error, falling back", r"controller disabled"]),
+    "HERMES_EXPANDABLE_SEGMENTS": (ON, r"expandable_segments:True", [r"expandable_segments not set"], []),
+    "HERMES_GDN_FI_SM80": (ON, r"Using FlashInfer GDN prefill kernel|GDN FlashInfer SM80",
+                           [r"GDN FlashInfer SM80 patch not installed", r"GDN SM80 check failed"], []),
+}
+# sub-flags of the SLO controller are echoed in its "installed (...)" line: name in that line -> env flag
+SLO_ECHO = {"overcommit": "HERMES_SLO_OVERCOMMIT", "sib_reserve": "HERMES_SLO_SIB_RESERVE",
+            "oc_pace_idle": "HERMES_SLO_OC_PACE_IDLE"}
+
+
+def parse_features(text: str) -> dict | None:
+    """The last `[hermes] features {json}` line (the real start; a JIT prewarm pass prints the same flags first)."""
+    feats = None
+    for m in re.finditer(r"\[hermes\] features (\{.*\})", text):
+        try:
+            feats = json.loads(m.group(1))
+        except ValueError:
+            continue
+    return feats
+
+
+def real_start(text: str) -> str:
+    """Log text from the last launcher `[hermes] config=` line on: a prewarm pass has its own activation lines."""
+    i = text.rfind("[hermes] config=")
+    return text if i < 0 else text[i:]
+
+
+def check(text: str) -> dict:
+    feats = parse_features(text)
+    body = real_start(text)
+    res = {"features_line": feats is not None, "requested": {}, "not_active": []}
+    if feats is None:
+        return res
+    for flag, (is_on, act, fail, degr) in FEATURES.items():
+        if flag not in feats or not is_on(feats[flag]):
+            continue
+        failed = [p for p in fail if re.search(p, body)]
+        degraded = [p for p in degr if re.search(p, body)]
+        active = re.search(act, body) is not None
+        if failed or not active:
+            status = "INACTIVE"
+        elif degraded:
+            status = "DEGRADED"
+        else:
+            status = "ACTIVE"
+        res["requested"][flag] = status
+        if status != "ACTIVE":
+            line = next((l.strip()[:240] for l in body.splitlines()
+                         if any(re.search(p, l) for p in failed + degraded)), "no activation line in the log")
+            res["not_active"].append({"flag": flag, "status": status, "evidence": line})
+    m = re.search(r"slo: installed \((.*)\)", body)
+    if m and ON(feats.get("HERMES_SLO", "0")):
+        echo = dict(kv.split("=", 1) for kv in m.group(1).split(", ") if "=" in kv)
+        for name, flag in SLO_ECHO.items():
+            if ON(feats.get(flag, "0")):
+                ok = echo.get(name) == "True"
+                res["requested"][flag] = "ACTIVE" if ok else "INACTIVE"
+                if not ok:
+                    res["not_active"].append({"flag": flag, "status": "INACTIVE",
+                                              "evidence": f"slo: installed line says {name}={echo.get(name)}"})
+        if ON(feats.get("HERMES_SLO_BANK", "0")):
+            ok = echo.get("bank", "").startswith("True")
+            res["requested"]["HERMES_SLO_BANK"] = "ACTIVE" if ok else "INACTIVE"
+            if not ok:
+                res["not_active"].append({"flag": "HERMES_SLO_BANK", "status": "INACTIVE",
+                                          "evidence": f"slo: installed line says bank={echo.get('bank')}"})
+    return res
+
+
+def verdict(res: dict) -> str:
+    """UNKNOWN: the log has no `[hermes] features` line (other server, or a log from before 2026-12-10)."""
+    return "UNKNOWN" if not res["features_line"] else "MISMATCH" if res["not_active"] else "ALL_ACTIVE"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("run")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--strict", action="store_true", help="a log without a features line fails")
+    ap.add_argument("--no-write", action="store_true", help="do not write features_active.json into the run dir")
+    a = ap.parse_args()
+    log = pathlib.Path(a.run)
+    log = log / "server.log" if log.is_dir() else log
+    if not log.exists():
+        print(f"{a.run}: NOT CHECKED (no server.log)")
+        return 2
+    res = check(log.read_text(errors="replace"))
+    res["run"] = str(a.run)
+    res["verdict"] = verdict(res)
+    if not a.no_write:
+        try:
+            (log.parent / "features_active.json").write_text(json.dumps(res, indent=1))
+        except OSError:
+            pass
+    if a.json:
+        print(json.dumps(res))
+    else:
+        n = len(res["requested"])
+        print(f"{a.run}: features {res['verdict']} ({n - len(res['not_active'])}/{n} requested features active)")
+        for x in res["not_active"]:
+            print(f"  {x['flag']}: {x['status']}: {x['evidence']}")
+    if res["verdict"] == "MISMATCH" or (a.strict and res["verdict"] == "UNKNOWN"):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,6 +1,7 @@
 # Shared run/gate helpers for pod campaigns. Every run and every gate leaves one line in $LEDGER (TSV):
 #   time  kind  name  config/ref  client/verdict  status  detail
 # status: OK | FAIL (client/server exit != 0) | INCOMPLETE (summary missing or requests != expected / errors > 0 noted)
+#         | MISMATCH (a feature the config requested was not active in the server: not a measurement of that config)
 # A run is reused (status REUSED) only if the ledger already holds an OK line for the same name. Nothing is ignored
 # silently: a failed gate computation is a GATE_ERROR line, not a skipped file.
 : "${LEDGER:?LEDGER must be set}"
@@ -30,6 +31,9 @@ PY
 ); local prc=$?
   if [[ $rc -ne 0 ]]; then _l run "$name" "$cfg" "$client" FAIL "rc=$rc $detail"; return 1
   elif [[ $prc -ne 0 ]]; then _l run "$name" "$cfg" "$client" INCOMPLETE "$detail"; return 1
+  elif grep -q "FEATURE MISMATCH" "$dir/warnings.txt" 2>/dev/null; then
+    _l run "$name" "$cfg" "$client" MISMATCH "$detail | not active: $(python3 -c "
+import json; print(','.join(x['flag'] for x in json.load(open('$dir/features_active.json'))['not_active']))" 2>&1 | cut -c1-200)"; return 1
   else _l run "$name" "$cfg" "$client" OK "$detail"; return 0; fi
 }
 

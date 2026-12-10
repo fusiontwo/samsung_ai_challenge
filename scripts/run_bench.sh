@@ -31,6 +31,11 @@ cleanup() {
   [[ -n "${SAMPLER_PID:-}" ]] && kill -TERM "$SAMPLER_PID" 2>/dev/null && wait "$SAMPLER_PID" 2>/dev/null || true
   docker logs "$NAME" > "$OUT/server.log" 2>&1 || true
   docker rm -f "$NAME" >/dev/null 2>&1 || true
+  # config fidelity (needs the server log, so it runs here): a requested feature that did not report itself active
+  # = this run is not a measurement of its config (features_active.json, warnings.txt)
+  local fc_rc=0
+  "${PY:-python3}" "$ROOT/benchmarks/evaluation/feature_check.py" "$OUT" || fc_rc=$?
+  if [[ $fc_rc -eq 1 ]]; then echo "FEATURE MISMATCH (features_active.json)" >> "$OUT/warnings.txt"; fi
 }
 trap cleanup EXIT
 

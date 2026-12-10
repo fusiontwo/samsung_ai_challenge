@@ -1,0 +1,9 @@
+# DEV-ONLY observation (RTX 5080, functional): engine main-thread timers (HERMES_SCHED_PROF=1, no cProfile) + step
+# trace v2 -> every `[hermes] step` line carries sched, launch, wait (see src/hermes/engine/sched_prof.py and
+# benchmarks/analysis/critical_path.py `reattribute`). Checks that the timers attach to the real engine and that the
+# analysis reads the 18-field lines. Never a performance number, never a release config.
+extends: dev_obs_schedprof.yaml
+name: dev-obs-mainthread
+hermes:
+  env:
+    HERMES_SCHED_PROF: "1"

@@ -85,3 +85,18 @@ def test_step_profiler_is_not_releasable():
     assert any("STEP_PROF" in e for e in check_compliance(cfg))
     cfg["hermes"]["dev_only"] = True
     assert not check_compliance(cfg)
+
+
+def test_scheduler_cprofile_is_not_releasable():
+    """HERMES_SCHED_PROF=2 (cProfile around schedule()) is an observation mode; mode 1 (a few timers) may ride on a
+    measured diagnostic run, and neither is set in the production config."""
+    import yaml
+    from hermes.server.launch import check_compliance
+    cfg = {"vllm_args": {"dtype": "bfloat16"}, "hermes": {"env": {"HERMES_SCHED_PROF": "2"}}}
+    assert any("SCHED_PROF" in e for e in check_compliance(cfg))
+    cfg["hermes"]["dev_only"] = True
+    assert not check_compliance(cfg)
+    assert not check_compliance({"vllm_args": {"dtype": "bfloat16"}, "hermes": {"env": {"HERMES_SCHED_PROF": "1"}}})
+    prod = yaml.safe_load(open("configs/production/submission.yaml"))
+    env = (prod.get("hermes") or {}).get("env") or {}
+    assert not any(k in env for k in ("HERMES_SCHED_PROF", "HERMES_STEP_PROF"))

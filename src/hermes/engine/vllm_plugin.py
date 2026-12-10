@@ -148,6 +148,11 @@ def register() -> None:
         # S6 includes S5's reservation (inside the TPOT allowance), so S5 is not installed separately.
         from hermes.scheduler import slo_controller
         slo_controller.install()
+    if int(os.environ.get("HERMES_SCHED_PROF", "0") or 0) > 0:
+        # engine main-thread timers: schedule() (outermost wrapper: installed after every scheduler patch above),
+        # execute_model + sample_tokens, wait for the step output; mode 2 adds cProfile of schedule()
+        from hermes.engine import sched_prof
+        sched_prof.install(lambda m: _log("%s", m))
 
 
 def _enable_expandable_segments() -> None:
@@ -601,8 +606,10 @@ def _patch_request_trace(Scheduler) -> None:
 
 def _patch_step_trace() -> None:
     """Per engine step (read-only): one stderr line `[hermes] step t,dt,pf_tok,pf_req,dec_tok,dec_req,run,wait` with
-    t = monotonic end of the step's output processing, dt = time since the previous step ended (the step's wall time
-    incl. scheduling), prefill tokens / requests (scheduled > 1 token or still in the prompt), decode tokens /
+    t = monotonic end of the step's output processing, dt = time since the previous step's output was processed.
+    NOTE: the engine thread launches step k+1 before it waits for step k, so dt of step k contains the launch of
+    step k+1 (hermes.engine.sched_prof; benchmarks/analysis/critical_path.py re-attributes it). Then: prefill tokens /
+    requests (scheduled > 1 token or still in the prompt), decode tokens /
     requests, running and waiting queue lengths. benchmarks/evaluation/steptrace.py splits the run's wall time into
     prefill-only / mixed / decode-only steps and gaps, and the token rates of each."""
     try:
@@ -613,6 +620,9 @@ def _patch_step_trace() -> None:
             return
         st = {"t": None, "head": (None, 0.0, -1, -1)}
         ext = os.environ.get("HERMES_STEP_TRACE") == "2"
+        if ext and int(os.environ.get("HERMES_SCHED_PROF", "0") or 0) > 0:
+            from hermes.engine import sched_prof
+            st["take"] = sched_prof.take          # None until the timers are installed (end of register())
         if ext:
             _patch_request_trace(Scheduler)      # wraps update_from_output first: the step line wraps that wrapper
         orig = Scheduler.update_from_output
@@ -637,6 +647,11 @@ def _patch_step_trace() -> None:
                 tail = ""
                 if ext:
                     tail = _step_trace_ext(self, scheduler_output, now, pf_t, st)
+                    mt = st["take"]() if st.get("take") else None
+                    if mt is not None:
+                        # main-thread split of this dt (HERMES_SCHED_PROF): schedule + launch of the NEXT step, then
+                        # the wait for THIS step's output (~0 = this step's end was not observed)
+                        tail += ",%.4f,%.4f,%.4f" % mt
                 print("[hermes] step %.4f,%.4f,%d,%d,%d,%d,%d,%d%s" % (now, dt, pf_t, pf_r, dc_t, dc_r, len(self.running),
                                                                       len(self.waiting), tail), file=sys.stderr)
             except Exception as e:  # noqa: BLE001

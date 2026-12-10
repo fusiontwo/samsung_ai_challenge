@@ -1,0 +1,11 @@
+# DEV ONLY (RTX 5080 16GB): the production config in CUDA-graph mode (dev_prod_graph.yaml: UVA offload because the
+# prefetch offloader cannot be captured; short prompts) with the host KV tier capped at 4 GiB (the dev host has 60 GB
+# for the desktop, the page cache and the pinned offloaded weights). Purpose: run the SHIPPED image without a source
+# mount so that every feature of the production config is exercised under graph replay (2026-12-10: EMB-SO had run
+# in eager dev runs only, and not at all on the A100 pod). Functional only: errors, determinism, feature_check.
+extends: dev_prod_graph.yaml
+name: dev-prod-graph-hostkv4
+hermes:
+  host_kv_gib: 4
+  env:
+    HERMES_STEP_TRACE: "2"

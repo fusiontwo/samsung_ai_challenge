@@ -15,7 +15,7 @@ first token, end, GPU / host prefix hit, preemptions).
 | run | config | QPS | verdict (SXM4 ref) | makespan s | prefill tokens done / needed | recomputed |
 |---|---|---:|---|---:|---:|---:|
 | w03-v122-l1 | v1.2.2 (production) | 0.2094 | INVALID (10 SLO, TTFT 18.65x) | 286.5 | 1,409,399 / 1,238,341 | 171,058 |
-| w03-v122-next-1 | v1.2.2 + bundle (FE-TOK, EMB-SO, GDN-BV8) | 0.2531 | INVALID (4 SLO, TTFT 11.08x) | 236.3 | 1,240,581 / 1,238,341 | 2,240 |
+| w03-v122-next-1 | v1.2.2 + bundle (FE-TOK, EMB-SO [requested, NOT active: section 11.1], GDN-BV8) | 0.2531 | INVALID (4 SLO, TTFT 11.08x) | 236.3 | 1,240,581 / 1,238,341 | 2,240 |
 
 Both gates use the SXM4 single-run references of 2026-12-08 (prefill chunk ~13% faster there), so the TTFT ratios
 are pessimistic; the same-pod reference is being measured (block K-A) and both verdicts are kept.
@@ -289,7 +289,7 @@ burst, not gated; `stepprof_x1.md`):
   5,413 such steps = 57 s of weight streaming per W03 burst (B09: the step's compute capacity is unused).
 - Idle in decode steps: 3.1 ms of 17.4 (448 short kernels; largest single gap 0.66 ms) = ~17 s per burst (B04).
 
-**Where the 240.1 s of X5 go** (scheduler trace classes; KV occupancy from the same trace):
+**Where the 240.1 s of X5 go** (scheduler trace classes; KV occupancy from the same trace). *Correction, section 11.2: ~10.7 s of the decode-only rows below are the launch of the following prefill step and belong to "mixed" (154 s prefill-carrying, 85 s decode-only).*
 
 | class | time s | steps | KV pool used (median) | bubble |
 |---|---:|---:|---:|---|
@@ -343,7 +343,7 @@ Runs differ by a few percent run to run (X5: 237.2-241.7 s), so single-run diffe
 | Build | Optimization | Makespan s | Saved vs Build 0 s | Raw QPS | Valid QPS (same-pod ref; own memory) | Mean acc. | Worst acc. | SLO viol (SXM4 / same-pod) | Peak memory GiB (own) |
 |---|---|---:|---:|---:|---:|---:|---:|---|---:|
 | 0 | v1.2.2 (submitted) | 286.5 | 0 | 0.2094 | INVALID | 1.0027 | 0.9409 | 10 / 4 | 23.764 |
-| 1 | + bundle (FE-TOK, EMB-SO, GDN-BV8, 4 renderer workers) | 237.1 | 49.5 | 0.2531 | 0.2531 | 1.0013 | 0.7890 | 4 / 0 | 23.859 |
+| 1 | + bundle (FE-TOK, EMB-SO [requested, NOT active in this and every later build of the table: section 11.1], GDN-BV8, 4 renderer workers) | 237.1 | 49.5 | 0.2531 | 0.2531 | 1.0013 | 0.7890 | 4 / 0 | 23.859 |
 | 2 | + I-18 (no self-preemption) | 249.1 | 37.5 | 0.2409 | INVALID (1 TPOT violation, 12x) | 0.9993 | 0.8815 | 8 / 1 | 23.808 |
 | 3 | + I-17 (sibling reserve / step) | 246.2 | 40.3 | 0.2437 | 0.2437 | 0.9999 | 0.8590 | 7 / 0 | 23.799 |
 | 4 | + I-16 (junction pin) | 239.0 | 47.5 | 0.2510 | 0.2510 | 1.0020 | 0.9415 | 0 / 0 | 23.799 |
@@ -463,3 +463,108 @@ config under two arrival orders the pod did not cover: one burst in round-robin 
 reference 1.001 mean / 0.85-0.87 min, no server traceback, prefix cache hit rate 82.8% (the scheduler regroups the
 requests by book). The third pattern (held-out books, Poisson) is INCOMPLETE: the dev host ran out of memory and
 restarted at 05:21 KST (dev-only cause, see EXPERIMENTS EXP-065); the session ended there.
+
+## 11. Daytime 2026-12-10: two corrections of this record and what the corrected trace says (analysis of the night's traces + dev GPU; NO new A100 run)
+
+Both items were found by re-reading the night's logs, not by a gate. Sections 1-10 keep their wording; the places they
+change are marked inline.
+
+### 11.1 EMB-SO was requested but NOT active in every A100 run of the night (measurement != submitted image)
+
+- **What.** 28 of the 31 server runs in `results/a100pod/20261210/` requested `HERMES_EMB_SO=1` and logged
+  `EMB-SO NOT active, synchronous gather kept (CalledProcessError: g++ ... hermes/csrc/emb_gather.cpp: No such file)`.
+  The other 3 did not request it. No run of the night has the line `EMB-SO stream-ordered embedding gather active`.
+- **Cause.** Pod runs are process-mode runs of a pip source install (`pod_up.sh`, `lib_campaign.sh`).
+  `pyproject.toml` declared no package data, so `hermes/csrc/*.cpp` was not installed, and the pod has no prebuilt
+  `/opt/hermes/lib/libembso.so` (the image has one). The plugin fell back to the synchronous gather, as designed
+  (zero-error rule); nothing read the log line. The EMB-SO correctness tests on the pod (`test_bundle_sm80.txt`,
+  29 passed) ran from the source checkout, where the file exists.
+- **Consequence.** Every "bundle" / X1-X5 / staged-v1.3.0 number of sections 5-10 measures the config **without
+  EMB-SO** (15 of its 16 requested features active: FE-TOK, GDN-BV8 and every scheduler feature were on). The
+  submitted image `hermes:v1.3.0` (sha256:62987ac7...) runs **with** EMB-SO (active in `make validate-image` and in
+  the dev stress EXP-063 / 064: 2 x 60 requests, 0 errors). EMB-SO end-to-end on an A100: **NOT MEASURED**.
+- **What is known about the difference.** EMB-SO is exact by construction (byte copies of the same rows), allocates
+  no GPU memory beyond the embedding output the synchronous path also allocates (its staging buffers are pinned host
+  memory), and any runtime failure falls back to the synchronous gather for the rest of the process. So the memory
+  and accuracy gates of section 9 carry over; the throughput and latency numbers are those of the fallback path.
+  MODEL ESTIMATE of the difference from the step profile of section 7 (not measured): the gather gap is 8.5 ms per
+  full chunk (163 chunks -> ~1.4 s) and the host sync before each decode-only step costs ~0.8 ms of GPU idle
+  (~5,400 steps -> ~4 s), i.e. <= ~2% of the 240 s makespan, in favour of the image if EMB-SO works as on the dev GPU.
+- **Other days.** 12-09: 16 of 16 runs ALL_ACTIVE. 12-08: 74 of 75; `v120-official` ran with `HERMES_PTH_SEG`
+  DEGRADED (disabled after an AssertionError), already superseded.
+- **Fix (tooling).** `pyproject.toml` ships `csrc/*.cpp`; `benchmarks/evaluation/feature_check.py` compares the
+  launcher's `[hermes] features` line with the activation / failure lines of the server log (ACTIVE / INACTIVE /
+  DEGRADED per flag, verdict ALL_ACTIVE / MISMATCH / UNKNOWN, `features_active.json` in the run dir). It runs at the
+  end of `scripts/run_bench.sh` and `scripts/runpod/pod_bench.sh`; `lib_ledger.sh` files a mismatching run as
+  MISMATCH instead of OK; `gates.py` reports `measures_its_config` (not part of the verdict: the run is a valid run of
+  another build); `scripts/release_check.sh` FAILS when the candidate result does not measure its config.
+
+### 11.2 The "0.15 s decode-only step in front of every banked chunk" is the launch of the chunk, not idle GPU time
+
+Observation (morning): in the three X5 runs 87-96 decode-only steps per run are logged at 0.06-0.6 s instead of the
+15.6-15.8 ms median, 10.3-12.5 s per burst, always the step in front of a prefill-carrying step. Hypothesis:
+`Scheduler.schedule()` of the chunk step is slow and the GPU idles (B02). **Refuted:**
+
+1. *Engine loop* (vLLM v0.34.0 `EngineCore.step_with_batch_queue`, `UniProcExecutor.collective_rpc`): one thread runs
+   `schedule(k+1) -> execute_model(k+1) -> sample_tokens(k+1) -> wait for step k -> update_from_output(k)`.
+   `execute_model` is synchronous Python (input preparation, the eager launch of every kernel of the forward); only
+   the kernels run behind. The step trace's `dt` of step k is the time between two `update_from_output` calls, so it
+   contains the launch of step k+1.
+2. *Regression on the night's traces* (A100 80GB PCIe; `w03-x5-1` and `w03-exact-r2`, 102 full-chunk steps each,
+   context reconstructed per chunk): chunk step time = 0.588 s + 0.516 s per 100K tokens of context (residual sd
+   36 ms / 50 ms); a (decode-only + chunk) pair costs **-7 +- 10 ms / +3 +- 14 ms** more than a chunk after a chunk at
+   equal context. The long decode-only step is paid back exactly by a shorter chunk step.
+3. *Dev GPU, EXP-066* (cProfile around every `schedule()`; 13 requests, 495 engine steps, banking active): 2 calls
+   reach the 5 ms report threshold, the slowest is 7.0 ms with the profiler on.
+4. *Step profile of section 7* (real steps, `w03-x1-stepprof`): full-chunk steps are 98% GPU-busy (704 of 718 ms,
+   1,081 of 1,095 ms); the only gap above 1 ms is the synchronous embedding gather (8.2-8.6 ms per 7,616 tokens).
+
+5. *Dev GPU, EXP-067* (the new main-thread timers, 498 steps): `dt - (sched + launch + wait)` = 0.4 ms p50 / 1.1 ms
+   p95, so the three parts account for the whole step line. A decode-only step in front of a chunk: dt 0.394 s =
+   launch of the chunk 0.392 s + wait 0.000 s; a decode-only step in front of a decode-only step: launch 13 ms + wait
+   209 ms. (Dev magnitudes are not A100 magnitudes: eager mode and the prefetch weight offloader block the launch.)
+
+So there is no 4-5% scheduling bubble here. The effect is an attribution error of the trace (and a delivery delay:
+the token of step k reaches the client after the launch of step k+1, i.e. up to ~0.15 s later when a chunk follows;
+mid-stream this does not change TPOT). `critical_path.py` now re-attributes it (`reattribute`: exact with the
+main-thread timers below, else a decode-only step in front of a prefill step that is > 2x the decode-step model),
+and reports both tables.
+
+**Corrected time split of the staged v1.3.0** (same three runs as section 9; logged -> attributed seconds):
+
+| class | w03-x5-1 (240.1 s) | w03-exact-r2 (237.2 s) | w03-exact-r3 (241.7 s) |
+|---|---:|---:|---:|
+| mixed (prefill + decode rows) | 99.0 -> 109.5 | 99.4 -> 109.5 | 97.5 -> 109.1 |
+| prefill-only | 44.6 -> 44.8 | 43.8 -> 44.0 | 44.6 -> 44.8 |
+| decode-only, admitted prefill waits for KV blocks | 57.9 -> 52.1 | 58.0 -> 52.8 | 57.0 -> 52.1 |
+| decode-only, nothing waiting (end tail) | 16.1 -> 16.1 | 14.7 -> 14.7 | 18.2 -> 18.2 |
+| decode-only, all waiting requests held | 13.3 -> 12.1 | 11.9 -> 10.6 | 12.0 -> 10.8 |
+| decode-only, policy (banking / sprint) | 7.0 -> 3.8 | 7.1 -> 3.6 | 10.0 -> 4.7 |
+| decode-only, head prompt does not fit | 1.7 -> 1.4 | 1.7 -> 1.4 | 1.7 -> 1.4 |
+| **prefill-carrying / decode-only (attributed)** | **154.2 / 85.4** | **153.6 / 83.1** | **153.9 / 87.1** |
+| steps re-attributed / seconds moved | 89 / 10.7 | 89 / 10.3 | 95 / 11.8 |
+
+Read with the correction: the cost of banking (the "policy" class) is 3.6-4.7 s, not 7-10 s; prefill-carrying steps
+are 64% of the burst; a decode-only step costs 15.6-15.7 ms with one row **and with two** (p50, 2,405 / 2,057 steps
+in `w03-x5-1`): the second row is free, the step is one pass over the weights.
+
+**Observation tool** (`src/hermes/engine/sched_prof.py`, flag `HERMES_SCHED_PROF`, diagnostic, never in a release
+config; the launcher refuses mode 2 outside dev configs): mode 1 = timers on `schedule()`, `execute_model()` +
+`sample_tokens()` and the wait for the step output; with `HERMES_STEP_TRACE=2` every step line gets three more fields
+(`sched`, `launch`, `wait`; `wait` ~ 0 = the end of that step was not observed). Mode 2 adds cProfile of `schedule()`.
+
+### 11.3 What the corrected picture says about the remaining exact headroom (MODEL from the measured rates; nothing new measured)
+
+- Prefill-carrying steps (154 s) are GPU-bound: 98% busy, 0.588 s + 0.516 s per 100K context per 7,616-token chunk.
+  What is left there is kernel efficiency (section 7: GEMM 77-86% of the capped clock's peak, attention ~66%).
+- Decode-only steps (85 s, ~5,400 steps) are one weight pass each (10.6 of ~14.4 busy ms) whatever the number of
+  rows, and carry 1.75 rows on average because the pool holds 2-3 books and a summary keeps its book resident for
+  ~1,000 tokens. With exact KV the number of such steps is bounded below by the residency "area":
+  sum over summaries of (output tokens x book tokens) / pool tokens = 3,558 steps against 5,413 measured
+  (-29 s if the books could be packed perfectly); with the two largest books (180K and 209K, which do not fit
+  together) and the SLO-driven order the reachable part is <= ~16 s (MODEL ESTIMATE, not built).
+- So every exact lever left is a few percent: decode-step launch gaps (<= ~3%), EMB-SO (in the image, not measured on
+  an A100, <= ~2%), attention kernel efficiency (<= ~4%), out-of-core prefill / better packing (<= ~7%, weeks of work).
+  The lever with a different order of magnitude is rows per weight pass, i.e. resident books per GiB: only non-exact
+  KV reduction (K3: measured +6-8%, accuracy-gated research track) or more memory changes that. 0.7 / 0.8 QPS on W03
+  stays out of reach with exact compute (section 3).

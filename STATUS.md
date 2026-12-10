@@ -1,29 +1,56 @@
-# STATUS — 2026-12-04 (evening: HERMES v2 / v1.0.2 candidate)
+# STATUS — 2026-12-10 midday (after the v1.3.0 submission)
 
-**No A100 result exists. No valid-QPS claim is made.** Dev GPU: RTX 5080 16GB (needs dev-only weight offload + eager mode).
-Registered submission so far: v1.0.0 placeholder (user, 2026-12-04). v1.0.1 approved, then superseded before its slot; **v1.0.2 (HERMES v2) submitted 2026-12-05 02:25 KST (approved without A100 gates); registry tag, release, release job and webhook 200 verified.** 2026-12-06 slot: free, needs approval.
+The decision log is `AGENTS.md` ("Decisions so far"); this file is the short current picture. Every number names its
+GPU. **No measurement exists on the evaluator's card (A100 40GB).**
 
-| Area | State | Evidence |
+## Submitted
+
+| tag | when (KST) | what | image |
+|---|---|---|---|
+| **v1.3.0** (current) | 2026-12-10 11:24 | v1.2.2 + FE-TOK, EMB-SO, GDN-BV8, 4 renderer workers + I-16/17/18/19 + whole-answer sprint + memory margin 1.7 GiB; all exact (compliance rows 12a, 13f-h) | `hermes:v1.3.0` = sha256:62987ac7..., built from cb7169f, branch `research/bubble-1210` |
+| v1.2.2 | 2026-12-09 22:55 | I-14 int8 per-token-head KV path + LL-DCE + overcommit admission | sha256:1fd1ed17... |
+| v1.0.2 - v1.0.4 | 12-05 / 12-06 / 12-08 | see `AGENTS.md` | |
+
+One tag per day (KST); the 12-10 slot is used. The public leaderboard shows no scores yet.
+
+## What is measured (RunPod **A100 80GB PCIe**, 300 W cap, process mode, 24 GiB cap by the memory plan)
+
+| workload | staged v1.3.0 config | note |
 |---|---|---|
-| Rules, compliance matrix, official client vendored + hashed | DONE | `docs/competition_rules.md`, `docs/compliance_matrix.md`, `third_party/official_challenge/2627.SHA256SUMS` |
-| Environment survey (dev host) | DONE | `artifacts/environment/yereum-PC-20261204/` |
-| Model / memory analysis (weights measured, capacity model) | DONE | `docs/model_analysis.md`, `artifacts/model/weight_breakdown.json`, Fig. 1 |
-| Workload analysis (official sample) | DONE | `results/workload_analysis/official_sample.json` |
-| Launcher: config → vLLM argv, compliance guard, 24GiB plan, host-tier sizing (cgroup) | DONE, unit-tested | `src/hermes/server/launch.py`, `tests/` (41 pass) |
-| Host embedding table (`embed_on_cpu: copy`) | WORKS on dev GPU | EXP-001 (0 errors, exact SSE/max_tokens/determinism API tests) |
-| Hybrid prefix caching (vLLM align mode) | WORKS on dev GPU | EXP-001: 143,616 of ~144.6K tokens reused per follow-up |
-| S3 in-flight prefix deferral | MECHANISM VALIDATED; ON in v1.0.2 (needed once S6 shares the step budget) | EXP-002, EXP-003 |
-| S5 ready-request reservation | folded into S6 (inside the TPOT allowance) | EXP-007, Fig. 3 |
-| **S6 metric-exact SLO controller** | IMPLEMENTED, 9 unit tests; dev: 0 errors, short TTFT −20/−34 %, TPOT ≤ κ_eff (4.5×, 6.5× under TTFT pressure) | EXP-008/008b/008c/011, `docs/design/hermes_v2_design.md` |
-| **A100 scheduling model** | stock vLLM worst TPOT 27–72× single run (strict reading) vs HERMES 4.3–6.5×; QPS equal at sample rate, −2–3.5 % at saturation | `benchmarks/sim/a100_sim.py`, `results/sim/`, Fig. 4 (MODEL) |
-| **Host KV tier** (OffloadingConnector, private pinned buffer) | WORKS on dev: −49 % prefill, short TTFT 39.8→0.9 s on revisits, 18/18 outputs bit-identical, 0 errors with concurrent restores, works with 64 MiB /dev/shm | EXP-009/009b/011b |
-| SOTA survey 2025+ | 57 entries in 4 surveys, each source opened | `docs/research/sota_2025/` |
-| ROUGE variance | identical conditions bit-identical; variance only from batch composition | EXP-006 |
-| FP8 KV accuracy vs BF16 KV | dev proxy PASS (mean 0.994, min 0.917, n=6, one book); A100 gate open | EXP-004 |
-| Baseline images (B0 vLLM, B2 SGLang) | built; B2 functional on dev GPU (EXP-005); no perf runs | `docker/baseline_*` |
-| Production image `hermes:dev` | builds; validate-image NOT RUN on A100 | `docker/hermes/` |
-| A100 campaign script | READY, NOT RUN (no A100) | `scripts/a100_campaign.sh` |
-| B0–B5 baselines, release gates, QPS | BLOCKED (A100) | — |
-| Figures | 4 of 8 (capacity wall; S3 vs prefill cap; S5 TTFT/TPOT trade-off; Fig. 4 SLO model) | `figures/` |
+| W03 (burst of the 60 official requests) | 0.2499 / 0.2529 / 0.2482 QPS, VALID in 3 of 3 (0 SLO violations under both references, own peak 22.77-22.80 GiB) | v1.2.2 on the same pod: 0.2094, INVALID |
+| official sample (official pacing) | 0.1082 QPS = arrival-bound (60 requests / 554 s) | VALID twice against the same-pod reference; 1 of 2 INVALID against the 12-08 SXM4 reference (one TPOT ratio on a 5-token answer) |
+| held-out burst | mean 0.98, min 0.2 on one question that is a tie of the model (EXP-062) | same question as v1.2.x |
 
-Dev-host notes: disk 98% full (30 GB free; SGLang image is 56 GB); wired NIC throttled, Wi-Fi proxy in use for downloads.
+**Caveat found 2026-12-10 daytime:** in all of these runs EMB-SO was requested but NOT active (the pod's source
+install had no `csrc/`; fallback to the synchronous gather). The image runs with EMB-SO. The numbers above are those
+of the fallback path; EMB-SO end-to-end on an A100 is NOT MEASURED (exact, no GPU memory change, falls back on
+failure; expected <= ~2% faster). `docs/research/bubble_1210/README.md` section 11.
+
+## Where the time goes (staged v1.3.0, W03, 240 s; attribution-corrected, section 11.2)
+
+- 154 s (64%) prefill-carrying steps: GPU 98% busy, 0.588 s + 0.516 s per 100K context per 7,616-token chunk.
+- 85 s (36%) decode-only steps: one pass over the weights per step whatever the rows (15.7 ms with 1 or 2 rows),
+  1.75 rows per step because the KV pool (291K tokens) holds 2-3 books and a summary keeps its book resident.
+  66 s of it is capacity-blocked, 16 s is the end tail, 4 s the cost of banking.
+- The "0.15 s scheduling bubble in front of banked chunks" of the morning is refuted (launch of the next step on the
+  engine thread, an attribution error of the trace).
+- Exact headroom left: several items of 2-7% each (section 11.3). 0.7 / 0.8 QPS on W03 is not reachable with exact
+  compute (section 3 of the same record).
+
+## Release state
+
+- `configs/production/submission.yaml` = the v1.3.0 config; the working tree adds tooling only (feature check,
+  main-thread timers, attribution-corrected analysis, compliance row 21). No serving-path change since the image.
+- `make release-check` cannot pass on this host (A100 gates BLOCKED); with the 12-10 A100 results it would now FAIL
+  the new fidelity check (EMB-SO not active in the measured runs). A new tag needs the user's explicit approval.
+- Tests: `pytest tests/unit tests/compliance` green (count in the last commit message).
+
+## Known risks of the submitted image (reported)
+
+1. No A100 40GB measurement; 80GB PCIe has more memory bandwidth (decode steps are bandwidth-bound).
+2. EMB-SO active in the image, never measured on an A100 (above).
+3. Which single-run reference the evaluator uses is not published: against a WARM reference the official sample is
+   INVALID for every build measured so far (12-09 finding); against cold references VALID.
+4. Internal gates not met (latency 8x, device memory with the pod's foreign blip); official thresholds met.
+5. One held-out question is a model tie (ratio 0.2 when it flips); the official set's tie was correct in 22 of 22
+   exact runs.

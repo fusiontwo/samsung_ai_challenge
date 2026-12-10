@@ -1,24 +1,43 @@
-# NEXT_ACTIONS (ordered)
+# NEXT_ACTIONS (ordered) — 2026-12-10 midday
 
-## Needs the user (cannot be done by an agent)
-1. **A100 access** (or any ≥24GB GPU) for all performance numbers. The dev host's GPU is an RTX 5080 16GB; the `gpu` ssh
-   host (seralab-server) did not resolve on 2026-12-04 (Tailscale/WOL?). With access: `scripts/a100_campaign.sh`.
-2. **Ask the organizers (Q&A page)**: (a) is the model's built-in MTP head allowed (self-speculative, no separate model)?
-   (b) does zero-copy UVA access to pinned host weights count as allowed CPU offload? (c) how is the 24GiB cap measured
-   (NVML device used / per-process / cgroup)? (d) container host-memory limit? (e) is the per-request 60% floor part
-   of ranking eligibility?
-3. **Approve each submission tag** (1/day, KST midnight reset). v1.0.2 approved 2026-12-04 21:25 KST for the 12-05 slot
-   (replaces v1.0.1, which was never pushed). The 12-06 slot is free for a follow-up the agent proposes and you approve.
-4. Optional: fix the throttled wired NIC (eno1 ~1 MB/s) or keep using the Wi-Fi proxy (`scripts/dev/netproxy.py`).
+## Needs the user
 
-## Agent work, next
-1. DONE 2026-12-04: S6 metric-exact SLO controller (EXP-008/008b/008c/011), host KV tier (EXP-009/009b/011b), A100
-   scheduling model (Fig. 4), SOTA survey (57 entries). **A100 first checks** when access exists: (a) S6 step-model
-   calibration error and per-request TPOT/TTFT ratio on the official workload vs stock; (b) FP8+FlashInfer vs
-   BF16+FA2 prefill speed (survey D: FP8 may be 0–25 % slower in attention); (c) peak GPU memory with the host tier.
-2. Organizer single-run semantics: if the SLO turns out to be aggregated (mean), κ can be raised (more throughput at
-   saturation); if per request, keep κ 4.5/6.5.
-3. Mixed-precision KV (`--kv-cache-dtype-skip-layers`: most sensitive attention layers in BF16) if the A100 accuracy
-   gate shows per-request flips; int8_per_token_head as the alternative 8-bit format.
-4. Document-aware host-tier eviction and protecting the junction checkpoint (survey B idea 2).
-5. Figures 5–8 once A100 data exists (scripts read `results/`).
+1. **A100 pod session (budget).** The pushed image has never been measured with its full feature set on an A100
+   (EMB-SO was inactive in every pod run of 12-10). `scripts/runpod/q23_image_truth.sh` is the first queue of the next
+   session: fidelity probe (stops if a requested feature is inactive) -> W03 x2 -> same-pod reference -> official
+   sample cold -> W03 with the main-thread timers -> held-out burst. ESTIMATE from the 12-10 run times: ~1.4 h for
+   the queue + ~0.3 h model download and setup = ~1.7 h at 2.09 $/h (A100 80GB PCIe) = ~3.6 $. The pod is created
+   only on request (standing rule: off unless measuring).
+2. **Each submission tag** (1 per KST day). The 12-10 slot is used (v1.3.0). A 12-11 tag only makes sense if a build
+   that differs from v1.3.0 has been measured; the release gate cannot pass without A100 gates, so it needs an
+   explicit approval.
+3. Open questions for the organizers (Q&A page empty so far): which single-run reference the evaluator uses (cold or
+   warm) for the 10x TTFT / TPOT limits; how the 24 GiB cap is measured; built-in MTP (stays off until answered).
+
+## Agent work, next (bubble cycle: observe -> classify -> root cause -> co-design -> implement -> A100 -> ablate)
+
+1. **Measure the image's build** (item 1 above) before any new optimization is ranked: every A100 number of v1.3.0
+   is the EMB-SO-fallback path.
+2. **Capacity-blocked decode-only time (66 s of 240 s, the largest remaining class).** The step is one weight pass
+   whatever the rows; rows are limited by resident books. Exact options, MODEL estimates only:
+   - size-aware admission (admit the waiting family that fits next to the resident summaries instead of letting the
+     head family stall at a partial prefill; deadlines from the TTFT limit, no book identity, no future knowledge).
+     What the trace of `w03-x5-1` says: 28 s of the decode-only time is single-row, the summaries of the two largest
+     books (180K + 209K = 389K > 291K pool: 12 s "held" at 180-203 s, 16 s end tail). They are last because the
+     TTFT limits order the burst by size (10x single-run: 70-77 s for the three 71-76K books, 264-333 s for the two
+     largest; SXM4 reference). A large book can only pair with a <= 82K book, and those have the tightest limits.
+     Residency-area bound -29 s, reachable <= ~16 s (MODEL ESTIMATE), at the price of TTFT slack on the small books.
+     Evaluate first in a trace-driven model calibrated with the measured step costs (chunk 0.588 s + 0.516 s per
+     100K context, decode step 15.7 ms); do not build blind.
+   - out-of-core prefill into the host KV tier: same bound, weeks of work.
+3. **Decode-step launch gaps** (<= ~3%): 420-476 kernels per graph replay, ~1.5-2.7 ms idle of 15.7 ms; needs the
+   timers of `HERMES_SCHED_PROF=1` on the A100 to split CPU launch from GPU time first.
+4. **Attention kernel efficiency in prefill** (<= ~4%): SEG-FA2 at ~66% of the dense-GEMM rate.
+5. Research track only (not exact, accuracy-gated, never mixed into the exact line): K3 KV compaction (+6-8% measured,
+   1 of 7 runs flipped the tie question), decode-phase KV at lower precision (not built).
+
+## Standing rules (see AGENTS.md)
+
+- No GHCR tag without `make release-check` and the user's approval of that tag; the user logs in to GHCR.
+- A run whose `feature_check.py` verdict is MISMATCH is not a measurement of its config.
+- Pod off unless measuring; release-deciding runs first; dev GPU runs short, one at a time, with the RAM watchdog.

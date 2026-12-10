@@ -8,7 +8,7 @@ Per arm (W03 run with gates against the SXM4 reference `w03cold` and the same-po
   robust   the arm's own peak (without foreign events) + 0.414 GiB (the host's periodic foreign blip) <= 24 GiB
   viol     SLO violations under the SXM4 reference + under the same-pod reference
 Order: valid, robust, fewest violations, highest QPS (--by-qps: valid, highest QPS). Both raw gate verdicts stay in
-the ledger untouched.
+the ledger untouched. An arm whose run dir says `features_active.json` verdict MISMATCH is skipped.
 """
 import json
 import pathlib
@@ -33,6 +33,14 @@ def arms(session, names):
         p, s = g.get(n, {}).get("w03cold-pcie"), g.get(n, {}).get("w03cold")
         if not p:
             continue
+        try:        # an arm that ran without a feature its config requested is not a measurement of that config
+            fa = json.loads((d / n / "features_active.json").read_text())
+            if fa.get("verdict") == "MISMATCH":
+                print(f"# {n}: skipped, features MISMATCH ({','.join(x['flag'] for x in fa['not_active'])})",
+                      file=sys.stderr)
+                continue
+        except (OSError, ValueError, KeyError):
+            pass    # no record (runs before 2026-12-10): unchanged behaviour
         try:
             mem = json.loads((d / n / "gpu_mem.json").read_text())
             own = mem.get("peak_device_used_excl_foreign_GiB") or mem["peak_device_used_GiB"]

@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import statistics
+import sys
 from pathlib import Path
 
 OFFICIAL = {"mean_ratio": 0.95, "min_ratio": 0.60, "slo_factor": 10.0, "mem_cap_gib": 24.0}
@@ -36,7 +37,21 @@ def load_run(d: str | Path) -> dict:
         reqs[k]["ttft_ms"] = t["ttft_ms"]
     summary = json.loads((d / "summary.json").read_text())
     mem = json.loads((d / "gpu_mem.json").read_text()) if (d / "gpu_mem.json").exists() else None
-    return {"dir": str(d), "reqs": reqs, "summary": summary, "mem": mem}
+    return {"dir": str(d), "reqs": reqs, "summary": summary, "mem": mem, "features": load_features(d)}
+
+
+def load_features(d) -> dict | None:
+    """Config fidelity of a run (feature_check.py): did every feature its config requested report itself active in
+    the server log? None when the run has no server log (reference runs of other servers)."""
+    log = Path(d) / "server.log"
+    if not log.exists():
+        return None
+    try:
+        from benchmarks.evaluation import feature_check
+    except ImportError:                      # run as a script: this directory is sys.path[0]
+        import feature_check
+    res = feature_check.check(log.read_text(errors="replace"))
+    return {"verdict": feature_check.verdict(res), "not_active": [x["flag"] for x in res["not_active"]]}
 
 
 def ratio(c, r):
@@ -98,6 +113,12 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
             "peak_gpu_excl_foreign_GiB": (cand["mem"] or {}).get("peak_device_used_excl_foreign_GiB"),
             "foreign_events": len((cand["mem"] or {}).get("foreign_events") or []),
             "slo": slo, "worst_ttft_ratio": worst_ttft, "worst_tpot_ratio": worst_tpot, "checks": checks,
+            # NOT part of the verdict (the verdict is about the competition criteria of the server that ran): a run
+            # with a requested feature inactive is a valid run of ANOTHER build than its config names. It must not be
+            # used as the measurement of that config or of an image built from it (release_check.sh enforces this).
+            "features": cand.get("features"),
+            "measures_its_config": None if not cand.get("features") or cand["features"]["verdict"] == "UNKNOWN"
+            else cand["features"]["verdict"] == "ALL_ACTIVE",
             "verdict": "VALID" if all(checks.values()) else "INVALID"}
 
 
@@ -115,6 +136,9 @@ def main():
     if a.out:
         Path(a.out).write_text(txt)
     print(txt)
+    if res["measures_its_config"] is False:
+        print(f"WARNING {a.candidate}: requested features NOT active: {', '.join(res['features']['not_active'])}"
+              " -> this run does not measure its config", file=sys.stderr)
 
 
 if __name__ == "__main__":

@@ -13,6 +13,16 @@ second of the makespan falls in exactly one class below (exclusive; they sum to 
 Decode-only steps are further tagged "short-in-flight" when a short request (max_tokens <= 128) was decoding at that
 time (the S6 sprint protects their TPOT with decode-only steps) -- a tag, not a separate class.
 
+Attribution (2026-12-10): `dt` of a step line is the time between two update_from_output calls, and the engine thread
+launches step k+1 (schedule + execute_model + sample_tokens, synchronous Python) BEFORE it waits for step k. A
+decode-only step in front of a prefill-carrying step is therefore logged with the eager launch of that step in it
+(0.08-0.16 s instead of ~16 ms on the A100). That time is GPU time of the next step, not idle time (measured: at equal
+context the pair costs the same as a chunk after a chunk). `reattribute()` moves it: with the main-thread timers of
+HERMES_SCHED_PROF (fields sched, launch, wait after the 15 trace fields) a step whose output was already there
+(wait ~ 0) has an unobserved end; without them a decode-only step in front of a prefill step that is > 2x the
+decode-step model counts as such. Its duration is then the decode-step model (median of decode-only steps followed by
+a step without prefill, same number of rows) and the rest goes to the next step. Both tables are reported.
+
 Per book: leader (en_sum) first token vs the siblings' first tokens (the sibling stall of docs/research/hermes_next_r1).
 Outputs (OUT dir): steps.csv, requests.csv, critical_path.json, critical_path.md. Values not derivable from the logs
 are written as NOT MEASURED; the anchor between the client clock and the engine clock is estimated (first prefill step
@@ -28,6 +38,40 @@ import statistics
 from pathlib import Path
 
 SHORT_MAX = 128
+EPS_WAIT = 0.0005          # s; a wait for the step output shorter than this = the output was already there
+
+
+def reattribute(rows):
+    """Adds r['dt_attr'] to every row and returns the attribution record (see the module docstring). rows: dicts with
+    cls, dt, pf_tok, dec_tok, dec_req and optionally wait_out (seconds the engine thread waited for this step)."""
+    clean = collections.defaultdict(list)
+    for r, nx in zip(rows, rows[1:]):
+        if r["cls"].startswith("decode-only") and not nx["pf_tok"] and r["dt"] < 0.5:
+            clean[min(r["dec_req"], 8)].append(r["dt"])
+    model = {n: statistics.median(v) for n, v in clean.items() if len(v) >= 5}
+    timers = sum(1 for r in rows if r.get("wait_out") is not None)
+    for r in rows:
+        r["dt_attr"] = r["dt"]
+    n, moved, other = 0, 0.0, 0
+    for r, nx in zip(rows, rows[1:]):
+        w = r.get("wait_out")
+        if not r["cls"].startswith("decode-only") or not nx["pf_tok"]:
+            if w is not None and w < EPS_WAIT and (r["pf_tok"] or r["dec_tok"]) and (nx["pf_tok"] or nx["dec_tok"]):
+                other += 1                   # end not observed, no model for this class: left as logged
+            continue
+        m = model.get(min(r["dec_req"], 8))
+        if m is None or r["dt"] <= m:
+            continue
+        if (w < EPS_WAIT) if w is not None else (r["dt"] > 2.0 * m):
+            sh = r["dt"] - m
+            r["dt_attr"] = round(m, 4)
+            nx["dt_attr"] = round(nx["dt_attr"] + sh, 4)
+            n += 1
+            moved += sh
+    return dict(mode="main-thread timers (HERMES_SCHED_PROF)" if timers else
+                "decode-step model, > 2x (no main-thread timers in this trace)",
+                steps_with_timers=timers, moved_steps=n, moved_s=round(moved, 3), unobserved_not_moved=other,
+                decode_model_ms={k: round(1e3 * v, 2) for k, v in sorted(model.items())})
 
 
 def parse_log(path):
@@ -153,26 +197,30 @@ def main():
                          and x["first"] is not None and x["first"] <= s1 and x["done"] >= s0)
         long_live = sum(1 for x in rq if (x["max_tokens"] is None or x["max_tokens"] > SHORT_MAX)
                         and x["first"] is not None and x["first"] <= s1 and x["done"] >= s0)
+        mt = v[15:18] if len(v) >= 18 else (None, None, None)       # main-thread timers (HERMES_SCHED_PROF)
         rows.append(dict(k=k, t0=round(s0, 4), t1=round(s1, 4), dt=round(s1 - s0, 4), cls=cls, pf_tok=int(pf),
                          pf_req=int(pr), dec_tok=int(dc), dec_req=int(dr), running=int(nrun), waiting=int(wait),
                          kv_used=None if kv_at(t) is None else round(kv_at(t), 4), short_decoding=short_live,
-                         long_decoding=long_live))
+                         long_decoding=long_live, sched=mt[0], launch=mt[1], wait_out=mt[2]))
     span = rows[-1]["t1"] - rows[0]["t0"]
+    attribution = reattribute(rows)
 
     agg = collections.OrderedDict()
     for r in rows:
-        e = agg.setdefault(r["cls"], dict(steps=0, s=0.0, pf_tok=0, dec_tok=0, s_short=0.0))
+        e = agg.setdefault(r["cls"], dict(steps=0, s=0.0, s_attr=0.0, pf_tok=0, dec_tok=0, s_short=0.0))
         e["steps"] += 1
         e["s"] += r["dt"]
+        e["s_attr"] += r["dt_attr"]
         e["pf_tok"] += r["pf_tok"]
         e["dec_tok"] += r["dec_tok"]
         if r["short_decoding"]:
             e["s_short"] += r["dt"]
-    # decode-only step-time model: wall per step vs decode requests in the step
+    # decode-only step-time model: wall per step vs decode requests in the step (attributed time: without it the
+    # steps in front of a prefill step carry the launch of that step)
     dmodel = collections.defaultdict(list)
     for r in rows:
         if r["cls"].startswith("decode-only") and r["dt"] < 0.5:
-            dmodel[min(r["dec_req"], 8)].append(r["dt"])
+            dmodel[min(r["dec_req"], 8)].append(r["dt_attr"])
     dm = {n: dict(steps=len(v), mean_ms=round(1e3 * statistics.mean(v), 2), p50_ms=round(1e3 * statistics.median(v), 2),
                   p95_ms=round(1e3 * sorted(v)[int(0.95 * (len(v) - 1))], 2)) for n, v in sorted(dmodel.items())}
     gaps = [r for r in rows if r["dt"] > 0.05 and not r["pf_tok"] and not r["dec_tok"]]
@@ -213,8 +261,10 @@ def main():
                                          " the burst; client send time is earlier by the API tokenization of the first"
                                          " request (NOT MEASURED, est. < 1 s)"),
                span_s=round(span, 3), client_makespan_s=round(t_end_client, 3),
-               classes={k: dict(v, s=round(v["s"], 3), s_short=round(v["s_short"], 3), frac=round(v["s"] / span, 4))
+               classes={k: dict(v, s=round(v["s"], 3), s_attr=round(v["s_attr"], 3), s_short=round(v["s_short"], 3),
+                                frac=round(v["s"] / span, 4), frac_attr=round(v["s_attr"] / span, 4))
                         for k, v in agg.items()},
+               attribution=attribution,
                decode_step_model=dm, idle_gaps=dict(n=len(gaps), s=round(sum(g["dt"] for g in gaps), 3)),
                books=brows, engine_requests=dict(n=len(erows), prompt=sum(r["prompt"] for r in erows),
                                                  hit_gpu=sum(max(0, r["hit_gpu"]) for r in erows),
@@ -234,12 +284,15 @@ def main():
 
     md = [f"# Critical path — {run}", "",
           f"Traced engine span {span:.1f} s (client makespan {t_end_client:.1f} s from t0). Exclusive classes:", "",
-          "| class | steps | wall s | share | prefill tok | decode tok | wall s with a short request decoding |",
-          "|---|---:|---:|---:|---:|---:|---:|"]
-    for k, v in sorted(agg.items(), key=lambda x: -x[1]["s"]):
-        md.append(f"| {k} | {v['steps']} | {v['s']:.1f} | {100 * v['s'] / span:.1f}% | {v['pf_tok']} | {v['dec_tok']}"
-                  f" | {v['s_short']:.1f} |")
-    md += ["", "Decode-only step wall time by decode requests in the step:", "",
+          "| class | steps | wall s as logged | wall s attributed | share (attributed) | prefill tok | decode tok |"
+          " logged wall s with a short request decoding |",
+          "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for k, v in sorted(agg.items(), key=lambda x: -x[1]["s_attr"]):
+        md.append(f"| {k} | {v['steps']} | {v['s']:.1f} | {v['s_attr']:.1f} | {100 * v['s_attr'] / span:.1f}% | "
+                  f"{v['pf_tok']} | {v['dec_tok']} | {v['s_short']:.1f} |")
+    md += ["", f"Attribution: {attribution['moved_s']:.1f} s of {attribution['moved_steps']} decode-only steps in front"
+           f" of a prefill-carrying step are the launch of that step and count for it ({attribution['mode']}).",
+           "", "Decode-only step wall time (attributed) by decode requests in the step:", "",
            "| decode reqs | steps | mean ms | p50 ms | p95 ms |", "|---:|---:|---:|---:|---:|"]
     md += [f"| {n} | {v['steps']} | {v['mean_ms']} | {v['p50_ms']} | {v['p95_ms']} |" for n, v in dm.items()]
     md += ["", "Books (leader = en_sum; gap = last sibling first token - leader first token):", "",

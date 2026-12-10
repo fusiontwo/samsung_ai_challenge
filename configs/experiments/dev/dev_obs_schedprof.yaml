@@ -1,0 +1,14 @@
+# DEV ONLY, OBSERVATION: the staged v1.3.0 config on the dev GPU with the scheduler CPU profiler (HERMES_SCHED_PROF=2:
+# cProfile of every Scheduler.schedule() call, slow calls reported) and the step trace. Question it was built for
+# (2026-12-10): is Scheduler.schedule() slow in front of a banked full-chunk prefill step (A100 80GB PCIe, w03-x5-1:
+# the decode-only step there is logged at ~0.15 s)? Answer (EXP-066): no, schedule() is <= 7 ms; the time is the launch
+# of the chunk step on the engine thread (see src/hermes/engine/sched_prof.py). CPU-side result only; no latency or
+# throughput number from this config.
+extends: dev_release_v130.yaml
+name: dev-obs-schedprof
+hermes:
+  host_kv_gib: 4
+  env:
+    HERMES_SCHED_PROF: "2"
+    HERMES_SCHED_PROF_MS: "5"
+    HERMES_STEP_TRACE: "2"

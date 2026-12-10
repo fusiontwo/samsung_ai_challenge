@@ -30,6 +30,11 @@ if [[ -n "${DEV_CONFIG:-}" ]]; then
 elif [[ -n "${CAND_RESULT:-}" && -n "${REF_RESULT:-}" && -n "${SINGLE_RESULT:-}" ]]; then
   gpu=$(python3 -c "import json;print(json.load(open('$CAND_RESULT/gpu_mem.json'))['device'])" 2>/dev/null)
   [[ "$gpu" == *A100* ]] || { note "FAIL candidate result not from an A100 ($gpu)"; status=1; }
+  # config fidelity: every feature the candidate's config requested must have been active in the measured server
+  # (2026-12-10: the pod's source install ran without EMB-SO while the image runs with it)
+  if fc=$("$ROOT/.venv/bin/python" "$ROOT/benchmarks/evaluation/feature_check.py" "$CAND_RESULT" --strict --no-write 2>&1); then
+    note "PASS candidate result measures its config ($(echo "$fc" | head -1 | sed 's/^.*: features //'))"
+  else note "FAIL candidate result does not measure its config: $(echo "$fc" | tr '\n' ' ' | sed 's/^.*: features //' | cut -c1-300)"; status=1; fi
   for mode in official internal; do
     flag=$([[ $mode == internal ]] && echo --internal)
     "$ROOT/.venv/bin/python" "$ROOT/benchmarks/evaluation/gates.py" "$CAND_RESULT" --ref "$REF_RESULT" --single "$SINGLE_RESULT" \

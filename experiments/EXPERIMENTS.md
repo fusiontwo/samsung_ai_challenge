@@ -643,3 +643,26 @@ orders the pod runs did not cover.
 - Tiny-answer TPOT is measurement noise across hosts: the BF16 reference server (single run) on this pod is at 14.31x
   of the same server on the SXM4 pod for the 20 requests with 2-7 output tokens; v1.3.0 9.54x and 14.69x, bundle
   7.38x; against the same-pod reference 4.78x / 4.52x / 2.56x (table in `docs/research/bubble_1210/README.md` section 9).
+
+### EXP-066..067 — where the "0.15 s decode-only step in front of a banked chunk" comes from (dev GPU RTX 5080, OBSERVATION / FUNCTIONAL ONLY, 2026-12-10 11:44-12:12 KST)
+
+Question from the night's A100 traces (three X5 runs: 87-96 decode-only steps per run logged at 0.06-0.6 s instead of
+15.7 ms, 10.3-12.5 s per burst): is `Scheduler.schedule()` slow in front of a banked full chunk, with the GPU idle?
+Image `hermes:v1.3.0` with the working tree's `src/hermes` mounted, staged v1.3.0 dev config, smoke client
+(`--docs 2 --doc-tokens 40000 --per-doc 6 --rate 6.0`), host KV tier 4 GiB.
+
+| run | config | requests / errors | repeats identical | features | observation |
+|---|---|---|---|---|---|
+| exp066-obs-schedprof | `dev_obs_schedprof` (`HERMES_SCHED_PROF=2`: cProfile around every `schedule()`) | 13 / 0 | yes | 16 / 16 active | 495 engine steps; 2 `schedule()` calls >= 5 ms, the slowest 7.0 ms (cache-hit lookup + connector metadata). **schedule() is not the cause.** |
+| exp067-obs-mainthread | `dev_obs_mainthread` (`HERMES_SCHED_PROF=1`: timers on schedule / execute_model + sample_tokens / wait for the output) | 13 / 0 | yes | 16 / 16 active | 498 step lines with the 3 new fields; `dt - (sched + launch + wait)` 0.4 ms p50, 1.1 ms p95. Decode-only step in front of a chunk: dt 0.394 s = launch of the chunk 0.392 s, wait 0.000 s. |
+
+- Cause (vLLM v0.34.0 `EngineCore.step_with_batch_queue` + `UniProcExecutor.collective_rpc`, read in the source): the
+  engine thread launches step k+1 synchronously before it waits for step k, so the trace's `dt` of step k contains the
+  launch of step k+1. On the A100 traces a (decode-only + chunk) pair costs -7 +- 10 ms / +3 +- 14 ms more than a chunk
+  after a chunk at equal context (regression over 102 chunk steps per run): **no idle time, an attribution error of
+  the trace.** The hypothesis of a 4-5% scheduling bubble is refuted. Record: `docs/research/bubble_1210/README.md` 11.2.
+- Tooling kept: `src/hermes/engine/sched_prof.py` (diagnostic flag, never in a release config; launcher guard for
+  mode 2), three more fields in the `HERMES_STEP_TRACE=2` step line when it is on, `critical_path.py` `reattribute`
+  (both tables). Corrected split of the staged v1.3.0 on the A100 80GB PCIe: 154 s prefill-carrying, 85 s decode-only.
+- Host memory: MemAvailable 47 GB -> 9.1-10.9 GB during the runs (8 GB swap full from the first run on: the other
+  project's /dev/shm pages), back to 47 GB after each. One run at a time, watchdog at 6 / 8 GB, not triggered.

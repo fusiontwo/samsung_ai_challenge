@@ -75,6 +75,9 @@ def check_compliance(cfg: dict) -> list[str]:
     if (h.get("env") or {}).get("HERMES_STEP_PROF") and not h.get("dev_only"):
         errs.append("HERMES_STEP_PROF: the step profiler is an observation tool (environment of a diagnostic run or "
                     "dev_only configs only)")
+    if int((h.get("env") or {}).get("HERMES_SCHED_PROF", 0) or 0) >= 2 and not h.get("dev_only"):
+        errs.append("HERMES_SCHED_PROF=2: cProfile of the scheduler is an observation tool (environment of a "
+                    "diagnostic run or dev_only configs only)")
     if h.get("spa") and not h.get("seg_fa2"):
         errs.append("spa needs seg_fa2 (it runs on the SEG-FA2 prefill path)")
     if not h.get("dev_only", False):
