@@ -1,0 +1,2 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+{"requests": 7, "errors": 0, "repeat_identical": true, "max_tpot_ms": 1161.6629548085218, "max_ttft_s": 110.67592429499928}

@@ -1,0 +1,16 @@
+{
+ "features_line": true,
+ "requested": {
+  "HERMES_EMBED_ON_CPU": "ACTIVE"
+ },
+ "not_active": [],
+ "unverified": [],
+ "jit_first_use_in_serving": [],
+ "jit_cache": {
+  "dir": "/tmp/.cache/triton",
+  "at_ready": 76,
+  "at_end": 76
+ },
+ "run": "results/dev-rtx5080/exp075-ref-spec-mtp",
+ "verdict": "ALL_ACTIVE"
+}

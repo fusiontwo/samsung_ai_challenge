@@ -1,0 +1,74 @@
+{
+ "summary": {
+  "requests": 7,
+  "errors": 0,
+  "repeat_identical": true,
+  "max_tpot_ms": 225.86705040428453,
+  "max_ttft_s": 2.472633182998834
+ },
+ "requests": [
+  {
+   "doc": 0,
+   "k": 0,
+   "tokens": 400,
+   "ttft_s": 2.07324753300054,
+   "tpot_ms": 217.97614962155134,
+   "error": null,
+   "output_sha1": "bb6dd422764e0252"
+  },
+  {
+   "doc": 0,
+   "k": 1,
+   "tokens": 48,
+   "ttft_s": 0.5855134800003725,
+   "tpot_ms": 213.36987300000666,
+   "error": null,
+   "output_sha1": "431385c666c4b64f"
+  },
+  {
+   "doc": 1,
+   "k": 0,
+   "tokens": 400,
+   "ttft_s": 2.4692659829997865,
+   "tpot_ms": 220.51552934336132,
+   "error": null,
+   "output_sha1": "6af1300120b954df"
+  },
+  {
+   "doc": 1,
+   "k": 1,
+   "tokens": 48,
+   "ttft_s": 0.6073326299992914,
+   "tpot_ms": 218.35575912762656,
+   "error": null,
+   "output_sha1": "5a7d0f5fc4154fcc"
+  },
+  {
+   "doc": 2,
+   "k": 0,
+   "tokens": 400,
+   "ttft_s": 2.472633182998834,
+   "tpot_ms": 223.09685615037233,
+   "error": null,
+   "output_sha1": "a0c55293103901bc"
+  },
+  {
+   "doc": 2,
+   "k": 1,
+   "tokens": 48,
+   "ttft_s": 0.755120273999637,
+   "tpot_ms": 225.86705040428453,
+   "error": null,
+   "output_sha1": "eb5ffe81cbbc34af"
+  },
+  {
+   "doc": 0,
+   "k": "repeat",
+   "tokens": 48,
+   "ttft_s": 0.6728140330014867,
+   "tpot_ms": 224.6619351063465,
+   "error": null,
+   "output_sha1": "431385c666c4b64f"
+  }
+ ]
+}
