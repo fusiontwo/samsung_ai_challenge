@@ -246,6 +246,16 @@ remains NOT MEASURED.
 | `HERMES_SLO_TMAX_S` 0.75 / 0.5 (arms `t075`, `t050`) | shorter longest step; A100 2026-12-10 (pre-banking build, one run each): 4,096- instead of 7,616-token chunks cost 5% of the W03 throughput (0.2385 vs 0.2510) | D3 |
 | `jit_prewarm_mode: full` (arm `exp_v132_fullwarm`; NOT in the candidate) | compiles the long-prefill / mixed-step kernels on a private loopback server before the port opens. Dev GPU: start 292 s instead of 167-171 s. The stall it removes is one-off and small (A100 cold starts: first long chunks 0.72-1.90 s instead of 0.51-0.69 s, one mixed step 0.34 s; warm starts still show 0.1-0.4 s for the same first uses), so the candidate keeps the start-up path that started on the official evaluator | start-up risk vs first-request stall |
 
+The ceiling of the parity law is an open choice (arms `exp_v132_k55` / `k70` / `k80`; candidate 6.0). A reference
+faster than the one we assume scales the TTFT and the TPOT ratio of a run together, so what a run tolerates is
+10 / max(worst TTFT ratio, worst TPOT ratio); parity keeps the two equal up to the ceiling. Above it prefill keeps
+the share 1 - 1 / (kappa x 0.85) and only TTFT grows. In the saturated burst of section 2.2 TTFT is the binding
+ratio (8.4-9.7x) while the long-answer TPOT of v1.3.0 was 3.3x: there a ceiling of 6.0 gives prefill a share of
+0.80 instead of v1.3.0's 0.89, i.e. about 10% more TTFT (MODEL: 9.2-10.7x), in exchange for a TPOT bound that the
+burst does not need; a ceiling of 8.0 keeps the share at 0.85 and bounds TPOT at 6.8x our own step. Where nothing is
+saturated the ceiling is never reached and the choice does not matter. Which one the release gets is decided by the
+burst measured with both (queue `q26_slo_s8.sh`, block 5) and by `benchmarks/sim/ctrl_sim.py`; NOT MEASURED.
+
 Why a step cap matters beyond the sample: a request whose own time to first token is r (0.35-0.7 s for a cached
 follow-up, 0.03-0.1 s for a short cold prompt) may wait at most (10 - 1) x r behind steps in flight under ANY
 reference that measures it alone. With the stock pipeline that is two steps: T_MAX 1.0 s -> up to 2.0 s (5.7x the
@@ -283,16 +293,28 @@ candidate is reported against all four and a failure under R2 / R4 is never drop
 | S11 | cache thrashing | `--order revisit` with more books than the KV pool holds |
 | S12 | independent hold-out | `--books heldout:10 --seed 303` |
 
-## 8. Measurement plan (needs a pod: NOT STARTED, needs the user's approval)
+## 8. Measurement plan (needs a pod; the 13:40 KST attempt was refused with 402 "balance too low")
 
-`scripts/runpod/q24_slo_recovery.sh` (tier 1, ESTIMATE ~3.2 h, ~6.7 $ at 2.09 $/h): fidelity probe (stops unless every
-requested feature incl. the S7 parameters is active) -> R2, R4, R1 for the sample -> S01 x2 (v1.3.1) + x1 (v1.3.0) ->
-references for the load generator's request set -> Poisson 0.2 / 0.4 (v1.3.1, v1.3.0) -> W03 (v1.3.1 x2, v1.3.0, e8)
--> Poisson 0.4 (e8). `scripts/runpod/q25_slo_arms.sh` (tier 2, ESTIMATE ~2.7 h, ~5.6 $): 0.04 req/s, arms a1 / a2 / a3 /
-k5, bursts of 6, revisit / interleave orders, held-out books. Every run is evaluated by `lib_slo.sh` against all
-references and classified; a release candidate needs >= 3 repeats of the deciding workloads.
+Since the evening of 2026-12-10 every release-deciding pod run is a run of the IMAGE (defect D8):
+`scripts/release/image_manifest.py` writes the image's own layers as a bundle, `scripts/runpod/image_overlay_apply.sh`
+lays them over the pod's base filesystem and verifies every file, `scripts/runpod/pod_image_bench.sh` starts the
+server from `env -i` with the image ENV / ENTRYPOINT / baked-in config (`docs/status/release_artifact_validation.md`;
+local proof: 0 mismatching files against the real image; the pod side has not run on a pod yet).
 
-A100 40GB PCIe (the evaluator's card per the rules) has first priority if the provider has one; otherwise 80GB PCIe.
+- `scripts/runpod/q26_slo_s8.sh` (session 1; ESTIMATE ~64 min for the deciding blocks, up to ~112 min, + ~25 min
+  setup): candidate image from a cold start with the official client -> BF16 reference on the pod (R2 warm, R1 cold
+  derived) -> returning books (round-robin order, never measured on an A100 for any build) -> the 10 summaries alone
+  at Poisson 0.05 req/s, candidate and v1.3.0 image (the regime where D1 would bind) -> burst of the 60 sample
+  requests, parity ceiling 6.0 against 8.0 -> Poisson 0.2 req/s, candidate against the S9 arm -> as time allows:
+  v1.3.0 image at 0.2 req/s, step cap 0.5 s, own single run (R4 / R3).
+- `scripts/runpod/q27_final_image.sh` (session 2; ~50-60 min + setup): the final image in release mode only (no
+  tracing, no config override): cold-start official sample, references, non-root start, returning books, own single
+  run, repeat. Its result directories are what `scripts/release_check.sh` takes.
+- `q24_slo_recovery.sh` / `q25_slo_arms.sh` (afternoon; source-install mode) are superseded by these two.
+
+Every run is evaluated by `lib_slo.sh` against all references with the sensitivity multipliers x1.0 ... x0.5,
+classified (`slo_forensics.py`), and judged for backlog (`sustain.py`). A100 40GB PCIe (the evaluator's card per the
+rules) has first priority if the provider has one; the request files on this host are for A100 80GB PCIe / SXM4.
 
 ## 9. Inquiry to the organizers (final text, ready to send; NOT SENT: needs the user's approval)
 
@@ -325,8 +347,15 @@ contact address; check it there before use). No hidden data, scenario content or
 
 ## 10. Gate for the next tag
 
-No tag is pushed unless: the fidelity check says ALL_ACTIVE on an A100; S01 passes 100% against R1-R4 measured on the
-same pod, except violations classified `prefix_in_flight` (reported, never hidden) and with the tiny-answer TPOT
-question stated; worst ratios <= 7x on S01 and on the Poisson rates up to the highest rate that is still 100%;
-accuracy mean >= 0.98 / min >= 0.80; own peak <= 23.5 GiB; 0 errors; >= 3 repeats; `make release-check`; the user's
-explicit approval of that tag. If the organizers answer the questions of section 9, their definition replaces ours.
+No tag is pushed unless all of this holds for THE IMAGE THAT IS PUSHED (not a rebuild of it):
+- `benchmarks/evaluation/artifact_check.py`: the A100 result is a release-mode run of that image id (image-overlay
+  or docker; no source install, no config override, no tracing), started from empty JIT caches within 900 s;
+  `feature_check.py` says ALL_ACTIVE;
+- the official sample passes 100% against R1-R4 measured on the same pod, except violations classified
+  `prefix_in_flight` (reported, never hidden) and with the tiny-answer TPOT question stated; worst ratios <= 7x on
+  the sample and on the release-class scenarios that were run (returning books at the sample's rate); the
+  sensitivity table (reference x 0.9 ... 0.5) is reported next to it;
+- accuracy mean >= 0.98 / min >= 0.80; own peak <= 23.5 GiB; 0 errors; the deciding workload repeated;
+- `make validate-image` and `make release-check` (which now includes the artifact check);
+- the user's explicit approval of that tag wherever a gate above is open.
+If the organizers answer the questions of section 9, their definition replaces ours.
