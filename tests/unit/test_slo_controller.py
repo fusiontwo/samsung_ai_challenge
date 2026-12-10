@@ -1308,3 +1308,28 @@ def test_s12_ttft_deadlines_are_multiples_of_the_reference_cold_ttft(monkeypatch
     monkeypatch.setattr(slo, "REF_PF_RATIO", 1.2)                    # bounds 20% later: 30 / 24 / 28 s from now
     order, _ = _shed_world(monkeypatch, reqs())
     assert order == ["b", "c", "a"]                                  # deadline order b (24) c (28) a (30); 6, 12, 22 s: all met
+
+
+def test_s12_ref_abs_paces_at_the_reference_line_whatever_the_own_step(monkeypatch):
+    """REF_ABS (speculative decoding: the own step is not a one-token step): tau = kappa x the reference line."""
+    monkeypatch.setattr(slo, "REF_DEC0", 0.01186)
+    monkeypatch.setattr(slo, "REF_DEC_CTX", 0.01986)
+    monkeypatch.setattr(slo, "REF_ABS", True)
+    st = slo._State()
+    st.kappa = 6.0
+    r = FakeReq("r", 100_000, 1200, 0.0)
+    r.num_computed_tokens, r._produced = 100_000, 10
+    st.first["r"] = 0.0
+    for scale in (1.0, 1.3):                                         # a step 30% longer (draft + 3 verified tokens)
+        st.model.dec = [scale * v for v in (0.0130, 0.00044, 0.0126)]
+        tau = slo.decode_allowance(st, r, 1.0, 1.0, st.model)[1]
+        assert abs(tau - 6.0 * (0.01186 + 0.01986 * 0.1)) < 1e-9
+
+
+def test_decode_rows_take_one_plus_k_budget_tokens_with_speculative_decoding(monkeypatch):
+    """vLLM schedules a decoding request's k draft tokens next to its last token: a step budget counted in rows would
+    cut the drafts or leave rows out. Every budget the controller returns counts 1 + k tokens per decode row."""
+    rows = [object(), object(), object()]
+    assert slo.dec_budget(rows) == 3
+    monkeypatch.setattr(slo, "_DEC_TOK", [3])                        # k = 2 draft tokens
+    assert slo.dec_budget(rows) == 9 and slo.dec_budget([]) == 0

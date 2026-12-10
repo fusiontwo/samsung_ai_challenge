@@ -13,9 +13,11 @@
 #      BF16 sequential reference of that task set, the candidate (S11 overload order baked), the arm without S11
 #   5. saturated burst of the 60 sample requests: candidate
 #   6. speculative decoding arms of the same image files (native MTP / prompt lookup; allowed by the same Q&A), only
-#      the arms named in SPEC_ARMS (set on the dev host after the dev-GPU feasibility runs; empty = none)
+#      the arms named in artifacts/image_overlay/SPEC_ARMS (written on the dev host after the dev-GPU feasibility
+#      runs, synced with the bundles; missing or empty = none)
 #   7. as time allows: the v1.3.0 IMAGE on the overload workload (control), sustained Poisson 0.2 req/s in the sample's
-#      order (candidate, then the v1.3.0 image), the BF16 WARM single run (diagnostic: cache-hit follow-ups)
+#      order (candidate, then the v1.3.0 image), the burst with EMB-SO off (what the stream-ordered embedding gather
+#      is worth end to end), the BF16 WARM single run (diagnostic: cache-hit follow-ups)
 # Not here any more (closed-loop simulator, MODEL, results/sim/ctrl_sim: no resolvable gain or a loss): parity ceiling
 # 8.0, S9 late binding, step cap 0.5 s. Their configs stay (exp_v132_{k80,defer,t050}.yaml).
 # Blocks 6-7 are skipped when the session is past their time mark (LIMIT_*), so the approved GPU time is kept.
@@ -101,12 +103,30 @@ irun w03s-cand "$CAND" "$W3S" --warm --trace
 slo w03s-cand "T2 burst of the 60 sample requests" $OUT/ref-cold "${REFS[@]}"
 cpa $OUT/w03s-cand
 
-# 6. speculative decoding arms (same image files, --config arm): official sample at the official rate (does the
-#    arm keep outputs, SLO and memory), then the saturated burst (does it buy throughput). Counters of the speculator
-#    (drafts, accepted tokens) are read from the /metrics snapshot of the bench (metrics.prom).
-for arm in ${SPEC_ARMS:-}; do
+# 6. speculative decoding arms (same image files, --config arm). First a start-only probe: the native MTP head costs
+#    GPU memory (its weights, one more attention layer of KV per token, padded GDN state groups; dev GPU EXP-075:
+#    -0.76 GiB and +29.5% KV per token), and the pool under the 24 GiB plan must still hold the largest request of
+#    the sample (208,2xx prompt tokens + 1,200). The probe logs the pool the arm really gets on this card; the arm's
+#    runs follow only if it is large enough (official sample at the official rate: outputs, SLO, memory; then the
+#    saturated burst: throughput). Speculator counters come from the /metrics snapshot of the bench (metrics.prom).
+kvpool() {   # NAME -> "<tokens> <blocks>" of the KV pool the server of that run reported
+  local t b
+  t=$(grep -o "GPU KV cache size: [0-9,]* tokens" $OUT/$1/server.log 2>/dev/null | tail -1 | tr -dc '0-9')
+  b=$(grep -o "Extended KV cache to [0-9]* blocks" $OUT/$1/server.log 2>/dev/null | tail -1 | tr -dc '0-9')
+  echo "${t:-0} ${b:-0}"
+}
+_l analyse cand-kvpool - - OK "candidate pool: $(kvpool img-official-1) (tokens blocks)"
+for arm in ${SPEC_ARMS:-$(cat /root/hermes/artifacts/image_overlay/SPEC_ARMS 2>/dev/null)}; do
   within ${LIMIT_SPEC:-100} "spec-$arm" || break
   SC=$(cfg experiments/a100/exp_v132_$arm.yaml)
+  irun cap-$arm "$CAND" none --warm --config "$SC"
+  started cap-$arm
+  read -r ptok pblk < <(kvpool cap-$arm)
+  if (( ptok < ${SPEC_MIN_POOL:-215000} )); then
+    _l analyse "cap-$arm" - - INFEASIBLE "pool $ptok tokens ($pblk blocks) < ${SPEC_MIN_POOL:-215000}: the largest request of the sample (209.4K tokens) does not fit; arm not run"
+    continue
+  fi
+  _l analyse "cap-$arm" - - OK "pool $ptok tokens ($pblk blocks)"
   irun os-$arm "$CAND" official --warm --config "$SC"
   slo os-$arm "T1 official sample 0.1 rps ($arm)" $OUT/ref-cold "${REFS[@]}"
   spec os-$arm
@@ -134,6 +154,13 @@ if within ${LIMIT_V130:-118} p02-v130; then
   irun p02-v130 "$V130" "$P02" --warm --trace
   slo p02-v130 "T6p Poisson 0.2 rps, sample order" $OUT/ref-cold "${REFS[@]}"
   cpa $OUT/p02-v130
+fi
+if within ${LIMIT_EMB:-118} w03s-noembso; then
+  # EMB-SO off on the burst: with w03s-cand (EMB-SO active in the image) the end-to-end effect of the stream-ordered
+  # embedding gather on an A100 (never measured: the 2026-12-10 source installs ran the synchronous fallback)
+  irun w03s-noembso "$CAND" "$W3S" --warm --trace --config "$(cfg experiments/a100/exp_v132_noembso.yaml)"
+  slo w03s-noembso "T2 burst of the 60 sample requests (EMB-SO off)" $OUT/ref-cold "${REFS[@]}"
+  cpa $OUT/w03s-noembso
 fi
 if within ${LIMIT_WARM:-122} ref-warm; then
   # diagnostic, not an SLO condition: how cache-hit follow-ups of the candidate compare with the baseline's own

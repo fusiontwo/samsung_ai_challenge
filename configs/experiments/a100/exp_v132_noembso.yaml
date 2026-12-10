@@ -1,0 +1,9 @@
+# ARM of the v1.3.2 candidate: EMB-SO OFF (the embedding table stays in pinned host memory, rows are gathered
+# synchronously as in every A100 run of 2026-12-10, where EMB-SO was requested but not active). The pair candidate /
+# this arm on the burst is the first end-to-end measurement of EMB-SO on an A100 (official Q&A 2026-12-10 item 5:
+# verify the embedding offload in the image, its memory and its transfer cost). NOT MEASURED.
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-noembso
+hermes:
+  env:
+    HERMES_EMB_SO: "0"

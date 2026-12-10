@@ -1,0 +1,17 @@
+# ARM of the v1.3.2 candidate: + the model's NATIVE MTP head as the speculator (vLLM `mtp`, 3 draft tokens per step,
+# greedy verification by the model itself; no other weights). Allowed by the official Q&A of 2026-12-10 (compliance
+# row 4). Dev GPU (EXP-075, stock engine, summaries of 12K-token passages): 2.2 tokens per target forward.
+# What changes next to the candidate: one more decoder layer per token (the MTP layer keeps its own KV), 0.45 GiB of
+# weights, LL-DCE off (the plugin disables it under speculation; requested off here so the run measures its config),
+# the draft model's embedding rows from the same pinned host table (its own CUDA graphs off), TPOT target on the
+# reference line itself (REF_ABS: a step is no longer one token). NOT MEASURED on an A100.
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-mtp3
+vllm_args:
+  speculative_config:
+    method: mtp
+    num_speculative_tokens: 3
+hermes:
+  lldce: false
+  env:
+    HERMES_SLO_REF_ABS: "1"

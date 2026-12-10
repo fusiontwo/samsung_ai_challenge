@@ -60,7 +60,7 @@ FEATURES = {
 SLO_ECHO = {"overcommit": "HERMES_SLO_OVERCOMMIT", "sib_reserve": "HERMES_SLO_SIB_RESERVE",
             "oc_pace_idle": "HERMES_SLO_OC_PACE_IDLE", "ready_first": "HERMES_SLO_READY_FIRST",
             "sprint_guard": "HERMES_SLO_SPRINT_GUARD", "kappa_parity": "HERMES_SLO_KAPPA_PARITY",
-            "sprint_guard_next": "HERMES_SLO_SPRINT_GUARD_NEXT", "edf_shed": "HERMES_SLO_EDF_SHED"}
+            "sprint_guard_next": "HERMES_SLO_SPRINT_GUARD_NEXT", "edf_shed": "HERMES_SLO_EDF_SHED", "ref_abs": "HERMES_SLO_REF_ABS"}
 # S7 (2026-12-10) numeric parameters: the value the config asked for must be the value the controller echoes. A build
 # without S7 has no `ref_step_ratio=` in its line: a v1.3.1 config on a v1.3.0 build is a MISMATCH, not a measurement.
 SLO_NUM = {"HERMES_SLO_REF_STEP_RATIO": "ref_step_ratio", "HERMES_SLO_TMAX_S": "t_max",

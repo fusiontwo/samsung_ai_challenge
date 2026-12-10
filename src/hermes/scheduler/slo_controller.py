@@ -157,6 +157,22 @@ REF_DEC_CTX = float(os.environ.get("HERMES_SLO_REF_DEC_CTX", "0"))
 OWN_CAL0 = float(os.environ.get("HERMES_SLO_OWN_CAL0", "0.01344"))
 OWN_CAL_CTX = float(os.environ.get("HERMES_SLO_OWN_CAL_CTX", "0.0126"))
 REF_PF_RATIO = float(os.environ.get("HERMES_SLO_REF_PF_RATIO", "1.0"))
+# REF_ABS (with REF_DEC0 > 0): tau = kappa x the reference line itself, not carried by our own measured step. For
+# configs whose decode step is not a plain one-token step (speculative decoding: one step verifies 1 + k tokens and
+# runs the draft, so "own step / calibrated own step" is no longer the GPU's speed factor). Exact on the calibration
+# GPU; on a GPU that is x% slower the pacing is x% tighter than kappa (safe side), on a faster one x% looser.
+REF_ABS = os.environ.get("HERMES_SLO_REF_ABS", "0") == "1"
+
+
+# Tokens one decoding request takes from a step's token budget: 1, or 1 + k with speculative decoding (vLLM schedules
+# the k draft tokens of a request next to its last sampled token; a budget counted in rows would cut the drafts or
+# leave rows out). Set by the schedule wrapper from the scheduler's own `num_spec_tokens` before every plan.
+_DEC_TOK = [1]
+
+
+def dec_budget(decodes) -> int:
+    """Budget tokens of these decode rows for one step."""
+    return _DEC_TOK[0] * len(decodes)
 
 
 def ref_ratio(c_mtok: float) -> float:
@@ -688,7 +704,7 @@ def sibling_step(sched, budget):
     if now < _SIB_STEP["until"]:
         return [], budget
     decodes = [r for r in sched.running if r.num_computed_tokens >= r.num_prompt_tokens]
-    room = (budget if budget is not None else sched.max_num_scheduled_tokens) - len(decodes)
+    room = (budget if budget is not None else sched.max_num_scheduled_tokens) - dec_budget(decodes)
     if room < MIN_PREFILL:
         return [], budget                      # a decode-only step is planned (TPOT allowance, sprint)
     blk = sched.cache_config.block_size
@@ -707,7 +723,7 @@ def sibling_step(sched, budget):
     STATS["sib_steps"] += 1
     STATS["sib_requests"] += n
     _SIB_STEP["ids"] = ids
-    return long_pf, len(decodes) + min(tok, room)
+    return long_pf, dec_budget(decodes) + min(tok, room)
 
 
 def ready_first_need(sched, ready, decodes, prefilling) -> int:
@@ -790,7 +806,7 @@ def pace_prefill(sched, budget, decodes, prefilling) -> int:
             if not STATS["sib_errors"]:
                 _log(f"sibling reserve error (ignored): {type(e).__name__}: {e}")
             STATS["sib_errors"] += 1
-    left = budget - len(decodes)
+    left = budget - dec_budget(decodes)
     total = 0
     for r in prefilling:
         if left <= 0:
@@ -809,7 +825,7 @@ def pace_prefill(sched, budget, decodes, prefilling) -> int:
                     lo = mid
                 else:
                     hi = mid - 1
-            return len(decodes) + total + lo
+            return dec_budget(decodes) + total + lo
         avail -= need
         total += x
         left -= x
@@ -940,7 +956,10 @@ def decode_allowance(st: _State, r, now, t_start, model):
         else:
             f = t_start
     c_mtok = r.num_computed_tokens / 1e6
-    tau = st.kappa * ref_ratio(c_mtok) * min(model.decode_ref(c_mtok), DEC_CAP_S)
+    if REF_ABS and REF_DEC0 > 0:
+        tau = st.kappa * min(REF_DEC0 + REF_DEC_CTX * c_mtok, DEC_CAP_S)
+    else:
+        tau = st.kappa * ref_ratio(c_mtok) * min(model.decode_ref(c_mtok), DEC_CAP_S)
     # The client divides by (text tokens - 1) and the final EOS step carries no text, so the token this step
     # produces may be EOS: worst case is n-1 counted intervals spanning n steps (n >= 2); for n == 1 the
     # client's TPOT exists only if this token is text (1 interval).
@@ -1039,14 +1058,14 @@ def plan_step(st: _State, sched, now, wall_now):
                 STATS["sprint_shared_steps"] += 1
                 if TRACE:
                     _log(f"plan t={now:.3f} sprint shared n_dec={len(decodes)} worst_allow={worst:.3f}")
-                return len(decodes), 0
+                return dec_budget(decodes), 0
         if sprint:
             ids = {id(r) for r in sprint}
             running[:] = sprint + [r for r in running if id(r) not in ids]
             STATS["sprint_steps"] += 1
             if TRACE:
                 _log(f"plan t={now:.3f} sprint n={len(sprint)}")
-            return len(sprint), 0
+            return dec_budget(sprint), 0
 
     # per-request mean-TPOT allowance
     allow = math.inf
@@ -1067,7 +1086,7 @@ def plan_step(st: _State, sched, now, wall_now):
     if not starts and sched.waiting:
         starts = [0]
     start = max(starts) if starts else 0
-    cap = budget0 - len(decodes)
+    cap = budget0 - dec_budget(decodes)
     if T_MAX_S > 0 and cap > 0:
         # step-length cap: lowers the largest chunk any step may carry (the banking target below follows it)
         t_cap = max(model.max_prefill(T_MAX_S, len(decodes), c_mtok, start, cap), min(T_MAX_FLOOR, cap))
@@ -1075,8 +1094,8 @@ def plan_step(st: _State, sched, now, wall_now):
             cap = t_cap
             STATS["tmax_capped_steps"] += 1
     if allow == math.inf:
-        if cap < budget0 - len(decodes):
-            return len(decodes) + cap, 0   # no decode is running: only the step cap applies
+        if cap < budget0 - dec_budget(decodes):
+            return dec_budget(decodes) + cap, 0   # no decode is running: only the step cap applies
         return None, 0
     allow = allow * SAFETY - MARGIN_S
     p_allow = model.max_prefill(allow, len(decodes), c_mtok, start, cap) if cap > 0 else 0
@@ -1113,7 +1132,7 @@ def plan_step(st: _State, sched, now, wall_now):
         STATS["decode_only_steps"] += 1
     elif p_allow < cap:
         STATS["prefill_limited_steps"] += 1
-    budget = len(decodes) + p_allow
+    budget = dec_budget(decodes) + p_allow
     if TRACE:
         _log(f"plan t={now:.3f} inflight_end={t_start:.3f} allow={allow:.3f} kappa={st.kappa:.2f} n_dec={len(decodes)} "
              f"start={start} p_allow={p_allow} bind={getattr(st, 'trace_bind', None)}")
@@ -1144,6 +1163,7 @@ def install() -> None:
     def schedule(self, *args, **kwargs):
         st = state(self)
         now = time.monotonic()
+        _DEC_TOK[0] = 1 + int(getattr(self, "num_spec_tokens", 0) or 0)
         if DEFER_S > 0 and not st.failed:
             try:
                 defer = defer_next_step(st, now)
@@ -1212,7 +1232,7 @@ def install() -> None:
                     self._hermes_oc = True
                 decodes = [r for r in self.running if r.num_computed_tokens >= r.num_prompt_tokens]
                 prefilling = [r for r in self.running if r.num_computed_tokens < r.num_prompt_tokens]
-                if oc_must_pace(st, decodes, prefilling, now) and budget != len(decodes) and not sib_skip:
+                if oc_must_pace(st, decodes, prefilling, now) and budget != dec_budget(decodes) and not sib_skip:
                     b = budget if budget is not None else self.max_num_scheduled_tokens
                     paced = pace_prefill(self, b, decodes, prefilling)
                     if paced < b:
@@ -1310,4 +1330,4 @@ def install() -> None:
          f"kappa_parity={KAPPA_PARITY}, parity_gain={PARITY_GAIN}, parity_duty={PARITY_DUTY}, defer={DEFER_S}, "
          f"dec_ref_q={DEC_REF_Q}, sprint_guard_next={SPRINT_GUARD_NEXT}, edf_shed={EDF_SHED}, "
          f"shed_factor={SHED_FACTOR}, shed_max_wait={SHED_MAX_WAIT_S}, ref_dec0={REF_DEC0}, ref_dec_ctx={REF_DEC_CTX}, "
-         f"own_cal0={OWN_CAL0}, own_cal_ctx={OWN_CAL_CTX}, ref_pf_ratio={REF_PF_RATIO})")
+         f"own_cal0={OWN_CAL0}, own_cal_ctx={OWN_CAL_CTX}, ref_pf_ratio={REF_PF_RATIO}, ref_abs={REF_ABS})")
