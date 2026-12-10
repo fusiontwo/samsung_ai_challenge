@@ -17,11 +17,14 @@ the target decodes; a worse draft costs speed, never a token.
   3. HERMES_MTP_VOCAB = N: draft logits over token ids < N and the end-of-text ids instead of the whole output matrix
      (1.9 GiB read per draft token).
 
-The window of a request holds only positions whose target hidden state was computed AND whose K/V this request wrote:
+  4. The draft layer has no KV in the block pool. Its window lives in a ring of its own: MAX_BLOCKS + 1 blocks per running
+     request, allocated once with the model (A100 plan: 0.17 GiB instead of 0.55 GiB, i.e. ~20 more blocks for prompts).
+     vLLM's KV-sharing hook (kv_sharing_target_layer_name) gives the layer its metadata without an allocation.
+
+The window of a request holds only positions whose target hidden state was computed and that this request wrote itself:
   chunk of C >= W rows ending at L   -> [L - W, L), rounded up to a block boundary
   shorter chunk, same request before -> the old start (the previous chunk's last W rows are contiguous with it)
-  shorter chunk, first of a request  -> its own start (cached prefixes end at a block boundary; blocks of other
-                                        requests or of the host tier are never read by the draft)"""
+  shorter chunk, first of a request  -> its own start (cached prefixes end at a block boundary)"""
 from __future__ import annotations
 
 import collections
@@ -29,14 +32,14 @@ import os
 
 W = int(os.environ.get("HERMES_MTP_W", "0") or 0)
 VOCAB = int(os.environ.get("HERMES_MTP_VOCAB", "0") or 0)
-MAX_BLOCKS = int(os.environ.get("HERMES_MTP_W_BLOCKS", "8") or 8)
+MAX_BLOCKS = int(os.environ.get("HERMES_MTP_W_BLOCKS", "4") or 4)
 STATS: collections.Counter = collections.Counter()
 
 
 class Windows:
     """First block of the draft window per request-state slot. Pure host bookkeeping (unit-tested without a GPU)."""
 
-    def __init__(self, page: int, w: int, max_blocks: int = 8):
+    def __init__(self, page: int, w: int, max_blocks: int = 4):
         if w < 2 * page:            # a chunk may end anywhere: rounding W up to a block must leave at least one block
             w = 2 * page
         self.page, self.w, self.max_blocks = page, w, max_blocks
@@ -55,92 +58,139 @@ class Windows:
                 self.start[s] = n - self.w
             w0 = self.start.setdefault(s, max(0, n - c))
             b = -(-w0 // self.page)
-            if not pf:              # everything behind the prompt is valid: a long answer drops its oldest blocks
-                b = max(b, -(-n // self.page) - self.max_blocks)
+            # the ring keeps max_blocks + 1 blocks: a long answer (or a run of short chunks) drops its oldest blocks
+            b = max(b, -(-n // self.page) - self.max_blocks)
             # the queried tokens are always inside: the last one of a chunk, all of a decode row (c = 1 + k, n up to k too long)
             out.append(min(b, (n - 1 if pf else max(0, n - 2 * c + 1)) // self.page))
         return out
 
 
-STATE: dict = {"win": None, "rows": None, "lens": None, "dev": None, "off": None, "log": print}
+STATE: dict = {"win": None, "step": None, "ring": None, "off": None, "log": print}
 
 
 def enabled() -> bool:
-    return W > 0 and STATE["off"] is None
+    return W > 0
 
 
 def lldce_rows() -> int:
     """Rows of the target's last layer a prefill chunk must compute for the draft window."""
-    return STATE["win"].w if STATE["win"] is not None else max(W, 2 * 1088)
+    return STATE["win"].w if STATE["win"] is not None else W
+
+
+def ring_blocks(slot: int, first: int, m: int, r: int) -> list[int]:
+    """Ring blocks of the window blocks first .. first + m - 1 of a request slot (r blocks per slot)."""
+    return [slot * r + (first + j) % r for j in range(m)]
+
+
+def write_rows(qsl, n: int, w: int):
+    """Tokens whose K/V go into the ring: the last w of every row. Returns (token index, row, distance to the row's end)."""
+    tok, row, back = [], [], []
+    for i in range(n):
+        b = qsl[i + 1]
+        a = max(qsl[i], b - w)
+        tok.extend(range(a, b))
+        row.extend([i] * (b - a))
+        back.extend(range(b - a, 0, -1))
+    return tok, row, back
+
+
+def query_rows(qsl, nd: int, n: int, dq: int):
+    """Rows nd .. n - 1 as one-token pseudo-rows: a prompt chunk needs its last row only, a short decode row all of them.
+    Returns (row, query index, keys missing at its end)."""
+    out = []
+    for i in range(nd, n):
+        a, b = qsl[i], qsl[i + 1]
+        out += [(i, j, b - 1 - j) for j in ([b - 1] if b - a > dq else range(a, b))]
+    return out
+
+
+def attach(speculator, page: int, slots: int, hkv: int, d: int, device) -> None:
+    """Before vLLM sizes the KV pool: ring buffer, no pool KV for the draft layer."""
+    import torch
+    ctx = speculator.vllm_config.compilation_config.static_forward_context
+    draft = sorted(speculator.draft_attn_layer_names)
+    target = next(k for k, x in ctx.items() if k not in speculator.draft_attn_layer_names
+                  and getattr(getattr(x, "impl", None), "_is_per_token_head_quant", False))
+    assert len(draft) == 1, draft
+    win = Windows(page, W, MAX_BLOCKS)
+    r = MAX_BLOCKS + 1
+    assert win.w <= (r - 1) * page, (win.w, r)
+    kv = torch.zeros(slots * r, hkv, page, 2 * (d + 4), device=device, dtype=torch.int8)
+    STATE.update(win=win, ring=dict(kv=kv, r=r, page=page, slots=slots, impl=None))
+    ctx[draft[0]].kv_sharing_target_layer_name = target
+    STATE["log"]("mtp_window: draft window on (W=%d tokens, at most %d blocks of %d, ring %d x %d blocks = %.2f GiB, no pool "
+                 "KV for %s, draft vocabulary %s)" % (win.w, MAX_BLOCKS, page, slots, r, kv.numel() / 2 ** 30, draft[0],
+                                                      VOCAB or "full"))
+
+
+def _dev(x, dtype, device):
+    import torch
+    return torch.tensor(x, dtype=dtype).pin_memory().to(device, non_blocking=True)
+
+
+def attend(impl, shared, query, key, value, md, output, hq: int, hkv: int, d: int) -> None:
+    """One call of the draft layer: K/V of this step into the ring, attention over the windows. Any failure leaves zeros:
+    a useless draft, which the target rejects."""
+    import copy
+
+    import torch
+    from vllm.v1.attention.ops.triton_reshape_and_cache_flash import triton_reshape_and_cache_flash_per_token_head_quant
+    ring, st, dec = STATE["ring"], STATE["step"], shared.get("dec")
+    # no metadata: vLLM's dummy passes that skip attention
+    if md is None or STATE["off"] is not None or ring is None or st is None or dec is None or getattr(md, "hermes_qsl", None) is None:
+        output.zero_()
+        return
+    dev, page, r, dq = query.device, ring["page"], ring["r"], 1 + shared.get("spec_k", 0)
+    if ring["impl"] is None:
+        im = copy.copy(impl)
+        im._k_scale_cache = im._v_scale_cache = None
+        kc, vc = im._pth_key_value_caches(ring["kv"])
+        ring.update(impl=im, caches=(kc, vc, im._k_scale_cache, im._v_scale_cache))
+    caches, rows, lens, slots = ring["caches"], st["rows"], st["lens"], st["slots"]
+    n = len(rows)
+    qsl = md.hermes_qsl.tolist()[: n + 1]
+    if "base" not in st:
+        m = max(1, max(-(-(x + dq) // page) - b for x, b in zip(lens, rows)))
+        st["base"] = _dev([s * r for s in slots], torch.int64, dev)
+        st["b0"] = _dev([b * page for b in rows], torch.int64, dev)
+        st["bt"] = _dev([ring_blocks(s, b, min(m, r), r) for s, b in zip(slots, rows)], torch.int32, dev)
+    uniform = qsl[n] == n                                        # draft steps 2..k, or a step without drafts
+    if uniform:
+        pos = md.seq_lens[:n].long() - 1
+        base, k, v = st["base"], key[:n], value[:n]
+    else:
+        t = _dev(write_rows(qsl, n, STATE["win"].w), torch.int64, dev)
+        pos = md.seq_lens[t[1]].long() - t[2]
+        base, k, v = st["base"][t[1]], key[t[0]], value[t[0]]
+    blk = torch.div(pos, page, rounding_mode="floor")
+    slot_map = (base + blk % r) * page + pos - blk * page
+    triton_reshape_and_cache_flash_per_token_head_quant(k.reshape(-1, hkv, d), v.reshape(-1, hkv, d), *caches, slot_map,
+                                                        kv_quant_mode=ring["impl"]._kv_quant_mode)
+    sl = (md.seq_lens[:n] - st["b0"]).to(md.seq_lens.dtype)
+    q3, o3, bt = query.view(-1, hq, d), output.view(-1, hq, d), st["bt"]
+    if uniform:
+        dec(q3[:n], *caches, bt, sl, o3[:n], impl.scale, n)
+        STATS["draft_steps"] += 1
+        return
+    nd = 0
+    while shared.get("spec_mq") and dq <= dec.max_qt and nd < n and qsl[nd + 1] - qsl[nd] == dq:
+        nd += 1
+    pr = query_rows(qsl, nd, n, dq)
+    o3[nd * dq:].zero_()
+    if nd:
+        dec.mq(q3[:nd * dq], *caches, bt[:nd], sl[:nd], o3[:nd * dq], impl.scale, nd, dq)
+    for a in range(0, len(pr), dec.max_seqs):
+        t = _dev(pr[a:a + dec.max_seqs], torch.int64, dev).t()
+        out = torch.empty(t.shape[1], hq, d, dtype=o3.dtype, device=dev)
+        dec(q3[t[1]], *caches, bt[t[0]], (sl[t[0]] - t[2]).to(sl.dtype), out, impl.scale, t.shape[1])
+        o3[t[1]] = out
+    STATS["draft_prefills"] += 1
 
 
 def disable(why: str) -> None:
-    """The draft layer goes back to full attention. Its K/V are then wrong where LL-DCE skipped the target's rows: worse
-    drafts, same answers."""
     if STATE["off"] is None:
         STATE["off"] = why
-        STATE["log"]("mtp_window: DISABLED (%s)" % why)
-
-
-def attend(impl, shared, caches, query, md, output, hq: int, d: int) -> bool:
-    """Attention of the draft layer over the windows of this step. True = output written."""
-    import torch
-    page = caches[0].shape[1]
-    if STATE["win"] is None:
-        STATE["win"] = Windows(page, W, MAX_BLOCKS)
-        STATE["log"]("mtp_window: draft window on (W=%d tokens, block %d, at most %d blocks, draft vocabulary %s)"
-                     % (STATE["win"].w, page, MAX_BLOCKS, VOCAB or "full"))
-    rows, lens = STATE["rows"], STATE["lens"]
-    dec = shared.get("dec")
-    if rows is None or dec is None or md.hermes_qsl is None:
-        return False
-    n = len(rows)
-    qsl = md.hermes_qsl.tolist()[: n + 1]
-    if len(qsl) < n + 1 or md.seq_lens.shape[0] < n:
-        return False
-    dq = 1 + shared.get("spec_k", 0)
-    dev = query.device
-    if STATE["dev"] is None:
-        STATE["dev"] = torch.tensor(rows, dtype=torch.int64).pin_memory().to(dev, non_blocking=True)
-    b0 = STATE["dev"]
-    width = md.block_table.shape[1]
-    m = max(1, max(-(-(x + dq) // page) - b for x, b in zip(lens, rows)))
-    idx = (b0[:, None] + torch.arange(m, device=dev)).clamp_(max=width - 1)
-    bt = md.block_table[:n].gather(1, idx)
-    sl = (md.seq_lens[:n] - b0 * page).to(md.seq_lens.dtype)
-    q3, o3 = query.view(-1, hq, d), output.view(-1, hq, d)
-    qlen = [qsl[i + 1] - qsl[i] for i in range(n)]
-    if max(qlen) == 1:                                           # draft steps 2..k, or rows without drafts
-        dec(q3[:n], *caches, bt, sl, o3[:n], impl.scale, n)
-        STATS["draft_steps"] += 1
-        return True
-    nd = 0
-    while nd < n and qlen[nd] == dq:
-        nd += 1
-    if not (shared.get("spec_mq") and dq <= dec.max_qt):
-        nd = 0
-    # the other rows as one-token pseudo-rows: a prompt chunk needs its last row only, a short decode row all of them
-    pr, pq, po = [], [], []
-    for i in range(nd, n):
-        a, b = qsl[i], qsl[i + 1]
-        for j in ([b - 1] if qlen[i] > dq else range(a, b)):
-            pr.append(i)
-            pq.append(j)
-            po.append(b - 1 - j)
-    if len(pr) > dec.max_seqs:
-        return False
-    if qsl[n] > nd * dq:
-        o3[nd * dq:qsl[n]].zero_()
-    if nd:
-        dec.mq(q3[:nd * dq], *caches, bt[:nd], sl[:nd], o3[:nd * dq], impl.scale, nd, dq)
-    if pr:
-        t = torch.tensor([pr, pq, po], dtype=torch.int64).pin_memory().to(dev, non_blocking=True)
-        out = torch.empty(len(pr), hq, d, dtype=o3.dtype, device=dev)
-        dec(q3[t[1]], *caches, bt[t[0]], (sl[t[0]] - t[2]).to(sl.dtype), out, impl.scale, len(pr))
-        o3[t[1]] = out
-    STATS["draft_prefills"] += 1
-    STATS["dead_rows_skipped"] += qsl[n] - nd * dq - len(pr)
-    return True
+        STATE["log"]("mtp_window: DISABLED, no useful drafts from now on (%s)" % why)
 
 
 def install(log=print) -> None:
@@ -151,22 +201,35 @@ def install(log=print) -> None:
     if W > 0:
         orig_propose, orig_add = M.propose, M.add_request
 
+        from vllm.v1.worker.gpu.model_runner import GPUModelRunner as Runner
+        orig_spec = Runner.get_kv_cache_spec
+
+        def get_kv_cache_spec(self):
+            # first moment with the final block size, and still before the memory profiling; the ring is booked with the
+            # weights because the profiling only sees allocations made during its own pass
+            if STATE["ring"] is None and isinstance(self.speculator, M):
+                vc = self.vllm_config
+                impl = vc.compilation_config.static_forward_context[sorted(self.speculator.draft_attn_layer_names)[0]].impl
+                attach(self.speculator, int(vc.cache_config.block_size), int(vc.scheduler_config.max_num_seqs),
+                       impl.num_kv_heads, impl.head_size, self.device)
+                self.model_memory_usage += STATE["ring"]["kv"].numel()
+            return orig_spec(self)
+        Runner.get_kv_cache_spec = get_kv_cache_spec
+
         def propose(self, input_batch, *a, **kw):
-            n = input_batch.num_reqs
-            STATE["dev"] = None
-            if STATE["win"] is not None and STATE["off"] is None:
-                lens = input_batch.seq_lens_cpu_upper_bound[:n].tolist()
-                STATE["rows"] = STATE["win"].rows(input_batch.idx_mapping_np[:n], input_batch.num_scheduled_tokens[:n],
-                                                  lens, input_batch.is_prefilling_np[:n])
-                STATE["lens"] = lens
+            n, win, ring = input_batch.num_reqs, STATE["win"], STATE["ring"]
+            lens = input_batch.seq_lens_cpu_upper_bound[:n].tolist()
+            # dummy batches (profiling, warm-up) name no real slot
+            slots = [int(x) % ring["slots"] for x in input_batch.idx_mapping_np[:n]]
+            STATE["step"] = dict(slots=slots, lens=lens, rows=win.rows(
+                slots, input_batch.num_scheduled_tokens[:n], lens, input_batch.is_prefilling_np[:n]))
             try:
                 return orig_propose(self, input_batch, *a, **kw)
             finally:
-                STATE["rows"] = STATE["lens"] = STATE["dev"] = None
+                STATE["step"] = None
 
         def add_request(self, req_index):
-            if STATE["win"] is not None:
-                STATE["win"].add_request(req_index)
+            STATE["win"].add_request(req_index)
             return orig_add(self, req_index)
         assert issubclass(M, T)
         M.propose, M.add_request = propose, add_request
@@ -183,22 +246,20 @@ def install(log=print) -> None:
                                    draft_step, draft_logits, *a, **kw)
             if not head:
                 w = self.model.lm_head.weight
-                mc = self.vllm_config.model_config
-                eos = (mc.try_get_generation_config() or {}).get("eos_token_id") or getattr(mc.hf_text_config, "eos_token_id", None)
-                eos = sorted({int(e) for e in (eos if isinstance(eos, (list, tuple)) else [eos]) if e is not None})
-                extra = [e for e in eos if VOCAB <= e < w.shape[0]]
-                if getattr(self.model.lm_head, "bias", None) is not None or VOCAB >= w.shape[0]:
+                # ids below VOCAB plus the special tokens, which Qwen puts behind the text vocabulary (config.json: the
+                # first one is end-of-text, <|im_end|> is two further): an answer's end can be drafted
+                eos = getattr(self.vllm_config.model_config.hf_text_config, "eos_token_id", None)
+                tail = min(eos) if isinstance(eos, (list, tuple)) else eos
+                if getattr(self.model.lm_head, "bias", None) is not None or tail is None or not VOCAB < tail < w.shape[0]:
                     head["off"] = True
                     log("mtp_window: draft vocabulary NOT reduced (head %s)" % (tuple(w.shape),))
                     return orig_sample(self, hidden_states, sample_src_positions, idx_mapping, temperature, seeds,
                                        draft_step, draft_logits, *a, **kw)
-                head["w"] = w[:VOCAB]                                    # a view: no memory
-                head["ids"] = torch.cat([torch.arange(VOCAB, device=w.device),
-                                         torch.tensor(extra, device=w.device, dtype=torch.int64)])
-                head["x"] = w[torch.tensor(extra, device=w.device, dtype=torch.int64)].clone()
-                log("mtp_window: draft vocabulary %d of %d ids + end-of-text %s" % (VOCAB, w.shape[0], extra))
-            h = hidden_states
-            lg = torch.cat([torch.nn.functional.linear(h, head["w"]), torch.nn.functional.linear(h, head["x"])], dim=-1)
-            return head["ids"][lg.argmax(dim=-1)]
+                head.update(w=w[:VOCAB], x=w[tail:], shift=int(tail) - VOCAB)         # views: no memory
+                log("mtp_window: draft vocabulary %d of %d ids + the %d special ids from %d"
+                    % (VOCAB, w.shape[0], w.shape[0] - tail, tail))
+            lin = torch.nn.functional.linear
+            top = torch.cat([lin(hidden_states, head["w"]), lin(hidden_states, head["x"])], dim=-1).argmax(dim=-1)
+            return torch.where(top < VOCAB, top, top + head["shift"])
         M.sample_draft = sample_draft
         log("mtp_window: reduced draft vocabulary installed (%d)" % VOCAB)

@@ -49,6 +49,7 @@ DEC_EARLY_V = os.environ.get("HERMES_PTH_DEC_EARLY_V", "0") == "1"           # K
 # (their G x (1 + k) query rows fit the kernel's 16-row block for 1 + k <= 4), so a verified row costs the HBM
 # traffic of one decode row; rows of more than 4 tokens fall back to pseudo-rows.
 DEC_SPEC = int(os.environ.get("HERMES_PTH_DEC_SPEC", "0") or 0)
+DEC_RAGGED = os.environ.get("HERMES_PTH_DEC_RAGGED", "0") == "1"     # rows with 1..1+k query tokens in one step
 DEC_SPEC_MQ_MAX = 4          # GP (16) / GQA group (4)
 # LL-DCE on the I-14 path (hermes.engine.last_layer_dce semantics): in the model's last layer (full attention) only the
 # last LLDCE_ROWS rows of each prefill request are attended (the other rows' outputs are never read); set by the plugin
@@ -71,6 +72,11 @@ def spec_pseudo_rows(seq_lens, block_table, row, off, nreq: int, dq: int):
     P = nreq * dq
     idx = row[:P]
     return block_table[idx], seq_lens[idx] - off[:P]
+
+
+def ragged_rows(qsl, n: int):
+    """Decode rows of different query lengths -> one-token pseudo-rows: (row, query index, keys missing at its end)."""
+    return [(i, j, qsl[i + 1] - 1 - j) for i in range(n) for j in range(qsl[i], qsl[i + 1])]
 
 
 def install(log=print) -> None:
@@ -217,14 +223,14 @@ def install(log=print) -> None:
     def forward(self, layer, query, key, value, kv_cache, attn_metadata, output=None, output_scale=None,
                 output_block_scale=None):
         md = attn_metadata
-        if (_MTPW is not None and getattr(layer, "is_draft_layer", False) and _MTPW.enabled() and md is not None
-                and not shared["broken"] and getattr(self, "_is_per_token_head_quant", False) and _dec_supported(self, md)):
+        if _MTPW is not None and getattr(layer, "is_draft_layer", False):
             try:
-                if _MTPW.attend(self, shared, _caches(self, kv_cache), query, md, output, HQ, HEAD):
-                    return output
+                _MTPW.attend(self, shared, query, key, value, md, output, HQ, HKV, HEAD)
             except Exception as e:  # noqa: BLE001
                 _STATS["errors"] += 1
                 _MTPW.disable("%s: %s" % (type(e).__name__, e))
+                output.zero_()
+            return output
         if ("dec" in shared and not shared["broken"] and md is not None and md.max_query_len == 1
                 and getattr(self, "_is_per_token_head_quant", False) and output_scale is None
                 and output_block_scale is None and _dec_supported(self, md)):
@@ -255,6 +261,19 @@ def install(log=print) -> None:
                     _STATS["errors"] += 1
                     log("pth_seg: speculative split-KV decode DISABLED, stock kernel for speculative rows from now "
                         "on: %s: %s" % (type(e).__name__, e))
+        # rows with fewer drafts than k (first step after a prompt, last tokens before max_tokens): same decode kernel
+        if (DEC_RAGGED and dq > 1 and "dec" in shared and not shared["broken"] and not shared.get("ragged_off")
+                and md is not None and 1 < md.max_query_len <= dq and getattr(self, "_is_per_token_head_quant", False)
+                and output_scale is None and output_block_scale is None and _dec_supported(self, md)
+                and getattr(md, "hermes_qsl", None) is not None):
+            try:
+                if _ragged_decode(self, query, kv_cache, md, output, int(md.hermes_num_reqs)):
+                    return output
+            except Exception as e:  # noqa: BLE001
+                shared["ragged_off"] = True
+                _STATS["errors"] += 1
+                log("pth_seg: ragged speculative decode DISABLED, stock kernel for these rows from now on: %s: %s"
+                    % (type(e).__name__, e))
         # Speculative decode rows carry 1 + k query tokens. Their host-side lengths are optimistic (vLLM: "assumes
         # every draft was accepted ... not safe for kernels that need exact per-row context lengths on decode
         # rows"), and a batch of them is a uniform-decode batch that replays a FULL CUDA graph, where the python
@@ -327,6 +346,32 @@ def install(log=print) -> None:
                       output.view(-1, HQ, HEAD)[:P], self.scale, P)
         _STATS["spec_decode_rows"] += nreq
 
+    def _ragged_decode(self, query, kv_cache, md, output, nd: int) -> bool:
+        """The first nd rows, each of 1..1+k query tokens, on the split-KV decode kernel. Host query lengths are exact,
+        sequence lengths are the device ones. Not inside a full CUDA graph: a captured step is uniform, and uniform rows
+        of q < 1 + k tokens take the multi-query kernel (static shapes) or the stock path."""
+        qsl = md.hermes_qsl.tolist()[: nd + 1]
+        P, q0 = qsl[nd], qsl[1]
+        dec = shared["dec"]
+        q3, o3 = query.view(-1, HQ, HEAD), output.view(-1, HQ, HEAD)
+        if all(qsl[i + 1] - qsl[i] == q0 for i in range(nd)):
+            if not (shared.get("spec_mq") and q0 <= dec.max_qt and nd <= dec.max_seqs):
+                return False
+            dec.mq(q3[:P], *_caches(self, kv_cache), md.block_table[:nd], md.seq_lens[:nd], o3[:P], self.scale, nd, q0)
+            return True
+        if P > dec.max_seqs or torch.cuda.is_current_stream_capturing():
+            return False
+        # one host-to-device copy per step, shared by the 8 full-attention layers
+        t = getattr(md, "hermes_ragged", None)
+        if t is None or t.shape[1] != P:
+            t = torch.tensor(ragged_rows(qsl, nd), dtype=torch.int64).t().contiguous().pin_memory().to(
+                query.device, non_blocking=True)
+            md.hermes_ragged = t
+        dec(q3[:P], *_caches(self, kv_cache), md.block_table[t[0]], (md.seq_lens[t[0]] - t[2]).to(md.seq_lens.dtype),
+            o3[:P], self.scale, P)
+        _STATS["ragged_rows"] += nd
+        return True
+
     def _dec_supported(self, md):
         return (self.num_heads == HQ and self.num_kv_heads == HKV and self.head_size == HEAD
                 and self.sliding_window in (None, (-1, -1)) and not self.logits_soft_cap
@@ -372,8 +417,12 @@ def install(log=print) -> None:
               and qsl[nd] == nd * dq and nd <= (DEC_MAX_SEQS if shared.get("spec_mq") else DEC_MAX_SEQS // dq)):
             _spec_decode(self, query, kv_cache, md, output, nd, dq)   # an error disables the whole split (caller)
             _STATS["decode_rows"] += nd
+        elif (nd and DEC_RAGGED and dq > 1 and "dec" in shared and not shared.get("ragged_off")
+              and _ragged_decode(self, query, kv_cache, md, output, nd)):
+            _STATS["decode_rows"] += nd
         elif nd:
             dt = qsl[nd]
+            _STATS["stock_decode_rows"] += nd
             ta.unified_attention(
                 q=query[:dt], k=key_cache, v=value_cache, out=output[:dt],
                 cu_seqlens_q=md.query_start_loc[: nd + 1], max_seqlen_q=max(qlen[:nd]), seqused_k=md.seq_lens[:nd],
@@ -425,4 +474,26 @@ def install(log=print) -> None:
         _STATS["calls"] += 1
         return output
 
+    if os.environ.get("HERMES_KERNEL_WARM", "0") == "1":
+        from vllm.model_executor.warmup import kernel_warmup as kw
+        orig_qwen = kw.qwen_triton_warmup
+
+        def qwen_triton_warmup(runner, model_config, *a, **kw_):
+            res = orig_qwen(runner, model_config, *a, **kw_)
+            try:
+                from hermes.engine import kernel_warm
+                ctx = runner.compilation_config.static_forward_context
+                impl = next(x.impl for x in ctx.values() if isinstance(getattr(x, "impl", None), Impl)
+                            and getattr(x.impl, "_is_per_token_head_quant", False))
+                page = int(runner.cache_config.block_size)
+                if "seg" in shared and not shared["broken"]:
+                    if kernel_warm.run(shared, impl, page, HQ, HEAD, MAX_REL, runner.device, log):
+                        shared["checked"] = CHECK_CALLS         # agreement shown here: no check inside requests
+                    else:
+                        shared["broken"] = True
+                        log("pth_seg: DISABLED: split output differs from the stock kernel (start-up check)")
+            except Exception as e:  # noqa: BLE001 - kernels then compile on first use, as before
+                log("kernel_warm: NOT done (%s: %s)" % (type(e).__name__, e))
+            return res
+        kw.qwen_triton_warmup = qwen_triton_warmup
     log("pth_seg: installed (Triton backend, per-token-head KV: decode rows stock kernel, prefill rows SEG-FA2)")

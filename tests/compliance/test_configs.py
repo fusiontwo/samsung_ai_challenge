@@ -110,3 +110,14 @@ def test_scheduler_cprofile_is_not_releasable():
     prod = yaml.safe_load(open("configs/production/submission.yaml"))
     env = (prod.get("hermes") or {}).get("env") or {}
     assert not any(k in env for k in ("HERMES_SCHED_PROF", "HERMES_STEP_PROF"))
+
+
+def test_mtp_window_is_never_in_a_release_config():
+    """A restricted draft head is RULE_UNCERTAIN (compliance row 4c)."""
+    for k in ("HERMES_MTP_W", "HERMES_MTP_VOCAB"):
+        assert check_compliance({"vllm_args": {}, "hermes": {"env": {k: "2176"}}})
+        assert not check_compliance({"vllm_args": {}, "hermes": {"env": {k: "0"}}})
+        assert not check_compliance({"vllm_args": {}, "hermes": {"env": {k: "2176"}, "dev_only": True}})
+    for path in (ROOT / "configs" / "production").glob("*.yaml"):
+        env = load_config(path).get("hermes", {}).get("env") or {}
+        assert not any(int(env.get(k) or 0) for k in ("HERMES_MTP_W", "HERMES_MTP_VOCAB")), path.name
