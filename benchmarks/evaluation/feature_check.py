@@ -59,11 +59,12 @@ FEATURES = {
 # sub-flags of the SLO controller are echoed in its "installed (...)" line: name in that line -> env flag
 SLO_ECHO = {"overcommit": "HERMES_SLO_OVERCOMMIT", "sib_reserve": "HERMES_SLO_SIB_RESERVE",
             "oc_pace_idle": "HERMES_SLO_OC_PACE_IDLE", "ready_first": "HERMES_SLO_READY_FIRST",
-            "sprint_guard": "HERMES_SLO_SPRINT_GUARD"}
+            "sprint_guard": "HERMES_SLO_SPRINT_GUARD", "kappa_parity": "HERMES_SLO_KAPPA_PARITY"}
 # S7 (2026-12-10) numeric parameters: the value the config asked for must be the value the controller echoes. A build
 # without S7 has no `ref_step_ratio=` in its line: a v1.3.1 config on a v1.3.0 build is a MISMATCH, not a measurement.
 SLO_NUM = {"HERMES_SLO_REF_STEP_RATIO": "ref_step_ratio", "HERMES_SLO_TMAX_S": "t_max",
-           "HERMES_SLO_EDF_FACTOR": "edf_factor", "HERMES_SLO_TTFT_TARGET": "ttft_target"}
+           "HERMES_SLO_EDF_FACTOR": "edf_factor", "HERMES_SLO_TTFT_TARGET": "ttft_target",
+           "HERMES_SLO_PARITY_GAIN": "parity_gain"}
 SLO_NUM_S7 = {"HERMES_SLO_KAPPA": "kappa", "HERMES_SLO_KAPPA_MAX": "kappa_max", "HERMES_SLO_KAPPA_EMERG": "kappa_emerg"}   # checked when S7 is requested
 
 
@@ -138,6 +139,17 @@ def check(text: str) -> dict:
             if not ok:
                 res["not_active"].append({"flag": "HERMES_SLO_BANK", "status": "INACTIVE",
                                           "evidence": f"slo: installed line says bank={echo.get('bank')}"})
+    # S8 (2026-12-10): with `jit_prewarm_mode: full` no kernel may be compiled while serving (vLLM's jit_monitor warns
+    # on each one). A compile is a 0.1-2 s stall inside a measured request: such a run is not a measurement of the
+    # config that asked for the full prewarm (a fresh evaluator container would not see it either way: there the
+    # serve pass has filled the cache before the port opens).
+    jit = re.findall(r"Triton kernel JIT compilation during inference: (\w+)", body)
+    res["jit_during_inference"] = jit
+    if feats.get("HERMES_JIT_PREWARM_MODE") == "full":
+        res["requested"]["HERMES_JIT_PREWARM_MODE"] = "DEGRADED" if jit else "ACTIVE"
+        if jit:
+            res["not_active"].append({"flag": "HERMES_JIT_PREWARM_MODE", "status": "DEGRADED",
+                                      "evidence": f"{len(jit)} kernel(s) compiled while serving: {sorted(set(jit))}"})
     return res
 
 

@@ -128,6 +128,17 @@ READY_FIRST = os.environ.get("HERMES_SLO_READY_FIRST", "0") == "1"
 #   steps in flight (the engine launches step k+1 before it waits for step k: up to two), i.e. up to 2 x 1.6 s at 200K
 #   tokens of context with 7,616-token chunks. T_MAX_FLOOR: never shrink a chunk below this many tokens for the cap.
 T_MAX_FLOOR = int(os.environ.get("HERMES_SLO_TMAX_FLOOR", "1024"))
+# S8 margin parity (2026-12-10 evening; default off = S7 law). The S7 pressure law reaches KAPPA_MAX when the projected
+# TTFT ratio is only TTFT_TARGET (candidate: kappa 6.5 at a projected TTFT of 4x): it spends more of the TPOT margin
+# than the TTFT margin it protects. Both limits are 10x of an unpublished reference, so the robust operating point
+# keeps the two ratios EQUAL: kappa = clamp(projected worst TTFT ratio, KAPPA, KAPPA_MAX). Below KAPPA nothing is
+# under pressure and decodes keep the small floor; above KAPPA_MAX the load exceeds what both margins can absorb and
+# only TTFT keeps growing (capacity, not policy). PARITY_DUTY: the projection of the queue's prefill time is divided
+# by the prefill duty cycle 1 - 1/(kappa x REF_STEP_RATIO) while a long decode runs (the queue advances only in the
+# part of each tau that the decode leaves), so kappa reacts before the waiting time has accumulated.
+KAPPA_PARITY = os.environ.get("HERMES_SLO_KAPPA_PARITY", "0") == "1"
+PARITY_GAIN = float(os.environ.get("HERMES_SLO_PARITY_GAIN", "1.0"))
+PARITY_DUTY = os.environ.get("HERMES_SLO_PARITY_DUTY", "1") == "1"
 
 STATS = collections.Counter()
 
@@ -800,18 +811,31 @@ def plan_step(st: _State, sched, now, wall_now):
     ready = ready_remainders(sched) if sched.waiting else []
 
     # TTFT pressure -> kappa (projection of queued prefill work in service order)
+    kappa_prev = st.kappa
     st.kappa = KAPPA
     if KAPPA_MAX > KAPPA and (prefilling or sched.waiting):
         t, worst = t_start - now, 0.0
         queue = [(r, r.num_computed_tokens) for r in prefilling]
         queue += [(r, expected_hit(sched, r)) for r in itertools.islice(sched.waiting, WINDOW)]
+        stretch = 1.0
+        if KAPPA_PARITY and PARITY_DUTY and any(
+                getattr(getattr(r, "sampling_params", None), "max_tokens", None) is None
+                or r.sampling_params.max_tokens > SHORT_MAX for r in decodes):
+            # a long decode shares every tau with the prefill: the queue advances at the duty cycle of the kappa in
+            # force (previous step's value; bounded so a floor near 1/REF_STEP_RATIO cannot blow the projection up)
+            stretch = 1.0 / max(1.0 - 1.0 / max(kappa_prev * REF_STEP_RATIO, 1.01), 0.25)
         for r, start in queue:
-            t += model.prefill_time(start, r.num_prompt_tokens - start, budget0)
+            t += stretch * model.prefill_time(start, r.num_prompt_tokens - start, budget0)
             single = model.prefill_time(0, r.num_prompt_tokens, budget0)
             if single > 0:
                 worst = max(worst, (wall_now - r.arrival_time + t) / single)
-        p = worst / TTFT_TARGET
-        st.kappa = KAPPA + (KAPPA_MAX - KAPPA) * min(max(2.0 * (p - 0.5), 0.0), 1.0)
+        if KAPPA_PARITY:
+            st.kappa = min(max(PARITY_GAIN * worst, KAPPA), KAPPA_MAX)
+            if st.kappa > KAPPA:
+                STATS["parity_steps"] += 1
+        else:
+            p = worst / TTFT_TARGET
+            st.kappa = KAPPA + (KAPPA_MAX - KAPPA) * min(max(2.0 * (p - 0.5), 0.0), 1.0)
         if KAPPA_EMERG > KAPPA_MAX and worst > KAPPA_MAX:
             st.kappa = max(st.kappa, min(worst, KAPPA_EMERG))
             STATS["kappa_emerg_steps"] += 1
@@ -1087,4 +1111,5 @@ def install() -> None:
          f"min_prefill={MIN_PREFILL}, ready_max_tokens={READY_MAX_TOKENS}, t_max={T_MAX_S}, backfill={BACKFILL}, "
          f"uniform={UNIFORM}, sprint={SPRINT_N}/{SPRINT_T}s/short<={SHORT_MAX}, sprint_guard={SPRINT_GUARD}, overcommit={OVERCOMMIT}, "
          f"sib_reserve={SIB_RESERVE}, oc_pace_idle={OC_PACE_IDLE}, bank={BANK}/{BANK_FRAC}/{BANK_MAX}, "
-         f"ref_step_ratio={REF_STEP_RATIO}, ready_first={READY_FIRST}, edf_factor={EDF_FACTOR})")
+         f"ref_step_ratio={REF_STEP_RATIO}, ready_first={READY_FIRST}, edf_factor={EDF_FACTOR}, "
+         f"kappa_parity={KAPPA_PARITY}, parity_gain={PARITY_GAIN}, parity_duty={PARITY_DUTY})")

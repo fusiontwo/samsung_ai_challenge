@@ -50,7 +50,8 @@ class FakeReq:
         return self._produced
 
 
-def _closed_loop(kappa=4.5, seed=0, true_dec=(0.020, 0.0003, 0.015), true_mix=(0.025, 0.080, 1.0, 0.015), info=None):
+def _closed_loop(kappa=4.5, seed=0, true_dec=(0.020, 0.0003, 0.015), true_mix=(0.025, 0.080, 1.0, 0.015), info=None,
+                 kappa_floor=None):
     """Drive plan_step against a 'true' GPU whose costs differ from the prior; synchronous engine."""
     import random
     rng = random.Random(seed)
@@ -60,6 +61,8 @@ def _closed_loop(kappa=4.5, seed=0, true_dec=(0.020, 0.0003, 0.015), true_mix=(0
     st = slo._State()
     old = (slo.KAPPA, slo.KAPPA_MAX)
     slo.KAPPA = slo.KAPPA_MAX = kappa
+    if kappa_floor is not None:
+        slo.KAPPA = kappa_floor                 # a kappa range: the pressure law (S7 / parity) picks within it
     sched = types.SimpleNamespace(running=[], waiting=[], max_num_scheduled_tokens=8192,
                                   kv_cache_manager=None)
     arrivals = sorted([(rng.uniform(0, 30), rng.choice([60_000, 120_000, 200_000]), rng.choice([20, 40, 900]))
@@ -938,3 +941,86 @@ def test_sprint_guard_never_pauses_a_decode_beyond_its_allowance(monkeypatch):
     sched.running = [cold, summ, blank]
     assert slo.plan_step(st, sched, 10.0, 10.0) == (1, 0) and sched.running[0] is blank
     assert slo.STATS["sprint_shared_steps"] == n0 + 1
+
+
+def test_parity_keeps_kappa_equal_to_the_projected_ttft_ratio(monkeypatch):
+    """S8 margin parity: kappa = clamp(projected worst TTFT ratio, KAPPA, KAPPA_MAX). The S7 law reaches KAPPA_MAX at a
+    projected ratio of TTFT_TARGET (6.5 at 4x); parity never spends more TPOT margin than TTFT has already lost."""
+    monkeypatch.setattr(slo, "KAPPA", 3.0)
+    monkeypatch.setattr(slo, "KAPPA_MAX", 6.0)
+    monkeypatch.setattr(slo, "TTFT_TARGET", 4.0)
+    monkeypatch.setattr(slo, "REF_STEP_RATIO", 0.85)
+    monkeypatch.setattr(slo, "KAPPA_PARITY", True)
+    monkeypatch.setattr(slo, "PARITY_DUTY", False)
+    st = slo._State()
+    st.model.dec, st.model.mix = list(_PCIE_DEC), list(_PCIE_MIX)
+    dec = FakeReq("dec", 100_000, 900, 0.0)
+    dec.num_computed_tokens, dec._produced = 100_000, 2
+    st.first["dec"] = 0.0
+
+    def kappa_for(waited_s):
+        pf = FakeReq("pf", 120_000, 900, 100.0 - waited_s)
+        pf.num_computed_tokens = 0
+        sched = types.SimpleNamespace(running=[dec, pf], waiting=[], max_num_scheduled_tokens=8192,
+                                      kv_cache_manager=None)
+        slo.plan_step(st, sched, 100.0, 100.0)
+        return st.kappa
+
+    single = st.model.prefill_time(0, 120_000, 8192)
+    assert kappa_for(0.0) == 3.0                                  # projected ratio 1: the floor
+    assert kappa_for(1.5 * single) == 3.0                         # ratio 2.5: still below the floor
+    assert abs(kappa_for(3.0 * single) - 4.0) < 0.02              # ratio 4.0 -> kappa 4.0 (S7 law: 6.5)
+    assert abs(kappa_for(4.2 * single) - 5.2) < 0.02
+    assert kappa_for(9.0 * single) == 6.0                         # capped: beyond this only TTFT grows
+    monkeypatch.setattr(slo, "KAPPA_PARITY", False)
+    assert abs(kappa_for(3.0 * single) - 6.0) < 1e-9              # the S7 law at the same point
+
+
+def test_parity_duty_projects_the_queue_at_the_prefill_duty_cycle(monkeypatch):
+    """With a long decode running the queue advances only in the share of each tau the decode leaves:
+    1 - 1/(kappa x REF_STEP_RATIO). The projection is stretched by it (kappa of the previous step), so kappa rises
+    before the waiting time has accumulated; without a long decode nothing is stretched."""
+    monkeypatch.setattr(slo, "KAPPA", 3.0)
+    monkeypatch.setattr(slo, "KAPPA_MAX", 6.0)
+    monkeypatch.setattr(slo, "REF_STEP_RATIO", 0.85)
+    monkeypatch.setattr(slo, "KAPPA_PARITY", True)
+    monkeypatch.setattr(slo, "PARITY_DUTY", True)
+    single = slo.StepModel().prefill_time(0, 120_000, 8192)
+
+    def kappa_for(long_decode):
+        st = slo._State()
+        st.model.dec, st.model.mix = list(_PCIE_DEC), list(_PCIE_MIX)
+        dec = FakeReq("dec", 100_000, 900, 0.0)
+        dec.num_computed_tokens, dec._produced = 100_000, 2
+        dec.sampling_params = types.SimpleNamespace(max_tokens=1200 if long_decode else 64)
+        st.first["dec"] = 0.0
+        pf = FakeReq("pf", 120_000, 900, 100.0 - 2.5 * st.model.prefill_time(0, 120_000, 8192))
+        sched = types.SimpleNamespace(running=[dec, pf], waiting=[], max_num_scheduled_tokens=8192,
+                                      kv_cache_manager=None)
+        slo.plan_step(st, sched, 100.0, 100.0)
+        return st.kappa
+
+    k_short, k_long = kappa_for(False), kappa_for(True)
+    assert abs(k_short - 3.5) < 0.05                               # waited 2.5 + own prefill 1.0, no stretch
+    stretch = 1.0 / (1.0 - 1.0 / (3.0 * 0.85))                     # previous kappa = the floor
+    assert abs(k_long - (2.5 + stretch)) < 0.05 and k_long > k_short
+    assert single > 0
+
+
+def test_parity_never_exceeds_kappa_max_times_the_reference_step(monkeypatch):
+    """Closed loop with parity on: whatever the queue, no request's mean TPOT exceeds KAPPA_MAX x REF_STEP_RATIO x its
+    own batch-1 step at any stopping point (the bound that makes the worst TPOT ratio a config constant)."""
+    monkeypatch.setattr(slo, "BANK", True)
+    monkeypatch.setattr(slo, "REF_STEP_RATIO", 0.85)
+    monkeypatch.setattr(slo, "KAPPA_PARITY", True)
+    for seed in range(3):
+        before = slo.STATS["parity_steps"]
+        done, true = _closed_loop(kappa=6.0, seed=seed, true_dec=_PCIE_DEC, true_mix=_PCIE_MIX, kappa_floor=3.0)
+        assert len(done) == 14
+        assert slo.STATS["parity_steps"] > before          # the law was in force (kappa above the floor)
+        worst = 0.0
+        for r in done:
+            d = true.predict_decode(1, r.num_prompt_tokens / 1e6)
+            for k in range(1, len(r.times)):
+                worst = max(worst, (r.times[k] - r.times[0]) / max(k - 1, 1) / (6.0 * 0.85 * d))
+        assert worst <= 1.02, (seed, worst)

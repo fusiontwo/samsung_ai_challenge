@@ -1,0 +1,6 @@
+# A100 arm (2026-12-10): the v1.3.2 candidate with kappa ceiling 5.5 (worst TPOT by construction 4.7x our own step). NOT MEASURED. Exact (scheduling only, compliance row 12a).
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-k55
+hermes:
+  env:
+    HERMES_SLO_KAPPA_MAX: "5.5"

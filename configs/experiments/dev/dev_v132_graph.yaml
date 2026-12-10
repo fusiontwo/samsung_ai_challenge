@@ -1,0 +1,13 @@
+# DEV ONLY (RTX 5080, functional): the v1.3.2 candidate (configs/candidates/release_v132.yaml = v1.3.1 + S8 margin
+# parity + full JIT prewarm) in CUDA-graph mode with UVA offload and the 4 GiB host KV tier, for running the candidate
+# IMAGE without a source mount (as EXP-068 / 069). Latencies on this GPU say nothing about an A100. The start-up
+# budget is lifted: three model loads with weight offload on this host are slower than the evaluator's window.
+extends: dev_v131_graph.yaml
+name: dev-v132-graph
+hermes:
+  jit_prewarm_mode: full
+  startup_budget_s: 3000
+  env:
+    HERMES_SLO_KAPPA: "3.0"
+    HERMES_SLO_KAPPA_MAX: "6.0"
+    HERMES_SLO_KAPPA_PARITY: "1"

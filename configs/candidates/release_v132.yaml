@@ -1,0 +1,23 @@
+# CANDIDATE v1.3.2 = v1.3.1 (S7 margin keeping) + S8. Scheduling and start-up only: same model, weights, KV format,
+# kernels and numerics as v1.3.0, which passed the official accuracy and error checks (compliance row 12a).
+# NOT MEASURED on an A100; not the production config. docs/forensics/v130_official_failure/README.md.
+# What S8 adds to v1.3.1 (each is its own arm in configs/experiments/a100/exp_v132_*.yaml):
+#   B1  margin parity: kappa = clamp(projected worst TTFT ratio, 3.0, 6.0). v1.3.1 reaches kappa 6.5 when the projected
+#       TTFT ratio is 4: it spends more TPOT margin than the TTFT margin it protects. Both limits are 10x of an
+#       unpublished reference, so the two ratios are kept equal; neither is ridden. Worst TPOT by construction:
+#       6.0 x 0.85 = 5.1x our own batch-1 step = 5.7-6.3x the BF16 reference's TPOT measured on 2026-12-10 (own step
+#       15.8-16.4 ms, reference 13.3-14.2 ms); a reference 30% faster than that one would still be met (8.1-9.0x).
+#   B2  full JIT prewarm: every start from an empty Triton cache (= every evaluation) compiled three kernels while
+#       serving (A100 2026-12-09/10, 5 of 5 cold runs: first chunks 0.72-1.90 s instead of 0.51-0.69 s, one mixed step
+#       0.12-0.34 s instead of ~0.015 s, each inside a measured request). The serve pass compiles them on a private
+#       loopback server before the evaluator's port opens. It runs only if the start still fits `startup_budget_s`
+#       (the evaluator's readiness window is 15 min); otherwise the start is the v1.3.0 one.
+extends: release_v131.yaml
+name: v1.3.2-parity
+hermes:
+  jit_prewarm_mode: full              # B2
+  startup_budget_s: 780
+  env:
+    HERMES_SLO_KAPPA: "3.0"           # B1: floor (no TTFT pressure)
+    HERMES_SLO_KAPPA_MAX: "6.0"       #     ceiling (beyond it only TTFT grows: capacity, not policy)
+    HERMES_SLO_KAPPA_PARITY: "1"

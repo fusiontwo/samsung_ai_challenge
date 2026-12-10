@@ -271,6 +271,9 @@ def feature_env(cfg: dict) -> dict:
            "HERMES_EXPANDABLE_SEGMENTS": "1" if h.get("expandable_segments") else "0",
            "HERMES_GDN_FI_SM80": "1" if h.get("gdn_flashinfer_sm80") else "0",
            "HERMES_CONFIG_NAME": str(cfg.get("name", "unnamed")),
+           # read by nothing in the server: echoed in the `features` line so that feature_check.py can hold a run to
+           # "no kernel compiled while serving" when the full prewarm was asked for
+           "HERMES_JIT_PREWARM_MODE": (str(h.get("jit_prewarm_mode", "profile")) if h.get("jit_prewarm") else "off"),
            # The official client (aiohttp TCPConnector defaults) keeps idle connections 15 s; vLLM's uvicorn closes
            # them after 5 s. A request sent on a connection the server is closing fails with ServerDisconnectedError
            # (A100, official client, 0.1 rps: 1 of 60 in v105m8-official). The server must outlive the client's
@@ -302,10 +305,25 @@ def main(argv=None):
         # tests) skipped the prewarm and the start failed the same way -> the marker of THIS build's profiling pass
         me = [sys.executable, "-m", "hermes.server.launch", "--config", str(args.config)]
         full = h0.get("jit_prewarm_mode", "profile") == "full"
+        import time as _time
+        t_launch = _time.time()
         _jit_prewarm(me, {**os.environ, "HERMES_JIT_PREWARM_MARKER": "" if full else str(marker)},
                      float(h0.get("jit_prewarm_timeout_s", 900)))
         if full:
-            _jit_prewarm_serve(me, dict(os.environ), marker, float(h0.get("jit_prewarm_serve_timeout_s", 900)))
+            # Readiness window: the evaluator waits 15 min from container start. The serve pass costs about one more
+            # start (model from the page cache, CUDA graphs, the synthetic requests) and the real start another one
+            # (A100 80GB PCIe pod 2026-12-09: profiling pass 176 s, real start 122 s). It runs only if both still fit
+            # `startup_budget_s`, and its own timeout leaves the real start its share: a slow host loses the serve
+            # prewarm (kernels then compile on first use, as before S8), never the readiness deadline.
+            t1 = _time.time() - t_launch
+            budget = float(h0.get("startup_budget_s", 780))
+            real = float(h0.get("startup_real_frac", 0.8)) * t1
+            serve_to = min(float(h0.get("jit_prewarm_serve_timeout_s", 900)), budget - t1 - real - 30.0)
+            if serve_to >= real + 60.0:
+                _jit_prewarm_serve(me, dict(os.environ), marker, serve_to)
+            else:
+                print("[hermes] jit prewarm (serve): SKIPPED, profiling pass took %.0f s and the start-up budget is "
+                      "%.0f s (kernels of the serving path compile on first use)" % (t1, budget), flush=True)
     pre = None if args.dry_run else device_used_before_us()
     plan = None if args.dry_run else memory_plan(cfg)
     if plan is not None:

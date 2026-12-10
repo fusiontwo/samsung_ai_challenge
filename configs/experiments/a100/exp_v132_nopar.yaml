@@ -1,0 +1,6 @@
+# A100 arm (2026-12-10): the v1.3.2 candidate with S7 pressure law with the S8 range (parity off): isolates B1. NOT MEASURED. Exact (scheduling only, compliance row 12a).
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-nopar
+hermes:
+  env:
+    HERMES_SLO_KAPPA_PARITY: "0"
