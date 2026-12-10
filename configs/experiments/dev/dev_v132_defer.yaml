@@ -1,0 +1,6 @@
+# DEV ONLY (RTX 5080, functional): dev_v132_graph + S9 late binding (arm exp_v132_defer).
+extends: dev_v132_graph.yaml
+name: dev-v132-defer
+hermes:
+  env:
+    HERMES_SLO_DEFER_S: "0.1"

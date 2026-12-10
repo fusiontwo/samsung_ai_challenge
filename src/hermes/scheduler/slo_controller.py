@@ -139,6 +139,15 @@ T_MAX_FLOOR = int(os.environ.get("HERMES_SLO_TMAX_FLOOR", "1024"))
 KAPPA_PARITY = os.environ.get("HERMES_SLO_KAPPA_PARITY", "0") == "1"
 PARITY_GAIN = float(os.environ.get("HERMES_SLO_PARITY_GAIN", "1.0"))
 PARITY_DUTY = os.environ.get("HERMES_SLO_PARITY_DUTY", "1") == "1"
+# S9 late binding (2026-12-10 evening; 0 = off = the stock pipeline). vLLM schedules step k+1 while step k runs
+# (batch queue of 2), so step k+1 is planned at the START of step k: a request that arrives during k is first seen
+# when k+2 is planned and waits for the rest of k AND all of k+1 (two prefill chunks: up to 2 x T_MAX_S). When the
+# step in flight still has more than DEFER_S to run, the next plan is deferred: schedule() returns an empty step
+# (token budget 0, the path vLLM itself takes when paused or when nothing fits), the engine blocks on step k, and
+# k+1 is planned when k has finished, with every arrival and every token of k known. A request then waits for at
+# most ONE long step. Decode-only steps (~15 ms < DEFER_S) keep the overlapped pipeline. Cost: the plan + launch of
+# a long step is no longer overlapped with the previous one (a few ms per >= DEFER_S step).
+DEFER_S = float(os.environ.get("HERMES_SLO_DEFER_S", "0"))
 
 STATS = collections.Counter()
 
@@ -281,6 +290,18 @@ class _State:
 
     def inflight_tokens(self, rid):
         return sum(1 for p in self.pending if rid in p[4])
+
+    def inflight_remaining(self, now):
+        """Predicted time until every step in flight has finished. The first one started when it was scheduled or
+        when the step before it ended, whichever is later (after an idle period last_update is old)."""
+        if not self.pending:
+            return 0.0
+        return max(0.0, max(self.pending[0][1], self.last_update) + sum(p[3] for p in self.pending) - now)
+
+
+def defer_next_step(st: _State, now) -> bool:
+    """S9: True when the next step should not be planned yet (a step with more than DEFER_S left is in flight)."""
+    return DEFER_S > 0 and st.inflight_remaining(now) > DEFER_S
 
 
 def step_shape(sched, out):
@@ -979,6 +1000,36 @@ def install() -> None:
     def schedule(self, *args, **kwargs):
         st = state(self)
         now = time.monotonic()
+        if DEFER_S > 0 and not st.failed:
+            try:
+                defer = defer_next_step(st, now)
+            except Exception as e:  # noqa: BLE001
+                defer = False
+                if not STATS["defer_errors"]:
+                    _log(f"defer check error (ignored): {type(e).__name__}: {e}")
+                STATS["defer_errors"] += 1
+            if defer:
+                # empty step: nothing is planned on stale information; the engine waits for the step in flight
+                old_budget = self.max_num_scheduled_tokens
+                try:
+                    self.max_num_scheduled_tokens = 0
+                    out = orig_schedule(self, *args, **kwargs)
+                finally:
+                    self.max_num_scheduled_tokens = old_budget
+                STATS["defer_steps"] += 1
+                try:
+                    if out.total_num_scheduled_tokens:
+                        # cannot happen with a zero budget; if it does, account for the step like any other
+                        n_pf, attn_g, n_dec, c_mtok, emit = step_shape(self, out)
+                        st.pending.append((out, now, (n_pf, attn_g, n_dec, c_mtok),
+                                           st.model.predict(n_pf, attn_g, n_dec, c_mtok), emit))
+                        STATS["defer_nonempty"] += 1
+                    else:
+                        st.pending.append((out, now, (0, 0.0, 0, 0.0), 0.0, ()))
+                except Exception as e:  # noqa: BLE001
+                    st.failed = True
+                    _log(f"shape error, controller disabled: {type(e).__name__}: {e}")
+                return out
         budget, long_cap = None, 0
         if EDF and not st.failed:
             try:
@@ -1112,4 +1163,4 @@ def install() -> None:
          f"uniform={UNIFORM}, sprint={SPRINT_N}/{SPRINT_T}s/short<={SHORT_MAX}, sprint_guard={SPRINT_GUARD}, overcommit={OVERCOMMIT}, "
          f"sib_reserve={SIB_RESERVE}, oc_pace_idle={OC_PACE_IDLE}, bank={BANK}/{BANK_FRAC}/{BANK_MAX}, "
          f"ref_step_ratio={REF_STEP_RATIO}, ready_first={READY_FIRST}, edf_factor={EDF_FACTOR}, "
-         f"kappa_parity={KAPPA_PARITY}, parity_gain={PARITY_GAIN}, parity_duty={PARITY_DUTY})")
+         f"kappa_parity={KAPPA_PARITY}, parity_gain={PARITY_GAIN}, parity_duty={PARITY_DUTY}, defer={DEFER_S})")

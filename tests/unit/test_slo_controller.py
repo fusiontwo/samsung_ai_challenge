@@ -1024,3 +1024,37 @@ def test_parity_never_exceeds_kappa_max_times_the_reference_step(monkeypatch):
             for k in range(1, len(r.times)):
                 worst = max(worst, (r.times[k] - r.times[0]) / max(k - 1, 1) / (6.0 * 0.85 * d))
         assert worst <= 1.02, (seed, worst)
+
+
+def test_late_binding_defers_the_plan_while_a_long_step_is_in_flight(monkeypatch):
+    """S9: vLLM plans step k+1 at the start of step k, so an arrival during k waits for k and k+1. With DEFER_S the
+    plan is deferred (empty step) while the step in flight has more than DEFER_S left; short (decode-only) steps keep
+    the overlapped pipeline; off by default."""
+    st = slo._State()
+    st.last_update = 100.0
+    st.pending.append((object(), 100.001, (7616, 1.0, 0, 0.0), 0.90, ()))      # a 0.9 s chunk launched at t=100.001
+    monkeypatch.setattr(slo, "DEFER_S", 0.0)
+    assert not slo.defer_next_step(st, 100.002)                                # default: stock behaviour
+    monkeypatch.setattr(slo, "DEFER_S", 0.1)
+    assert slo.defer_next_step(st, 100.002)                                    # 0.9 s left: do not plan k+1 yet
+    assert slo.defer_next_step(st, 100.70)                                     # 0.2 s left
+    assert not slo.defer_next_step(st, 100.85)                                 # 0.05 s left: plan now (overlap kept)
+    st.pending.clear()
+    st.pending.append((object(), 100.001, (0, 0.0, 2, 0.1), 0.016, ("a", "b")))  # a decode-only step
+    assert not slo.defer_next_step(st, 100.002)
+    st.pending.clear()
+    assert not slo.defer_next_step(st, 100.002)                                # nothing in flight
+
+
+def test_late_binding_measures_the_step_from_its_own_launch_after_an_idle_period(monkeypatch):
+    """After an idle period last_update is old: the first step in flight started when it was scheduled, not when
+    the previous step ended (otherwise the first chunk of a burst would never be deferred behind)."""
+    monkeypatch.setattr(slo, "DEFER_S", 0.1)
+    st = slo._State()
+    st.last_update = 40.0                                                     # idle for a minute
+    st.pending.append((object(), 100.0, (7616, 0.03, 0, 0.0), 0.60, ()))
+    assert abs(st.inflight_remaining(100.1) - 0.5) < 1e-9
+    assert slo.defer_next_step(st, 100.1)
+    # an empty (deferred) step in flight behind it adds nothing
+    st.pending.append((object(), 100.1, (0, 0.0, 0, 0.0), 0.0, ()))
+    assert abs(st.inflight_remaining(100.3) - 0.3) < 1e-9
