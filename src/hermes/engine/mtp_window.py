@@ -136,7 +136,8 @@ def attend(impl, shared, query, key, value, md, output, hq: int, hkv: int, d: in
     import torch
     from vllm.v1.attention.ops.triton_reshape_and_cache_flash import triton_reshape_and_cache_flash_per_token_head_quant
     ring, st, dec = STATE["ring"], STATE["step"], shared.get("dec")
-    if STATE["off"] is not None or ring is None or st is None or dec is None or md.hermes_qsl is None:
+    # no metadata: vLLM's dummy passes that skip attention
+    if md is None or STATE["off"] is not None or ring is None or st is None or dec is None or getattr(md, "hermes_qsl", None) is None:
         output.zero_()
         return
     dev, page, r, dq = query.device, ring["page"], ring["r"], 1 + shared.get("spec_k", 0)
@@ -245,22 +246,20 @@ def install(log=print) -> None:
                                    draft_step, draft_logits, *a, **kw)
             if not head:
                 w = self.model.lm_head.weight
-                mc = self.vllm_config.model_config
-                eos = (mc.try_get_generation_config() or {}).get("eos_token_id") or getattr(mc.hf_text_config, "eos_token_id", None)
-                eos = sorted({int(e) for e in (eos if isinstance(eos, (list, tuple)) else [eos]) if e is not None})
-                extra = [e for e in eos if VOCAB <= e < w.shape[0]]
-                if getattr(self.model.lm_head, "bias", None) is not None or VOCAB >= w.shape[0]:
+                # ids below VOCAB plus the special tokens, which Qwen puts behind the text vocabulary (config.json: the
+                # first one is end-of-text, <|im_end|> is two further): an answer's end can be drafted
+                eos = getattr(self.vllm_config.model_config.hf_text_config, "eos_token_id", None)
+                tail = min(eos) if isinstance(eos, (list, tuple)) else eos
+                if getattr(self.model.lm_head, "bias", None) is not None or tail is None or not VOCAB < tail < w.shape[0]:
                     head["off"] = True
                     log("mtp_window: draft vocabulary NOT reduced (head %s)" % (tuple(w.shape),))
                     return orig_sample(self, hidden_states, sample_src_positions, idx_mapping, temperature, seeds,
                                        draft_step, draft_logits, *a, **kw)
-                head["w"] = w[:VOCAB]                                    # a view: no memory
-                head["ids"] = torch.cat([torch.arange(VOCAB, device=w.device),
-                                         torch.tensor(extra, device=w.device, dtype=torch.int64)])
-                head["x"] = w[torch.tensor(extra, device=w.device, dtype=torch.int64)].clone()
-                log("mtp_window: draft vocabulary %d of %d ids + end-of-text %s" % (VOCAB, w.shape[0], extra))
-            h = hidden_states
-            lg = torch.cat([torch.nn.functional.linear(h, head["w"]), torch.nn.functional.linear(h, head["x"])], dim=-1)
-            return head["ids"][lg.argmax(dim=-1)]
+                head.update(w=w[:VOCAB], x=w[tail:], shift=int(tail) - VOCAB)         # views: no memory
+                log("mtp_window: draft vocabulary %d of %d ids + the %d special ids from %d"
+                    % (VOCAB, w.shape[0], w.shape[0] - tail, tail))
+            lin = torch.nn.functional.linear
+            top = torch.cat([lin(hidden_states, head["w"]), lin(hidden_states, head["x"])], dim=-1).argmax(dim=-1)
+            return torch.where(top < VOCAB, top, top + head["shift"])
         M.sample_draft = sample_draft
         log("mtp_window: reduced draft vocabulary installed (%d)" % VOCAB)
