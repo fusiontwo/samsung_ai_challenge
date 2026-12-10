@@ -240,3 +240,12 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   and LL-DCE was off, plus a kernel compile while serving. Research branch `research/hx-mtpw-1211`: MTP-W (draft head on the end of the
   prompt, own KV ring, LL-DCE on, kernels compiled at start); RULE_UNCERTAIN (compliance row 4c), launcher guard keeps it out of releases.
   Short-answer TPOT: vLLM's detokenizer priming, the same on the reference; the stream path stays untouched. Nothing pushed to GHCR.
+- 2026-12-11 05:15 KST: **rc11 release check + MTP-W image, no pod, no GHCR push.** `scripts/release_check.sh` from a clean checkout of
+  70aff86 (DEV_CONFIG dev_submission_hostkv4): tests, git, label, validate-image 9/9 PASS, gates BLOCKED by design; A100 gates with the
+  same commit's tools on session 2 (img-official-1, fin-official-2/3 against ref-cold): official VALID 3/3, internal VALID 1/3 (one
+  TPOT ratio of a <= 8-token answer > 7x), artifact check OK 3/3 -> NOT cleanly passed (`artifacts/release_check/20261211-044601-rc11/`,
+  14 questions `docs/research/hx_1211/presubmission_rc11.md`). MTP-W: kernel warm-up covers the draft ring and both block-table classes
+  (GPU test: nothing compiles after it), the draft layer runs only on the last 2,176 prompt tokens; `hermes:v1.3.4-mtpw2`
+  (sha256:9fbe7e57..., 44c30e3) on the dev GPU 0 compiles while serving, 18/19 answers equal to full MTP, the other a three-way model
+  tie within one BF16 logit step (EXP-087); validate-image 9/9; pod bundle named in `artifacts/image_overlay/MTPW`. A100 NOT MEASURED,
+  RULE_UNCERTAIN (row 4c). GitHub: `research/hx-mtpw-1211`, `research/bubble-1210`, `stable/v1.3.2-rc11` pushed (no image tag).
