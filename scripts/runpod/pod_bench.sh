@@ -10,6 +10,12 @@ CFG="$1"; OUT="$2"; CLIENT="${3:-official}"
 MODEL_DIR="${MODEL_DIR:-/root/models/Qwen3.5-9B}"
 PY="$ROOT/.venv/bin/python"; PORT_HOST="${PORT_HOST:-18000}"
 mkdir -p "$OUT"
+# A release image laid over this filesystem (image_overlay_apply.sh) makes this a run of neither the source nor the
+# image: refuse (lib_campaign.sh removes the overlay when it is sourced; image runs go through pod_image_bench.sh).
+if [[ -f /opt/hermes/OVERLAY_IMAGE_ID ]]; then
+  echo "POD BENCH FAIL an image overlay is applied ($(cat /opt/hermes/OVERLAY_IMAGE_ID | cut -c1-19)): run scripts/runpod/image_overlay_apply.sh --remove and reinstall the source" | tee -a "$OUT/warnings.txt" >&2
+  exit 5
+fi
 base_used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i 0)
 export MODEL_PATH="$MODEL_DIR" SERVED_MODEL_NAME=submission PORT="$PORT_HOST" HERMES_CONFIG="$ROOT/configs/$CFG"
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 VLLM_NO_USAGE_STATS=1 DO_NOT_TRACK=1

@@ -25,5 +25,10 @@ w03() {   # name config
   cpa $OUT/$1
   k3stats $1
 }
+# A release image laid over this filesystem (lib_image.sh) is taken off before the source install: a source run on
+# top of it would keep the image's /opt/hermes/lib/*.so and be neither the image nor the source.
+if [[ -f /opt/hermes/OVERLAY_IMAGE_ID ]]; then
+  scripts/runpod/image_overlay_apply.sh --remove --quiet || echo "WARN overlay not removed before the source install"
+fi
 python3 -m pip install -q --no-deps --no-build-isolation --root-user-action=ignore /root/hermes 2>&1 | tail -1
 _l note src - - OK "$(basename "$0"): $(tail -1 /root/hermes/.commit 2>/dev/null)"

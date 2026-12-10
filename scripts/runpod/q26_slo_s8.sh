@@ -14,12 +14,14 @@
 # Blocks 5-7 are skipped when the session is past their time mark (LIMIT_*), so the approved GPU time is kept.
 # ESTIMATE: ~100 min of queue + ~25 min pod setup. Nothing here is an official verdict: the evaluator's reference
 # and pass rule are not published; every run is reported against every reference with the sensitivity multipliers.
-# Usage (on the pod, via pod_chain.sh): CAND_BUNDLE=artifacts/image_overlay/<dir> [V130_BUNDLE=...] q26_slo_s8.sh
+# Usage: SYNC_DIRS=artifacts/image_overlay scripts/runpod/pod_retry_multi.sh "<pod requests>" "<deadline>" q26_slo_s8.sh <session> <out> <cap min>
 source /root/hermes/scripts/runpod/lib_campaign.sh
 source /root/hermes/scripts/runpod/lib_slo.sh
 source /root/hermes/scripts/runpod/lib_image.sh
 T0=$(date +%s)
-CAND=/root/hermes/${CAND_BUNDLE:?CAND_BUNDLE (image-overlay bundle of the candidate image) must be set}
+# The candidate's bundle: artifacts/image_overlay/CANDIDATE names it (written on the dev host next to the bundles,
+# synced by pod_retry_multi.sh SYNC_DIRS), so the queue script does not change when the candidate image does.
+CAND=/root/hermes/${CAND_BUNDLE:-artifacts/image_overlay/$(cat /root/hermes/artifacts/image_overlay/CANDIDATE 2>/dev/null || echo MISSING)}
 V130=/root/hermes/${V130_BUNDLE:-artifacts/image_overlay/v1.3.0}
 BF=$(cfg baseline/ref_bf16_uncapped.yaml)
 OS="--tasks official-sample"
@@ -30,7 +32,10 @@ W3S="stress:--scenario t2-burst"
 for b in "$CAND" "$V130"; do
   [[ -f $b/manifest.json ]] || { _l note q26 - - STOP "bundle missing: $b"; exit 3; }
 done
-_l note q26 - - OK "candidate $(python3 -c "import json; m=json.load(open('$CAND/manifest.json')); print(m.get('image_id', '?')[:19], m.get('revision', m.get('labels', {}).get('org.opencontainers.image.revision', '?'))[:12])" 2>&1 | cut -c1-80)"
+_l note q26 - - OK "candidate bundle $(basename "$CAND") $(python3 -I -S -c "
+import json
+m = json.load(open('$CAND/manifest.json'))
+print(m['image']['id'][:19], 'revision', str(m['image'].get('revision'))[:12])" 2>&1 | cut -c1-90)"
 
 # 1. the release artifact from a cold start, exactly as an evaluator container (no --config, no --trace)
 irun img-official-1 "$CAND" official
