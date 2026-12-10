@@ -124,16 +124,17 @@ Added 2026-12-10 evening (HYPOTHESIS, arithmetic only; nothing here is measured)
   scheduling to first token 0.4-1.4 s) and the KV-capacity queue of concurrent summaries are NOT MEASURED on an A100.
   These orders are in the measurement plan of the next pod session, for the v1.3.0 image as well (a result near
   "0.04 req/s, ~57%" there would identify the scenario class; no result is predicted here).
-- A regime in which D1 binds for whole answers (MODEL, from the step costs measured on 2026-12-10): distinct
-  ~150K-token documents, each with a 1,200-token answer, arriving about as fast as they can be served. GPU time per
-  request = prefill ~17 s + 1,200 decode steps of ~16 ms shared by B concurrent answers = 17 + 19.2 / B s: 36 s
-  (0.028 req/s) at B = 1, 26.6 s (0.0376 req/s) at B = 2; the KV pool (290K tokens) holds about two such documents,
-  so B stays near 2. While a prefill is runnable the v1.3.0 controller gives each answer one token per
-  kappa x own step (9.0-9.5 x ~16 ms): the answer runs at 10.0-11.7x the reference TPOT for as long as prefill work is
-  queued, i.e. for most of its length in this regime. The public sample at 0.1 req/s and the W03 burst do not reach
-  it (measured worst long-answer TPOT 1.5x and 3.3x the cold reference): prefill work is rarely queued behind a long
-  decode there. This regime is scenario B with numbers; it is the first measurement of the next pod session
-  (summaries only, `--kinds en_sum`, Poisson near 0.05 req/s and as a burst, v1.3.0 image and candidate).
+- Throughput arithmetic of a no-reuse, long-answer regime (MODEL, from the step costs measured on 2026-12-10):
+  distinct ~150K-token documents, each with a 1,200-token answer. GPU time per request = prefill ~17 s + 1,200 decode
+  steps of ~16 ms shared by B concurrent answers = 17 + 19.2 / B s: 36 s (0.028 req/s) at B = 1, 26.6 s
+  (0.0376 req/s) at B = 2. So the official 0.0383 req/s is also what such a regime yields when saturated. It does NOT
+  by itself give the TPOT violations of D1: the KV pool (290K tokens) holds about two such documents, so the next
+  prefill is runnable only for part of an answer (MODEL: ~20 s of ~37 s; then the pool is full, steps are decode-only
+  and unpaced) and the mean TPOT stays near 2-3x, as measured in W03 (3.3x). D1 binds for a whole answer only when
+  prefill work stays runnable for its whole length: documents small against the pool (several resident) with
+  arrivals that keep coming, or pool space freed continuously by short requests. Which of these the evaluator ran is
+  NOT DETERMINED. The next pod session measures the regime directly (summaries only, `--kinds en_sum`, Poisson near
+  0.05 req/s and as a burst; then a higher rate over shorter documents), v1.3.0 image and candidate.
 
 ## 4. Defects confirmed in v1.3.0 itself (independent of which scenario was run)
 
