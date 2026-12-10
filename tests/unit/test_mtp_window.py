@@ -2,7 +2,7 @@
 and whose K/V the request itself wrote may be inside a window."""
 import random
 
-from hermes.engine.mtp_window import Windows, query_rows, ring_blocks, write_rows
+from hermes.engine.mtp_window import Windows, kept_rows, query_rows, ring_blocks, write_rows
 
 P = 1088
 
@@ -67,14 +67,19 @@ def test_ring_never_serves_a_stale_or_foreign_position():
             w.add_request(slot)
             cell = {}                                   # (ring block, offset) -> position
 
-            def step(c, true_len, host_len, pf):
-                b = w.rows([slot], [c], [host_len], [pf])[0]
-                tok, _, back = write_rows([0, c], 1, w.w)
+            def step(c, true_len, host_len, pf, left=0):
+                b = w.rows([slot], [c], [host_len], [pf], [left])[0]
+                keep, qsl = kept_rows([0, c], 1, w.w, [pf], [left])
+                assert qsl == [0, len(keep)] and keep == list(range(c - len(keep), c))     # a suffix of the row
+                if left >= w.w:
+                    assert not keep
+                    return
+                tok, _, back = write_rows(qsl, 1, w.w)
                 for bk in back:
                     pos = true_len - bk
                     cell[slot * r + (pos // P) % r, pos % P] = pos
-                blocks = ring_blocks(slot, b, min(r, -(-(host_len + 3) // P) - b), r)
-                for _, j, off in query_rows([0, c], 0, 1, 3):
+                blocks = ring_blocks(slot, b, r, r)
+                for _, j, off in query_rows(qsl, 0, 1, 3):
                     last = true_len - 1 - off
                     assert b * P <= last
                     for pos in (b * P, (b * P + last) // 2, last, *range(max(b * P, last - 5), last)):
@@ -83,7 +88,9 @@ def test_ring_never_serves_a_stale_or_foreign_position():
             while pos < prompt:
                 c = min(chunk, prompt - pos)
                 pos += c
-                step(c, pos, pos, True)
+                step(c, pos, pos, True, prompt - pos)
+            if prompt - cached >= 2 * P:                # the skipped chunks cost no window: at least one full block is left
+                assert prompt - w.rows([slot], [3], [prompt + 3], [False])[0] * P >= P
             for _ in range(3000):
                 late = rnd.randint(0, 2)                # rejected drafts the host does not know of yet
                 step(3, pos + 3, pos + 3 + late, False)

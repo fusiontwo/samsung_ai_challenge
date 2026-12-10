@@ -46,7 +46,17 @@ def _run(prompts, chunk, answers):
     worst = 0.0
 
     def call(rows_c, lens, pf):
+        """As mtp_window._run_model: the draft layer runs on the kept tokens only."""
         nonlocal worst
+        full = [0]
+        for c in rows_c:
+            full.append(full[-1] + c)
+        left = [t - x if p else 0 for t, x, p in zip(prompts, lens, pf)]
+        rows = win.rows(slots, rows_c, lens, pf, left)
+        _, red = mw.kept_rows(full, n, win.w, pf, left)
+        rows_c = [red[i + 1] - red[i] for i in range(n)]
+        if red[n] == 0:
+            return
         qsl = [0]
         for c in rows_c:
             qsl.append(qsl[-1] + c)
@@ -54,8 +64,7 @@ def _run(prompts, chunk, answers):
         v = torch.cat([V[i, x - c:x] for i, (c, x) in enumerate(zip(rows_c, lens))])
         q = torch.randn(qsl[-1], HQ, D, device=dev, dtype=torch.bfloat16)
         out = torch.full_like(q, 7.0)
-        rows = win.rows(slots, rows_c, lens, pf)
-        mw.STATE["step"] = dict(slots=slots, lens=lens, rows=rows)
+        mw.STATE["step"] = dict(slots=slots, lens=lens, rows=rows, qsl=qsl)
         md = types.SimpleNamespace(hermes_qsl=torch.tensor(qsl, dtype=torch.int32),
                                    seq_lens=torch.tensor(lens, device=dev, dtype=torch.int32))
         mw.attend(im, shared, q, k, v, md, out, HQ, H, D)

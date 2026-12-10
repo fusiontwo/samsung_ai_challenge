@@ -448,7 +448,7 @@ def install(log=print) -> None:
             # last layer: only the last rows are ever read (vLLM samples the last scheduled row); with K3 the last
             # WINDOW rows are computed so the final chunk's block scores cover all 8 attention layers
             r = max(LLDCE_ROWS, _KVC.WINDOW) if _KVC is not None else LLDCE_ROWS
-            if _MTPW is not None and shared.get("spec_k", 0):
+            if _MTPW is not None and shared.get("spec_k", 0) and _MTPW.needs_window(i, nreq):
                 r = max(r, _MTPW.lldce_rows())       # the draft window reads the target's hidden states of these rows
             if dce and C > r:
                 # same key segmentation and merge order as the full call (run_one keeps the sub-chunk boundaries)
