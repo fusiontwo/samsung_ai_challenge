@@ -788,3 +788,18 @@ step 0.16 s with UVA offload), so every second scheduler call was deferred: the 
 run and the run was not slower (the smoke's last first-token 533.7 s vs 537.5 s; one run each, no conclusion on
 speed). On an A100 only steps above 0.1 s (prefill chunks) are deferred; the cost there (the next step's
 main-thread work no longer overlaps the step in flight) is NOT MEASURED: arm `exp_v132_defer` of the pod queue.
+
+### EXP-072 — the candidate with the requests round-robin over the documents (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-10 19:58-20:11 KST)
+`hermes:v1.3.2-rc3` (sha256:6fdd4268...), `configs/experiments/dev/dev_v132_graph.yaml` (= the candidate; late binding
+off although the image has the code), smoke client `--docs 4 --doc-tokens 20000 --per-doc 6 --rate 1.0 --order
+interleave` (new option of `scripts/dev/graph_smoke.py`: request k of every document before request k+1 of any).
+Run dir `results/dev-rtx5080/exp072-v132-interleave`.
+
+Result: 25 / 25 requests, 0 errors, the repeated request identical, 25 of 25 requested features active, ready after
+179 s, GPU peak 15.09 GiB device (own 13.83), host MemAvailable minimum 26 GB. Controller counters: `edf_reorders`
+999, `ready_first_steps` 2, `sprint_steps` 48.
+
+What it does NOT show: the returning-document path. The dev KV pool holds 147,456 tokens and the four documents are
+80K, so nothing was evicted: the host tier received 1.51 GB (`GPU_to_CPU`) and gave back 0 bytes (`CPU_to_GPU`).
+EXP-073 uses more document tokens than the pool holds and arrivals slow enough for a document to be evicted before
+its next request arrives.
