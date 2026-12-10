@@ -16,6 +16,8 @@ differs. Pure decode batches (FULL CUDA graphs) take the stock path unchanged, o
 decode kernel of hermes.kernels.pth_decode (int8 tiles converted, per-token scales folded into scores and
 probabilities; graph-safe: device seq_lens, launch shape fixed per batch size), also for the decode rows of mixed steps. Any failure disables the split for the
 process and serves the call with the stock kernel (zero-error rule).
+With a speculator (native MTP, k draft tokens) a decode row has up to 1 + k query tokens: such rows, and every
+step made only of them, take the stock kernel (their host-side lengths are upper bounds; EXP-075).
 """
 from __future__ import annotations
 
@@ -64,7 +66,9 @@ def install(log=print) -> None:
     def init_builder(self, *a, **kw):
         orig_init_builder(self, *a, **kw)
         try:
-            self._init_reorder_batch_threshold(1, supports_spec_as_decode=False)
+            # with a speculator the threshold becomes 1 + k (vLLM: max_decode_query_len): its decode rows come
+            # first like plain decodes; without one this is 1 as before
+            self._init_reorder_batch_threshold(1, supports_spec_as_decode=True)
         except Exception:  # noqa: BLE001
             self.reorder_batch_threshold = 1
         # Decode split-KV width: vLLM uses 64 softmax segments only on SM120 (16 elsewhere). At 100K+ cached tokens
@@ -124,6 +128,16 @@ def install(log=print) -> None:
 
     def impl_init(self, *a, **kw):
         orig_impl_init(self, *a, **kw)
+        if "spec_k" not in shared:
+            try:
+                from vllm.config import get_current_vllm_config
+                sc = get_current_vllm_config().speculative_config
+                shared["spec_k"] = int(getattr(sc, "num_speculative_tokens", 0) or 0) if sc is not None else 0
+            except Exception:  # noqa: BLE001
+                shared["spec_k"] = 0
+            if shared["spec_k"]:
+                log("pth_seg: speculative decoding (k=%d): rows of <= %d query tokens take the stock kernel "
+                    "(device-side lengths)" % (shared["spec_k"], 1 + shared["spec_k"]))
         if _LLDCE is not None and _LLDCE.STATE["n_layers"] is None:
             try:
                 from vllm.config import get_current_vllm_config
@@ -165,9 +179,14 @@ def install(log=print) -> None:
                 shared.pop("dec", None)
                 _STATS["errors"] += 1
                 log("pth_seg: split-KV decode DISABLED, stock decode from now on: %s: %s" % (type(e).__name__, e))
+        # Speculative decode rows carry 1 + k query tokens. Their host-side lengths are optimistic (vLLM: "assumes
+        # every draft was accepted ... not safe for kernels that need exact per-row context lengths on decode
+        # rows"), and a batch of them is a uniform-decode batch that replays a FULL CUDA graph, where the python
+        # lengths of the split path would be the ones of the capture (EXP-075 run 4: every answer ended after 2-29
+        # tokens). Such a step takes the stock kernel: device-side lengths, graph-safe.
         if (shared["broken"] or md is None or not getattr(self, "_is_per_token_head_quant", False)
-                or getattr(md, "hermes_qsl", None) is None or md.max_query_len <= 1 or output_scale is not None
-                or output_block_scale is not None or "seg" not in shared):
+                or getattr(md, "hermes_qsl", None) is None or md.max_query_len <= 1 + shared.get("spec_k", 0)
+                or output_scale is not None or output_block_scale is not None or "seg" not in shared):
             return orig_forward(self, layer, query, key, value, kv_cache, attn_metadata, output, output_scale,
                                 output_block_scale)
         dce = False
@@ -231,10 +250,11 @@ def install(log=print) -> None:
         lens = md.hermes_seq_lens
         lens = (md.seq_lens.cpu() if lens is None else lens).tolist()[:nreq]
         qlen = [qsl[i + 1] - qsl[i] for i in range(nreq)]
+        dq = 1 + shared.get("spec_k", 0)        # longest decode row: 1 token, 1 + k with a speculator
         nd = 0
-        while nd < nreq and qlen[nd] == 1:
+        while nd < nreq and qlen[nd] <= dq:
             nd += 1
-        if any(q == 1 for q in qlen[nd:]) or self.num_heads != HQ or self.num_kv_heads != HKV \
+        if any(q <= dq for q in qlen[nd:]) or self.num_heads != HQ or self.num_kv_heads != HKV \
                 or self.head_size != HEAD or self.sliding_window not in (None, (-1, -1)) or self.logits_soft_cap \
                 or self.alibi_slopes is not None or self.sinks is not None or max(qlen) > MAX_CHUNK \
                 or md.mm_prefix_range_tensor is not None or md.rswa_window is not None:
@@ -245,7 +265,7 @@ def install(log=print) -> None:
         kc = key_cache.permute(0, 2, 1, 3)[..., :HEAD]                         # [B, H, N, D]
         vc = value_cache.permute(0, 2, 1, 3)[..., :HEAD]
         nt = md.num_actual_tokens
-        if nd and "dec" in shared:
+        if nd and "dec" in shared and qsl[nd] == nd:       # every decode-like row is one token
             shared["dec"](query[:nd].view(nd, HQ, HEAD), key_cache, value_cache, ksc, vsc, md.block_table[:nd],
                           md.seq_lens[:nd], output[:nd].view(nd, HQ, HEAD), self.scale, nd)
             _STATS["decode_rows"] += nd
@@ -253,7 +273,7 @@ def install(log=print) -> None:
             dt = qsl[nd]
             ta.unified_attention(
                 q=query[:dt], k=key_cache, v=value_cache, out=output[:dt],
-                cu_seqlens_q=md.query_start_loc[: nd + 1], max_seqlen_q=1, seqused_k=md.seq_lens[:nd],
+                cu_seqlens_q=md.query_start_loc[: nd + 1], max_seqlen_q=max(qlen[:nd]), seqused_k=md.seq_lens[:nd],
                 max_seqlen_k=max(lens[:nd]), softmax_scale=self.scale, causal=md.causal,
                 alibi_slopes=None, use_alibi_sqrt=self.use_alibi_sqrt, window_size=self.sliding_window,
                 block_table=md.block_table[:nd], softcap=self.logits_soft_cap, q_descale=None, k_descale=None,

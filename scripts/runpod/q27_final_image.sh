@@ -12,7 +12,7 @@
 # The verdict of this session feeds scripts/release_check.sh: CAND_RESULT=$OUT/fin-official-1 REF_RESULT=$OUT/fin-ref
 # SINGLE_RESULT=$OUT/fin-ref (the SLO limits are 10x the reference's own per-request cold values; a warm or an own
 # single run is not an official condition). benchmarks/evaluation/artifact_check.py requires release mode + image id.
-# Usage: SYNC_DIRS=artifacts/image_overlay scripts/runpod/pod_retry_multi.sh "<pod requests>" "<deadline>" q27_final_image.sh <session> <out> <cap min>
+# Usage: SYNC_DIRS=artifacts/image_overlay scripts/runpod/pod_retry_multi.sh "<pod requests>" "<deadline>" scripts/runpod/q27_final_image.sh <session> <out> <cap min>
 source /root/hermes/scripts/runpod/lib_campaign.sh
 source /root/hermes/scripts/runpod/lib_slo.sh
 source /root/hermes/scripts/runpod/lib_image.sh

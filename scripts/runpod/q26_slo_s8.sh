@@ -31,7 +31,7 @@
 # + ~25 min pod setup. Nothing here is an official verdict: the evaluator's GPU, scenario and pass rule
 # are not published; every run is reported against the same-pod cold reference with the sensitivity multipliers
 # (a faster reference: x0.9 ... x0.5).
-# Usage: SYNC_DIRS=artifacts/image_overlay scripts/runpod/pod_retry_multi.sh "<pod requests>" "<deadline>" q26_slo_s8.sh <session> <out> <cap min>
+# Usage: SYNC_DIRS=artifacts/image_overlay scripts/runpod/pod_retry_multi.sh "<pod requests>" "<deadline>" scripts/runpod/q26_slo_s8.sh <session> <out> <cap min>
 source /root/hermes/scripts/runpod/lib_campaign.sh
 source /root/hermes/scripts/runpod/lib_slo.sh
 source /root/hermes/scripts/runpod/lib_image.sh
