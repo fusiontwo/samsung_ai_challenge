@@ -136,3 +136,23 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   reference), internal gates (device memory 23.16 > 23.0 with the pod's foreign blip, latency 8x), no A100 40GB PCIe
   measurement, held-out tie question (ratio 0.2, as v1.2.x). User also chose: no pod for now (dev GPU and analysis only).
   Public leaderboard (opened 10:00 KST) at 11:20 KST: one row, rank 1 "커널깎는핫산"; no QPS column.
+- 2026-12-10 12:30 KST: daytime after the v1.3.0 push (dev GPU + analysis only; no pod, no GHCR push; production config
+  and image unchanged). **Two corrections of the night's record** (`docs/research/bubble_1210/README.md` section 11):
+  (1) EMB-SO was requested but NOT active in all 28 A100 runs of 12-10 that asked for it: the pod's pip install shipped
+  no `csrc/`, so the plugin fell back to the synchronous gather. Every A100 number of v1.3.0 (W03 0.2499 / 0.2529 /
+  0.2482 VALID, official sample, held-out) is the fallback path; the pushed image runs WITH EMB-SO. EMB-SO end-to-end
+  on an A100: NOT MEASURED (exact, no GPU memory beyond the same output tensor, falls back on failure; MODEL: <= ~2%
+  faster). (2) The "0.15 s decode-only step in front of every banked chunk" (10-12 s per burst) is NOT a bubble: the
+  engine thread launches step k+1 before it waits for step k, so the trace books the launch of the chunk on the
+  previous step (pair cost -7 +- 10 ms / +3 +- 14 ms vs a chunk after a chunk; dev EXP-066 / 067). Corrected split of
+  the staged v1.3.0 W03 burst: 154 s prefill-carrying (98% GPU-busy), 85 s decode-only (one weight pass per step,
+  1.75 rows). **New gates / tools:** `pyproject` ships `csrc/*.cpp`; `benchmarks/evaluation/feature_check.py` (a run
+  with an inactive requested feature = MISMATCH: not a measurement of its config) in `run_bench.sh`, `pod_bench.sh`,
+  the pod ledger, `lib_pick.py`, `gates.py` (`measures_its_config`) and `release_check.sh` (FAIL); `HERMES_SCHED_PROF`
+  main-thread timers (diagnostic, compliance row 21); `critical_path.py` attribution. **EXP-068:** the shipped
+  `hermes:v1.3.0` in CUDA-graph mode on the dev GPU (first run anywhere of EMB-SO + graph replay in serving; UVA
+  offload, 32K context, functional only): 25 / 25 requests, 0 errors, repeats identical, 16 / 16 features active.
+  **Order model** (`benchmarks/sim/order_model.py`, MODEL): another order of the books gains <= 3% (2% with TTFT
+  slack): not built. Exact headroom left on W03: several items of 2-4% each; the next A100 session starts with
+  `scripts/runpod/q23_image_truth.sh` (fidelity probe, then the image's real build; ESTIMATE ~1.7 h, ~3.6 $). No pod
+  is created and no tag is pushed without the user's explicit word (12-10 slot used; 12-11 slot free).

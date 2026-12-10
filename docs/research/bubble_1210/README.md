@@ -499,6 +499,14 @@ change are marked inline.
   MISMATCH instead of OK; `gates.py` reports `measures_its_config` (not part of the verdict: the run is a valid run of
   another build); `scripts/release_check.sh` FAILS when the candidate result does not measure its config.
 
+- **The image's own path in CUDA-graph mode (dev GPU, EXP-068, FUNCTIONAL ONLY).** Until today no run anywhere had
+  EMB-SO active together with CUDA-graph replay in serving (A100 runs: graphs, EMB-SO inactive; dev runs with the
+  image: EMB-SO active, eager). `hermes:v1.3.0` as shipped (no source mount), production config with the dev
+  overrides of `dev_prod_graph_hostkv4.yaml` (UVA weight offload, 32K context, host KV 4 GiB), smoke client 4
+  documents x 20K tokens: graphs captured (7 piecewise + 5 full), **25 of 25 requests, 0 errors, repeated prompts
+  identical, 16 of 16 requested features active, 0 tracebacks**, 1,390 engine steps, GPU peak 14.45 GiB of the
+  15.4 GiB dev cap. This is a functional check of the code path, not an A100 measurement.
+
 ### 11.2 The "0.15 s decode-only step in front of every banked chunk" is the launch of the chunk, not idle GPU time
 
 Observation (morning): in the three X5 runs 87-96 decode-only steps per run are logged at 0.06-0.6 s instead of the
@@ -561,10 +569,18 @@ config; the launcher refuses mode 2 outside dev configs): mode 1 = timers on `sc
   rows, and carry 1.75 rows on average because the pool holds 2-3 books and a summary keeps its book resident for
   ~1,000 tokens. With exact KV the number of such steps is bounded below by the residency "area":
   sum over summaries of (output tokens x book tokens) / pool tokens = 3,558 steps against 5,413 measured
-  (-29 s if the books could be packed perfectly); with the two largest books (180K and 209K, which do not fit
-  together) and the SLO-driven order the reachable part is <= ~16 s (MODEL ESTIMATE, not built).
+  (-29 s if the books could be packed perfectly). In the measured run 28 s of the decode-only time is single-row:
+  the summaries of the two largest books (180K + 209K = 389K > 291K pool; 12 s at 180-203 s and the 16 s end tail).
+  They come last because the TTFT limits order the burst by size (10x single-run: 70-77 s for the three 71-76K
+  books, 264-333 s for the two largest; SXM4 reference).
+- *Can another order of the books recover it?* `benchmarks/sim/order_model.py`: a fluid model on the measured costs,
+  exhaustive over the 10! orders (`results/sim/order_model/w03_pool291k.json`; MODEL, ~6% optimistic in absolute
+  terms: 226 s for the measured order against 237-242 s). Only 9,992 orders meet every TTFT limit. Best of them:
+  **-6.8 s (-3.0%)**, with 2.4 s of TTFT slack left on the tightest request; with 15% of every limit kept as slack:
+  **-4.3 s (-1.9%)**. Size-aware admission / reordering is therefore not worth building: the limits pin the order.
 - So every exact lever left is a few percent: decode-step launch gaps (<= ~3%), EMB-SO (in the image, not measured on
-  an A100, <= ~2%), attention kernel efficiency (<= ~4%), out-of-core prefill / better packing (<= ~7%, weeks of work).
+  an A100, <= ~2%), attention kernel efficiency (<= ~4%), reordering (<= 2-3%, model above), out-of-core prefill
+  (bounded by the same residency area, weeks of work).
   The lever with a different order of magnitude is rows per weight pass, i.e. resident books per GiB: only non-exact
   KV reduction (K3: measured +6-8%, accuracy-gated research track) or more memory changes that. 0.7 / 0.8 QPS on W03
   stays out of reach with exact compute (section 3).

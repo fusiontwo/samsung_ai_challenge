@@ -20,15 +20,11 @@
    is the EMB-SO-fallback path.
 2. **Capacity-blocked decode-only time (66 s of 240 s, the largest remaining class).** The step is one weight pass
    whatever the rows; rows are limited by resident books. Exact options, MODEL estimates only:
-   - size-aware admission (admit the waiting family that fits next to the resident summaries instead of letting the
-     head family stall at a partial prefill; deadlines from the TTFT limit, no book identity, no future knowledge).
-     What the trace of `w03-x5-1` says: 28 s of the decode-only time is single-row, the summaries of the two largest
-     books (180K + 209K = 389K > 291K pool: 12 s "held" at 180-203 s, 16 s end tail). They are last because the
-     TTFT limits order the burst by size (10x single-run: 70-77 s for the three 71-76K books, 264-333 s for the two
-     largest; SXM4 reference). A large book can only pair with a <= 82K book, and those have the tightest limits.
-     Residency-area bound -29 s, reachable <= ~16 s (MODEL ESTIMATE), at the price of TTFT slack on the small books.
-     Evaluate first in a trace-driven model calibrated with the measured step costs (chunk 0.588 s + 0.516 s per
-     100K context, decode step 15.7 ms); do not build blind.
+   - size-aware admission / another order of the books: **evaluated, not worth building.** 28 s of the decode-only
+     time is single-row (the summaries of the two largest books, 180K + 209K > 291K pool: 12 s at 180-203 s and the
+     16 s end tail), but the TTFT limits order the burst by size (70-77 s for the three 71-76K books). Fluid model
+     on the measured costs, exhaustive over the 10! orders (`benchmarks/sim/order_model.py`): best feasible order
+     -6.8 s (-3.0%) with 2.4 s of TTFT slack; -4.3 s (-1.9%) with 15% slack. MODEL.
    - out-of-core prefill into the host KV tier: same bound, weeks of work.
 3. **Decode-step launch gaps** (<= ~3%): 420-476 kernels per graph replay, ~1.5-2.7 ms idle of 15.7 ms; needs the
    timers of `HERMES_SCHED_PROF=1` on the A100 to split CPU launch from GPU time first.

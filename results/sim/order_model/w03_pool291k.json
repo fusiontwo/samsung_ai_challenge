@@ -1,0 +1,46 @@
+{
+ "pool": 290799,
+ "L": 0.13,
+ "short_s": 3.0,
+ "measured_order": {
+  "makespan": 226.0,
+  "ttft_slack": 15.9,
+  "single_row_s": 24.3
+ },
+ "best_feasible": {
+  "makespan": 219.2,
+  "ttft_slack": 2.4,
+  "single_row_s": 14.6,
+  "order_K": [
+   117,
+   73,
+   71,
+   76,
+   100,
+   179,
+   105,
+   120,
+   144,
+   208
+  ],
+  "feasible_orders": 9992
+ },
+ "best_with_15pct_ttft_slack": {
+  "makespan": 221.7,
+  "ttft_slack": 12.1,
+  "single_row_s": 22.3,
+  "order_K": [
+   117,
+   73,
+   71,
+   100,
+   76,
+   105,
+   120,
+   144,
+   179,
+   208
+  ],
+  "feasible_orders": 682
+ }
+}

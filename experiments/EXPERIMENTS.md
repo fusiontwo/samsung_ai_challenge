@@ -666,3 +666,28 @@ Image `hermes:v1.3.0` with the working tree's `src/hermes` mounted, staged v1.3.
   (both tables). Corrected split of the staged v1.3.0 on the A100 80GB PCIe: 154 s prefill-carrying, 85 s decode-only.
 - Host memory: MemAvailable 47 GB -> 9.1-10.9 GB during the runs (8 GB swap full from the first run on: the other
   project's /dev/shm pages), back to 47 GB after each. One run at a time, watchdog at 6 / 8 GB, not triggered.
+
+### EXP-068 — the shipped v1.3.0 image in CUDA-graph mode (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-10 12:13-12:24 KST)
+
+Why: EMB-SO had never run together with CUDA-graph replay in serving. A100 pod runs of 12-10: graphs, EMB-SO inactive
+(source install without `csrc/`). Dev runs with the image (validate-image, EXP-063/064/066/067): EMB-SO active, eager
+mode (the prefetch weight offloader cannot be captured). The evaluator runs the image with graphs and EMB-SO.
+
+`hermes:v1.3.0` (sha256:62987ac7...) **without a source mount**, `configs/experiments/dev/dev_prod_graph_hostkv4.yaml`
+(= `configs/production/submission.yaml` + dev overrides: UVA weight offload 6 GB, max_model_len 32768, max_num_seqs
+16, memory cap 15.4 GiB, host KV tier 4 GiB, step trace), smoke client `--docs 4 --doc-tokens 20000 --per-doc 6
+--rate 1.0` (as EXP-058).
+
+| check | result |
+|---|---|
+| start (JIT prewarm pass + real start; `run_bench.sh` container: cap-drop ALL, read-only model, only the API port published) | ready; CUDA graphs captured (7 piecewise + 5 full, 0.17 GiB) |
+| requested features (`feature_check.py`) | ALL_ACTIVE, 16 of 16 (EMB-SO `stream-ordered embedding gather active`, no fallback line) |
+| requests / errors | 25 / 0 (+ the readiness request); 0 non-200 responses, 0 tracebacks in the server log |
+| repeated prompts identical | yes |
+| engine steps | 1,390 |
+| GPU peak (NVML, device) | 14.45 GiB (dev cap 15.4) |
+| host MemAvailable minimum | 26.8 GB (UVA offload needs less host RAM than the prefetch config) |
+
+Functional only: UVA offload makes every latency meaningless (max TTFT 386 s), no accuracy gate (short prompts), no
+A100. What it adds: the code path the evaluator runs (graph replay + stream-ordered gather + S6 + host KV tier) has
+now executed end to end with the image's own code.
