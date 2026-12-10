@@ -743,3 +743,27 @@ short prompts, no accuracy gate, no A100. What it adds: the S7 code paths (refer
 step cap, sprint guard) run end to end inside the candidate image with graph replay and EMB-SO, without an error.
 What it does NOT show: any SLO attainment, QPS or memory number of v1.3.1 on an A100. Those remain NOT MEASURED
 (tier 1 queue `q24_slo_recovery.sh`, approved, no pod could be created: 400 no stock / 402 balance).
+
+### EXP-070 — the v1.3.2 candidate (S8 margin parity) in CUDA-graph mode (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-10 19:13-19:46 KST)
+Two runs of the smoke client `--docs 4 --doc-tokens 20000 --per-doc 6 --rate 1.0` (as EXP-068 / 069), images
+**without a source mount**, configs mounted read-only from `configs/`:
+
+| | a: `hermes:v1.3.2-rc1` (sha256:d4da7f59..., 60360ce), `dev_v132_fullwarm` settings (full JIT prewarm) | b: `hermes:v1.3.2-rc2` (sha256:4b648584..., 1f5a8cd), `dev_v132_graph` (= the candidate: profile prewarm as v1.3.0) |
+|---|---|---|
+| run dir | `results/dev-rtx5080/exp070a-v132rc1-fullwarm` | `results/dev-rtx5080/exp070-v132-graph` |
+| start | ready after 292 s (profile pass 68 s, serve pass 135 s, real start) | ready after 167 s |
+| requests / errors / repeats identical | 25 / 0 / yes | 25 / 0 / yes |
+| requested features (`feature_check.py`) | 25 of 26: the serve prewarm was INCOMPLETE (its 40,000-word prompt got HTTP 400 at the dev config's 32K context; fixed in a3bca88: the prompt follows `max_model_len`) | ALL_ACTIVE, 25 of 25 (`kappa=3.0, kappa_max=6.0, kappa_parity=True, ref_step_ratio=0.85, ready_first=True, t_max=1.0, sprint_guard=True`) |
+| kernels first used while serving | 4 names in the real start | 4 names; on-disk JIT cache 74 entries at readiness, 80 at the end (6 real compilations while serving, as in every v1.3.0 start) |
+| GPU peak (NVML) / host MemAvailable minimum | - / 27 GB | device 14.94 GiB (own 13.76) / 26 GB |
+
+Findings (functional): (1) S8 runs end to end in the image with graph replay and EMB-SO. (2) vLLM's
+"JIT compilation during inference" warning fires on the first use of a kernel in the serving process, also when
+Triton loads it from the on-disk cache: A100 warm starts of 2026-12-09/10 print the same three warnings as cold
+starts (first long chunks 0.96 s warm / 1.90 s cold instead of ~0.56 s; one mixed step 0.12 s warm / 0.34 s cold
+instead of ~0.015 s). `feature_check.py` therefore records the warning and judges the full prewarm by the growth of
+the on-disk cache (`jit_cache.json`, written by `run_bench.sh`). (3) The full prewarm costs one more server start
+(+121-125 s on this host) for a one-off stall of 0.1-1.3 s inside long requests: **the candidate keeps v1.3.0's
+start-up path** (the one that started on the official evaluator); the full prewarm stays an arm
+(`exp_v132_fullwarm`). No latency, QPS, memory or SLO conclusion follows from these runs (UVA offload, 32K
+context); v1.3.2 on an A100 is NOT MEASURED.
