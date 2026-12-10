@@ -231,7 +231,7 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   a question was posted on the organizers' Q&A board (discussion comment 20290764, account fusiontwo): can the
   leaderboard show the achieved QPS next to the team name. No GHCR push; the 12-11 slot is free and needs the gate +
   the user's approval.
-- 2026-12-11 04:10 KST: **pod session 2 done, pod OFF** (o2swrwozdxq6jc, A100 80GB PCIe, 01:09:57-03:46 KST, ~157 min; 0 pods by the API; the
+- 2026-12-11 04:02 KST: **pod session 2 done, pod OFF** (o2swrwozdxq6jc, A100 80GB PCIe, 01:09:57-03:46 KST, ~157 min; 0 pods by the API; the
   approved 192 min are used up). `hermes:v1.3.2-rc11` (sha256:724b3ee4..., 70aff86) itself: 7 runs on 5 workloads, joint SLO 100% in each
   against the same-pod cold uncapped reference, 0 errors, peak <= 22.86 GiB; internal 7x gate open (worst TTFT 8.32x, worst TPOT 7.75x).
   Non-root start works. **rc11 is not faster than v1.3.0** at equal output length (an earlier +5.5% in the chat was the answer length);

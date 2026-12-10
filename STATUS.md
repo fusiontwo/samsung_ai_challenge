@@ -1,4 +1,4 @@
-# STATUS — 2026-12-11 04:10 KST (rc11 measured on an A100 and within the SLO on five workloads; pod OFF; MTP-W in development)
+# STATUS — 2026-12-11 04:02 KST (rc11 measured on an A100 and within the SLO on five workloads; pod OFF; MTP-W in development)
 
 The decision log is `AGENTS.md`; this file is the short current picture. **No measurement exists on the evaluator's card
 (A100 40GB PCIe); every A100 number below is from a RunPod A100 80GB PCIe.**
