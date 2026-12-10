@@ -321,6 +321,7 @@ class _State:
         self.failed = False
         self.oc_idle_t0 = None                      # I-18: first step a prefill could not advance with no decode
         self.bank_run = 0            # consecutive banking (decode-only) steps, I-19
+        self.shed_shared: dict = {}  # S11: (request id, document leader id) -> shared prefix tokens
 
     def inflight_end(self, now):
         if not self.pending:
@@ -426,12 +427,18 @@ def shed_order(st: _State, sched, head, order, now, wall_now):
         if j is None:
             hit = expected_hit(sched, r)
             p0 = stretch * model.prefill_time(hit, r.num_prompt_tokens - hit, b)
-            j = {"slots": [i], "p0": p0, "p": p0, "due": due, "arrival": r.arrival_time, "lead": h}
+            j = {"slots": [i], "p0": p0, "p": p0, "due": due, "arrival": r.arrival_time, "lead": h,
+                 "rid": r.request_id}
             jobs.append(j)
             if h:
                 by_doc[h[0]] = j
         else:                                       # served from the document's cache: only its own tail is computed
-            shared = min(shared_hash_blocks(h, j["lead"]) * hbs, r.num_prompt_tokens - 1)
+            ck = (r.request_id, j["rid"])
+            shared = st.shed_shared.get(ck)
+            if shared is None:                      # block hashes never change: compare once per pair
+                if len(st.shed_shared) >= 4096:
+                    st.shed_shared.clear()
+                shared = st.shed_shared[ck] = min(shared_hash_blocks(h, j["lead"]) * hbs, r.num_prompt_tokens - 1)
             j["slots"].append(i)
             j["p"] += stretch * model.prefill_time(shared, r.num_prompt_tokens - shared, b)
             j["arrival"] = min(j["arrival"], r.arrival_time)
@@ -447,7 +454,7 @@ def shed_order(st: _State, sched, head, order, now, wall_now):
         cand = [k for k in kept if (k is j or k["p"] >= over) and wall_now - k["arrival"] < SHED_MAX_WAIT_S]
         if not cand:
             continue
-        v = max(cand, key=lambda k: k["p"] / len(k["slots"]))
+        v = max(cand, key=lambda k: (k["p"] / len(k["slots"]), k["due"]))   # ties: the one found late (latest bound)
         kept.remove(v)
         late.append(v)
         t -= v["p"]

@@ -1244,3 +1244,30 @@ def test_shed_order_error_keeps_the_edf_order(monkeypatch):
     n0 = slo.STATS["shed_errors"]
     order, _ = _shed_world(monkeypatch, [_doc("b", 6_000, 12), _doc("a", 10_000, 10), _doc("c", 6_000, 16)])
     assert order == ["a", "b", "c"] and slo.STATS["shed_errors"] == n0 + 1
+
+
+def test_shed_order_on_equal_documents_moves_the_one_found_late(monkeypatch):
+    """Equal documents (ties in GPU time per request): the one whose bound cannot be met leaves, not an earlier one
+    that is still on time."""
+    reqs = [_doc(f"d{i}", 10_000, 12 + 9 * i) for i in range(4)]      # bounds 12, 21, 30, 39 s; ends 10, 20, 30, 40 s
+    order, _ = _shed_world(monkeypatch, reqs)
+    assert order == ["d0", "d1", "d2", "d3"]                           # d3 is late and already last: nothing moves
+    reqs = [_doc("d0", 10_000, 12), _doc("d1", 10_000, 19), _doc("d2", 10_000, 30), _doc("d3", 10_000, 40)]
+    order, _ = _shed_world(monkeypatch, reqs)                          # d1 ends at 20 > 19: d1 leaves, d0 stays
+    assert order == ["d0", "d2", "d3", "d1"]
+
+
+def test_shed_order_compares_block_hashes_once_per_pair(monkeypatch):
+    from hermes.scheduler import prefix_defer
+    calls = []
+    real = prefix_defer.shared_hash_blocks
+    monkeypatch.setattr(prefix_defer, "shared_hash_blocks", lambda a, b: calls.append(1) or real(a, b))
+    monkeypatch.setattr(slo, "EDF_SHED", True)
+    st = slo._State()
+    st.model = types.SimpleNamespace(prefill_time=lambda start, n, b: n / 1000.0)
+    book = [_doc("book", 10_000, 12)] + [_doc(f"q{i}", 10_000, 14 + i, doc="book", shared=9) for i in range(5)]
+    for _ in range(3):
+        sched = types.SimpleNamespace(waiting=_WQ(list(book)), running=[], max_num_scheduled_tokens=8192,
+                                      hash_block_size=1000, kv_cache_manager=None)
+        slo.shed_order(st, sched, list(sched.waiting), list(range(6)), 0.0, 1000.0)
+    assert len(calls) == 5 and len(st.shed_shared) == 5
