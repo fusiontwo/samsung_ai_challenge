@@ -187,3 +187,11 @@ bench-single | bench-stress | profile | compare | release-check` — see `Makefi
   loop was stopped after the first 402 (a cheaper pod on a nearly empty balance would die mid-queue, as the pod of
   03:56 KST probably did); 0 pods on the account, spend 0 $. The approval stands for the same scope once the user
   has topped up; nothing else changed. v1.3.1 remains NOT MEASURED; no GHCR push.
+- 2026-12-10 18:45 KST: user asked for a git commit + push to GitHub only (**no official submission**) and a full status
+  report. Committed and pushed on `research/bubble-1210`: EXP-069 (dev GPU RTX 5080, FUNCTIONAL ONLY, 15:43-15:56 KST:
+  `hermes:v1.3.1-rc2` sha256:91a9efa1…, CUDA-graph mode, S7 options on, 25 / 25 requests, 0 errors, repeats identical,
+  24 / 24 features active; no latency / QPS / memory meaning), `configs/experiments/dev/dev_v131_graph.yaml`, the
+  literature surveys `docs/research/slo_recovery_1210/{A,B,C}_*.md`, the pod session log of 13:40 (no pod created).
+  State unchanged: production config and pushed image = v1.3.0 (FAILED officially on SLO, not recorded); v1.3.1 on an
+  A100 NOT MEASURED; no pod, no GHCR push, nothing sent to the organizers. 12-10 slot used (v1.3.0); 12-11 slot free
+  and needs an explicit approval plus the gate of section 10 of the forensics record.

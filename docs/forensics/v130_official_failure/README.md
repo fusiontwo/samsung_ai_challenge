@@ -205,6 +205,11 @@ raises the burst's worst TTFT; that is why arm e8 exists. **Everything in this s
 (unit tests only: `tests/unit/test_slo_controller.py`). The dev GPU was held by another project during this work
 (8-14 GiB of 16), so not even the functional smoke has run.
 
+Update 2026-12-10 15:56 KST (EXP-069, dev GPU RTX 5080, FUNCTIONAL ONLY): the candidate image `hermes:v1.3.1-rc2` ran
+the smoke in CUDA-graph mode with all S7 options on: 25 / 25 requests, 0 errors, repeats identical, 24 / 24 requested
+features active. No latency, QPS or memory conclusion follows from it (UVA offload, 32K context); S7 on an A100
+remains NOT MEASURED.
+
 Tooling added: `slo_eval.py` (attainment against R1-R4, official accuracy rule), `slo_forensics.py` (violation
 classes), `feature_check.py` checks the S7 parameters the controller echoes (a v1.3.1 config on a build without S7 is
 a MISMATCH), internal gate thresholds 7x / 23.5 GiB.

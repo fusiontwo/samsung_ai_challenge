@@ -715,3 +715,31 @@ Changed (all options default to v1.3.0 behaviour; production config unchanged): 
 `configs/candidates/release_v131.yaml`, arms `exp_v131_{a1,a2,a3,k5,e8}`, `slo_eval.py`, `slo_forensics.py`,
 feature check of the S7 parameters, `nonroot_imports` in validate-image, entrypoint HOME fix, internal gates 7x /
 23.5 GiB, queues `q24_slo_recovery.sh` / `q25_slo_arms.sh` (+ `lib_slo.sh`). Everything of S7: NOT MEASURED on a GPU.
+
+### EXP-069 — the v1.3.1 candidate image in CUDA-graph mode with the S7 options on (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-10 15:43-15:56 KST)
+
+Why: S7 margin keeping (`configs/candidates/release_v131.yaml`) had unit tests only; no GPU had executed it (F1). The
+dev GPU became free in the afternoon.
+
+`hermes:v1.3.1-rc2` (sha256:91a9efa1..., revision label 7daac2f) **without a source mount**,
+`configs/experiments/dev/dev_v131_graph.yaml` (= `dev_prod_graph_hostkv4.yaml` of EXP-068 + the eight S7 values of the
+candidate: REF_STEP_RATIO 0.85, KAPPA 3.5, KAPPA_MAX 6.5, READY_FIRST 1, TMAX_S 1.0, TTFT_TARGET 4.0, EDF_FACTOR 7,
+SPRINT_GUARD 1; KAPPA_EMERG off), smoke client `--docs 4 --doc-tokens 20000 --per-doc 6 --rate 1.0` (as EXP-068).
+Run dir `results/dev-rtx5080/exp069-v131-graph` (`provenance.json`: git_dirty true, the dev config was not committed
+yet; config hash in the server log: 1f43b5b9da631519).
+
+| check | result |
+|---|---|
+| start (JIT prewarm pass + real start, `run_bench.sh` container) | ready after 171 s; CUDA graphs captured (7 piecewise + 5 full, 0.16 GiB) |
+| requested features (`feature_check.py`) | ALL_ACTIVE, 24 of 24 (the 16 of EXP-068 + the 8 S7 parameters as the controller echoes them; EMB-SO `stream-ordered embedding gather active`) |
+| controller line | `kappa=3.5, kappa_max=6.5, kappa_emerg=0.0, ttft_target=4.0, t_max=1.0, sprint_guard=True, ref_step_ratio=0.85, ready_first=True, edf_factor=7.0` |
+| requests / errors | 25 / 0; 28 responses, all 200; 0 tracebacks and 0 ERROR lines in the server log |
+| repeated prompts identical | yes |
+| GPU peak (NVML) | device 14.99 GiB (dev cap 15.4), own 13.95 GiB |
+| host MemAvailable minimum | 25.3 GB |
+
+Functional only: UVA weight offload makes every latency meaningless (max TTFT 522 s, TPOT 190-221 ms), 32K context,
+short prompts, no accuracy gate, no A100. What it adds: the S7 code paths (reference-relative pacing, ready-first,
+step cap, sprint guard) run end to end inside the candidate image with graph replay and EMB-SO, without an error.
+What it does NOT show: any SLO attainment, QPS or memory number of v1.3.1 on an A100. Those remain NOT MEASURED
+(tier 1 queue `q24_slo_recovery.sh`, approved, no pod could be created: 400 no stock / 402 balance).

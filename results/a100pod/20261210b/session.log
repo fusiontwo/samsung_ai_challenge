@@ -1,0 +1,4 @@
+2026-12-10 13:40:49 q24 session: user approved tier 1 (~3.2 h, ~6.7 $); commit ca8d089
+2026-12-10 13:40:49 podreq_a100pcie_community.json: create failed: {"detail":"There are no longer any instances available with the requested specifications. Please refresh and try again.","status":400,"title":"Ba
+2026-12-10 13:40:55 podreq_a100pcie_secure.json: create failed: {"detail":"Your account balance is too low to rent a pod. Please add funds to your account.","status":402,"title":"Payment Required"} 
+2026-12-10 13:42:02 stopped by the operator session: 402 on the secure request (balance below the rent minimum), community PCIe out of stock; no pod was created
