@@ -355,7 +355,10 @@ No tag is pushed unless all of this holds for THE IMAGE THAT IS PUSHED (not a re
   `prefix_in_flight` (reported, never hidden) and with the tiny-answer TPOT question stated; worst ratios <= 7x on
   the sample and on the release-class scenarios that were run (returning books at the sample's rate); the
   sensitivity table (reference x 0.9 ... 0.5) is reported next to it;
-- accuracy mean >= 0.98 / min >= 0.80; own peak <= 23.5 GiB; 0 errors; the deciding workload repeated;
+- accuracy mean >= 0.98 / min >= 0.80; own peak <= 23.5 GiB; 0 errors;
+- >= 3 runs of the deciding workload (official sample, release mode) of that image. `q27_final_image.sh` gives two
+  (cold and warm start); if the final image is the image `q26_slo_s8.sh` measured, its cold-start run is the third.
+  Fewer than three is an OPEN gate: stated in the approval question, never counted as passed;
 - `make validate-image` and `make release-check` (which now includes the artifact check);
 - the user's explicit approval of that tag wherever a gate above is open.
 If the organizers answer the questions of section 9, their definition replaces ours.
