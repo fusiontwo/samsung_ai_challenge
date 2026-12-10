@@ -10,13 +10,14 @@
 #   2. THE reference on this pod: stock vLLM BF16 / BF16, NO 24 GiB cap, every request alone and COLD (the
 #      organizers' definition, official Q&A 2026-12-10). Then SLO verdict, artifact check, reference line, kernels
 #      compiled while serving.
-#   3. saturated burst of the 60 sample requests (the first SLO measurement under saturation of this candidate:
+#   3. returning books (round-robin over the 10 books at the sample's rate): every request needs a prefix that other
+#      books pushed out of the device pool: host KV tier restore or prefill again. NEVER measured on an A100; the
+#      closed-loop simulator (MODEL) puts every policy at 9.7-10.9x TTFT here, with the prefixes recomputed.
+#   4. saturated burst of the 60 sample requests (the first SLO measurement under saturation of this candidate:
 #      v1.3.0 paced whole answers at 10-11.7x the reference there, forensics D1)
-#   4. returning books (round-robin over the 10 books at the sample's rate): every request needs a prefix that other
-#      books pushed out of the device pool: host KV tier restore or prefill again. NEVER measured on an A100.
 #   5. non-root start of the image (~3 min)
 # The stress runs without reuse, the alternative image and the repeats are q30 / q31 (dropped into /root/queue).
-# ESTIMATE (pod age at the end of each block, queue start at age ~6 min): 1: 21-23, 2: 46, 3: 54, 4: 68, 5: 72 min.
+# ESTIMATE (pod age at the end of each block, queue start at age ~6 min): 1: 21, 2: 46, 3: 60, 4: 68, 5: 72 min.
 # Marks: a block starts only while the pod is younger than its mark; approved for this session: 163 min.
 # Nothing here is an official verdict: the evaluator's GPU, scenario and pass rule are not published.
 source /root/hermes/scripts/runpod/lib_campaign.sh
@@ -66,20 +67,20 @@ REFS=("R1 BF16 cold uncapped (official definition)=$OUT/ref-cold")
 refline ref-cold
 slo $R1 "T1 official sample 0.1 rps (image, cold start)" $OUT/ref-cold "${REFS[@]}"
 
-# 3. saturated burst
-if pod_within ${LIMIT_BURST:-120} w03s-cand; then
-  irun w03s-cand "$CAND" "$W3S" --warm --trace
-  slo w03s-cand "T2 burst of the 60 sample requests" $OUT/ref-cold "${REFS[@]}"
-  cpa $OUT/w03s-cand
-  jitstall w03s-cand
-fi
-
-# 4. returning books
-if pod_within ${LIMIT_ILV:-125} ilv-cand; then
+# 3. returning books
+if pod_within ${LIMIT_ILV:-120} ilv-cand; then
   irun ilv-cand "$CAND" "$ILV" --warm --trace
   slo ilv-cand "T5 interleave 0.1 rps" $OUT/ref-cold "${REFS[@]}"
   cpa $OUT/ilv-cand
   kvsrc ilv-cand
+fi
+
+# 4. saturated burst
+if pod_within ${LIMIT_BURST:-130} w03s-cand; then
+  irun w03s-cand "$CAND" "$W3S" --warm --trace
+  slo w03s-cand "T2 burst of the 60 sample requests" $OUT/ref-cold "${REFS[@]}"
+  cpa $OUT/w03s-cand
+  jitstall w03s-cand
 fi
 
 # 5. non-root start (the evaluator's uid is not published)

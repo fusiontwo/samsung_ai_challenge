@@ -5,6 +5,8 @@
 # as in pod_retry_campaign.sh (deadman at creation + CAP + 90 min; any failure after creation terminates the pod).
 # Usage: [SYNC_DIRS="dir ..."] pod_retry_multi.sh "REQ1.json REQ2.json ..." "YYYY-mm-dd HH:MM" CAMPAIGN_SCRIPT SESSION_NAME OUT_DIR HARD_CAP_MIN
 # A 402 answer (balance below the rent minimum) ends the loop at once (exit 6): only the user can top up.
+# DEADMAN_AT_MIN: the last-resort termination, minutes after pod creation (default CAP + 90). A session that must
+# stay inside an approved number of pod minutes sets it to that number and CAP a few minutes below it.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
 REQS=($1); UNTIL=$(date -d "$2" +%s) SCRIPT=$3 NAME=$4 OUTD=$5 CAP=$6 RETRY_S=${RETRY_S:-120}
@@ -17,7 +19,7 @@ while :; do
     (( $(date +%s) >= UNTIL )) && { echo "$(date +%T) gave up (no pod created)"; exit 3; }
     continue
   fi
-  SSH_TRIES=${SSH_TRIES:-18} SSH_TIMEOUT=${SSH_TIMEOUT:-5} DEADMAN_MIN=$(( CAP + 90 )) scripts/runpod/pod_up.sh "$REQ" > "$TRY" 2>&1; rc=$?
+  SSH_TRIES=${SSH_TRIES:-18} SSH_TIMEOUT=${SSH_TIMEOUT:-5} DEADMAN_MIN=${DEADMAN_AT_MIN:-$(( CAP + 90 ))} scripts/runpod/pod_up.sh "$REQ" > "$TRY" 2>&1; rc=$?
   if grep -q "^create failed" "$TRY"; then
     echo "$(date '+%F %T') $(basename "$REQ"): $(head -c 160 "$TRY" | tr '\n' ' ')"
     # 402 = the account balance is below the rent minimum: only the user can top up, retrying cannot succeed, and a

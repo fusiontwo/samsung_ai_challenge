@@ -915,3 +915,27 @@ start-only capacity probe and runs the arm only if the pool it really gets holds
 9. Still open for MTP as a candidate: (a) the A100 pool under the 24 GiB plan (probe `cap-mtp2` in `q26`),
    (b) speculative rows use the stock attention kernel, not the split-KV decode kernel (A100 step time NOT MEASURED),
    (c) accuracy against the BF16 reference on the official sample, (d) a context limit below 262,144.
+
+### EXP-076 — returning documents larger than the device pool, open loop (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-10 22:36-23:02 KST)
+Image `hermes:v1.3.2-rc8` (its own files), `configs/experiments/dev/dev_prod_graph_restore.yaml` (context limit
+49,152, host KV tier 8 GiB), smoke client `--docs 6 --doc-tokens 40000 --per-doc 2 --rate 0.02 --order interleave`.
+Run dir `results/dev-rtx5080/exp076-rc8-restore`. Question: does a request whose document has left the device pool
+(179 blocks = 160K tokens; 6 documents = 222 blocks) get its prefix back from the host tier?
+
+| | |
+|---|---|
+| requests / errors / repeat identical | 13 / 0 / yes; 33 / 33 requested features active |
+| prompt tokens / served from the device cache / from the host tier | 520,271 / 274,176 (= the 7 follow-ups x 39,168) / **0** |
+| host tier traffic | GPU -> host 4.22 GB in 200 stores (0.80 s); **host -> GPU 0 bytes** |
+| TTFT of the follow-ups (dev, offload: no A100 meaning) | documents 0-2: 10-13 s; documents 3-5: 138-538 s |
+
+**The run did not exercise the restore path, so it answers nothing about it.** At one request per 50 s the dev GPU
+(prefill of 40K tokens ~100-160 s with UVA offload) was behind from the second request on: the follow-ups of
+documents 0-2 arrived while those documents were still in the pool, and those of documents 3-5 arrived before
+their own document had been prefilled (they waited for the sibling). No request ever met an evicted document.
+Consequence: `scripts/dev/graph_smoke.py --sequential` (closed loop, one request at a time), EXP-078.
+What is on record for the restore path on an A100 (MEASURED 2026-12-10, A100 80GB PCIe, v1.2.2 arms of the night):
+`w03-v122-l1` 177,344 tokens from the host tier (3.05 GB in 0.145 s) and `w03-v122-next-1` 117,504 tokens (2.01 GB
+in 0.102 s), i.e. ~20 GB/s; every v1.3.0 / v1.3.2 run since has 0 host-sourced tokens because none needed any (the
+sample's order never returns to a book; the burst keeps every family on the device). The returning-books order on
+an A100 is NOT MEASURED for any build.
