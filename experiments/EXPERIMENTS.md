@@ -767,3 +767,24 @@ the on-disk cache (`jit_cache.json`, written by `run_bench.sh`). (3) The full pr
 start-up path** (the one that started on the official evaluator); the full prewarm stays an arm
 (`exp_v132_fullwarm`). No latency, QPS, memory or SLO conclusion follows from these runs (UVA offload, 32K
 context); v1.3.2 on an A100 is NOT MEASURED.
+
+### EXP-071 — S9 late binding (`HERMES_SLO_DEFER_S=0.1`) in CUDA-graph mode (dev GPU RTX 5080, FUNCTIONAL ONLY, 2026-12-10 19:46-19:58 KST)
+`hermes:v1.3.2-rc3` (sha256:6fdd4268..., built from a8a91eb), `configs/experiments/dev/dev_v132_defer.yaml`
+(= the candidate + late binding), image without a source mount, same smoke client as EXP-070
+(`--docs 4 --doc-tokens 20000 --per-doc 6 --rate 1.0`). Run dir `results/dev-rtx5080/exp071-v132-defer`.
+
+| | EXP-070b (candidate, no late binding) | EXP-071 (late binding 0.1 s) |
+|---|---|---|
+| requests / errors / repeats identical | 25 / 0 / yes | 25 / 0 / yes |
+| requested features active | 25 of 25 | 26 of 26 (`defer=0.1` echoed by the controller) |
+| ready after | 167 s | 167 s |
+| controller counters | - | `defer_steps` 1,496 of 3,000 scheduler calls, no `defer_errors`, no `defer_nonempty` |
+| max TTFT / max TPOT of the smoke (dev, offload: no meaning for an A100) | 537.5 s / 208 ms | 533.7 s / 211 ms |
+| GPU peak (NVML device / own) | 14.94 / 13.76 GiB | 14.97 / 13.76 GiB |
+
+What it shows: the zero-token plan path works end to end in the image (engine blocks on the step in flight, plans
+again, no error, outputs of the repeated request identical). On this GPU every step is longer than 0.1 s (decode
+step 0.16 s with UVA offload), so every second scheduler call was deferred: the pipeline ran at depth 1 for the whole
+run and the run was not slower (the smoke's last first-token 533.7 s vs 537.5 s; one run each, no conclusion on
+speed). On an A100 only steps above 0.1 s (prefill chunks) are deferred; the cost there (the next step's
+main-thread work no longer overlaps the step in flight) is NOT MEASURED: arm `exp_v132_defer` of the pod queue.
