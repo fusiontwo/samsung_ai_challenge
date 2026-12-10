@@ -17,7 +17,7 @@
 #   (arm e8 adds the overload stage HERMES_SLO_KAPPA_EMERG 8.0; not in the candidate until it is measured.)
 # Cost (MODEL, from the measured W03 split of v1.3.0: 109.5 s mixed at a prefill share of 1 - 1/kappa): the mixed
 # phase grows by ~9% at kappa 6.5 x 0.85, i.e. about -4% QPS on the W03 burst. To be measured.
-extends: ../production/submission.yaml
+extends: release_v130.yaml   # = the v1.3.0 production config (configs/archive/v1.3.0_submission.yaml)
 name: v1.3.1-margin
 hermes:
   env:

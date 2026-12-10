@@ -1,0 +1,75 @@
+# ARCHIVED 2026-12-10: the production config of v1.3.0 (GHCR tag v1.3.0, pushed 2026-12-10 11:24 KST, FAILED the official
+# evaluation on SLO). Kept verbatim below; configs/candidates/release_v130.yaml resolves to the same config.
+# PRODUCTION = v1.3.0 (promoted 2026-12-10 on branch research/bubble-1210; staged copy: configs/candidates/release_v130.yaml,
+# identical resolved config; v1.2.2: configs/archive/v1.2.2_submission.yaml). Release candidate: submission status and
+# approvals are in the AGENTS.md decisions log. Standalone, everything explicit.
+# v1.3.0 = v1.2.2 + exact changes only (same model, weights, tokens, kernels' numerics; scheduling, cache lifetime and
+# CPU-side work):
+#   bundle   FE-TOK (exact parallel tokenization, 4 renderer workers) + EMB-SO (stream-ordered CPU embedding gather)
+#            + GDN-BV8 (vLLM PR #68576 backport, bit-identical)                              compliance rows 13f-13h
+#   I-18     prefill paced by the free KV blocks also when no decode runs: no self-preemption  row 12a
+#   I-17     sibling reserve / sibling step (prefix-family admission)                         row 12a
+#   I-16     junction pin (a family's shared pages stay referenced while siblings wait)       row 12a
+#   sprint   whole short answer at single-run speed (max_tokens <= 128)                       row 12a
+#   I-19     full-chunk banking: decode-only steps until the TPOT allowance covers a whole prefill chunk   row 12a
+#   margin   memory_margin_gib 0.8 -> 1.7: own peak 22.77-22.80 GiB (v1.2.2: 23.76), under the cap even with the
+#            0.414 GiB foreign blip seen every 15 minutes on the RunPod host
+# MEASURED 2026-12-10 on a RunPod A100 80GB PCIe (300 W cap; not the evaluator's 40GB card; EXPERIMENTS.md N10):
+#   W03 burst x3: 0.2499 / 0.2529 / 0.2482 QPS, VALID against the SXM4 and the same-pod references, 0 SLO violations,
+#     0 recomputed tokens, min accuracy 0.87-0.93 (v1.2.2 same pod: 0.2094 INVALID, 10 / 4 violations, 171K recomputed)
+#   official sample x2 (one from an empty JIT cache, this file): 0.1082 QPS (arrival-bound), VALID against the same-pod
+#     cold reference (TTFT <= 3.7x, TPOT <= 4.6x); against the SXM4 cold reference VALID (TPOT 9.78x) and INVALID (one
+#     5-token answer at 14.75x; the BF16 reference server itself is at 14.3x between the two pods on that metric)
+#   internal gates: latency / accuracy pass against the same-pod reference; memory own 22.77 <= 23.0, device 23.16
+#     with the foreign blip; held-out: the known borderline question en_sum_next/1/0 flips (as in v1.2.1 / v1.2.2)
+#   fresh-container start (empty Triton cache): ready after 297 s, KV pool 290,799 tokens
+name: v1.3.0-exact
+vllm_args:
+  dtype: bfloat16                 # weights stay BF16 (rule)
+  language_model_only: true
+  enable_prompt_embeds: true
+  enable_prefix_caching: true
+  kv_cache_dtype: int8_per_token_head
+  attention_backend: TRITON_ATTN
+  max_model_len: 262144
+  max_num_seqs: 64
+  max_num_batched_tokens: 8192
+  generation_config: vllm
+  max_logprobs: 0
+  renderer_num_workers: 4          # FE-TOK: parallel tokenization of the burst (exact)
+  cache_aware_admission_window: 64
+  cache_aware_admission_threshold: 0.0
+hermes:
+  memory_cap_gib: 24
+  memory_margin_gib: 1.7          # own peak ~22.9 GiB on the A100 80GB PCIe pod (2026-12-10); see header
+  count_driver_reserved: true
+  expandable_segments: true
+  jit_prewarm: true               # fresh container: empty Triton cache -> profiling pass once, then the real start
+  embed_on_cpu: copy
+  slo_controller: true
+  prefix_defer: true
+  host_kv_gib: 32
+  seg_fa2: false
+  kv_compress: false
+  lldce: true                     # on the I-14 path (pth_seg): HERMES_PTH_LLDCE
+  pth_seg: true
+  env:
+    HERMES_SEG_FA2_PACK_ROWS: "2048"
+    HERMES_SLO_KAPPA: "9.0"
+    HERMES_SLO_KAPPA_MAX: "9.5"
+    HERMES_SLO_SPRINT: "128"        # whole short answer (was 32 tokens / 1.0 s)
+    HERMES_SLO_SPRINT_T: "2.5"
+    HERMES_PTH_DEC: "1"
+    HERMES_PTH_DEC_TILE: "64"
+    HERMES_PTH_DEC_WARPS: "4"
+    HERMES_PTH_DEC_STAGES: "2"
+    HERMES_PTH_DEC_WAVES: "8"
+    HERMES_PTH_SEG_CHECKS: "2"      # online agreement checks vs the stock Triton prefill (all A100 runs agreed)
+    HERMES_SLO_OVERCOMMIT: "1"      # I-13 overcommit admission + prefill pacing
+    HERMES_FE_TOK: "1"              # bundle
+    HERMES_EMB_SO: "1"
+    HERMES_GDN_BV8: "1"
+    HERMES_SLO_OC_PACE_IDLE: "1"    # I-18
+    HERMES_SLO_SIB_RESERVE: "1"     # I-17
+    HERMES_PREFIX_PIN: "1"          # I-16
+    HERMES_SLO_BANK: "1"            # I-19

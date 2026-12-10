@@ -7,6 +7,7 @@ hermes:
     HERMES_SLO_REF_STEP_RATIO: "0.85"
     HERMES_SLO_KAPPA: "3.5"
     HERMES_SLO_KAPPA_MAX: "6.5"
+    HERMES_SLO_KAPPA_PARITY: "0"      # v1.3.1 has no margin parity (the production config it extends has, since v1.3.2)
     HERMES_SLO_READY_FIRST: "1"
     HERMES_SLO_TMAX_S: "1.0"
     HERMES_SLO_TTFT_TARGET: "4.0"
