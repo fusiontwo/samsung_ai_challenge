@@ -1,0 +1,8 @@
+# DIAGNOSTIC: the uncapped BF16 Baseline + the read-only stream trace. Prefix caching stays ON here (unlike the SLO
+# reference ref_bf16_uncapped_cold.yaml): only the path after the first token is studied, and a cold prefill of
+# 38 s per repeated question would buy nothing. NOT an SLO reference.
+extends: ../../baseline/ref_bf16_uncapped.yaml
+name: ref-bf16-streamtrace
+hermes:
+  env:
+    HERMES_STREAM_TRACE: "1"

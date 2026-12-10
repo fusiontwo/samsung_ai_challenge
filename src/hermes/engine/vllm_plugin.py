@@ -331,10 +331,14 @@ def _patch_jit_prewarm_exit() -> None:
 
 
 def _patch_stream_trace() -> None:
-    """Read-only timing of short streamed answers in the API process (TPOT jitter study): for requests with
-    max_tokens <= 128, log at finish the monotonic arrival time and token count of every engine output batch and the
-    wall time of each detokenizer step (the first one primes the DecodeStream with the whole prompt). One line:
-    `[hermes] stream rid=.. prompt=.. arrivals=[(t_ms_since_first, n_tokens, detok_ms), ...]`."""
+    """Read-only timing of short streamed answers in the API process (TPOT study): for requests with max_tokens <= 128,
+    one line at finish with, for every engine output batch, [engine timestamp, arrival in the API process, end of
+    processing, tokens, detokenizer ms] and, for every hand-off to the stream generator, [time, tokens]. All times are
+    CLOCK_MONOTONIC milliseconds (the engine process and a client on the same host use the same clock:
+    benchmarks/official/stream_probe.py). The first detokenizer step primes the DecodeStream with the whole prompt on
+    the event loop. Nothing is delayed, merged or reordered by the trace.
+    `[hermes] stream rid=.. prompt=.. batches=[[..], ..] handoffs=[[..], ..]`"""
+    import json
     import time
     try:
         from vllm.v1.engine import detokenizer as dtk
@@ -352,7 +356,10 @@ def _patch_stream_trace() -> None:
         orig_po = P.process_outputs
         log: dict = {}
 
-        def process_outputs(self, engine_core_outputs, *a, **kw):
+        def ms(t):
+            return round(1000 * t, 2)
+
+        def process_outputs(self, engine_core_outputs, engine_core_timestamp=None, *a, **kw):
             now = time.monotonic()
             pre = []
             for eco in engine_core_outputs:
@@ -361,16 +368,39 @@ def _patch_stream_trace() -> None:
                 if mt is not None and mt <= 128 and eco.new_token_ids:
                     det = getattr(st, "detokenizer", None)
                     pre.append((eco, st, det, getattr(det, "_hermes_dt", 0.0)))
-            res = orig_po(self, engine_core_outputs, *a, **kw)
+                    if st.queue is not None:
+                        st.queue._hermes_rec = log.setdefault(
+                            eco.request_id, {"b": [], "h": [], "prompt": len(st.prompt_token_ids or [])})
+            res = orig_po(self, engine_core_outputs, engine_core_timestamp, *a, **kw)
+            end = time.monotonic()
             for eco, st, det, d0 in pre:
-                rec = log.setdefault(eco.request_id, {"t0": now, "a": [], "prompt": len(st.prompt_token_ids or [])})
-                rec["a"].append((round(1000 * (now - rec["t0"]), 2), len(eco.new_token_ids),
-                                 round(1000 * (getattr(det, "_hermes_dt", 0.0) - d0), 2)))
-                if eco.finish_reason is not None:
-                    rec = log.pop(eco.request_id)
-                    _log("stream rid=%s prompt=%d arrivals=%s", eco.request_id[-12:], rec["prompt"], rec["a"])
+                rec = log.get(eco.request_id)
+                if rec is not None:
+                    rec["b"].append([ms(engine_core_timestamp or 0.0), ms(now), ms(end), len(eco.new_token_ids),
+                                     ms(getattr(det, "_hermes_dt", 0.0) - d0)])
+                    if eco.finish_reason is not None:
+                        rec["rid"] = eco.request_id[-12:]
+                        log.pop(eco.request_id)
             return res
         P.process_outputs = process_outputs
+        C = op.RequestOutputCollector
+        orig_get, orig_nowait = C.get, C.get_nowait
+
+        def note(self, out):
+            rec = getattr(self, "_hermes_rec", None)
+            if rec is not None and out is not None and getattr(out, "outputs", None):
+                rec["h"].append([ms(time.monotonic()), sum(len(o.token_ids) for o in out.outputs)])
+                if out.finished:
+                    _log("stream rid=%s prompt=%d batches=%s handoffs=%s", rec.get("rid"), rec["prompt"],
+                         json.dumps(rec["b"]), json.dumps(rec["h"]))
+            return out
+
+        async def get(self):
+            return note(self, await orig_get(self))
+
+        def get_nowait(self):
+            return note(self, orig_nowait(self))
+        C.get, C.get_nowait = get, get_nowait
         _log("plugin: stream trace installed (short answers, API process)")
     except Exception as e:  # noqa: BLE001
         _log("plugin: stream trace NOT installed (%s: %s)", type(e).__name__, e)

@@ -1,0 +1,8 @@
+# DIAGNOSTIC of the v1.3.2 candidate: the candidate + the read-only stream trace (HERMES_STREAM_TRACE: engine timestamp,
+# arrival and end of processing in the API process, hand-off to the stream generator, for answers of <= 128 tokens).
+# Client: benchmarks/official/stream_probe.py (same clock). Never a release or a throughput configuration.
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-streamtrace
+hermes:
+  env:
+    HERMES_STREAM_TRACE: "1"

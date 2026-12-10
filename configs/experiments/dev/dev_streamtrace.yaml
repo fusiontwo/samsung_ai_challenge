@@ -1,0 +1,7 @@
+# DEV ONLY (RTX 5080, functional only): dev_prod_graph_hostkv4 + the read-only stream trace (does it log, does it leave
+# the stream alone).
+extends: dev_prod_graph_hostkv4.yaml
+name: dev-streamtrace
+hermes:
+  env:
+    HERMES_STREAM_TRACE: "1"
