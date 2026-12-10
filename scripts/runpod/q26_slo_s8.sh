@@ -47,7 +47,7 @@ if ! ok_in_ledger img-official-1; then
 fi
 
 # 2. references on this pod (stock vLLM BF16/BF16 through the same launcher, baseline config)
-irun ref-warm "$CAND" single --config "$BF"
+irun ref-warm "$CAND" single --warm --config "$BF"   # --warm: keep the candidate's JIT caches for the runs after it
 REFS=("R2 BF16 warm=$OUT/ref-warm" "R1 BF16 cold (derived)=$OUT/ref-warm@cold")
 slo img-official-1 "T1 official sample 0.1 rps (image, cold start)" $OUT/ref-warm "${REFS[@]}"
 
