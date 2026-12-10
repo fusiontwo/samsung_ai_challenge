@@ -45,3 +45,12 @@ def test_no_model_no_move():
     rows = [row(DEC, 0.2), row("mixed", 0.6, pf=7616)]
     a = reattribute(rows)
     assert a["moved_steps"] == 0 and a["decode_model_ms"] == {}
+
+
+def test_speculative_rows_are_decode_rows():
+    from benchmarks.analysis.critical_path import spec_rows_as_decode
+    spec, chunk, plain = [1.0, 0.02, 6, 2, 0, 0, 2, 3], [2.0, 0.9, 7619, 2, 0, 0, 3, 2], [3.0, 0.016, 0, 0, 1, 1, 1, 0]
+    out = spec_rows_as_decode([spec, chunk, plain], 2)
+    assert out[0] == [1.0, 0.02, 0, 0, 6, 2, 2, 3]
+    assert out[1] == chunk and out[2] == plain
+    assert spec_rows_as_decode([spec], 0) == [spec]

@@ -34,6 +34,7 @@ import bisect
 import collections
 import csv
 import json
+import re
 import statistics
 from pathlib import Path
 
@@ -105,6 +106,18 @@ def parse_log(path):
     return steps, mems, reqs
 
 
+SPEC = re.compile(r"pth_seg: speculative decoding \(k=(\d+)\)")
+
+
+def spec_rows_as_decode(steps, k: int):
+    """With a speculator a decode row schedules 1..1+k tokens and the trace books it as prefill (tokens > 1). A step whose
+    prefill rows average <= 1 + k tokens has no prompt chunk: its rows are decode rows. A step with a chunk keeps its
+    label (its few speculative tokens stay in pf_tok: < 0.1% of a chunk). No effect for k = 0."""
+    if k <= 0:
+        return steps
+    return [[v[0], v[1], 0, 0, v[4] + v[2], v[5] + v[3], *v[6:]] if 0 < v[2] <= (1 + k) * v[3] else v for v in steps]
+
+
 def blocked_reason(v, kv_full, kv_u):
     """Why a step with waiting requests scheduled no prefill. With the HERMES_STEP_TRACE=2 fields (free, held,
     partial prefills, their outstanding blocks, overcommit credit, head need, head hit): held / kv-paced /
@@ -136,6 +149,8 @@ def main():
     if not steps:
         print(f"{run}: NOT MEASURED (no step trace)")
         return 2
+    m = SPEC.search((run / "server.log").read_text(errors="replace"))
+    steps = spec_rows_as_decode(steps, int(m[1]) if m else 0)
     # epoch = mono + offset (memtrace and step lines come from the same update_from_output call)
     offs = [m["t"] - t for m, t in mems if "t" in m]
     off = statistics.median(offs) if offs else None
