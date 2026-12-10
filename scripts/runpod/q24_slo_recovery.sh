@@ -5,12 +5,12 @@
 #   R1 BF16 cold, R2 BF16 warm (sequential), R3 / R4 the candidate's own cold (derived) / warm single run.
 #   0. fidelity probe of the candidate from a cold JIT cache: feature_check must say ALL_ACTIVE incl. the S7
 #      parameters, otherwise STOP (nothing is measured on an install that does not run the config)
-#   1. references for the official sample's requests: R2, R4 (v1.3.1), R4 of v1.3.0, then R1 (prefix cache off)
+#   1. references for the official sample's requests: R2, R4 (v1.3.1), then R1 (prefix cache off) after step 2
 #   2. S01 official sample (official client, 0.1 req/s): v1.3.1 x2, v1.3.0 x1
 #   3. references for the load generator's request set (official books, seed 777): BF16 sequential, v1.3.1 sequential
 #   4. S03 sustained Poisson 0.2 and 0.4 req/s: v1.3.1 and v1.3.0
 #   5. S02 W03 burst: v1.3.1 x2, v1.3.0 x1, arm e8 (overload stage) x1; Poisson 0.4 with e8
-# ESTIMATE: ~2.9 h of queue + ~0.3 h pod setup = ~3.2 h on an A100 (~6.7 $ at 2.09 $/h). Tier 2 (low rate, ablation arms, held-out): q25_slo_arms.sh.
+# ESTIMATE: ~2.8 h of queue + ~0.4 h pod setup = ~3.2 h on an A100 (~6.7 $ at 2.09 $/h). Tier 2 (low rate, ablation arms, held-out): q25_slo_arms.sh.
 source /root/hermes/scripts/runpod/lib_campaign.sh
 source /root/hermes/scripts/runpod/lib_arm.sh
 source /root/hermes/scripts/runpod/lib_slo.sh
@@ -36,12 +36,10 @@ fi
 # 1. references, official sample requests (same pod)
 run ref-warm-pod      $OUT/ref-warm       $BF  single
 run own-warm-v131     $OUT/own-warm-v131  $NEW single
-run own-warm-v130     $OUT/own-warm-v130  $OLD single
 REFS=("R2 BF16 warm=$OUT/ref-warm" "R1 BF16 cold (derived)=$OUT/ref-warm@cold"
       "R4 own warm=$OUT/own-warm-v131" "R3 own cold (derived)=$OUT/own-warm-v131@cold")
 # the candidate's single run against the BF16 one: how much tighter would an own-reference be?
 slo own-warm-v131 "single run (sequential)" $OUT/ref-warm "R2 BF16 warm=$OUT/ref-warm"
-slo own-warm-v130 "single run (sequential)" $OUT/ref-warm "R2 BF16 warm=$OUT/ref-warm"
 
 # 2. S01 official sample
 for i in 1 2; do

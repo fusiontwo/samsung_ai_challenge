@@ -12,13 +12,13 @@ slo() { local name=$1 wl=$2 acc=$3; shift 3
   done
   [[ ${#args[@]} -eq 0 ]] && return 1
   local hw ver
-  hw=$(python3 -c "import json; print(json.load(open('$d/pod.json'))['gpu'].split(',')[0])" 2>/dev/null || echo unknown)
-  ver=$(python3 -c "import json; print(json.load(open('$d/provenance.json'))['config_name'])" 2>/dev/null || echo unknown)
+  hw=$(.venv/bin/python -c "import json; print(json.load(open('$d/pod.json'))['gpu'].split(',')[0])" 2>/dev/null || echo unknown)
+  ver=$(.venv/bin/python -c "import json; print(json.load(open('$d/provenance.json'))['config_name'])" 2>/dev/null || echo unknown)
   local acc_arg=(); [[ -f $acc/summary.json ]] && acc_arg=(--acc-ref "$acc")
   if ! .venv/bin/python benchmarks/evaluation/slo_eval.py "$d" "${args[@]}" "${acc_arg[@]}" \
         --label "version=$ver,hardware=$hw,workload=$wl" --json "$d/slo_eval.json" --md > "$d/slo_eval.md" 2> "$d/slo_eval.err"; then
     _l slo "$name" - - SLO_ERROR "$(tail -1 "$d/slo_eval.err" | cut -c1-200)"; return 1; fi
-  python3 - "$d/slo_eval.json" <<'PY' | while IFS=$'\t' read -r ref verdict detail; do _l slo "$name" "$ref" "$verdict" EVALUATED "$detail"; done
+  .venv/bin/python - "$d/slo_eval.json" <<'PY' | while IFS=$'\t' read -r ref verdict detail; do _l slo "$name" "$ref" "$verdict" EVALUATED "$detail"; done
 import json, sys
 j = json.load(open(sys.argv[1]))
 a = j["accuracy"]
