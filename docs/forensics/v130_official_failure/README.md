@@ -247,23 +247,34 @@ references and classified; a release candidate needs >= 3 repeats of the decidin
 
 A100 40GB PCIe (the evaluator's card per the rules) has first priority if the provider has one; otherwise 80GB PCIe.
 
-## 9. Questions for the organizers (draft; sent only if the user approves; no hidden data or answers are requested)
+## 9. Inquiry to the organizers (final text, ready to send; NOT SENT: needs the user's approval)
 
-> 안녕하세요, 스키타러가요 팀입니다. v1.3.0 제출이 SLO 미충족으로 평가 실패 처리되어, 규정을 정확히 지키기 위해
-> 평가 기준의 정의를 확인하고자 문의드립니다. 비공개 평가 데이터나 정답은 요청하지 않습니다.
+Channel: reply to the organizers' result e-mail of 2026-12-10 12:27 KST (the /qna/ page of the official site also names a
+contact address; check it there before use). No hidden data, scenario content or answers are requested. Revised
+2026-12-10 evening to the six questions of the user's directive.
+
+> 제목: [AI System Challenge 26/27] 스키타러가요 팀 - v1.3.0 SLO 미충족 결과 관련 판정 기준 문의
 >
-> 1. TTFT / TPOT 기준이 되는 "단일 실행(single-run)" 값은 어떤 조건에서 측정됩니까? (기준 서버가 BF16 baseline
->    인지 제출 서버 자신인지, 요청마다 서버를 새로 시작한 cold 상태인지 prefix cache 가 유지된 순차 실행인지,
->    평가와 동일한 GPU 인지)
-> 2. SLO 판정은 요청별(각 요청의 TTFT 와 TPOT 가 각각 자기 단일 실행 값의 10배 이내)입니까, 아니면 평균/백분위
->    등 집계값 기준입니까? 모든 요청이 만족해야 합니까, 허용 비율이 있습니까?
-> 3. 결과 메일의 "SLO 를 만족한 요청 약 57%"는 TTFT 와 TPOT 를 모두 만족한 요청의 비율입니까? 지표별 만족 비율을
+> 안녕하세요, 스키타러가요 팀입니다.
+> 12월 10일 제출한 v1.3.0 (ghcr.io/fusiontwo/fusiontwo1ssai:v1.3.0) 이 "TTFT 또는 TPOT SLO 미충족 (충족률 약 57%)"
+> 으로 평가 실패 처리되었습니다. 다음 제출에서 규정을 정확히 지키기 위해 SLO 판정 기준의 정의를 확인하고자
+> 합니다. 비공개 평가 데이터, 시나리오 내용, 정답은 요청하지 않습니다.
+>
+> 1. Single Run 기준값의 cache 조건: 각 요청의 TTFT/TPOT 기준값은 prefix cache 가 비어 있는 상태(요청마다 cold)에서
+>    측정됩니까, 아니면 같은 문서의 앞선 요청으로 cache 가 채워진 순차 실행 상태에서 측정됩니까?
+> 2. Single Run 의 서버와 설정: 기준 서버는 BF16 baseline (공식 vLLM 예제 구성) 입니까, 제출 서버 자신입니까?
+>    평가와 동일한 A100 40GB 에서 측정됩니까? 공개 가능한 범위에서 serving 설정을 알려주실 수 있습니까?
+> 3. SLO 통과 기준: 모든 요청이 TTFT 와 TPOT 각각 자기 기준값의 10배 이내여야 통과입니까, 아니면 허용되는 최소
+>    충족률이 있습니까?
+> 4. 결과 통지의 "충족률 약 57%" 는 TTFT 와 TPOT 를 모두 만족한 요청의 비율입니까? TTFT 와 TPOT 각각의 충족률을
 >    알려주실 수 있습니까?
-> 4. 출력 토큰이 0~1개이거나 몇 개뿐인 요청의 TPOT 는 어떻게 처리됩니까? (공개 client 는 (종료 - 첫 텍스트) /
->    (출력 토큰 - 1) 이어서, 4~6 토큰 답변은 SSE chunk 가 묶이는 방식에 따라 기준값 자체가 0.3~8 ms 로 변합니다.)
-> 5. 평가 시나리오는 공개 sample 과 같은 구조(단일 stage, Poisson 0.1 req/s)입니까, 아니면 여러 stage / 다른
->    부하입니까? 점수(req/s)는 전체 구간의 처리량입니까?
-> 6. 단일 실행 값의 측정 오차(jitter)에 대한 허용 범위가 있습니까?
+> 5. 출력 토큰이 매우 적은 요청(2~6 토큰)의 TPOT 판정: 공개 client 의 TPOT = (종료 - 첫 텍스트) / (출력 토큰 - 1)
+>    은 SSE chunk 가 묶이는 방식에 따라, 같은 서버와 같은 요청에서도 저희 측정으로 0.3~8 ms 범위로 달라집니다.
+>    이런 요청의 TPOT 기준값과 판정은 어떻게 처리됩니까?
+> 6. Single Run 기준값은 몇 회 측정하여 정합니까? 측정 오차(jitter)는 어떻게 처리됩니까?
+>
+> 답변 주시는 정의에 맞추어 내부 검증 기준을 즉시 수정하겠습니다. 감사합니다.
+> 스키타러가요 팀 드림
 
 ## 10. Gate for the next tag
 

@@ -19,6 +19,11 @@ while :; do
   SSH_TRIES=${SSH_TRIES:-18} SSH_TIMEOUT=${SSH_TIMEOUT:-5} DEADMAN_MIN=$(( CAP + 90 )) scripts/runpod/pod_up.sh "$REQ" > "$TRY" 2>&1; rc=$?
   if grep -q "^create failed" "$TRY"; then
     echo "$(date '+%F %T') $(basename "$REQ"): $(head -c 160 "$TRY" | tr '\n' ' ')"
+    # 402 = the account balance is below the rent minimum: only the user can top up, retrying cannot succeed, and a
+    # cheaper pod on a nearly empty balance dies mid-queue (2026-12-10 03:56 KST). Stop at the first one.
+    if grep -qiE '"status": *402|balance is too low|insufficient' "$TRY"; then
+      echo "$(date +%T) STOP: balance too low to rent a pod (402). No pod created, nothing spent."; exit 6
+    fi
     (( $(date +%s) >= UNTIL )) && { echo "$(date +%T) gave up (no pod created)"; exit 3; }
     (( i % ${#REQS[@]} == 0 )) && sleep "$RETRY_S" || sleep 5
     continue

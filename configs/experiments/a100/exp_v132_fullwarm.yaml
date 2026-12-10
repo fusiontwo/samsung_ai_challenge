@@ -1,0 +1,6 @@
+# A100 arm (2026-12-10): the v1.3.2 candidate with the full JIT prewarm (a private loopback server exercises the long-prefill, prefix-hit and mixed-step kernels before the real start). Measures the start-up time it costs and what the first requests gain. NOT MEASURED. Start-up only (compliance row 12a).
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-fullwarm
+hermes:
+  jit_prewarm_mode: full
+  startup_budget_s: 780

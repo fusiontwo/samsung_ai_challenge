@@ -85,10 +85,12 @@ def real_start(text: str) -> str:
     return text if i < 0 else text[i:]
 
 
-def check(text: str) -> dict:
+def check(text: str, jit_cache: dict | None = None) -> dict:
+    """jit_cache: {"at_ready": n, "at_end": m} = entries of the on-disk Triton cache at readiness and after the
+    client (run_bench.sh / the pod run scripts write it as jit_cache.json), or None when it was not recorded."""
     feats = parse_features(text)
     body = real_start(text)
-    res = {"features_line": feats is not None, "requested": {}, "not_active": []}
+    res = {"features_line": feats is not None, "requested": {}, "not_active": [], "unverified": []}
     if feats is None:
         return res
     for flag, (is_on, act, fail, degr) in FEATURES.items():
@@ -139,17 +141,28 @@ def check(text: str) -> dict:
             if not ok:
                 res["not_active"].append({"flag": "HERMES_SLO_BANK", "status": "INACTIVE",
                                           "evidence": f"slo: installed line says bank={echo.get('bank')}"})
-    # S8 (2026-12-10): with `jit_prewarm_mode: full` no kernel may be compiled while serving (vLLM's jit_monitor warns
-    # on each one). A compile is a 0.1-2 s stall inside a measured request: such a run is not a measurement of the
-    # config that asked for the full prewarm (a fresh evaluator container would not see it either way: there the
-    # serve pass has filled the cache before the port opens).
-    jit = re.findall(r"Triton kernel JIT compilation during inference: (\w+)", body)
-    res["jit_during_inference"] = jit
+    # S8 (2026-12-10). vLLM's jit_monitor warns on the FIRST USE of a kernel specialization in the serving process,
+    # also when Triton loads it from the on-disk cache (A100 warm starts of 2026-12-09/10 print the same three
+    # warnings as cold starts; a warm first use costs 0.1-0.4 s once, a cold one 0.3-1.3 s). The warning is therefore
+    # recorded, not judged. A real compilation while serving is proven by the on-disk cache growing between readiness
+    # and the end of the run (`jit_cache.json`, written by the run scripts): with `jit_prewarm_mode: full` that is
+    # DEGRADED (not a measurement of the config that asked for the full prewarm); without the file: NOT_VERIFIED.
+    res["jit_first_use_in_serving"] = sorted(set(re.findall(
+        r"Triton kernel JIT compilation during inference: (\w+)", body)))
+    res["jit_cache"] = jit_cache
     if feats.get("HERMES_JIT_PREWARM_MODE") == "full":
-        res["requested"]["HERMES_JIT_PREWARM_MODE"] = "DEGRADED" if jit else "ACTIVE"
-        if jit:
-            res["not_active"].append({"flag": "HERMES_JIT_PREWARM_MODE", "status": "DEGRADED",
-                                      "evidence": f"{len(jit)} kernel(s) compiled while serving: {sorted(set(jit))}"})
+        if not jit_cache or jit_cache.get("at_ready") is None or jit_cache.get("at_end") is None:
+            res["requested"]["HERMES_JIT_PREWARM_MODE"] = "NOT_VERIFIED"
+            res["unverified"].append({"flag": "HERMES_JIT_PREWARM_MODE",
+                                      "evidence": "no jit_cache.json (cache entries at readiness / at the end)"})
+        else:
+            grown = int(jit_cache["at_end"]) - int(jit_cache["at_ready"])
+            res["requested"]["HERMES_JIT_PREWARM_MODE"] = "DEGRADED" if grown > 0 else "ACTIVE"
+            if grown > 0:
+                res["not_active"].append({"flag": "HERMES_JIT_PREWARM_MODE", "status": "DEGRADED",
+                                          "evidence": f"{grown} JIT cache entr(y/ies) written while serving "
+                                                      f"({jit_cache['at_ready']} at readiness, {jit_cache['at_end']} "
+                                                      f"at the end); first uses: {res['jit_first_use_in_serving']}"})
     return res
 
 
@@ -170,7 +183,12 @@ def main() -> int:
     if not log.exists():
         print(f"{a.run}: NOT CHECKED (no server.log)")
         return 2
-    res = check(log.read_text(errors="replace"))
+    jc = None
+    try:
+        jc = json.loads((log.parent / "jit_cache.json").read_text())
+    except (OSError, ValueError):
+        pass
+    res = check(log.read_text(errors="replace"), jc)
     res["run"] = str(a.run)
     res["verdict"] = verdict(res)
     if not a.no_write:
@@ -185,6 +203,8 @@ def main() -> int:
         print(f"{a.run}: features {res['verdict']} ({n - len(res['not_active'])}/{n} requested features active)")
         for x in res["not_active"]:
             print(f"  {x['flag']}: {x['status']}: {x['evidence']}")
+        for x in res.get("unverified", []):
+            print(f"  {x['flag']}: NOT_VERIFIED: {x['evidence']}")
     if res["verdict"] == "MISMATCH" or (a.strict and res["verdict"] == "UNKNOWN"):
         return 1
     return 0

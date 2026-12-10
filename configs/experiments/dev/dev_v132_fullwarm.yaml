@@ -1,0 +1,7 @@
+# DEV ONLY (RTX 5080, functional): dev_v132_graph + the full JIT prewarm (arm exp_v132_fullwarm). The start-up budget
+# is lifted: three model loads with weight offload on this host are slower than the evaluator's window.
+extends: dev_v132_graph.yaml
+name: dev-v132-fullwarm
+hermes:
+  jit_prewarm_mode: full
+  startup_budget_s: 3000

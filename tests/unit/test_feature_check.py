@@ -96,3 +96,30 @@ def test_s7_parameters_must_be_echoed_by_the_controller():
     assert fc.verdict(res) == "ALL_ACTIVE", res["not_active"]
     wrong = new_build.replace("kappa_max=6.5", "kappa_max=9.5")
     assert [x["flag"] for x in fc.check(wrong)["not_active"]] == ["HERMES_SLO_KAPPA_MAX"]
+
+
+JIT_WARN = ("(EngineCore pid=9) WARNING [jit_monitor.py:143] Triton kernel JIT compilation during inference: "
+            "_merge_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.\n")
+
+
+def test_jit_warning_alone_is_recorded_not_judged():
+    """vLLM's jit_monitor warns on the first use of a kernel in the serving process, also when Triton loads it from
+    the on-disk cache (A100 warm starts 2026-12-09/10 print the same warnings as cold starts): no verdict from it."""
+    feats = {**FEATS, "HERMES_JIT_PREWARM_MODE": "full"}
+    r = fc.check(log(ACTIVE + EMB_OK + JIT_WARN, feats=feats))
+    assert r["jit_first_use_in_serving"] == ["_merge_kernel"]
+    assert r["requested"]["HERMES_JIT_PREWARM_MODE"] == "NOT_VERIFIED" and not r["not_active"]
+    assert fc.verdict(r) == "ALL_ACTIVE" and [x["flag"] for x in r["unverified"]] == ["HERMES_JIT_PREWARM_MODE"]
+
+
+def test_full_prewarm_is_degraded_when_the_disk_cache_grew_while_serving():
+    feats = {**FEATS, "HERMES_JIT_PREWARM_MODE": "full"}
+    same = fc.check(log(ACTIVE + EMB_OK + JIT_WARN, feats=feats), {"at_ready": 41, "at_end": 41})
+    assert same["requested"]["HERMES_JIT_PREWARM_MODE"] == "ACTIVE" and not same["not_active"]
+    grew = fc.check(log(ACTIVE + EMB_OK + JIT_WARN, feats=feats), {"at_ready": 41, "at_end": 44})
+    assert [x["flag"] for x in grew["not_active"]] == ["HERMES_JIT_PREWARM_MODE"]
+    assert "3 JIT cache" in grew["not_active"][0]["evidence"] and fc.verdict(grew) == "MISMATCH"
+    # the profile-only prewarm (v1.3.0's start) makes no such promise: growth is recorded, not a mismatch
+    prof = fc.check(log(ACTIVE + EMB_OK + JIT_WARN, feats={**FEATS, "HERMES_JIT_PREWARM_MODE": "profile"}),
+                    {"at_ready": 41, "at_end": 44})
+    assert not prof["not_active"] and prof["jit_cache"] == {"at_ready": 41, "at_end": 44}

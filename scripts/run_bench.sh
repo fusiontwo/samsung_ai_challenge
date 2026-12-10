@@ -47,6 +47,10 @@ t0=$(date +%s)
 "$PY" "$ROOT/benchmarks/evaluation/wait_ready.py" "http://127.0.0.1:${PORT_HOST}" --timeout "${STARTUP_TIMEOUT:-1800}" \
   --container "$NAME" | tee "$OUT/ready.json"
 echo "startup_s=$(( $(date +%s) - t0 ))" >> "$OUT/ready.json"
+# Entries of the on-disk JIT cache at readiness and after the client: growth = kernels really compiled while serving
+# (vLLM's jit_monitor warning also fires on a cache load, so it cannot tell). Read by feature_check.py.
+jit_n() { docker exec "$NAME" sh -c 'ls -1A "${TRITON_CACHE_DIR:-/tmp/.cache/triton}" 2>/dev/null | wc -l' 2>/dev/null || echo null; }
+JIT_READY=$(jit_n)
 
 case "$CLIENT" in
   official)
@@ -77,4 +81,5 @@ case "$CLIENT" in
   *) echo "unknown client $CLIENT"; exit 2 ;;
 esac
 
+echo "{\"dir\": \"/tmp/.cache/triton\", \"at_ready\": ${JIT_READY:-null}, \"at_end\": $(jit_n)}" > "$OUT/jit_cache.json"
 "$PY" "$ROOT/scripts/provenance.py" --out "$OUT" --image "$IMAGE" --client "$CLIENT" --model-dir "$MODEL_DIR"

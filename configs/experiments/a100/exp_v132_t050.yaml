@@ -1,0 +1,6 @@
+# A100 arm (2026-12-10): the v1.3.2 candidate with TMAX 0.5 s (ready follow-ups wait for at most two steps in flight: 1.0 s instead of 2.0 s; MODEL: +2% prefill time from the fixed step overhead). NOT MEASURED. Exact (scheduling only, compliance row 12a).
+extends: ../../candidates/release_v132.yaml
+name: exp-v132-t050
+hermes:
+  env:
+    HERMES_SLO_TMAX_S: "0.5"
