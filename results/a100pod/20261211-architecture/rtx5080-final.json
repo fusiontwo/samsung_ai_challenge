@@ -1,0 +1,90 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "segment_tokens": 32768,
+  "shapes": [
+    {
+      "context": 0,
+      "query_rows": 64,
+      "bitwise_equal": true,
+      "resident_ms": 0.05455999821424484,
+      "staged_ms": 0.05580800026655197,
+      "extra_ms": 0.001248002052307129,
+      "pcie_h2d_bytes": 0,
+      "staging_gpu_bytes": 140574720,
+      "resident_full_gpu_bytes": 2129920,
+      "resident_suffix_gpu_bytes": 2129920,
+      "resident_allocated_kv_bytes": 2130432,
+      "staged_allocated_kv_bytes": 146899968
+    },
+    {
+      "context": 1029,
+      "query_rows": 65,
+      "bitwise_equal": true,
+      "resident_ms": 0.16655999422073364,
+      "staged_ms": 0.21724799275398254,
+      "extra_ms": 0.0506879985332489,
+      "pcie_h2d_bytes": 4259840,
+      "staging_gpu_bytes": 140574720,
+      "resident_full_gpu_bytes": 4259840,
+      "resident_suffix_gpu_bytes": 2129920,
+      "resident_allocated_kv_bytes": 4260352,
+      "staged_allocated_kv_bytes": 146899968
+    },
+    {
+      "context": 65280,
+      "query_rows": 7616,
+      "bitwise_equal": true,
+      "resident_ms": 85.70162963867188,
+      "staged_ms": 85.58118438720703,
+      "extra_ms": -0.12044525146484375,
+      "pcie_h2d_bytes": 136314880,
+      "staging_gpu_bytes": 140574720,
+      "resident_full_gpu_bytes": 153354240,
+      "resident_suffix_gpu_bytes": 19169280,
+      "resident_allocated_kv_bytes": 153354752,
+      "staged_allocated_kv_bytes": 163939328
+    },
+    {
+      "context": 195840,
+      "query_rows": 7616,
+      "bitwise_equal": true,
+      "resident_ms": 245.85606384277344,
+      "staged_ms": 246.73068237304688,
+      "extra_ms": 0.8746185302734375,
+      "pcie_h2d_bytes": 408944640,
+      "staging_gpu_bytes": 140574720,
+      "resident_full_gpu_bytes": 423854080,
+      "resident_suffix_gpu_bytes": 17039360,
+      "resident_allocated_kv_bytes": 425952256,
+      "staged_allocated_kv_bytes": 161809408
+    },
+    {
+      "context": 195840,
+      "query_rows": 1024,
+      "bitwise_equal": true,
+      "resident_ms": 37.76937484741211,
+      "staged_ms": 38.9048957824707,
+      "extra_ms": 1.1355209350585938,
+      "pcie_h2d_bytes": 408944640,
+      "staging_gpu_bytes": 140574720,
+      "resident_full_gpu_bytes": 411074560,
+      "resident_suffix_gpu_bytes": 4259840,
+      "resident_allocated_kv_bytes": 412107776,
+      "staged_allocated_kv_bytes": 146932736
+    },
+    {
+      "context": 195840,
+      "query_rows": 256,
+      "bitwise_equal": true,
+      "resident_ms": 9.838080406188965,
+      "staged_ms": 11.258272171020508,
+      "extra_ms": 1.420191764831543,
+      "pcie_h2d_bytes": 408944640,
+      "staging_gpu_bytes": 140574720,
+      "resident_full_gpu_bytes": 408944640,
+      "resident_suffix_gpu_bytes": 2129920,
+      "resident_allocated_kv_bytes": 408945664,
+      "staged_allocated_kv_bytes": 145851392
+    }
+  ]
+}

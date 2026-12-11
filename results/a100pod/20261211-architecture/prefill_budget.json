@@ -1,0 +1,47 @@
+{
+  "workload": "unchanged official sample prompts, all available",
+  "requests": 60,
+  "logical_tokens": 7189677,
+  "unique_prefix_trie_tokens": 1204793,
+  "unique_causal_query_key_pairs": 82172505736,
+  "dense_full_flops": 16670731458838528,
+  "dense_with_perfect_final_layer_row_elimination_flops": 16185641880518656,
+  "dense_mlp_flops_after_elimination": 11278912516521984,
+  "dense_gdn_projection_flops_after_elimination": 3896069704384512,
+  "dense_full_attention_projection_flops_after_elimination": 1010659659612160,
+  "full_attention_all_rows_flops": 10770514671828992,
+  "full_attention_with_final_layer_sampled_rows_flops": 9424318133518336,
+  "gdn_sequential_formulation_flops": 90958825783296,
+  "compulsory_int8_kv_write_bytes": 20047755520,
+  "per_sequence_fp32_gdn_state_and_bf16_conv_bytes": {
+    "recurrent": 50331648,
+    "conv": 1179648,
+    "total": 51511296
+  },
+  "host_embedding_h2d_bytes_if_each_unique_row_is_copied_once": 9869664256,
+  "checkpoint_structure": {
+    "decoder_matrices": 248,
+    "bf16_values": 6918504448,
+    "exact_zeros": 0,
+    "groups_of_four_along_input": 1729626112,
+    "groups_with_at_least_two_exact_zeros": 0,
+    "fully_2to4_matrices": 0,
+    "duplicate_rows_within_same_matrix": 0
+  },
+  "execution_budget": {
+    "target_seconds": 75.0,
+    "conditional_gpu_remaining_flops_over_budget": 2209960014036992.0,
+    "minimum_extra_independent_tflops_to_hit_budget": 29.466133520493226,
+    "cpu_fp32_peak_assumed_tflops": 5.7344,
+    "conditional_perfect_cpu_gpu_overlap_seconds": 80.6017856865262,
+    "conditional_gpu_cpu_flops_over_budget": 1779880014036992.0,
+    "attention_multiplication_flop_reduction_ignoring_additions_and_padding": {
+      "strassen_1_levels": 1178039766689792.0,
+      "strassen_2_levels": 2208824562543360.0
+    }
+  },
+  "a100_dense_bf16_peak_tflops": 312,
+  "prefill_conditional_floor_seconds": 82.08320517319548,
+  "attention_and_dense_seconds_at_280_tflops": 91.46414290727498,
+  "optimistic_qps_ceiling_at_312_tflops": 0.7309656082922208
+}

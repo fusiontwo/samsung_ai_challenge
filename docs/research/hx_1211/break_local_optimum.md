@@ -1,0 +1,43 @@
+# HERMES-X 12월 11일 실행 구조 검증
+
+| Build | GPU | Workload | Raw QPS | Valid QPS | Joint SLO | Worst TTFT | Worst TPOT | Accuracy 평균 / 최저 | Peak Memory |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| rc11 대조군 | A100 80GB PCIe | T2 60건 | 0.2497 | 0.2497 | 60/60 | 8.380× | 3.358× | 1.0023 / 0.9090 | 22.785 GiB |
+| MTP-W 연구 | A100 80GB PCIe | 동일 T2 | 0.2844 | 0.2844¹ | 60/60 | 7.697× | 3.143× | 1.0019 / 0.8547 | 23.277 GiB |
+| rc1 | A100 80GB PCIe | 공개 샘플 | 0.1082 | 0 | 59/60 | 2.918× | 11.600× | 1.0034 / 0.9335 | 23.115 GiB |
+
+¹ 동일 Pod의 단독 cold BF16 proxy 기준이다. 해당 연구 회차의 reference에는 39 GiB 설정이 남아 있었다. 최종 후보 검증에서는 이를 제거했다. MTP-W는 규정 확인이 필요한 연구 기능이다. 엔진 합계 9,851→9,853은 1토큰 기동 검사를 포함한다. 실제 workload는 9,850→9,852다. Decode 시간만 생성 토큰 수에 비례한다고 놓은 정규화 모델은 약 0.2844 QPS로 실측과 소수점 넷째 자리까지 같다. [최초 요청별 Gate 및 실측](final_1211.md)
+
+| Rank | Bottleneck | Before | After | Saved Time | Root Cause | Applied Solution |
+|---|---|---:|---:|---:|---|---|
+| 1 | T2 Prefill 포함 Dense | 74.163초 | NOT MEASURED | NOT MEASURED | 긴 입력에서 동일 BF16 weight를 사용해 projection/MLP 연산을 모두 수행 | 대표 격리 GEMM과 기존 루틴의 조건부 roofline 산출 |
+| 2 | T2 Full Attention Prefill | 61.412초 | NOT MEASURED | NOT MEASURED | head dimension 256 GQA의 기존 문맥을 각 새 query가 읽음 | INT8을 그대로 둔 호스트 페이지 비동기 staging과 기존 FA2/LSE 병합을 연결 |
+| 3 | T2 Decode 전용 Dense | 49.077초 | NOT MEASURED | NOT MEASURED | 작은 행 수로 반복해서 BF16 weight 읽기. q40에서 active prefill이 용량 때문에 기다리는 동안 51.497초는 decode-only 실행. | 동일 요청 prompt lookup의 실제 짧은 출력 경로를 진단. 병렬 Prefill이 가능하도록 호스트 staging을 별도 구현 |
+
+위 세 kernel 비용은 q41의 배타적 GPU 분류다. q40의 scheduler 51.497초는 세 번째 구간의 일부와 겹칠 수 있으므로 별도 시간 절감으로 더하지 않았다. q41에서 GPU 활성 합집합 235.805초, GPU 비활성 3.474초, GPU span 외부의 클라이언트 구간 0.511초였다. 미분류 단계, `other`와 여러 GPU 분류가 겹친 구간 10.744초를 따로 두면 클라이언트 wall time 239.79초의 95.31%에 GPU 분류 또는 idle 분류가 있다. CPU 동기화 156.629초는 GPU와 겹쳤다. GPU 비활성 구간의 동기화 교집합은 1.673초였다. PCIe copy와 HBM DRAM 트래픽은 서로 다른 계측값으로 관리한다. [Critical Path](../../../results/a100pod/20261211-architecture/critical_path.csv) [명시적 CUDA copy](../../../results/a100pod/20261211-architecture/memory_traffic.csv)
+
+보존된 trace의 `fused_recurrent_gated_delta_rule_packed_decode_kernel`은 이름의 `_pack` 때문에 병합 범주에 들어갔다. GPU inclusive 0.940초로 확인했고 이후 분석기의 분류를 수정했다. 원본 trace로 이 구간의 배타적 합계를 재계산해야 한다. 이번 Top 3에는 영향이 없다.
+
+### 실행 구조 비교
+
+- **대형 GPU 커널 교체.** 7,616행 실제 BF16 GEMM 대표 격리 성능은 216.7–240.1 TFLOP/s다. 현재 연산량에서 A100 피크 312 TFLOP/s를 완전히 사용한다고 가정한 정도의 차이는 Prefill Dense에서 17–23초다. 동일 형상의 FA2 165–178 TFLOP/s 결과에 같은 계산을 적용하면 26–29초다. 두 값은 각각 독립된 조건부 headroom이며 end-to-end 개선 추정에 합산하지 않았다. 대표 형상의 `M`, `N`, `K` 및 연산량과 실측 TFLOP/s를 기록했다. [GEMM roofline](../../../results/a100pod/20261211-architecture/kernel_roofline.csv) [FlashAttention-2](https://arxiv.org/abs/2307.08691)
+- **공동 실행.** 7,616행 Prefill과 4개 Decode의 A100 멀티스트림 격리 조합은 전체 실행을 713.03→652.34ms로 줄였지만 Decode step은 9.86→28.71ms로 늘었다. SLO 보호를 위해 이 조합을 후보에 넣지 않았다. 공개 POD의 원리를 적용하더라도 실제 per-token-head INT8 scale 및 GDN 상태와 혼합 실행이 보존돼야 한다. [공동 실행 간섭](../../../results/a100pod/20261211-architecture/execution_interference.csv) [POD-Attention](https://arxiv.org/abs/2410.18038)
+- **호스트 상주 Prefill.** 활성 Decode의 KV는 GPU에 둔다. 이미 도착한 다음 Prefill의 과거 KV를 pinned host에서 2개 GPU 버퍼로 교대 적재하고, INT8 값과 FP32 scale을 기존 FA2 호출 직전에 복원한다. 기존 LSE 병합 순서와 causal suffix를 유지한다. 요청이 Decode 단계에 진입할 때 전체 필요 KV를 게시하므로 GPU 용량을 확보해야 한다. 10개 T2 producer를 모두 호스트에 둔 7,616행 모델은 읽기 179.65 GB, 최종 restore 19.99 GB, D2H 기록 19.99 GB이며 측정 PCIe 속도에 대입한 직렬 전송 비용은 14.16초다. 실제 packing과 실행 중첩은 이 계산에서 빠져 있다. [호스트 전송 모델](../../../results/a100pod/20261211-architecture/host_prefill_budget.json) [LayerKV](https://arxiv.org/abs/2410.00428) [HeadInfer](https://arxiv.org/abs/2502.12574) [Exact LSE merge](https://docs.flashinfer.ai/tutorials/recursive_attention.html)
+
+보존된 T2 엔진 요청 로그에서 실제 첫 prefix hit를 적용하면 두 실행 모두 1,238,317개 prompt 토큰과 85,985,697,716개의 논리 causal pair를 가진다. 기동 검사 1개 토큰을 제외했다. 이상적 exact trie와 비교하면 33,524개 초기 중복, 1.0278× 토큰, 1.0464× 논리 pair다. Preemption은 0이다. 마지막 레이어 제거, masked tile 및 reject된 speculative 연산을 포함하는 하드웨어 실행 FLOP과 HBM traffic amplification은 별도 계측이 필요하다. 순수 GPU 하한은 정확한 고전 행렬곱을 가정할 때 82.08초이며 decode·GDN·전송은 빠져 있다. 75초를 맞추려면 이 가정에서 2.21 PFLOP 이상을 추가로 줄여야 한다. [연산 증폭](../../../results/a100pod/20261211-architecture/compute_amplification.json) [조건부 계산 하한](../../../results/a100pod/20261211-architecture/prefill_budget.json)
+
+### 계측 경로
+
+Nsight Systems 2025.6.3에서 CUDA, NVTX, OSRT를 캡처해 SQLite로 export했다. RTX 5080의 195,840문맥·7,616행 단일 레이어에서 408.94 MB의 H2D는 중앙값 7.56ms 동안 GPU 계산과 겹쳤고, copy-only 구간은 0.16ms였다. 깨끗한 synthetic 실행은 245.86→246.73ms였으며 resident KV와 staging KV의 할당량은 425.95→161.81 MB였다. 공개 입력을 바꾸지 않은 A100 T2 절감값은 아직 없다. [RTX 5080 측정](../../../results/a100pod/20261211-architecture/rtx5080-final.json) [GPU launch shape](../../../results/a100pod/20261211-architecture/kernel_shape_histogram.csv)
+
+진단 코드가 스케줄러, 입력 준비, model forward, output 처리 및 CPU 토큰화 범위를 표시한다. 3건의 RTX 5080 functional 실행에서 HTTP 오류 0건, 계획 NVTX 17개, 대응한 완료 NVTX 15개를 확인했다. 캡처 종료 시점과 겹친 2개는 구간 산출에서 제외했다. 계획에는 요청별 신규 토큰·context·cache hit·draft·GPU 페이지와 모델 예측을 넣었다. 전체 A100 실행의 반복별 GDN state와 CUDA graph 모드 등 추가 metadata는 미계측이다. Nsight Compute가 GA100에 표시하는 DRAM, Tensor Core, L2 및 scoreboard metric 이름을 확인했다. A100 provider에서 DRAM 하드웨어 카운터는 확보하지 못했다. [개발 장비 실행 trace](../../../results/a100pod/20261211-architecture/rtx5080_engine_trace.json) [Nsight Systems SQLite schema](https://docs.nvidia.com/nsight-systems/AnalysisGuide/index.html)
+
+### A100 80GB PCIe 재측정
+
+공개 샘플에서 실패한 동일 71,128토큰 입력은 cold BF16 5회와 rc1 혼합 부하 포함 7회에서 응답 네 토큰이 모두 일치했다. 첫 엔진 출력부터 마지막 엔진 출력은 cold reference에서 53.67–53.98ms, rc1에서 51.59–54.71ms였다. 클라이언트 TPOT는 각각 2.06–5.55ms, 0.53–5.18ms였다. Reference의 첫 detokenizer 처리에 37.29–48.11ms가 걸렸다. 가장 빠른 reference의 첫 텍스트 이후 완료까지 6.17ms였다. 최근 실패 회차의 0.5ms/token과 차이가 크다. 이 진단에서는 별도 GPU 처리 지연 악화를 재현하지 못했다. rc1의 가장 큰 TPOT 5.18ms는 이전 0.5ms reference를 적용하면 10.36×다. SSE 처리나 생성 설정은 변경하지 않았다. [동일 요청의 타임스탬프 및 출력 일치 여부](../../../results/a100pod/20261211-architecture/short_path_timing.csv)
+
+Prompt lookup 진단은 262,144토큰에 필요한 KV 4.32 GiB 중 3.95 GiB만 할당할 수 있어 기동에 실패했다. CUDA Graph allocation은 대조군 0.26 GiB, lookup 0.62 GiB였고 transient 예약은 0.98→1.12 GiB였다. 모델 최대 문맥을 유지한 상태에서 CUDA Graph를 줄인 새 로컬 이미지 rc3을 별도 검증 대상으로 만들었다.
+
+호스트 페이지 staging의 대표 195,840문맥·7,616행은 A100에서 131.28→131.47ms였고 KV 할당은 423.19→160.68 MB였다. 256행에서는 6.57→16.89ms여서 짧은 chunk에는 적합하지 않았다. 6개 형상 중 3개에서 attention bit 비교가 실패했고 같은 resident FA2를 반복했을 때도 결과가 달랐다. 이 세 형상 모두 staging으로 복원된 K·V는 해당 resident K·V와 segment별로 일치했다. 195,840·7,616 형상의 최대 출력 오차는 0.01062였다. FA2 반복 차이의 원인과 전체 모델 품질은 추가 검증 대상이며 host-backed 경로는 제출 이미지에 넣지 않았다. [A100 대표 형상 측정](../../../results/a100pod/20261211-architecture/a100_pcie_host_prefill.json)
+
+첫 진단 Pod에서 Hugging Face manifest 조회가 일시 실패했다. 재시도 후 원래 체크포인트의 shard 해시를 확인했다. 모델 준비 스크립트는 조회를 제한적으로 재시도하고 기존 manifest에는 성공한 결과만 설치하도록 수정했다. q43 Pod는 15분 1초 사용 후 종료했으며 GPU 비용은 시간당 $2.09 기준 약 $0.52다.

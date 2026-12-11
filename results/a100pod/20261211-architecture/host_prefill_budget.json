@@ -1,0 +1,24 @@
+{
+  "leader_tokens": [
+    144436,
+    208473,
+    73727,
+    76139,
+    179868,
+    105032,
+    117536,
+    100010,
+    71051,
+    120648
+  ],
+  "page_tokens": 1088,
+  "query_chunk_tokens": 7616,
+  "eight_layer_kv_bytes_per_token": 16640,
+  "old_gpu_capacity_paced_decode_s": 51.497,
+  "h2d_repeated_prefill_read_bytes": 179649167360,
+  "d2h_write_once_bytes": 19987169280,
+  "h2d_decode_promotion_bytes": 19987169280,
+  "model_pcie_only_serial_seconds": 14.163649100162003,
+  "scope": "MODEL: assume all ten producer prefixes host-backed, chunks 7616, read old context each step, all K/V offloaded once and restored once. No H2D/D2H or compute overlap; excludes CPU packing, metadata, GDN and readiness. Gross savings capped by measured capacity-paced decode-only time and can be much smaller.",
+  "segment_tokens": 32768
+}

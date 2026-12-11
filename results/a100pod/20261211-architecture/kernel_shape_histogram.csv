@@ -1,0 +1,17 @@
+range,kernel,grid,block,regs,shared_bytes,calls,inclusive_ms
+FULL_ATTN_PREFILL|staged|195840|7616,"void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<(int)256, (int)64, (int)64, (int)4, (bool)0, (bool)0, cutlass::bfloat16_t, Flash_kernel_traits<(int)256, (int)64, (int)64, (int)4, cutlass::bfloat16_t>>, (bool)0, (bool)0, (bool)0, (bool)0, (bool)0, (bool)1, (bool)0, (bool)0>(flash::Flash_fwd_params)","(119, 1, 16)","(128, 1, 1)",252,98304,18,712.569295
+FULL_ATTN_PREFILL|resident|195840|7616,"void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<(int)256, (int)64, (int)64, (int)4, (bool)0, (bool)0, cutlass::bfloat16_t, Flash_kernel_traits<(int)256, (int)64, (int)64, (int)4, cutlass::bfloat16_t>>, (bool)0, (bool)0, (bool)0, (bool)0, (bool)0, (bool)1, (bool)0, (bool)0>(flash::Flash_fwd_params)","(119, 1, 16)","(128, 1, 1)",252,98304,18,711.063821
+FULL_ATTN_PREFILL|staged|195840|7616,"void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<(int)256, (int)64, (int)64, (int)4, (bool)0, (bool)0, cutlass::bfloat16_t, Flash_kernel_traits<(int)256, (int)64, (int)64, (int)4, cutlass::bfloat16_t>>, (bool)0, (bool)1, (bool)0, (bool)0, (bool)0, (bool)1, (bool)0, (bool)0>(flash::Flash_fwd_params)","(119, 1, 16)","(128, 1, 1)",252,98304,3,14.535219
+FULL_ATTN_PREFILL|resident|195840|7616,"void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<(int)256, (int)64, (int)64, (int)4, (bool)0, (bool)0, cutlass::bfloat16_t, Flash_kernel_traits<(int)256, (int)64, (int)64, (int)4, cutlass::bfloat16_t>>, (bool)0, (bool)1, (bool)0, (bool)0, (bool)0, (bool)1, (bool)0, (bool)0>(flash::Flash_fwd_params)","(119, 1, 16)","(128, 1, 1)",252,98304,3,14.508276
+FULL_ATTN_PREFILL|staged|195840|7616,_merge_kernel,"(7616, 16, 1)","(64, 1, 1)",24,0,18,6.154097
+FULL_ATTN_PREFILL|resident|195840|7616,_merge_kernel,"(7616, 16, 1)","(64, 1, 1)",24,0,18,6.136713
+FULL_ATTN_PREFILL|staged|195840|7616,_gather_dequant_kernel,"(1024, 4, 1)","(128, 1, 1)",54,4096,30,3.868823
+FULL_ATTN_PREFILL|resident|195840|7616,_gather_dequant_kernel,"(1024, 4, 1)","(128, 1, 1)",54,4096,30,3.859865
+FULL_ATTN_PREFILL|resident|195840|7616,_gather_dequant_kernel,"(1000, 4, 1)","(128, 1, 1)",54,4096,6,0.749268
+FULL_ATTN_PREFILL|staged|195840|7616,_gather_dequant_kernel,"(1000, 4, 1)","(128, 1, 1)",54,4096,6,0.746674
+FULL_ATTN_PREFILL|staged|195840|7616,_merge_kernel,"(7616, 16, 1)","(64, 1, 1)",22,0,3,0.668851
+FULL_ATTN_PREFILL|resident|195840|7616,_merge_kernel,"(7616, 16, 1)","(64, 1, 1)",22,0,3,0.663187
+FULL_ATTN_PREFILL|resident|195840|7616,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase &)::[lambda(float) (instance 1)], std::array<char *, (unsigned long)2>, (bool)0>(int, T2, T3)","(30464, 1, 1)","(128, 1, 1)",40,0,3,0.611414
+FULL_ATTN_PREFILL|staged|195840|7616,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase &)::[lambda(float) (instance 1)], std::array<char *, (unsigned long)2>, (bool)0>(int, T2, T3)","(30464, 1, 1)","(128, 1, 1)",40,0,3,0.60975
+FULL_ATTN_PREFILL|resident|195840|7616,_gather_dequant_kernel,"(238, 4, 1)","(128, 1, 1)",54,4096,6,0.145758
+FULL_ATTN_PREFILL|staged|195840|7616,_gather_dequant_kernel,"(238, 4, 1)","(128, 1, 1)",54,4096,6,0.119517

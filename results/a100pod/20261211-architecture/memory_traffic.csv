@@ -1,0 +1,7 @@
+device,scope,transfer,bytes,classification
+A100 80GB PCIe,T2 traced rc11,Memcpy HtoD (Pinned -> Device),10226785944,MEASURED explicit CUDA copy
+A100 80GB PCIe,T2 traced rc11,Memcpy DtoH (Device -> Pinned),21161737020,MEASURED explicit CUDA copy
+A100 80GB PCIe,T2 traced rc11,Memcpy DtoD (Device -> Device),257699468576,MEASURED explicit CUDA copy
+A100 80GB PCIe,T2 traced rc11,Memcpy HtoD (Pageable -> Device),3960,MEASURED explicit CUDA copy
+A100 80GB PCIe,T2 traced rc11,HBM DRAM read/write,,NOT MEASURED
+RTX 5080,FULL_ATTN_PREFILL|staged|195840|7616,memcpy:H2D,1226833920,MEASURED three annotated kernel calls

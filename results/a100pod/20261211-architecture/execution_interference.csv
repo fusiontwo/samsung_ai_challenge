@@ -1,0 +1,2 @@
+device,scope,mode,prefill_serial_ms,decode_serial_ms,serial_total_ms,joint_total_ms,joint_saved_ms,joint_decode_ms,decode_slowdown,prefill_slowdown,status
+NVIDIA A100 80GB PCIe,"synthetic full forward, 7616 prefill plus 22 decode iterations",decode-high-priority,496.2161865234375,9.855119705200195,713.0288200378418,652.341796875,60.6870231628418,28.711584091186523,2.913367361335697,1.314632240123808,MEASURED isolated A100 interference

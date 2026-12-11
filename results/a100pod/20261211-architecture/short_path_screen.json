@@ -1,0 +1,41 @@
+{
+  "short-reference": {
+    "count": 5,
+    "matches_reference": 5,
+    "median_engine_generation_ms": 53.78999996185303,
+    "max_client_tpot_ms": 5.549242973327637,
+    "historical_cold_reference_ms": 0.5,
+    "historical_joint_tpot_pass_counts": {
+      "1": 4,
+      "0.9": 4,
+      "0.8": 4,
+      "0.7": 4
+    }
+  },
+  "short-control": {
+    "count": 7,
+    "matches_reference": 7,
+    "median_engine_generation_ms": 54.329999923706055,
+    "max_client_tpot_ms": 5.177519957224528,
+    "historical_cold_reference_ms": 0.5,
+    "historical_joint_tpot_pass_counts": {
+      "1": 6,
+      "0.9": 6,
+      "0.8": 6,
+      "0.7": 6
+    }
+  },
+  "rc3-three-draft": {
+    "count": 7,
+    "matches_reference": 7,
+    "median_engine_generation_ms": 43.09000015258789,
+    "max_client_tpot_ms": 4.332694371541341,
+    "historical_cold_reference_ms": 0.5,
+    "historical_joint_tpot_pass_counts": {
+      "1": 7,
+      "0.9": 7,
+      "0.8": 5,
+      "0.7": 1
+    }
+  }
+}

@@ -5,7 +5,7 @@ source /root/hermes/scripts/runpod/lib_image.sh
 source /root/hermes/scripts/runpod/lib_session.sh
 
 IO=/root/hermes/artifacts/image_overlay
-CAND=$IO/v1.3.5-rc3
+CAND=$IO/${HERMES_LOOKUP_BUNDLE:-v1.3.5-rc3}
 Q=en_sum_blank/134/1
 PROBE="streamprobe:prime=$Q;repeat=5;with=en_sum/134/0;with_ids=$Q;ids=$Q"
 
@@ -52,6 +52,6 @@ else
   exit 1
 fi
 
-if pod_within 15 burst-lookup; then
+if [[ ${HERMES_LOOKUP_SCREEN_ONLY:-0} != 1 ]] && pod_within 15 burst-lookup; then
   irun burst-lookup "$CAND" "stress:--scenario t2-burst" --warm
 fi

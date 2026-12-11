@@ -1,0 +1,27 @@
+{
+  "gpu_intervals": {
+    "FULL_ATTN_PREFILL|resident|195840|7616": {
+      "windows": 3,
+      "median_span_ms": 246.562302,
+      "median_compute_only_ms": 246.491423,
+      "median_copy_only_ms": 0,
+      "median_compute_and_copy_ms": 0,
+      "median_idle_ms": 0.071711
+    },
+    "FULL_ATTN_PREFILL|staged|195840|7616": {
+      "windows": 3,
+      "median_span_ms": 246.526751,
+      "median_compute_only_ms": 238.751439,
+      "median_copy_only_ms": 0.159165,
+      "median_compute_and_copy_ms": 7.564499,
+      "median_idle_ms": 0.04656
+    }
+  },
+  "explicit_transfers": [
+    {
+      "range": "FULL_ATTN_PREFILL|staged|195840|7616",
+      "kind": "memcpy:H2D",
+      "bytes": 1226833920
+    }
+  ]
+}

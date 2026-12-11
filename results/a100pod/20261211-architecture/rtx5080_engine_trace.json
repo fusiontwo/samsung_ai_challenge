@@ -1,0 +1,42 @@
+{
+  "device": "RTX 5080",
+  "scope": "functional trace, three synthetic requests, CPU offload, CUDA graph mode",
+  "planned_iterations": 17,
+  "matched_output_iterations": 15,
+  "unmatched_at_capture_cutoff": 2,
+  "successful_client_requests": 3,
+  "gpu_model_forward": {
+    "gpu_intervals": {
+      "MODEL_FORWARD": {
+        "windows": 25,
+        "median_span_ms": 242.713832,
+        "median_compute_only_ms": 211.303997,
+        "median_copy_only_ms": 0.008544,
+        "median_compute_and_copy_ms": 0,
+        "median_idle_ms": 1.182177
+      }
+    },
+    "explicit_transfers": [
+      {
+        "range": "MODEL_FORWARD",
+        "kind": "memcpy:D2D",
+        "bytes": 73105820
+      },
+      {
+        "range": "MODEL_FORWARD",
+        "kind": "memcpy:D2H",
+        "bytes": 35540
+      },
+      {
+        "range": "MODEL_FORWARD",
+        "kind": "memcpy:H2D",
+        "bytes": 72801040
+      },
+      {
+        "range": "MODEL_FORWARD",
+        "kind": "memset:0",
+        "bytes": 91904
+      }
+    ]
+  }
+}

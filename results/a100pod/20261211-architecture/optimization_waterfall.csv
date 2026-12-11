@@ -1,0 +1,5 @@
+change,before_s,after_s,saved_s,status
+Research prompt-window MTP,240.26,210.99,29.27,MEASURED same-Pod T2
+"Research prompt-window MTP, prefill-bearing steps",154.54,154.57,-0.03,MEASURED same-Pod T2
+Final-row elimination and shared KV combined,231.78,244.84,-13.06,MEASURED same-Pod T2
+Host-backed exact prefill,,,,NOT MEASURED full runtime; RTX 5080 and A100 diagnostic microbench
