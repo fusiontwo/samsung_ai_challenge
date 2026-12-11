@@ -41,6 +41,13 @@ official Q&A 2026-12-10). Full rules: `docs/competition_rules.md`; allowed/forbi
 `make setup | doctor | test | build | validate-image | baseline-vllm | baseline-sglang | bench-official |
 bench-single | bench-stress | profile | compare | release-check` — see `Makefile` header for variables.
 
+## Shared A100 operating rule
+
+The lab shares a scarce A100. Keep it OFF while planning, writing code, building artifacts locally, or analyzing
+results. Prepare the queue, inputs, and a termination deadline before requesting a Pod. Turn the A100 ON only for
+an approved measurement, compilation, profiling, or validation window. Copy the evidence, release the allocation
+immediately, and verify that the Pod has stopped through the authenticated API. Apply this rule to every account.
+
 ## Validity criteria for any reported number
 - Label the GPU. Numbers from the dev box (RTX 5080 16GB, needs CPU offload) are **functional only**, never A100 claims.
 - A result is VALID only if `benchmarks/evaluation/gates.py` says so against a BF16/BF16 reference of the same workload.

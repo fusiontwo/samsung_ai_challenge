@@ -1,0 +1,5 @@
+extends: /opt/hermes/configs/production/submission.yaml
+name: exp-v135-short-control
+hermes:
+  env:
+    HERMES_STREAM_TRACE: "1"

@@ -1,0 +1,5 @@
+extends: ../../baseline/ref_bf16_uncapped_cold.yaml
+name: exp-v135-short-reference
+hermes:
+  env:
+    HERMES_STREAM_TRACE: "1"

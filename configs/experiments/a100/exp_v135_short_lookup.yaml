@@ -1,0 +1,12 @@
+extends: exp_v135_short_control.yaml
+name: exp-v135-short-lookup
+vllm_args:
+  speculative_config:
+    method: ngram
+    num_speculative_tokens: 3
+    prompt_lookup_min: 2
+    prompt_lookup_max: 4
+hermes:
+  env:
+    HERMES_PTH_DEC_SPEC: "2"
+    HERMES_PTH_DEC_RAGGED: "1"

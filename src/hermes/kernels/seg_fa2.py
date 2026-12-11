@@ -206,11 +206,13 @@ class SegFA2:
         return self._k, self._v
 
     def run_one(self, q, k_cache, v_cache, pages, ctx_len: int, chunk_len: int, sm_scale: float,
-                k_scale: float, v_scale: float, out: torch.Tensor, acc=None, lse_acc=None, seg_out=None):
+                k_scale: float, v_scale: float, out: torch.Tensor, acc=None, lse_acc=None, seg_out=None,
+                *, page_source=None):
         """q: [C, HQ, D] bf16; caches [num_pages, H, PAGE, D]; pages: int32 page ids of this request (>= L tokens).
         Writes out[:C] (bf16). C < chunk_len means q holds only the LAST C query rows of the chunk (LL-DCE): the key
         segmentation is unchanged and FA2's bottom-right causal mask aligns the rows to the end of the chunk, so each
-        computed row gets exactly the same keys, segments and merge order as in the full call."""
+        computed row gets exactly the same keys, segments and merge order as in the full call.
+        A diagnostic page source can stage the same KV records before each segment is used."""
         from vllm.vllm_flash_attn import flash_attn_varlen_func
         attention = self.attention or flash_attn_varlen_func
         C, HQ, D = q.shape
@@ -227,7 +229,7 @@ class SegFA2:
                 self.run_one(q[s - t0:b - t0], k_cache, v_cache, pages, ctx_len + a, b - a, sm_scale, k_scale,
                              v_scale, out[s - t0:b - t0], acc=None if acc is None else acc[:b - s],
                              lse_acc=None if lse_acc is None else lse_acc[:, :b - s],
-                             seg_out=None if seg_out is None else seg_out[:b - s])
+                             seg_out=None if seg_out is None else seg_out[:b - s], page_source=page_source)
             return out
         if C > self.QC:
             # query sub-chunks: sub-chunk [a, b) sees keys [0, ctx_len + b) = context [0, ctx_len + a) + itself causal
@@ -236,15 +238,19 @@ class SegFA2:
                 self.run_one(q[a:b], k_cache, v_cache, pages, ctx_len + a, b - a, sm_scale, k_scale, v_scale,
                              out[a:b], acc=None if acc is None else acc[:b - a],
                              lse_acc=None if lse_acc is None else lse_acc[:, :b - a],
-                             seg_out=None if seg_out is None else seg_out[:b - a])
+                             seg_out=None if seg_out is None else seg_out[:b - a], page_source=page_source)
             return out
         k_buf, v_buf = self._scratch(max(self.S, chunk_len))
         dev = q.device
         cu_q = self._cu_seqlens(C)
         if ctx_len == 0:
             # no context: one causal call straight into the output (single segment, no merge)
-            kk = gather_dequant(k_cache, pages, 0, chunk_len, k_scale, k_buf)
-            vv = gather_dequant(v_cache, pages, 0, chunk_len, v_scale, v_buf)
+            if page_source is None:
+                kk = gather_dequant(k_cache, pages, 0, chunk_len, k_scale, k_buf)
+                vv = gather_dequant(v_cache, pages, 0, chunk_len, v_scale, v_buf)
+            else:
+                page_source.begin([(0, chunk_len, True)])
+                kk, vv = page_source.gather(0, chunk_len, k_buf, v_buf)
             attention(q, kk, vv, max_seqlen_q=C, cu_seqlens_q=cu_q, max_seqlen_k=chunk_len,
                                    cu_seqlens_k=self._cu_seqlens(chunk_len), causal=True, softmax_scale=sm_scale,
                                    out=out[:C], fa_version=2)
@@ -259,11 +265,16 @@ class SegFA2:
         bounds = [(ctx_len, L, True)]
         for a in range(0, ctx_len, self.S):
             bounds.append((a, min(a + self.S, ctx_len), False))
+        if page_source is not None:
+            page_source.begin(bounds)
         qrep = None
         for a, b, causal in bounds:
             n = b - a
-            kk = gather_dequant(k_cache, pages, a, n, k_scale, k_buf)
-            vv = gather_dequant(v_cache, pages, a, n, v_scale, v_buf)
+            if page_source is None:
+                kk = gather_dequant(k_cache, pages, a, n, k_scale, k_buf)
+                vv = gather_dequant(v_cache, pages, a, n, v_scale, v_buf)
+            else:
+                kk, vv = page_source.gather(a, n, k_buf, v_buf)
             # no packing for LL-DCE row subsets (C < chunk_len): they must keep the full call's merge order
             # (bit-identical rows); packing is for genuine short chunks
             p = 1 if causal or C < chunk_len else self._pack_factor(C, n)

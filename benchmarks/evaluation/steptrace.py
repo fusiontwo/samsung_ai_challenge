@@ -15,7 +15,9 @@ def main():
             i = line.find("[hermes] step ")
             if i >= 0:
                 try:
-                    rows.append([float(x) for x in line[i + 14:].strip().split(",")])
+                    fields = line[i + 14:].strip().split(",")
+                    if len(fields) >= 8:
+                        rows.append([float(x) for x in fields[:8]])
                 except ValueError:
                     pass
         if not rows:
