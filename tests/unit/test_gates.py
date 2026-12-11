@@ -134,3 +134,15 @@ def test_a_failed_reference_request_is_not_a_zero_baseline(tmp_path):
     assert r["reference_failures"] == ["k/1/0"] and r["verdict"] == "INVALID"
     assert not r["checks"]["mean_accuracy"] and not r["checks"]["min_accuracy"]
     assert evaluate(run(tmp_path, "ok", [0.5, 0.4], peak=20.0), single, single, OFFICIAL)["reference_failures"] == []
+
+
+def test_a_candidate_tpot_of_zero_is_checked_and_passes(tmp_path):
+    """The client reports 0.0 ms when the end of the body follows the first text within 0.05 ms per token (all
+    tokens in one chunk). 0.0 <= 10 x any reference: a pass, not an unchecked SLO (was UNKNOWN -> INVALID). A
+    reference of 0.0 stays unchecked (its limit is below the reporting resolution)."""
+    ref = run(tmp_path, "ref", [0.5, 0.4])
+    r = evaluate(run(tmp_path, "c1", [0.5, 0.4], tpot=[10, 0.0], peak=20.0), ref, ref, OFFICIAL)
+    assert r["slo"]["status"] == "PASS" and r["verdict"] == "VALID" and r["worst_tpot_ratio"] == [1.0, "k/0/0"]
+    zero_ref = run(tmp_path, "zref", [0.5, 0.4], tpot=[10, 0.0])
+    r = evaluate(run(tmp_path, "c2", [0.5, 0.4], peak=20.0), zero_ref, zero_ref, OFFICIAL)
+    assert r["slo"]["unchecked"] == [{"id": "k/1/0", "metric": "tpot"}] and r["verdict"] == "INVALID"

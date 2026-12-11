@@ -68,8 +68,10 @@ def ratio(c, r):
     return (c or 0.0) / r
 
 
-def has_latency(value) -> bool:
-    return isinstance(value, (float, int)) and math.isfinite(value) and value > 0
+def has_latency(value, zero_ok: bool = False) -> bool:
+    """A usable reported latency. zero_ok: a candidate value of 0.0 (the client's rounding of a TPOT below 0.05 ms)
+    meets any limit; a reference of 0.0 does not give a usable limit at the reported resolution."""
+    return isinstance(value, (float, int)) and math.isfinite(value) and (value >= 0 if zero_ok else value > 0)
 
 
 def other_prompts(cand: dict, base: dict) -> list:
@@ -120,7 +122,7 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
                     r.get("output_tokens") is not None and r["output_tokens"] <= 1 for r in (c, s)
                 ):
                     continue
-                if not (has_latency(c.get(key)) and has_latency(s.get(key))):
+                if not (has_latency(c.get(key), zero_ok=True) and has_latency(s.get(key))):
                     unchecked.append({"id": i, "metric": metric})
                     continue
                 ratios.append((c[key] / s[key], i))
