@@ -1,0 +1,159 @@
+{
+ "campaign_id": "20261211-exact",
+ "target_gpu_sku": [
+  {
+   "sku": "A100 40GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/40-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/40-secure.json"
+   ],
+   "note": "40GB preferred"
+  },
+  {
+   "sku": "A100 80GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/80-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/80-secure.json"
+   ],
+   "note": "40GB preferred"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 54,
+  "usd_per_hour": 2.09,
+  "approved_by": "User",
+  "approved_at": "2026-12-11 KST"
+ },
+ "maximum_runtime": {
+  "cap_min": 46,
+  "deadman_min": 54
+ },
+ "images": {
+  "candidate": "v1.3.5-exact2",
+  "control": "v1.3.2-rc11",
+  "research": "v1.3.4-mtpw2"
+ },
+ "runtime_configs": [
+  "experiments/a100/exp_v135_t2_mtpw_timeline.yaml",
+  "experiments/a100/exp_v135_t2_timeline.yaml",
+  "experiments/a100/exp_v135_profile.yaml",
+  "experiments/a100/exp_v135_exact_rows.yaml",
+  "experiments/a100/exp_v132_streamtrace.yaml"
+ ],
+ "reference_ids": {},
+ "workload_ids": {
+  "burst": "T2 unchanged 60 concurrent requests",
+  "profile": "same T2 entire burst",
+  "stream": "independent cold reference short answer with another long input"
+ },
+ "queues": [
+  "scripts/runpod/q41_hx_exact.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "setup",
+   "queue": "scripts/runpod/q41_hx_exact.sh",
+   "what": "Pinned A100 provider base setup",
+   "est_min": 5,
+   "decides": "Exact checkpoint and image overlays"
+  },
+  {
+   "run": "mtpw-timeline",
+   "queue": "scripts/runpod/q41_hx_exact.sh",
+   "what": "Full T2 MTP-W timeline",
+   "est_min": 13,
+   "decides": "Dominant 154.6s path kernel decomposition"
+  },
+  {
+   "run": "fallback-only",
+   "queue": "scripts/runpod/q41_hx_exact.sh",
+   "what": "rc11 full or sampled trace if first capture fails",
+   "est_min": 8,
+   "decides": "Retain evidence under CUPTI limits"
+  },
+  {
+   "run": "burst-control",
+   "queue": "scripts/runpod/q41_hx_exact.sh",
+   "what": "Unprofiled rc11 T2 with scheduler trace",
+   "est_min": 6,
+   "decides": "Same-pod comparison substrate"
+  },
+  {
+   "run": "burst-exact",
+   "queue": "scripts/runpod/q41_hx_exact.sh",
+   "what": "Exact final-layer projection/MLP row elimination and shared K/V read",
+   "est_min": 7,
+   "decides": "Measured makespan reduction"
+  },
+  {
+   "run": "t2-timeline",
+   "queue": "scripts/runpod/q41_hx_exact.sh",
+   "what": "Full rc11 trace if time allows",
+   "est_min": 10,
+   "decides": "Unspeculated mixed versus prefill GPU time"
+  },
+  {
+   "run": "stream-timing",
+   "queue": "scripts/runpod/q41_hx_exact.sh",
+   "what": "Short response GPU-to-client trace if time allows",
+   "est_min": 4,
+   "decides": "TPOT completion attribution"
+  }
+ ],
+ "expected_measurements": [
+  "Full T2 exclusive GPU family intervals, active union, overlap, traced PCIe, CUDA/CPU and idle intervals",
+  "Unprofiled exact change in prefill-bearing time, makespan and output tokens",
+  "SSE drain and completion path"
+ ],
+ "stop_conditions": [
+  "Do not proceed past 54-minute creation cap; one minute charged for failed setup",
+  "Skip unprofiled candidate when control fails",
+  "Kernel timeline fallback when CUPTI fails",
+  "Host/KV experiments removed; zero recomputation on the T2"
+ ],
+ "fallback_conditions": [
+  "80GB PCIe only when 40GB PCIe creation fails"
+ ],
+ "artifact_output_path": "results/a100pod/20261211-exact",
+ "watchdog_configuration": {
+  "hard_cap_from_creation_min": 54
+ },
+ "derived": {
+  "git_commits": {
+   "head": "34df7250089ff55b361a3144e2177dd49d61b8b6",
+   "branch": "research/hx-final-1211",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.5-exact2",
+    "image_id": "sha256:c901c6df575bfd2189dbf16dbb956689c7cacdf2ba9c55ad11bfe87050e976cb",
+    "revision": "77b67428741c1677fd07538dbf56596ab3188c05",
+    "manifest_sha256": "e8b618b9946f4e919858f2335e428e1a1a6b9e17e4af02bc46893906d09c83ac"
+   },
+   "control": {
+    "bundle": "v1.3.2-rc11",
+    "image_id": "sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089",
+    "revision": "70aff86529a83d04e64dc9927aca0cefe86589e9",
+    "manifest_sha256": "2e6e6874f8f3ca445f9ae79e8bda4490921a269e1bbd57b5101579e0aff4ebae"
+   },
+   "research": {
+    "bundle": "v1.3.4-mtpw2",
+    "image_id": "sha256:9fbe7e57e234910de8b62a9e37e7f1a4f5ee99f4a053bda794774edad0a90096",
+    "revision": "44c30e31b05e8ab71f56c7a4018d6c1ab79ca34d",
+    "manifest_sha256": "e64510f8524af4713ca05ab48da0156b33e5557a26ddb413e0304b9b75ef99a3"
+   }
+  },
+  "config_sha256": {
+   "experiments/a100/exp_v135_t2_mtpw_timeline.yaml": "b23f42827fef33c644a7f5f6b3e1fba197d74130578962908614888ed1de5e2b",
+   "experiments/a100/exp_v135_t2_timeline.yaml": "1090e888d94ba567b40df5a2efac8c6ba91f58b7e4f1e2dc39ab7d8987065df1",
+   "experiments/a100/exp_v135_profile.yaml": "1834c65fc1dc8d70b6f12d5c6811eff385d7580640d2b4b8dbbee1a712d9b4f8",
+   "experiments/a100/exp_v135_exact_rows.yaml": "cbb203903a12efb14c765c304b2d0fa54da1784c1733661731919c1735f12a7a",
+   "experiments/a100/exp_v132_streamtrace.yaml": "8a0a7e67e1adcb6b8541668ca843f89f595651372377bd588bb91038880dd15f"
+  },
+  "reference_sha256": {},
+  "queue_sha256": {
+   "scripts/runpod/q41_hx_exact.sh": "8c204befb59e80b25c78282db9008d442e6eba1ad979a9d0c7f3422ceedfbe45"
+  }
+ }
+}

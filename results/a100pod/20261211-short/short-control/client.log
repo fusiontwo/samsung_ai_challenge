@@ -1,0 +1,8 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[probe] prime en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=7087.64 done_ms=7093.23
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=207.61 done_ms=215.1
+[probe] alone en_sum_blank/134/1 chunks=3 text_chunks=2 first_text_ms=211.28 done_ms=212.29
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=221.76 done_ms=227.25
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=261.09 done_ms=263.27
+[probe] alone en_sum_blank/134/1 chunks=5 text_chunks=3 first_text_ms=227.66 done_ms=242.57
+[probe] with-summary en_sum_blank/134/1 chunks=3 text_chunks=2 first_text_ms=241.46 done_ms=242.85

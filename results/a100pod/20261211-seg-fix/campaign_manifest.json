@@ -1,0 +1,86 @@
+{
+ "campaign_id": "20261211-seg-fix",
+ "target_gpu_sku": [
+  {
+   "sku": "A100 40GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/40-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/40-secure.json"
+   ],
+   "note": "40GB PCIe preferred"
+  },
+  {
+   "sku": "A100 80GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/80-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/80-secure.json"
+   ],
+   "note": "40GB PCIe preferred"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 5,
+  "usd_per_hour": 2.09,
+  "approved_by": "User",
+  "approved_at": "2026-12-11 KST"
+ },
+ "maximum_runtime": {
+  "cap_min": 2,
+  "deadman_min": 5
+ },
+ "images": {
+  "candidate": "v1.3.5-rc1"
+ },
+ "runtime_configs": [],
+ "reference_ids": {},
+ "workload_ids": {
+  "micros": "Fixed LSE merge on original FA2 inputs and the same host-backed INT8 shapes"
+ },
+ "queues": [
+  "scripts/runpod/q48_hx_seg_fix.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "fix-segment",
+   "queue": "scripts/runpod/q48_hx_seg_fix.sh",
+   "what": "LSE read-before-write ordering regression",
+   "est_min": 2,
+   "decides": "numerical repeatability and staging exactness"
+  }
+ ],
+ "expected_measurements": [
+  "Four GPU kernel repeats per segment and four resident/host shape comparisons"
+ ],
+ "stop_conditions": [
+  "terminate immediately after collecting results",
+  "5 minute creation cutoff"
+ ],
+ "fallback_conditions": [
+  "Use 80GB PCIe only when 40GB PCIe is unavailable",
+  "REST exec transfer if public SSH unavailable"
+ ],
+ "artifact_output_path": "results/a100pod/20261211-seg-fix",
+ "watchdog_configuration": {
+  "hard_cap_from_creation_min": 5
+ },
+ "derived": {
+  "git_commits": {
+   "head": "359315fc55e7e99c05476058c88437493f4ab7d5",
+   "branch": "research/hx-final-1211",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.5-rc1",
+    "image_id": "sha256:80fb61e9302f23ca2330b3046916e48dccd4a604bffda9bf244d6407364c8209",
+    "revision": "729bfe9f9baba6e45b77fd4b9a65c93d6ffeda98",
+    "manifest_sha256": "7e404e222cec2c4929f075c89d1c7f126eb34afc60f1c5d0aa57774b755b582e"
+   }
+  },
+  "config_sha256": {},
+  "reference_sha256": {},
+  "queue_sha256": {
+   "scripts/runpod/q48_hx_seg_fix.sh": "7dc4f5e3632e7183a23491e1ddc5f1472ecbd48f1dd836b336ed712f8de4b460"
+  }
+ }
+}

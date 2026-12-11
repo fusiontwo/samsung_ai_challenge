@@ -1,0 +1,17 @@
+OVERLAY OK image=sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb files=172
+model_ro: not enforceable as root
+caches: cold (removed 1: /root/.cache/flashinfer)
+startup_s=340
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[bench] seed=20261201 requests=60
+[bench] connected: http://127.0.0.1:8000  models=['submission']
+[bench] stage 'sample': 60 requests
+
+stage         reqs  err   req/s  out tok/s    acc
+sample          60    0    0.11         17  0.849
+OVERALL         60    0    0.11         17  0.849
+
+[bench] results -> /root/hermes/results/a100pod/20261211-rc9-core/release-official/summary.json, /root/hermes/results/a100pod/20261211-rc9-core/release-official/requests.jsonl, /root/hermes/results/a100pod/20261211-rc9-core/release-official/tasks.log, /root/hermes/results/a100pod/20261211-rc9-core/release-official/tasks.json
+/root/hermes/results/a100pod/20261211-rc9-core/release-official: features ALL_ACTIVE (41/41 requested features active)
+IMAGE BENCH DONE mode=image-overlay image=sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb client=official startup_s=340 jit_cache=242->242 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-rc9-core/release-official

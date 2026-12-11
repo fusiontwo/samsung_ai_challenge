@@ -1,0 +1,14 @@
+OVERLAY OK image=sha256:94fe9a2bba0c331e404cbb88776110361ac892e4864bdc1c3f1a1ab4d648cb36 files=168
+ARM: config override /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml (not the release configuration)
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=70
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[probe] alone en_sum_blank/114/1 chunks=4 tokens=4
+[probe] alone en_sum_blank/39/1 chunks=6 tokens=5
+[probe] alone en_sum_blank/114/1 chunks=4 tokens=4
+[probe] alone en_sum_blank/39/1 chunks=6 tokens=5
+[probe] alone en_sum_blank/114/1 chunks=4 tokens=4
+[probe] alone en_sum_blank/39/1 chunks=6 tokens=5
+/root/hermes/results/a100pod/20261211-tpot-clock/bf16-clock: features ALL_ACTIVE (0/0 requested features active)
+IMAGE BENCH DONE mode=image-overlay-arm image=sha256:94fe9a2bba0c331e404cbb88776110361ac892e4864bdc1c3f1a1ab4d648cb36 client=streamprobe:ids=en_sum_blank/114/1,en_sum_blank/39/1;repeat=3 startup_s=70 jit_cache=202->202 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-tpot-clock/bf16-clock

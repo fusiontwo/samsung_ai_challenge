@@ -1,0 +1,1 @@
+| w03s-base | not_sustainable | 453.8462 | 0.00 | +503.3522 (+102%) | 60 | 100% R1 BF16 cold uncapped (official definition) | backlog grows: slope +503.3522 req/s = 102% of the arrival rate (tolerance 10%) |

@@ -1,0 +1,260 @@
+{
+  "gpu": "RTX 5080",
+  "m": 7617,
+  "scope": "warmed packed BF16 gate/up plus stock/fused SiLU",
+  "stock": [
+    {
+      "kernel": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x256_32x4_tn_align8>(Params)",
+      "counters": {
+        "dram__bytes_op_read.avg": "319059296",
+        "dram__bytes_op_read.max": "319285504",
+        "dram__bytes_op_read.min": "318892032",
+        "dram__bytes_op_read.sum": "2552474368",
+        "dram__bytes_op_write.avg": "46212832",
+        "dram__bytes_op_write.max": "46260992",
+        "dram__bytes_op_write.min": "46161408",
+        "dram__bytes_op_write.sum": "369702656",
+        "gpu__time_duration.avg": "14209248",
+        "gpu__time_duration.max": "14209248",
+        "gpu__time_duration.min": "14209248",
+        "gpu__time_duration.sum": "14209248",
+        "launch__registers_per_thread": "230",
+        "launch__registers_per_thread_allocated": "232",
+        "launch__shared_mem_per_block": "82944",
+        "launch__shared_mem_per_block_allocated": "82944",
+        "launch__shared_mem_per_block_driver": "1024",
+        "launch__shared_mem_per_block_dynamic": "81920",
+        "launch__shared_mem_per_block_static": "0",
+        "lts__t_sector_hit_rate.pct": "90.74",
+        "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_active": "97.85",
+        "sm__pipe_tensor_cycles_active.max.pct_of_peak_sustained_active": "98.47",
+        "sm__pipe_tensor_cycles_active.min.pct_of_peak_sustained_active": "97.74",
+        "sm__pipe_tensor_cycles_active.sum.pct_of_peak_sustained_active": "97.85",
+        "smsp__warps_eligible.avg.per_cycle_active": "0.09",
+        "smsp__warps_eligible.max.per_cycle_active": "0.09",
+        "smsp__warps_eligible.min.per_cycle_active": "0.09",
+        "smsp__warps_eligible.sum.per_cycle_active": "31.30"
+      }
+    },
+    {
+      "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &vllm::silu_kernel<c10::BFloat16>, &vllm::packed_silu_kernel<__nv_bfloat162>, 1, 1, 0, 1>(T1 *, const T1 *, int, float, float, float)",
+      "counters": {
+        "dram__bytes_op_read.avg": "46804160",
+        "dram__bytes_op_read.max": "46805760",
+        "dram__bytes_op_read.min": "46802688",
+        "dram__bytes_op_read.sum": "374433280",
+        "dram__bytes_op_write.avg": "19112704",
+        "dram__bytes_op_write.max": "19241728",
+        "dram__bytes_op_write.min": "18989568",
+        "dram__bytes_op_write.sum": "152901632",
+        "gpu__time_duration.avg": "615520",
+        "gpu__time_duration.max": "615520",
+        "gpu__time_duration.min": "615520",
+        "gpu__time_duration.sum": "615520",
+        "launch__registers_per_thread": "37",
+        "launch__registers_per_thread_allocated": "40",
+        "launch__shared_mem_per_block": "1024",
+        "launch__shared_mem_per_block_allocated": "1024",
+        "launch__shared_mem_per_block_driver": "1024",
+        "launch__shared_mem_per_block_dynamic": "0",
+        "launch__shared_mem_per_block_static": "0",
+        "lts__t_sector_hit_rate.pct": "0.03",
+        "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_active": "0",
+        "sm__pipe_tensor_cycles_active.max.pct_of_peak_sustained_active": "0",
+        "sm__pipe_tensor_cycles_active.min.pct_of_peak_sustained_active": "0",
+        "sm__pipe_tensor_cycles_active.sum.pct_of_peak_sustained_active": "0",
+        "smsp__warps_eligible.avg.per_cycle_active": "0.24",
+        "smsp__warps_eligible.max.per_cycle_active": "0.27",
+        "smsp__warps_eligible.min.per_cycle_active": "0.22",
+        "smsp__warps_eligible.sum.per_cycle_active": "80.45"
+      }
+    }
+  ],
+  "units": {
+    "dram__bytes_op_read.avg": "byte",
+    "dram__bytes_op_read.max": "byte",
+    "dram__bytes_op_read.min": "byte",
+    "dram__bytes_op_read.sum": "byte",
+    "dram__bytes_op_write.avg": "byte",
+    "dram__bytes_op_write.max": "byte",
+    "dram__bytes_op_write.min": "byte",
+    "dram__bytes_op_write.sum": "byte",
+    "gpu__time_duration.avg": "ns",
+    "gpu__time_duration.max": "ns",
+    "gpu__time_duration.min": "ns",
+    "gpu__time_duration.sum": "ns",
+    "launch__registers_per_thread": "register/thread",
+    "launch__registers_per_thread_allocated": "register/thread",
+    "launch__shared_mem_per_block": "byte/block",
+    "launch__shared_mem_per_block_allocated": "byte/block",
+    "launch__shared_mem_per_block_driver": "byte/block",
+    "launch__shared_mem_per_block_dynamic": "byte/block",
+    "launch__shared_mem_per_block_static": "byte/block",
+    "lts__t_sector_hit_rate.pct": "%",
+    "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_active": "%",
+    "sm__pipe_tensor_cycles_active.max.pct_of_peak_sustained_active": "%",
+    "sm__pipe_tensor_cycles_active.min.pct_of_peak_sustained_active": "%",
+    "sm__pipe_tensor_cycles_active.sum.pct_of_peak_sustained_active": "%",
+    "smsp__warps_eligible.avg.per_cycle_active": "warp",
+    "smsp__warps_eligible.max.per_cycle_active": "warp",
+    "smsp__warps_eligible.min.per_cycle_active": "warp",
+    "smsp__warps_eligible.sum.per_cycle_active": "warp"
+  },
+  "stock_cuda_chain": {
+    "scope": "CUDA activity and enqueue correlations; longest known dependency chain, excluding idle gaps",
+    "unattributed_gpu_launches": 0,
+    "overlapping_same_stream_activities": 0,
+    "unresolved_dependency_classes": [
+      "CUDA events across streams",
+      "request/cache readiness",
+      "host waits"
+    ],
+    "known_chain_duration_ns": 14175847,
+    "critical_path": [
+      0,
+      1,
+      3
+    ],
+    "nodes": [
+      {
+        "id": 0,
+        "start_ns": 29018941,
+        "end_ns": 29018941,
+        "operation": "cuLaunchKernel",
+        "domain": "cpu_enqueue",
+        "stream": null
+      },
+      {
+        "id": 1,
+        "start_ns": 29128717,
+        "end_ns": 42684625,
+        "operation": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x256_32x4_tn_align8>(T1::Params)",
+        "domain": "cuda_activity",
+        "stream": [
+          281476268556288,
+          1,
+          0,
+          7
+        ]
+      },
+      {
+        "id": 2,
+        "start_ns": 29106504,
+        "end_ns": 29106504,
+        "operation": "cudaLaunchKernel_v7000",
+        "domain": "cpu_enqueue",
+        "stream": null
+      },
+      {
+        "id": 3,
+        "start_ns": 42686673,
+        "end_ns": 43306612,
+        "operation": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &vllm::silu_kernel<c10::BFloat16>, &vllm::packed_silu_kernel<__nv_bfloat162>, (bool)1, (bool)1, (bool)0, (bool)1>(T1 *, const T1 *, int, float, float, float)",
+        "domain": "cuda_activity",
+        "stream": [
+          281476268556288,
+          1,
+          0,
+          7
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "source": 0,
+        "target": 1,
+        "dependency": "CUPTI launch correlation"
+      },
+      {
+        "source": 2,
+        "target": 3,
+        "dependency": "CUPTI launch correlation"
+      },
+      {
+        "source": 1,
+        "target": 3,
+        "dependency": "CUDA stream order"
+      }
+    ]
+  },
+  "fused": [
+    {
+      "kernel": "fused_swiglu",
+      "counters": {
+        "dram__bytes_op_read.avg": "214343904",
+        "dram__bytes_op_read.max": "214383360",
+        "dram__bytes_op_read.min": "214300416",
+        "dram__bytes_op_read.sum": "1714751232",
+        "dram__bytes_op_write.avg": "24140384",
+        "dram__bytes_op_write.max": "24145408",
+        "dram__bytes_op_write.min": "24133376",
+        "dram__bytes_op_write.sum": "193123072",
+        "gpu__time_duration.avg": "14182912",
+        "gpu__time_duration.max": "14182912",
+        "gpu__time_duration.min": "14182912",
+        "gpu__time_duration.sum": "14182912",
+        "launch__registers_per_thread": "140",
+        "launch__registers_per_thread_allocated": "144",
+        "launch__shared_mem_per_block": "50176",
+        "launch__shared_mem_per_block_allocated": "50176",
+        "launch__shared_mem_per_block_driver": "1024",
+        "launch__shared_mem_per_block_dynamic": "49152",
+        "launch__shared_mem_per_block_static": "0",
+        "lts__t_sector_hit_rate.pct": "94.75",
+        "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_active": "97.75",
+        "sm__pipe_tensor_cycles_active.max.pct_of_peak_sustained_active": "98.01",
+        "sm__pipe_tensor_cycles_active.min.pct_of_peak_sustained_active": "97.65",
+        "sm__pipe_tensor_cycles_active.sum.pct_of_peak_sustained_active": "97.75",
+        "smsp__warps_eligible.avg.per_cycle_active": "0.11",
+        "smsp__warps_eligible.max.per_cycle_active": "0.11",
+        "smsp__warps_eligible.min.per_cycle_active": "0.11",
+        "smsp__warps_eligible.sum.per_cycle_active": "37.55"
+      }
+    }
+  ],
+  "fused_cuda_chain": {
+    "scope": "CUDA activity and enqueue correlations; longest known dependency chain, excluding idle gaps",
+    "unattributed_gpu_launches": 0,
+    "overlapping_same_stream_activities": 0,
+    "unresolved_dependency_classes": [
+      "CUDA events across streams",
+      "request/cache readiness",
+      "host waits"
+    ],
+    "known_chain_duration_ns": 13523813,
+    "critical_path": [
+      0,
+      1
+    ],
+    "nodes": [
+      {
+        "id": 0,
+        "start_ns": 29169897,
+        "end_ns": 29169897,
+        "operation": "cuLaunchKernelEx",
+        "domain": "cpu_enqueue",
+        "stream": null
+      },
+      {
+        "id": 1,
+        "start_ns": 29279386,
+        "end_ns": 42803199,
+        "operation": "fused_swiglu",
+        "domain": "cuda_activity",
+        "stream": [
+          281476268556288,
+          1,
+          0,
+          7
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "source": 0,
+        "target": 1,
+        "dependency": "CUPTI launch correlation"
+      }
+    ]
+  }
+}

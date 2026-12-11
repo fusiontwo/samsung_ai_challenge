@@ -1,0 +1,16 @@
+OVERLAY OK image=sha256:39c4c0dcb0571df2a5b0eb52a5260abf9f536769e2399679e09bd0e9a6901078 files=168
+ARM: config override /root/hermes/configs/experiments/a100/exp_v135_short_control.yaml (not the release configuration)
+model_ro: not enforceable as root
+caches: cold (removed 1: /root/.cache/flashinfer)
+startup_s=355
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[probe] prime en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=7360.63 done_ms=7372.11
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=175.98 done_ms=186.0
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=166.26 done_ms=176.9
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=175.26 done_ms=186.51
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=177.91 done_ms=184.78
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=158.89 done_ms=170.91
+[probe] with-summary en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=178.09 done_ms=188.7
+/root/hermes/results/a100pod/20261211-lookup-capacity/short-lookup-small: features ALL_ACTIVE (37/37 requested features active)
+IMAGE BENCH DONE mode=image-overlay-arm image=sha256:39c4c0dcb0571df2a5b0eb52a5260abf9f536769e2399679e09bd0e9a6901078 client=streamprobe:prime=en_sum_blank/134/1;repeat=5;with=en_sum/134/0;with_ids=en_sum_blank/134/1;ids=en_sum_blank/134/1 startup_s=355 jit_cache=266->266 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-lookup-capacity/short-lookup-small

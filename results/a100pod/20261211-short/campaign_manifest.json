@@ -1,0 +1,132 @@
+{
+ "campaign_id": "20261211-short",
+ "target_gpu_sku": [
+  {
+   "sku": "A100 40GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/40-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/40-secure.json"
+   ],
+   "note": "40GB PCIe preferred"
+  },
+  {
+   "sku": "A100 80GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/80-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/80-secure.json"
+   ],
+   "note": "40GB PCIe preferred"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 40,
+  "usd_per_hour": 2.09,
+  "approved_by": "User",
+  "approved_at": "2026-12-11 KST"
+ },
+ "maximum_runtime": {
+  "cap_min": 32,
+  "deadman_min": 40
+ },
+ "images": {
+  "candidate": "v1.3.5-rc1"
+ },
+ "runtime_configs": [
+  "experiments/a100/exp_v135_short_reference.yaml",
+  "experiments/a100/exp_v135_short_control.yaml",
+  "experiments/a100/exp_v135_short_lookup.yaml"
+ ],
+ "reference_ids": {
+  "short": {
+   "run": "short-reference",
+   "config": "configs/experiments/a100/exp_v135_short_reference.yaml"
+  }
+ },
+ "workload_ids": {
+  "short": "unchanged public request en_sum_blank/134/1, single cold reference and stock/lookup A/B",
+  "micro": "representative actual shape synthetic INT8 NVTX micro experiment"
+ },
+ "queues": [
+  "scripts/runpod/q43_hx_short.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "setup",
+   "queue": "scripts/runpod/q43_hx_short.sh",
+   "what": "application and model validation",
+   "est_min": 5,
+   "decides": "started supported GPU"
+  },
+  {
+   "run": "short-reference",
+   "queue": "scripts/runpod/q43_hx_short.sh",
+   "what": "five unchanged BF16 single cold requests",
+   "est_min": 6,
+   "decides": "clock-aligned TPOT reference variance"
+  },
+  {
+   "run": "short-control",
+   "queue": "scripts/runpod/q43_hx_short.sh",
+   "what": "same image, prime and overlap with real summary",
+   "est_min": 7,
+   "decides": "engine through client EOF"
+  },
+  {
+   "run": "short-lookup",
+   "queue": "scripts/runpod/q43_hx_short.sh",
+   "what": "allowed same-request proposal with target verification",
+   "est_min": 8,
+   "decides": "output equality and TPOT risk"
+  },
+  {
+   "run": "host-prefill-micro",
+   "queue": "scripts/runpod/q43_hx_short.sh",
+   "what": "bounded two-buffer host KV DMA with exact attention",
+   "est_min": 5,
+   "decides": "A100 latency and byte budget"
+  }
+ ],
+ "expected_measurements": [
+  "engine, IPC, detokenization, SSE and client completion times",
+  "model-verified prompt lookup acceptance and output fidelity",
+  "resident and staged attention latency, overlap feasibility, byte counts"
+ ],
+ "stop_conditions": [
+  "Hard cutoff 40 minutes from creation",
+  "Stop immediately when queue completes"
+ ],
+ "fallback_conditions": [
+  "Use 80GB PCIe only when 40GB PCIe is unavailable",
+  "REST exec transfer if public SSH unavailable"
+ ],
+ "artifact_output_path": "results/a100pod/20261211-short",
+ "watchdog_configuration": {
+  "hard_cap_from_creation_min": 40
+ },
+ "derived": {
+  "git_commits": {
+   "head": "8c8549bad02554a148a0740563d4fe9dcf3ddad1",
+   "branch": "research/hx-final-1211",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.5-rc1",
+    "image_id": "sha256:80fb61e9302f23ca2330b3046916e48dccd4a604bffda9bf244d6407364c8209",
+    "revision": "729bfe9f9baba6e45b77fd4b9a65c93d6ffeda98",
+    "manifest_sha256": "7e404e222cec2c4929f075c89d1c7f126eb34afc60f1c5d0aa57774b755b582e"
+   }
+  },
+  "config_sha256": {
+   "experiments/a100/exp_v135_short_reference.yaml": "546c31af906d18fd46d4c107344adf3a9fee9cc4d9e1c1428dc0e9622e8b9453",
+   "experiments/a100/exp_v135_short_control.yaml": "2f795d22b1a453fcc38791e912ab0ea375836c89ea6e95b96a493d2b997d7fee",
+   "experiments/a100/exp_v135_short_lookup.yaml": "9d03d66faf8909c501016b5183bd07a92cef7046701f5abcb8bb9d43657f4168"
+  },
+  "reference_sha256": {
+   "short": "546c31af906d18fd46d4c107344adf3a9fee9cc4d9e1c1428dc0e9622e8b9453"
+  },
+  "queue_sha256": {
+   "scripts/runpod/q43_hx_short.sh": "b0746d33f0d8e2b311dff0d2b899e89dc0c138972c3ce79c63d9b43ccff06806"
+  }
+ }
+}

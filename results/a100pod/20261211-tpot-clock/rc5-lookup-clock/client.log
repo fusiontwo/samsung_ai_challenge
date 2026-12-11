@@ -1,0 +1,12 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[probe] alone en_sum_blank/114/1 chunks=3 tokens=4
+[probe] alone en_sum_blank/39/1 chunks=5 tokens=5
+[probe] alone en_sum_blank/114/1 chunks=3 tokens=4
+[probe] alone en_sum_blank/39/1 chunks=5 tokens=5
+[probe] with-summary en_sum_blank/114/1 chunks=3 tokens=4
+[probe] paced en_sum_next/114/0 chunks=18 tokens=35
+[probe] paced en_sum/114/0 chunks=950 tokens=1056
+[probe] paced en_sum_next/114/1 chunks=7 tokens=14
+[probe] paced en_sum_next/114/2 chunks=17 tokens=32
+[probe] paced en_sum_blank/114/0 chunks=3 tokens=4
+[probe] paced en_sum_blank/114/1 chunks=3 tokens=4

@@ -1,0 +1,126 @@
+{
+ "campaign_id": "20261211-mtpw",
+ "target_gpu_sku": [
+  {
+   "sku": "A100 40GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/40-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/40-secure.json"
+   ],
+   "note": "40GB preferred"
+  },
+  {
+   "sku": "A100 80GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/80-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/80-secure.json"
+   ],
+   "note": "40GB preferred"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 45,
+  "usd_per_hour": 2.09,
+  "approved_by": "User",
+  "approved_at": "2026-12-11 KST"
+ },
+ "maximum_runtime": {
+  "cap_min": 37,
+  "deadman_min": 45
+ },
+ "images": {
+  "candidate": "v1.3.2-rc11",
+  "arm": "v1.3.4-mtpw2"
+ },
+ "runtime_configs": [
+  "experiments/a100/exp_v134_mtpw.yaml",
+  "baseline/ref_bf16_uncapped_cold.yaml"
+ ],
+ "reference_ids": {
+  "R1": {
+   "config": "configs/baseline/ref_bf16_uncapped_cold.yaml",
+   "definition": "Same pod, uncapped BF16, every request alone and cold"
+  }
+ },
+ "workload_ids": {
+  "T2": "stress:--scenario t2-burst",
+  "R1": "single"
+ },
+ "queues": [
+  "scripts/runpod/q40_mtpw.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "setup",
+   "queue": "scripts/runpod/q40_mtpw.sh",
+   "what": "model and image overlay registration",
+   "est_min": 5,
+   "decides": "model and image overlay registration"
+  },
+  {
+   "run": "w03s-mtpw",
+   "queue": "scripts/runpod/q40_mtpw.sh",
+   "what": "MTP-W first burst",
+   "est_min": 8,
+   "decides": "MTP-W first burst"
+  },
+  {
+   "run": "w03s-base",
+   "queue": "scripts/runpod/q40_mtpw.sh",
+   "what": "same-image rc11 configuration burst",
+   "est_min": 6,
+   "decides": "same-image rc11 configuration burst"
+  },
+  {
+   "run": "ref-cold",
+   "queue": "scripts/runpod/q40_mtpw.sh",
+   "what": "same-pod sequential uncapped baseline",
+   "est_min": 22,
+   "decides": "same-pod sequential uncapped baseline"
+  }
+ ],
+ "expected_measurements": [
+  "joint SLO, peak memory, compile count, output-normalized QPS, accepted tokens per forward"
+ ],
+ "stop_conditions": [
+  "candidate setup/feature failure; deadline or budget reached"
+ ],
+ "fallback_conditions": [
+  "80GB PCIe only when 40GB PCIe creation fails"
+ ],
+ "artifact_output_path": "results/a100pod/20261211-mtpw",
+ "watchdog_configuration": {
+  "hard_cap_from_creation_min": 45
+ },
+ "derived": {
+  "git_commits": {
+   "head": "cbae2510eddd9e8a18f4e81f6ec2157c1ca064ec",
+   "branch": "research/hx-mtpw-1211",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.2-rc11",
+    "image_id": "sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089",
+    "revision": "70aff86529a83d04e64dc9927aca0cefe86589e9",
+    "manifest_sha256": "2e6e6874f8f3ca445f9ae79e8bda4490921a269e1bbd57b5101579e0aff4ebae"
+   },
+   "arm": {
+    "bundle": "v1.3.4-mtpw2",
+    "image_id": "sha256:9fbe7e57e234910de8b62a9e37e7f1a4f5ee99f4a053bda794774edad0a90096",
+    "revision": "44c30e31b05e8ab71f56c7a4018d6c1ab79ca34d",
+    "manifest_sha256": "e64510f8524af4713ca05ab48da0156b33e5557a26ddb413e0304b9b75ef99a3"
+   }
+  },
+  "config_sha256": {
+   "experiments/a100/exp_v134_mtpw.yaml": "0693608c29f7b12c8b38bd20860a5391d21eb80c16692f8d2b100e8677a96bc2",
+   "baseline/ref_bf16_uncapped_cold.yaml": "7ce8d76aae5cf64cf89779ff442a00c5d39dcc3efaa87f9cac294d7643c1a38a"
+  },
+  "reference_sha256": {
+   "R1": "7ce8d76aae5cf64cf89779ff442a00c5d39dcc3efaa87f9cac294d7643c1a38a"
+  },
+  "queue_sha256": {
+   "scripts/runpod/q40_mtpw.sh": "94818aa3802bbcea26d14416c1f7a1e6616014baa6626f946e34f25501869546"
+  }
+ }
+}

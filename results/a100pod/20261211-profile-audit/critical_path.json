@@ -1,0 +1,519 @@
+{
+  "sources": {
+    "engine": "/home/yereum/proj/samsung_ai_challenge/results/a100pod/20261211-mtpw/w03s-base",
+    "gpu": "/home/yereum/proj/samsung_ai_challenge/results/a100pod/20261211-exact/t2-timeline",
+    "validation": "/home/yereum/proj/samsung_ai_challenge/results/a100pod/20261211-rc6-final/release-burst",
+    "model": "/home/yereum/proj/samsung_ai_challenge/results/a100pod/20261211-architecture"
+  },
+  "engine": {
+    "run": "results/a100pod/20261211-mtpw/w03s-base",
+    "anchor": {
+      "t0_mono": 1994624.4753,
+      "epoch_offset": null,
+      "note": "t0 = start of the first prefill step of the burst; client send time is earlier by the API tokenization of the first request (NOT MEASURED, est. < 1 s)"
+    },
+    "span_s": 239.75,
+    "client_makespan_s": 240.251,
+    "classes": {
+      "prefill-only": {
+        "steps": 44,
+        "s": 44.959,
+        "s_attr": 45.166,
+        "pf_tok": 287621,
+        "dec_tok": 0,
+        "s_short": 0.0,
+        "frac": 0.1875,
+        "frac_attr": 0.1884
+      },
+      "decode-only, blocked, policy (S6 budget/sprint, other)": {
+        "steps": 419,
+        "s": 9.946,
+        "s_attr": 6.291,
+        "pf_tok": 0,
+        "dec_tok": 705,
+        "s_short": 1.416,
+        "frac": 0.0415,
+        "frac_attr": 0.0262
+      },
+      "mixed": {
+        "steps": 147,
+        "s": 98.152,
+        "s_attr": 109.373,
+        "pf_tok": 950696,
+        "dec_tok": 236,
+        "s_short": 5.427,
+        "frac": 0.4094,
+        "frac_attr": 0.4562
+      },
+      "decode-only, blocked, kv-paced (admitted prefill waits for blocks)": {
+        "steps": 3289,
+        "s": 57.511,
+        "s_attr": 51.497,
+        "pf_tok": 0,
+        "dec_tok": 6993,
+        "s_short": 2.076,
+        "frac": 0.2399,
+        "frac_attr": 0.2148
+      },
+      "decode-only, blocked, kv-admission (head prompt does not fit)": {
+        "steps": 107,
+        "s": 2.212,
+        "s_attr": 1.883,
+        "pf_tok": 0,
+        "dec_tok": 237,
+        "s_short": 0.187,
+        "frac": 0.0092,
+        "frac_attr": 0.0079
+      },
+      "decode-only, blocked, held (S3, all waiting)": {
+        "steps": 750,
+        "s": 13.182,
+        "s_attr": 11.752,
+        "pf_tok": 0,
+        "dec_tok": 750,
+        "s_short": 0.077,
+        "frac": 0.055,
+        "frac_attr": 0.049
+      },
+      "decode-only, nothing waiting": {
+        "steps": 838,
+        "s": 13.788,
+        "s_attr": 13.788,
+        "pf_tok": 0,
+        "dec_tok": 929,
+        "s_short": 0.418,
+        "frac": 0.0575,
+        "frac_attr": 0.0575
+      },
+      "empty/idle": {
+        "steps": 1,
+        "s": 0.0,
+        "s_attr": 0.0,
+        "pf_tok": 0,
+        "dec_tok": 0,
+        "s_short": 0.0,
+        "frac": 0.0,
+        "frac_attr": 0.0
+      }
+    },
+    "attribution": {
+      "mode": "main-thread timers (HERMES_SCHED_PROF)",
+      "steps_with_timers": 5595,
+      "moved_steps": 98,
+      "moved_s": 11.428,
+      "unobserved_not_moved": 114,
+      "decode_model_ms": {
+        "1": 15.6,
+        "2": 15.5,
+        "3": 16.4,
+        "4": 19.5,
+        "5": 20.3,
+        "6": 32.4,
+        "7": 24.9
+      }
+    },
+    "decode_step_model": {
+      "1": {
+        "steps": 2269,
+        "mean_ms": 15.52,
+        "p50_ms": 15.6,
+        "p95_ms": 16.5
+      },
+      "2": {
+        "steps": 2226,
+        "mean_ms": 15.5,
+        "p50_ms": 15.5,
+        "p95_ms": 16.3
+      },
+      "3": {
+        "steps": 819,
+        "mean_ms": 16.57,
+        "p50_ms": 16.4,
+        "p95_ms": 18.5
+      },
+      "4": {
+        "steps": 31,
+        "mean_ms": 20.96,
+        "p50_ms": 19.5,
+        "p95_ms": 25.5
+      },
+      "5": {
+        "steps": 41,
+        "mean_ms": 20.12,
+        "p50_ms": 20.3,
+        "p95_ms": 25.4
+      },
+      "6": {
+        "steps": 7,
+        "mean_ms": 31.9,
+        "p50_ms": 32.4,
+        "p95_ms": 32.8
+      },
+      "7": {
+        "steps": 9,
+        "mean_ms": 23.91,
+        "p50_ms": 24.9,
+        "p95_ms": 26.0
+      }
+    },
+    "idle_gaps": {
+      "n": 0,
+      "s": 0
+    },
+    "books": [
+      {
+        "book": 5,
+        "prompt_tok": 144726,
+        "leader_first": 19.9359,
+        "leader_done": 46.6018,
+        "leader_out": 807,
+        "sib_first_min": 19.9264,
+        "sib_first_max": 20.9145,
+        "gap_s": 0.98
+      },
+      {
+        "book": 134,
+        "prompt_tok": 71337,
+        "leader_first": 30.0575,
+        "leader_done": 67.3814,
+        "leader_out": 990,
+        "sib_first_min": 30.0509,
+        "sib_first_max": 30.0563,
+        "gap_s": -0.0
+      },
+      {
+        "book": 32,
+        "prompt_tok": 73922,
+        "leader_first": 49.4891,
+        "leader_done": 88.7645,
+        "leader_out": 966,
+        "sib_first_min": 49.4813,
+        "sib_first_max": 49.4877,
+        "gap_s": -0.0
+      },
+      {
+        "book": 39,
+        "prompt_tok": 76396,
+        "leader_first": 60.2436,
+        "leader_done": 97.48,
+        "leader_out": 829,
+        "sib_first_min": 61.1132,
+        "sib_first_max": 61.1192,
+        "gap_s": 0.88
+      },
+      {
+        "book": 114,
+        "prompt_tok": 100256,
+        "leader_first": 76.2643,
+        "leader_done": 113.0869,
+        "leader_out": 989,
+        "sib_first_min": 76.2539,
+        "sib_first_max": 78.6045,
+        "gap_s": 2.34
+      },
+      {
+        "book": 48,
+        "prompt_tok": 105263,
+        "leader_first": 100.301,
+        "leader_done": 131.0361,
+        "leader_out": 762,
+        "sib_first_min": 100.2912,
+        "sib_first_max": 100.2994,
+        "gap_s": -0.0
+      },
+      {
+        "book": 86,
+        "prompt_tok": 117791,
+        "leader_first": 120.8682,
+        "leader_done": 153.7388,
+        "leader_out": 910,
+        "sib_first_min": 120.857,
+        "sib_first_max": 120.8661,
+        "gap_s": -0.0
+      },
+      {
+        "book": 147,
+        "prompt_tok": 120873,
+        "leader_first": 141.4387,
+        "leader_done": 176.1225,
+        "leader_out": 936,
+        "sib_first_min": 141.4262,
+        "sib_first_max": 141.7299,
+        "gap_s": 0.29
+      },
+      {
+        "book": 43,
+        "prompt_tok": 180116,
+        "leader_first": 182.0569,
+        "leader_done": 205.6819,
+        "leader_out": 787,
+        "sib_first_min": 182.0419,
+        "sib_first_max": 182.0539,
+        "gap_s": -0.0
+      },
+      {
+        "book": 14,
+        "prompt_tok": 208710,
+        "leader_first": 227.0705,
+        "leader_done": 240.2507,
+        "leader_out": 814,
+        "sib_first_min": 227.0528,
+        "sib_first_max": 227.0674,
+        "gap_s": -0.0
+      }
+    ],
+    "engine_requests": "NOT MEASURED (HERMES_STEP_TRACE=2 off)"
+  },
+  "gpu": {
+    "gpu_span_s": 239.278765412,
+    "gpu_active_s": 235.804599363,
+    "gpu_idle_s": 3.474166049,
+    "gpu_exclusive_s": {
+      "mixed | Dense GEMM": 57.399081777,
+      "decode-only | Dense GEMM": 49.077474623,
+      "mixed | Full attention prefill": 38.737093753,
+      "decode-only | Full attention decode": 22.861349865,
+      "prefill-only | Full attention prefill": 22.674739194,
+      "prefill-only | Dense GEMM": 16.763792753,
+      "unannotated | Dense GEMM": 6.338669579,
+      "mixed | Gated DeltaNet": 4.172317981,
+      "mixed | norm / activation / elementwise": 3.045932923,
+      "decode-only | norm / activation / elementwise": 2.614078042,
+      "mixed | other": 2.140592424,
+      "prefill-only | Gated DeltaNet": 1.191526408,
+      "decode-only | attention merge/pack": 0.925058403,
+      "prefill-only | norm / activation / elementwise": 0.894171313,
+      "decode-only | Gated DeltaNet": 0.780651595,
+      "mixed | attention merge/pack": 0.769437539,
+      "decode-only | concurrent different GPU families": 0.711238118,
+      "mixed | Full attention decode": 0.585490704,
+      "prefill-only | other": 0.555093996,
+      "mixed | gpu_memcpy": 0.543235047,
+      "mixed | KV dequantization": 0.533067694,
+      "prefill-only | attention merge/pack": 0.420293451,
+      "decode-only | other": 0.360459218,
+      "prefill-only | KV dequantization": 0.299853467,
+      "prefill-only | Full attention decode": 0.23660565,
+      "mixed | concurrent different GPU families": 0.191887978,
+      "prefill-only | concurrent different GPU families": 0.176815628,
+      "decode-only | gpu_memset": 0.175634726,
+      "prefill-only | gpu_memcpy": 0.162833693,
+      "unannotated | other": 0.160499043,
+      "decode-only | gpu_memcpy": 0.11763231,
+      "unannotated | norm / activation / elementwise": 0.077723235,
+      "mixed | GDN checkpoints": 0.022231193,
+      "mixed | state/checkpoint copy": 0.021817245,
+      "unannotated | gpu_memcpy": 0.017470473,
+      "unannotated | concurrent different GPU families": 0.013842569,
+      "decode-only | GDN checkpoints": 0.013335049,
+      "decode-only | memcpy / memset": 0.008474707,
+      "prefill-only | state/checkpoint copy": 0.00634747,
+      "prefill-only | GDN checkpoints": 0.006246628,
+      "mixed | gpu_memset": 0.000497611,
+      "prefill-only | gpu_memset": 4.288e-06
+    },
+    "gpu_idle_by_step_s": {
+      "decode-only": 1.899756699,
+      "mixed": 0.632791418,
+      "prefill-only": 0.601942695,
+      "unannotated": 0.339675237
+    },
+    "host_union_s": {
+      "synchronization | overlaps GPU": 156.629281536,
+      "PyTorch CPU operations | overlaps GPU": 84.995661931,
+      "CUDA API other | overlaps GPU": 29.944648788,
+      "synchronization | GPU idle": 1.672891277,
+      "PyTorch CPU operations | GPU idle": 0.763722531,
+      "CUDA API other | GPU idle": 0.158983048
+    },
+    "annotated_steps": {
+      "decode-only": 13541,
+      "mixed": 255,
+      "prefill-only": 91
+    },
+    "step_attribution": "GPU annotations",
+    "trace_memcpy_bytes": {
+      "Memcpy HtoD (Pinned -> Device)": 10226785944,
+      "Memcpy DtoH (Device -> Pinned)": 21161737020,
+      "Memcpy DtoD (Device -> Device)": 257699468576,
+      "Memcpy HtoD (Pageable -> Device)": 3960
+    },
+    "top_kernels_inclusive_s": [
+      {
+        "family": "Full attention prefill",
+        "kernel": "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 128, 64, 8, false, false, cutlass::bfloat16_t, Flash_kernel_traits<256, 128, 64, 8, cutlass::bfloat16_t> >, false, false, false, false, false, true, false, false>(flash::Flash_fwd_params)",
+        "s": 57.94031011299988
+      },
+      {
+        "family": "Dense GEMM",
+        "kernel": "ampere_bf16_s16816gemm_bf16_128x256_ldg8_f2f_stages_64x3_tn",
+        "s": 54.952816695000294
+      },
+      {
+        "family": "Full attention decode",
+        "kernel": "_pth_decode_split",
+        "s": 21.823611959000036
+      },
+      {
+        "family": "Dense GEMM",
+        "kernel": "ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_64x3_tn",
+        "s": 19.236431147000022
+      },
+      {
+        "family": "Dense GEMM",
+        "kernel": "ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_64x6_tn",
+        "s": 16.651915629998722
+      },
+      {
+        "family": "Dense GEMM",
+        "kernel": "ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_32x6_tn",
+        "s": 14.104383221999688
+      },
+      {
+        "family": "Dense GEMM",
+        "kernel": "ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_64x5_tn",
+        "s": 12.109348023000033
+      },
+      {
+        "family": "Dense GEMM",
+        "kernel": "ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_64x3_tn",
+        "s": 11.71734506800022
+      },
+      {
+        "family": "Full attention prefill",
+        "kernel": "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 128, 64, 8, false, false, cutlass::bfloat16_t, Flash_kernel_traits<256, 128, 64, 8, cutlass::bfloat16_t> >, false, true, false, false, false, true, false, false>(flash::Flash_fwd_params)",
+        "s": 3.4715267309999978
+      },
+      {
+        "family": "norm / activation / elementwise",
+        "kernel": "kernel_cutlass_kernel_flashinfernormkernelsfused_add_rmsnormFusedAddRMSNormKernel_object_at__tensorptrbf16gmemalign128oi64409640961_tensorptrbf16gmemalign128oi64409640961_tensorptrbf16gme_0",
+        "s": 3.0401009630019824
+      },
+      {
+        "family": "norm / activation / elementwise",
+        "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloat16 const&, float)), &(__nv_bfloat162 vllm::packed_silu_kernel<__nv_bfloat162>(__nv_bfloat162 const&, float)), true, true, false, false>(c10::BFloat16*, c10::BFloat16 const*, int, float, float, float)",
+        "s": 2.6939358120006633
+      },
+      {
+        "family": "Full attention decode",
+        "kernel": "_pth_decode_merge",
+        "s": 1.7551247489999915
+      },
+      {
+        "family": "Gated DeltaNet",
+        "kernel": "chunk_gated_delta_rule_fwd_kernel_h_blockdim64",
+        "s": 1.6009112510000005
+      },
+      {
+        "family": "Dense GEMM",
+        "kernel": "void cublasLt::splitKreduce_kernel<32, 16, int, float, __nv_bfloat16, float, __nv_bfloat16, false, __nv_bfloat16, __nv_bfloat16, __nv_bfloat16, true, false, false, false>(cublasLt::cublasSplitKParams<float>, float const*, __nv_bfloat16 const*, __nv_bfloat16*, __nv_bfloat16*, float const*, float const*, __nv_bfloat16 const*, float const*, __nv_bfloat16*, void*, long, float*, int*, float*, float*, float const*, float const*, float const*, float const*, float const*)",
+        "s": 1.4855777680000026
+      },
+      {
+        "family": "other",
+        "kernel": "merge_16x16_to_64x64_inverse_kernel",
+        "s": 1.480627348000002
+      },
+      {
+        "family": "Gated DeltaNet",
+        "kernel": "chunk_fwd_kernel_o",
+        "s": 1.2830539569999981
+      },
+      {
+        "family": "attention merge/pack",
+        "kernel": "_merge_kernel",
+        "s": 1.1897314939999921
+      },
+      {
+        "family": "Dense GEMM",
+        "kernel": "ampere_bf16_s16816gemm_bf16_64x64_ldg8_f2f_stages_64x5_tn",
+        "s": 1.0759108420000019
+      },
+      {
+        "family": "attention merge/pack",
+        "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel",
+        "s": 0.9397830490004118
+      },
+      {
+        "family": "gpu_memcpy",
+        "kernel": "Memcpy DtoH (Device -> Pinned)",
+        "s": 0.9101069760001455
+      },
+      {
+        "family": "Gated DeltaNet",
+        "kernel": "_causal_conv1d_fwd_kernel",
+        "s": 0.8898814220000015
+      },
+      {
+        "family": "KV dequantization",
+        "kernel": "_gather_dequant_kernel",
+        "s": 0.8329255619999923
+      },
+      {
+        "family": "Gated DeltaNet",
+        "kernel": "_fused_gdn_gated_rms_norm_kernel",
+        "s": 0.7178574080003028
+      },
+      {
+        "family": "Gated DeltaNet",
+        "kernel": "recompute_w_u_fwd_kernel",
+        "s": 0.6941534820000012
+      },
+      {
+        "family": "other",
+        "kernel": "_fused_post_conv_kernel",
+        "s": 0.6226170639999995
+      },
+      {
+        "family": "norm / activation / elementwise",
+        "kernel": "_fused_qk_rmsnorm_rope_gate_kernel",
+        "s": 0.6186720020001629
+      },
+      {
+        "family": "Dense GEMM",
+        "kernel": "ampere_s16816gemm_bf16_64x64_ldg8_stages_64x5_tn",
+        "s": 0.5859605689999987
+      },
+      {
+        "family": "Gated DeltaNet",
+        "kernel": "_causal_conv1d_update_kernel",
+        "s": 0.5256381190000756
+      },
+      {
+        "family": "Gated DeltaNet",
+        "kernel": "chunk_scaled_dot_kkt_fwd_kernel",
+        "s": 0.4382512750000002
+      },
+      {
+        "family": "gpu_memcpy",
+        "kernel": "Memcpy HtoD (Pinned -> Device)",
+        "s": 0.4264084819999849
+      }
+    ],
+    "hbm_bytes": null
+  },
+  "exclusive_gpu_unclassified_s": 4.310428974000001,
+  "gpu_idle_s": 3.474166049,
+  "dependency_dag": null,
+  "dependency_coverage": "GPU archive is an interval summary; individual CUDA events and edges are unavailable",
+  "bottleneck_candidates_by_optimistic_ceiling_gap": [
+    {
+      "component_id": "C06",
+      "family": "Full attention prefill",
+      "observed_s": 61.41183294700001,
+      "required_flops": 9424318133518336,
+      "conditional_floor_s": 30.20614786384082,
+      "optimistic_ceiling_gap_s": 31.20568508315919,
+      "measured_removable_s": null
+    },
+    {
+      "component_id": "C05+C10",
+      "family": "Dense GEMM",
+      "observed_s": 74.16287453,
+      "required_flops": 16185641880518656,
+      "conditional_floor_s": 51.87705730935467,
+      "optimistic_ceiling_gap_s": 22.285817220645328,
+      "measured_removable_s": null
+    }
+  ]
+}

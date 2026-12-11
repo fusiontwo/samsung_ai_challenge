@@ -1,0 +1,109 @@
+{
+ "campaign_id": "20261211-single-draft",
+ "target_gpu_sku": [
+  {
+   "sku": "A100 40GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/40-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/40-secure.json"
+   ],
+   "note": "40GB PCIe preferred"
+  },
+  {
+   "sku": "A100 80GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/80-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/80-secure.json"
+   ],
+   "note": "40GB PCIe preferred"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 14,
+  "usd_per_hour": 2.09,
+  "approved_by": "User",
+  "approved_at": "2026-12-11 KST"
+ },
+ "maximum_runtime": {
+  "cap_min": 6,
+  "deadman_min": 14
+ },
+ "images": {
+  "candidate": "v1.3.5-rc4"
+ },
+ "runtime_configs": [
+  "experiments/a100/exp_v135_short_control.yaml"
+ ],
+ "reference_ids": {},
+ "workload_ids": {
+  "short": "unchanged seven diagnostic probes",
+  "fa2": "fixed-input sentinel repeat on native FA2 and resident segmentation"
+ },
+ "queues": [
+  "scripts/runpod/q45_hx_lookup_single_draft.sh",
+  "scripts/runpod/q44_hx_lookup_capacity.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "setup",
+   "queue": "scripts/runpod/q45_hx_lookup_single_draft.sh",
+   "what": "download the original checkpoint and verify all shards",
+   "est_min": 3,
+   "decides": "identical source"
+  },
+  {
+   "run": "fa2-repeat",
+   "queue": "scripts/runpod/q45_hx_lookup_single_draft.sh",
+   "what": "direct SM80 recurrence check during model download",
+   "est_min": 1,
+   "decides": "isolate the nondeterminism"
+  },
+  {
+   "run": "short-lookup-small",
+   "queue": "scripts/runpod/q45_hx_lookup_single_draft.sh",
+   "what": "clean boot and verified single-draft short response",
+   "est_min": 8,
+   "decides": "short latency safety screen"
+  }
+ ],
+ "expected_measurements": [
+  "full max context at startup",
+  "all seven short client and GPU timing measurements from unchanged payloads",
+  "runtime JIT and device memory"
+ ],
+ "stop_conditions": [
+  "14 minute creation cutoff",
+  "stop after short screen and capture saved metrics"
+ ],
+ "fallback_conditions": [
+  "Use 80GB PCIe only when 40GB PCIe is unavailable",
+  "REST exec transfer if public SSH unavailable"
+ ],
+ "artifact_output_path": "results/a100pod/20261211-single-draft",
+ "watchdog_configuration": {
+  "hard_cap_from_creation_min": 14
+ },
+ "derived": {
+  "git_commits": {
+   "head": "e4a1ecaaddefad0a1a9c4aa8d14e69561e8eabdf",
+   "branch": "research/hx-final-1211",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.5-rc4",
+    "image_id": "sha256:e8f891570a71f620cf63853054050247f0cc2f70cd9c45cb69429a60923d173e",
+    "revision": "8ea6ea2aeb5107995f3a994dcab98b45a2387753",
+    "manifest_sha256": "5c2c0a1a2f73de95abf825db8dfc003d5505fe17aec34e5aca51cac280daad0a"
+   }
+  },
+  "config_sha256": {
+   "experiments/a100/exp_v135_short_control.yaml": "2f795d22b1a453fcc38791e912ab0ea375836c89ea6e95b96a493d2b997d7fee"
+  },
+  "reference_sha256": {},
+  "queue_sha256": {
+   "scripts/runpod/q45_hx_lookup_single_draft.sh": "a42642160e5f679b3f9dd5eb7a0db4356cf12c64977d5a8b6a89301c22623980",
+   "scripts/runpod/q44_hx_lookup_capacity.sh": "80f2622afafbb4044a86b06b8cacf1ef0e9b45f1a4689fd71ba1c5d698dacaae"
+  }
+ }
+}

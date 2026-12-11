@@ -1,0 +1,4 @@
+{"id": "dev/147/0", "ref": 147, "input_tokens": 3621, "output_tokens": 24, "sent_s": 0.0012609739933395758, "ttft_s": 30.01036182801181, "done_s": 35.94060150299629, "finish": "length"}
+{"id": "dev/147/1", "ref": 147, "input_tokens": 3623, "output_tokens": 2, "sent_s": 0.001637861001654528, "ttft_s": 30.010058608997497, "done_s": 30.258851252001477, "finish": "stop"}
+{"id": "dev/147/2", "ref": 147, "input_tokens": 3632, "output_tokens": 2, "sent_s": 0.001981676003197208, "ttft_s": 18.10500329399656, "done_s": 18.35558215000492, "finish": "stop"}
+{"id": "dev/48/3", "ref": 48, "input_tokens": 3631, "output_tokens": 24, "sent_s": 0.0023806940007489175, "ttft_s": 38.5912138279964, "done_s": 43.89486429099634, "finish": "length"}

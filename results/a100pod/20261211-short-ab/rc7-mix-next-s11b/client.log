@@ -1,0 +1,4 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147] requests=24 input_tokens_sum=3019875
+[loadgen] offered: family 0.034 books/s, siblings 0 s apart (fixed), mean 0.204 req/s | arrival window 116.865 s | class capacity
+{"num_requests": 24, "num_errors": 0, "duration_s": 159.22, "req_throughput": 0.1507, "output_tok_throughput": 23.9, "accuracy": 0.8136}

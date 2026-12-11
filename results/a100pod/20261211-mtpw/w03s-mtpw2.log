@@ -1,0 +1,5 @@
+OVERLAY OK image=sha256:9fbe7e57e234910de8b62a9e37e7f1a4f5ee99f4a053bda794774edad0a90096 files=164 site_drift=2
+ARM: config override /root/hermes/configs/experiments/a100/exp_v134_mtpw.yaml (not the release configuration)
+TRACE: HERMES_STEP_TRACE=2 HERMES_SCHED_PROF=1 added (diagnostic run)
+model_ro: not enforceable as root
+caches: warm (kept)

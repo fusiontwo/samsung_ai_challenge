@@ -1,0 +1,39 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "page_tokens": 1088,
+  "segment_tokens": 32768,
+  "shapes": [
+    {
+      "context": 119680,
+      "query_rows": 7616,
+      "layers": 8,
+      "distinct_checkpoints": 4,
+      "separate_staging_allocated_bytes": 1158684672,
+      "shared_staging_allocated_bytes": 144835584,
+      "separate_ms": 1291.86181640625,
+      "shared_ms": 1283.3189697265625,
+      "bitwise_equal": true,
+      "bitwise_equal_separate": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "bitwise_equal_shared": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "h2d_bytes_per_step": 2045788160
+    }
+  ]
+}

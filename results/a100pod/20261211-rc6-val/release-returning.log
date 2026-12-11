@@ -1,0 +1,11 @@
+OVERLAY OK image=sha256:28aca4bcb3d62530674c472ffa4a861d3cf00f2d71445d7397dbd654afecda1d files=168
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=88
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] scenario t5-interleave (T5, release): --tasks official-sample --order interleave --arrival poisson --rate 0.1
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147] requests=60 input_tokens_sum=7189677
+[loadgen] offered: poisson 0.1 req/s | arrival window 591.159 s | class release
+{"num_requests": 60, "num_errors": 0, "duration_s": 618.38, "req_throughput": 0.097, "output_tok_throughput": 15.4, "accuracy": 0.846}
+/root/hermes/results/a100pod/20261211-rc6-val/release-returning: features ALL_ACTIVE (37/37 requested features active)
+IMAGE BENCH DONE mode=image-overlay image=sha256:28aca4bcb3d62530674c472ffa4a861d3cf00f2d71445d7397dbd654afecda1d client=stress:--scenario t5-interleave startup_s=88 jit_cache=254->254 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-rc6-val/release-returning

@@ -1,0 +1,108 @@
+{
+ "campaign_id": "20261211-lookup-capacity",
+ "target_gpu_sku": [
+  {
+   "sku": "A100 40GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/40-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/40-secure.json"
+   ],
+   "note": "40GB PCIe preferred"
+  },
+  {
+   "sku": "A100 80GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/80-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/80-secure.json"
+   ],
+   "note": "40GB PCIe preferred"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 23,
+  "usd_per_hour": 2.09,
+  "approved_by": "User",
+  "approved_at": "2026-12-11 KST"
+ },
+ "maximum_runtime": {
+  "cap_min": 15,
+  "deadman_min": 23
+ },
+ "images": {
+  "candidate": "v1.3.5-rc3"
+ },
+ "runtime_configs": [
+  "experiments/a100/exp_v135_short_control.yaml"
+ ],
+ "reference_ids": {},
+ "workload_ids": {
+  "short": "same 4-token diagnostic and summary overlap",
+  "T2": "conditional unchanged 60-request T2 clean execution"
+ },
+ "queues": [
+  "scripts/runpod/q44_hx_lookup_capacity.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "setup",
+   "queue": "scripts/runpod/q44_hx_lookup_capacity.sh",
+   "what": "bring up and verify the pinned model",
+   "est_min": 4,
+   "decides": "reproducible environment"
+  },
+  {
+   "run": "short-lookup-small",
+   "queue": "scripts/runpod/q44_hx_lookup_capacity.sh",
+   "what": "serve full 262144-token model and run unchanged short diagnostic",
+   "est_min": 7,
+   "decides": "capacity and TPOT"
+  },
+  {
+   "run": "burst-lookup",
+   "queue": "scripts/runpod/q44_hx_lookup_capacity.sh",
+   "what": "one unchanged full T2 if short screen passes",
+   "est_min": 7,
+   "decides": "raw throughput and no degradation requiring early stop"
+  }
+ ],
+ "expected_measurements": [
+  "full max context at startup",
+  "all seven short client and GPU timing measurements from unchanged payloads",
+  "runtime JIT and device memory"
+ ],
+ "stop_conditions": [
+  "23 minute hard creation cutoff",
+  "stop at failed short screen",
+  "when complete terminate immediately"
+ ],
+ "fallback_conditions": [
+  "Use 80GB PCIe only when 40GB PCIe is unavailable",
+  "REST exec transfer if public SSH unavailable"
+ ],
+ "artifact_output_path": "results/a100pod/20261211-lookup-capacity",
+ "watchdog_configuration": {
+  "hard_cap_from_creation_min": 23
+ },
+ "derived": {
+  "git_commits": {
+   "head": "250eedadb99f0d30a53492e3788a0a33adb6f782",
+   "branch": "research/hx-final-1211",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.5-rc3",
+    "image_id": "sha256:39c4c0dcb0571df2a5b0eb52a5260abf9f536769e2399679e09bd0e9a6901078",
+    "revision": "a3add8fccf99dcc26b68762a4715acd68302b218",
+    "manifest_sha256": "c832c416948b33ca3ca36dcf7a80251c5e81f7c072a0c5a4e193be8d2468c740"
+   }
+  },
+  "config_sha256": {
+   "experiments/a100/exp_v135_short_control.yaml": "2f795d22b1a453fcc38791e912ab0ea375836c89ea6e95b96a493d2b997d7fee"
+  },
+  "reference_sha256": {},
+  "queue_sha256": {
+   "scripts/runpod/q44_hx_lookup_capacity.sh": "b8587a3240564749d8a0033756cc3c5b582a28edb98a0832d1bc67168d23b0b9"
+  }
+ }
+}

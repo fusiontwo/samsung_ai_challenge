@@ -1,0 +1,54 @@
+{
+  "device": "NVIDIA A100 80GB PCIe",
+  "query_rows": 7616,
+  "direct_fa2": [
+    {
+      "keys": 7616,
+      "causal": true,
+      "output_differences": 0,
+      "lse_differences": 0,
+      "unwritten_output_elements": 0
+    },
+    {
+      "keys": 32768,
+      "causal": false,
+      "output_differences": 0,
+      "lse_differences": 0,
+      "unwritten_output_elements": 0
+    },
+    {
+      "keys": 32512,
+      "causal": false,
+      "output_differences": 0,
+      "lse_differences": 0,
+      "unwritten_output_elements": 0
+    }
+  ],
+  "resident_segmented_fa2": [
+    {
+      "output_differences": 2038,
+      "max_abs_difference": 0.024566650390625,
+      "unwritten_output_elements": 0
+    },
+    {
+      "output_differences": 1784,
+      "max_abs_difference": 0.015777587890625,
+      "unwritten_output_elements": 0
+    },
+    {
+      "output_differences": 1659,
+      "max_abs_difference": 0.015777587890625,
+      "unwritten_output_elements": 0
+    },
+    {
+      "output_differences": 1404,
+      "max_abs_difference": 0.015777587890625,
+      "unwritten_output_elements": 0
+    },
+    {
+      "output_differences": 1532,
+      "max_abs_difference": 0.02696371078491211,
+      "unwritten_output_elements": 0
+    }
+  ]
+}

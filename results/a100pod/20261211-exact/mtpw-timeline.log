@@ -1,0 +1,14 @@
+OVERLAY OK image=sha256:9fbe7e57e234910de8b62a9e37e7f1a4f5ee99f4a053bda794774edad0a90096 files=164 site_drift=2
+ARM: config override /root/hermes/configs/experiments/a100/exp_v135_t2_mtpw_timeline.yaml (not the release configuration)
+TRACE: HERMES_STEP_TRACE=2 HERMES_SCHED_PROF=1 added (diagnostic run)
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=274
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] scenario t2-burst (T2, capacity): --tasks official-sample --arrival burst --burst 60
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147] requests=60 input_tokens_sum=7189677
+[loadgen] offered: one burst of 60 at t=0 | arrival window 0.0 s | class capacity
+{"num_requests": 60, "num_errors": 0, "duration_s": 206.79, "req_throughput": 0.2901, "output_tok_throughput": 46.4, "accuracy": 0.8472}
+curl: (28) Operation timed out after 150002 milliseconds with 0 bytes received
+IMAGE BENCH FAIL stop_profile failed

@@ -1,0 +1,4 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147] requests=60 input_tokens_sum=7189677
+[loadgen] offered: family 0.034 books/s, siblings 0 s apart (fixed), mean 0.204 req/s | arrival window 214.61 s | class capacity

@@ -1,0 +1,3 @@
+component_id,family,observed_s,required_flops,conditional_floor_s,optimistic_ceiling_gap_s,measured_removable_s
+C05+C10,Dense GEMM,74.16287453,16185641880518656,51.87705730935467,22.285817220645328,
+C06,Full attention prefill,61.41183294700001,9424318133518336,30.20614786384082,31.20568508315919,

@@ -1,0 +1,15 @@
+{
+ "ok": true,
+ "problems": [],
+ "notes": [],
+ "facts": {
+  "mode": "image-overlay",
+  "image_id": "sha256:65e5d41295b5fa4230c3492feddc0cfb6daabb827ce78bcb767200b57f53aedf",
+  "startup_s": 115,
+  "trace": false,
+  "config_name": "v1.3.5-rc7-settle",
+  "model_ro": "not enforceable as root",
+  "runas": "root",
+  "site_drift": 0
+ }
+}

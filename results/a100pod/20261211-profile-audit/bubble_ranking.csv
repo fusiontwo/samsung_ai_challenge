@@ -1,0 +1,20 @@
+bubble_id,label,observed_exposure_s,removable_s_measured,rank_by_removable_cost,evidence
+B03,Admission,53.38050000000057,,,engine scheduler intervals
+B04,Prefix dependency,11.752099999999912,,,engine scheduler intervals
+B16,Prefill/decode interference,6.291100000000001,,,engine scheduler intervals
+B01,Arrival,,,,see capture coverage
+B02,Scheduler,,,,see capture coverage
+B05,Allocation,,,,see capture coverage
+B06,Transfer,,,,see capture coverage
+B07,Launch,,,,see capture coverage
+B08,Synchronization,,,,see capture coverage
+B09,Compilation,,,,see capture coverage
+B10,Compute utilization,,,,see capture coverage
+B11,Memory utilization,,,,see capture coverage
+B12,CTA/warp,,,,see capture coverage
+B13,Redundant prefill,,,,see capture coverage
+B14,Recomputation,,,,see capture coverage
+B15,Redundant traffic,,,,see capture coverage
+B17,Speculation,,,,see capture coverage
+B18,Request tail,,,,see capture coverage
+B19,Serving,,,,see capture coverage

@@ -1,0 +1,9 @@
+{
+ "generated_at": "2026-12-11T11:40:27Z",
+ "host": "yereum-PC",
+ "tools_sha256": {
+  "image_overlay.py": "2594b36265323445bdecc1599eda971ef7f31bc9dc9025c5a6e1c18a91b9cb33",
+  "image_overlay_apply.sh": "63c49ce5523b8dca988c9be950d01ea642e60ab6b53bcee3e5469b92ef1aeb7d",
+  "pod_image_bench.sh": "25636b2d3dd7e6b74f6b039cc0b8af8f4ef77da78dfbc8807cb1b7436e5b762e"
+ }
+}

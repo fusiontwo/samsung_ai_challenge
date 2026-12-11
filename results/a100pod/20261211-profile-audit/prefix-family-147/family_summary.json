@@ -1,0 +1,421 @@
+{
+  "book": 147,
+  "reference_archive": "/home/yereum/proj/samsung_ai_challenge/results/a100pod/20261211-mtpw/w03s-base",
+  "candidate": "/home/yereum/proj/samsung_ai_challenge/results/a100pod/20261211-rc6-final/release-burst",
+  "rc6_prefix_log": {
+    "producer_history": [
+      {
+        "log_line": 220,
+        "engine_id": "cmpl-87206c9",
+        "book": 5,
+        "computed_tokens": 7616,
+        "prompt_tokens": 144436
+      },
+      {
+        "log_line": 277,
+        "engine_id": "cmpl-85e3095",
+        "book": 134,
+        "computed_tokens": 0,
+        "prompt_tokens": 71051
+      },
+      {
+        "log_line": 293,
+        "engine_id": "cmpl-996afd9",
+        "book": 32,
+        "computed_tokens": 464,
+        "prompt_tokens": 73727
+      },
+      {
+        "log_line": 294,
+        "engine_id": "cmpl-a826d3e",
+        "book": 39,
+        "computed_tokens": 0,
+        "prompt_tokens": 76139
+      },
+      {
+        "log_line": 312,
+        "engine_id": "cmpl-9569cfc",
+        "book": 114,
+        "computed_tokens": 0,
+        "prompt_tokens": 100010
+      },
+      {
+        "log_line": 322,
+        "engine_id": "cmpl-9d63f59",
+        "book": 48,
+        "computed_tokens": 0,
+        "prompt_tokens": 105032
+      },
+      {
+        "log_line": 340,
+        "engine_id": "cmpl-bcb48e2",
+        "book": 86,
+        "computed_tokens": 0,
+        "prompt_tokens": 117536
+      },
+      {
+        "log_line": 354,
+        "engine_id": "cmpl-a6cabe3",
+        "book": 147,
+        "computed_tokens": 0,
+        "prompt_tokens": 120648
+      },
+      {
+        "log_line": 374,
+        "engine_id": "cmpl-90f713b",
+        "book": 43,
+        "computed_tokens": 0,
+        "prompt_tokens": 179868
+      },
+      {
+        "log_line": 391,
+        "engine_id": "cmpl-a152b54",
+        "book": 14,
+        "computed_tokens": 0,
+        "prompt_tokens": 208473
+      }
+    ],
+    "family_pin_releases": {
+      "cmpl-8398617": {
+        "log_line": 369,
+        "pin_to_schedule_s": 1.0,
+        "computed_at_schedule": 120720
+      },
+      "cmpl-b7120c7": {
+        "log_line": 370,
+        "pin_to_schedule_s": 1.0,
+        "computed_at_schedule": 120730
+      },
+      "cmpl-866a05e": {
+        "log_line": 371,
+        "pin_to_schedule_s": 1.0,
+        "computed_at_schedule": 120768
+      },
+      "cmpl-834c25e": {
+        "log_line": 372,
+        "pin_to_schedule_s": 1.0,
+        "computed_at_schedule": 120768
+      },
+      "cmpl-abce4bd": {
+        "log_line": 373,
+        "pin_to_schedule_s": 2.3,
+        "computed_at_schedule": 119935
+      }
+    },
+    "producer_hold": {
+      "log_line": 354,
+      "engine_id": "cmpl-a6cabe3",
+      "first_consumer": "cmpl-8398617",
+      "computed_tokens": 0
+    },
+    "family_pin": {
+      "log_line": 368,
+      "engine_consumer_ids": [
+        "cmpl-8398617",
+        "cmpl-b7120c7",
+        "cmpl-866a05e",
+        "cmpl-834c25e",
+        "cmpl-abce4bd"
+      ],
+      "prompt_sizes": {
+        "cmpl-8398617": 120720,
+        "cmpl-b7120c7": 120730,
+        "cmpl-866a05e": 120873,
+        "cmpl-834c25e": 120843
+      },
+      "free_pages": 35,
+      "pool_pages": 273,
+      "running": 2,
+      "hit_tokens": 119680
+    }
+  },
+  "archive_engine_clock": {
+    "t0_mono": 1994624.4753,
+    "epoch_offset": null,
+    "note": "t0 = start of the first prefill step of the burst; client send time is earlier by the API tokenization of the first request (NOT MEASURED, est. < 1 s)"
+  },
+  "archive_producer": "en_sum/147/0",
+  "archive_producer_first_scheduled_s": 118.3375717268791,
+  "archive_producer_first_engine_output_s": 140.85806018300354,
+  "archive_gpu_prefill_completion_s": null,
+  "archive_usable_prefix_observation": {
+    "log_line": 3622,
+    "log_observation_lower_s": 137.5777999998536,
+    "junction_tokens": 119680,
+    "free_pages": 42,
+    "pool_pages": 274,
+    "log_observation_upper_s": 137.5859000000637
+  },
+  "archive_consumer_first_schedule_s": [
+    138.71552735986188
+  ],
+  "archive_time_in_workload_before_producer_first_schedule_s": {
+    "prefill-only": 19.082,
+    "decode-only, blocked, policy (S6 budget/sprint, other)": 5.929000000000276,
+    "mixed": 61.58287172687878,
+    "decode-only, blocked, kv-paced (admitted prefill waits for blocks)": 31.74370000000005
+  },
+  "archive_kv_paced_after_step_free_pages_s": {
+    "61": 0.01559999999999917,
+    "40": 0.19580000000000908,
+    "43": 0.05770000000000053,
+    "47": 0.15799999999999415,
+    "51": 0.3701000000000114,
+    "55": 0.25780000000000314,
+    "59": 0.24280000000001678,
+    "63": 0.47749999999999204,
+    "53": 0.3853000000000222,
+    "34": 0.5665000000000191,
+    "27": 0.17310000000001224,
+    "21": 0.17310000000001224,
+    "15": 0.1722000000000108,
+    "9": 1.2901000000001162,
+    "7": 4.570199999999268,
+    "3": 0.030800000000006378,
+    "6": 8.399200000000768,
+    "32": 0.296500000000016,
+    "24": 0.2511000000000294,
+    "39": 0.3160000000000238,
+    "44": 0.1127999999999929,
+    "45": 0.0478999999999985,
+    "48": 0.22340000000001226,
+    "41": 0.1588999999999956,
+    "28": 0.15909999999999513,
+    "22": 0.16049999999999187,
+    "16": 0.19140000000001578,
+    "10": 0.14339999999999975,
+    "5": 0.33919999999999106,
+    "13": 0.41200000000003456,
+    "12": 0.3649999999999949,
+    "17": 0.25049999999997397,
+    "19": 0.5956999999999937,
+    "11": 0.2008999999999901,
+    "14": 0.4543999999999926,
+    "8": 8.085499999999797,
+    "79": 0.01640000000000441,
+    "67": 0.14530000000000598,
+    "71": 0.1993999999999687,
+    "62": 0.12409999999998433,
+    "56": 0.13980000000000814,
+    "49": 0.15449999999998454,
+    "42": 0.1700000000000017,
+    "35": 0.17040000000001498,
+    "29": 0.15460000000000207,
+    "23": 0.16919999999997515
+  },
+  "archive_kv_paced_by_known_decode_documents_s": {
+    "5": 0.0317727580591054,
+    "5+134": 11.076947307002921,
+    "134": 0.0007799349388335486,
+    "32+134": 0.24380000000002866,
+    "32+39+134": 2.992823481956222,
+    "32+39": 0.24527651804392292,
+    "32+39+114": 10.678610882054883,
+    "39+114": 0.09262908483742649,
+    "114": 0.0012600331075276472,
+    "48+114": 6.377339304900929,
+    "48": 0.0024606950982501985
+  },
+  "archive_first_schedule_by_document": [
+    {
+      "book": 5,
+      "request_id": "en_sum/5/0",
+      "engine_s": 0.22594531392678618,
+      "step_end_s": 0.9570999999996275,
+      "free_pages": 253,
+      "previous_step_end_s": -24.87140000006184,
+      "previous_free_pages": 273,
+      "occupied_pages": 21,
+      "held_waiters": 1,
+      "partial_prefills": 1,
+      "running_prefill_outstanding_pages": 122,
+      "overcommit_credit_pages": -124,
+      "waiting_head_required_pages": null,
+      "reclaimable_cached_pages": null,
+      "gdn_slots": null,
+      "scheduled_decode_rows": 0,
+      "exact_released_pages": null
+    },
+    {
+      "book": 134,
+      "request_id": "en_sum/134/0",
+      "engine_s": 15.634367933962494,
+      "step_end_s": 16.853399999905378,
+      "free_pages": 128,
+      "previous_step_end_s": 15.625100000062957,
+      "previous_free_pages": 138,
+      "occupied_pages": 146,
+      "held_waiters": 10,
+      "partial_prefills": 2,
+      "running_prefill_outstanding_pages": 72,
+      "overcommit_credit_pages": -92,
+      "waiting_head_required_pages": null,
+      "reclaimable_cached_pages": null,
+      "gdn_slots": null,
+      "scheduled_decode_rows": 0,
+      "exact_released_pages": null
+    },
+    {
+      "book": 32,
+      "request_id": "en_sum/32/0",
+      "engine_s": 28.59949003206566,
+      "step_end_s": 28.722799999872223,
+      "free_pages": 61,
+      "previous_step_end_s": 28.592299999902025,
+      "previous_free_pages": 67,
+      "occupied_pages": 213,
+      "held_waiters": 10,
+      "partial_prefills": 2,
+      "running_prefill_outstanding_pages": 73,
+      "overcommit_credit_pages": 57,
+      "waiting_head_required_pages": 73,
+      "reclaimable_cached_pages": null,
+      "gdn_slots": null,
+      "scheduled_decode_rows": 1,
+      "exact_released_pages": null
+    },
+    {
+      "book": 39,
+      "request_id": "en_sum/39/0",
+      "engine_s": 46.25365387299098,
+      "step_end_s": 47.26689999992959,
+      "free_pages": 122,
+      "previous_step_end_s": 46.2441000000108,
+      "previous_free_pages": 132,
+      "occupied_pages": 152,
+      "held_waiters": 10,
+      "partial_prefills": 2,
+      "running_prefill_outstanding_pages": 74,
+      "overcommit_credit_pages": -26,
+      "waiting_head_required_pages": null,
+      "reclaimable_cached_pages": null,
+      "gdn_slots": null,
+      "scheduled_decode_rows": 1,
+      "exact_released_pages": null
+    },
+    {
+      "book": 114,
+      "request_id": "en_sum/114/0",
+      "engine_s": 58.08174215699546,
+      "step_end_s": 58.1640999999363,
+      "free_pages": 53,
+      "previous_step_end_s": 58.07539999997243,
+      "previous_free_pages": 59,
+      "occupied_pages": 221,
+      "held_waiters": 10,
+      "partial_prefills": 2,
+      "running_prefill_outstanding_pages": 98,
+      "overcommit_credit_pages": 35,
+      "waiting_head_required_pages": 100,
+      "reclaimable_cached_pages": null,
+      "gdn_slots": null,
+      "scheduled_decode_rows": 2,
+      "exact_released_pages": null
+    },
+    {
+      "book": 48,
+      "request_id": "en_sum/48/0",
+      "engine_s": 74.42898828489706,
+      "step_end_s": 74.8238999999594,
+      "free_pages": 5,
+      "previous_step_end_s": 74.4191999998875,
+      "previous_free_pages": 30,
+      "occupied_pages": 269,
+      "held_waiters": 5,
+      "partial_prefills": 7,
+      "running_prefill_outstanding_pages": 111,
+      "overcommit_credit_pages": 17,
+      "waiting_head_required_pages": 112,
+      "reclaimable_cached_pages": null,
+      "gdn_slots": null,
+      "scheduled_decode_rows": 2,
+      "exact_released_pages": null
+    },
+    {
+      "book": 86,
+      "request_id": "en_sum/86/0",
+      "engine_s": 97.54245469602756,
+      "step_end_s": 99.12069999985397,
+      "free_pages": 45,
+      "previous_step_end_s": 97.5315999998711,
+      "previous_free_pages": 72,
+      "occupied_pages": 229,
+      "held_waiters": 5,
+      "partial_prefills": 1,
+      "running_prefill_outstanding_pages": 109,
+      "overcommit_credit_pages": -2,
+      "waiting_head_required_pages": null,
+      "reclaimable_cached_pages": null,
+      "gdn_slots": null,
+      "scheduled_decode_rows": 1,
+      "exact_released_pages": null
+    },
+    {
+      "book": 147,
+      "request_id": "en_sum/147/0",
+      "engine_s": 118.3375717268791,
+      "step_end_s": 119.84320000000298,
+      "free_pages": 26,
+      "previous_step_end_s": 118.32539999997243,
+      "previous_free_pages": 56,
+      "occupied_pages": 248,
+      "held_waiters": 5,
+      "partial_prefills": 1,
+      "running_prefill_outstanding_pages": 108,
+      "overcommit_credit_pages": 3,
+      "waiting_head_required_pages": null,
+      "reclaimable_cached_pages": null,
+      "gdn_slots": null,
+      "scheduled_decode_rows": 1,
+      "exact_released_pages": null
+    },
+    {
+      "book": 43,
+      "request_id": "en_sum/43/0",
+      "engine_s": 141.97238338389434,
+      "step_end_s": 142.04279999993742,
+      "free_pages": 37,
+      "previous_step_end_s": 141.97019999986514,
+      "previous_free_pages": 47,
+      "occupied_pages": 237,
+      "held_waiters": 5,
+      "partial_prefills": 1,
+      "running_prefill_outstanding_pages": 162,
+      "overcommit_credit_pages": 58,
+      "waiting_head_required_pages": 195,
+      "reclaimable_cached_pages": null,
+      "gdn_slots": null,
+      "scheduled_decode_rows": 2,
+      "exact_released_pages": null
+    },
+    {
+      "book": 14,
+      "request_id": "en_sum/14/0",
+      "engine_s": 182.31566552002914,
+      "step_end_s": 182.3913000000175,
+      "free_pages": 94,
+      "previous_step_end_s": 182.31409999984317,
+      "previous_free_pages": 104,
+      "occupied_pages": 180,
+      "held_waiters": 5,
+      "partial_prefills": 1,
+      "running_prefill_outstanding_pages": 188,
+      "overcommit_credit_pages": -23,
+      "waiting_head_required_pages": null,
+      "reclaimable_cached_pages": null,
+      "gdn_slots": null,
+      "scheduled_decode_rows": 1,
+      "exact_released_pages": null
+    }
+  ],
+  "rc6_first_token_spread_s": 0.878799999999984,
+  "rc6_max_reduction_to_7x_s": 20.953400000000016,
+  "notes": [
+    "Joined the archived requests by unique prompt length and verified consumers against the pin record.",
+    "Client, ingress and engine timestamps have independent origins.",
+    "The engine schedule record brackets CPU observation of a usable hybrid prefix. GPU publication time is unavailable.",
+    "Page snapshots capture observed net changes. Request finish may precede exact deallocation under async execution.",
+    "Observed engine output times bound known decode ownership; they can lag the GPU under the async scheduler.",
+    "The clean rc6 run preserves ordered prefix logs and rounded pin delays. Absolute engine timestamps and allocation decisions are unavailable."
+  ]
+}

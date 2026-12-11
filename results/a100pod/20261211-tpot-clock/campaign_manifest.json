@@ -1,0 +1,133 @@
+{
+ "campaign_id": "20261211-tpot-clock",
+ "target_gpu_sku": [
+  {
+   "sku": "A100 40GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/40-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/40-secure.json"
+   ],
+   "note": "40GB PCIe preferred"
+  },
+  {
+   "sku": "A100 80GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/80-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/80-secure.json"
+   ],
+   "note": "40GB PCIe preferred"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 40,
+  "usd_per_hour": 2.09,
+  "approved_by": "User",
+  "approved_at": "2026-12-11 15:21 KST, separate diagnostic approval"
+ },
+ "maximum_runtime": {
+  "cap_min": 32,
+  "deadman_min": 40
+ },
+ "images": {
+  "candidate": "v1.3.5-rc5",
+  "control": "v1.3.2-rc11"
+ },
+ "runtime_configs": [
+  "baseline/ref_bf16_uncapped_cold.yaml"
+ ],
+ "reference_ids": {
+  "bf16": {
+   "config": "configs/baseline/ref_bf16_uncapped_cold.yaml",
+   "run": "bf16-clock"
+  }
+ },
+ "workload_ids": {
+  "exact": "en_sum_blank/114/1 and independent en_sum_blank/39/1, same prompt and settings",
+  "contention": "114 family using original relative arrivals and separate concurrent 39 summary"
+ },
+ "queues": [
+  "scripts/runpod/q50_hx_tpot_clock.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "setup",
+   "queue": "scripts/runpod/q50_hx_tpot_clock.sh",
+   "what": "restartable image verification and pinned checkpoint preparation",
+   "est_min": 4,
+   "decides": "SKU and immutable bytes"
+  },
+  {
+   "run": "rc5-clock",
+   "queue": "scripts/runpod/q50_hx_tpot_clock.sh",
+   "what": "diagnostic production settings with passive timestamps",
+   "est_min": 9,
+   "decides": "failure stages on candidate"
+  },
+  {
+   "run": "bf16-clock",
+   "queue": "scripts/runpod/q50_hx_tpot_clock.sh",
+   "what": "uncapped BF16, prefix off, repeated single-request probes",
+   "est_min": 6,
+   "decides": "variance in the cold denominator"
+  },
+  {
+   "run": "rc11-clock",
+   "queue": "scripts/runpod/q50_hx_tpot_clock.sh",
+   "what": "same probes with rc11 immutable image",
+   "est_min": 8,
+   "decides": "release regression A/B"
+  },
+  {
+   "run": "rc5-clock-off",
+   "queue": "scripts/runpod/q50_hx_tpot_clock.sh",
+   "what": "repeat with server hooks off",
+   "est_min": 8,
+   "decides": "overhead and signed client spans"
+  }
+ ],
+ "expected_measurements": [
+  "token IDs at commit and client, existing CUDA readout wait, scheduler, IPC, detokenization, SSE send and client receive / EOF"
+ ],
+ "stop_conditions": [
+  "Hard cutoff 40 minutes from creation",
+  "Stop immediately when queue completes"
+ ],
+ "fallback_conditions": [
+  "Use 80GB PCIe only when 40GB PCIe is unavailable",
+  "REST exec transfer if public SSH unavailable"
+ ],
+ "artifact_output_path": "results/a100pod/20261211-tpot-clock",
+ "watchdog_configuration": {
+  "hard_cap_from_creation_min": 40
+ },
+ "derived": {
+  "git_commits": {
+   "head": "00c41bce035e44d67e7b4fed4f682f7861ff8606",
+   "branch": "research/hx-final-1211",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.5-rc5",
+    "image_id": "sha256:94fe9a2bba0c331e404cbb88776110361ac892e4864bdc1c3f1a1ab4d648cb36",
+    "revision": "8f2e6e47916a94d5076c077115b660a9e120eb45",
+    "manifest_sha256": "fe6ce965efac0be72583b626b4fc6f1c87b740d8a467cd97028eb8421907352b"
+   },
+   "control": {
+    "bundle": "v1.3.2-rc11",
+    "image_id": "sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089",
+    "revision": "70aff86529a83d04e64dc9927aca0cefe86589e9",
+    "manifest_sha256": "2e6e6874f8f3ca445f9ae79e8bda4490921a269e1bbd57b5101579e0aff4ebae"
+   }
+  },
+  "config_sha256": {
+   "baseline/ref_bf16_uncapped_cold.yaml": "ef159f7f10d4356db9b81bc8216df51cba38dd281acb2f6d7b781c83347cd759"
+  },
+  "reference_sha256": {
+   "bf16": "ef159f7f10d4356db9b81bc8216df51cba38dd281acb2f6d7b781c83347cd759"
+  },
+  "queue_sha256": {
+   "scripts/runpod/q50_hx_tpot_clock.sh": "bdb03fdbf8691d7d46b1e0c7d81129781e60298dea2d00820d7fc3a50e004f28"
+  }
+ }
+}

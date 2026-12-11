@@ -1,0 +1,11 @@
+OVERLAY OK image=sha256:65e5d41295b5fa4230c3492feddc0cfb6daabb827ce78bcb767200b57f53aedf files=168
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=262
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147] requests=60 input_tokens_sum=7189677
+[loadgen] offered: family 0.034 books/s, siblings 0 s apart (fixed), mean 0.204 req/s | arrival window 214.61 s | class capacity
+Terminated
+/root/hermes/results/a100pod/20261211-short-ab/rc7-mix-next-s11: features ALL_ACTIVE (40/40 requested features active)
+IMAGE BENCH DONE mode=image-overlay image=sha256:65e5d41295b5fa4230c3492feddc0cfb6daabb827ce78bcb767200b57f53aedf client=stress:--tasks official-sample --arrival family --book-rate 0.034 --within-gap 0 --class capacity --first-kind next --seed 11 startup_s=262 jit_cache=242->242 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-short-ab/rc7-mix-next-s11

@@ -1,0 +1,30 @@
+00:48:31 chain 20261211-mtpw: scripts/runpod/q40_mtpw.sh
+[notice] To update, run: python3 -m pip install --upgrade pip
+LEDGER note src - - OK q40_mtpw.sh: 
+LEDGER note q40 - - OK pod age 4 min; image v1.3.4-mtpw2 sha256:9fbe7e57e234
+LEDGER note overlay-drift image:v1.3.4-mtpw2 - RECORDED site_drift=2 
+00:48:38 == w03s-mtpw (image:v1.3.4-mtpw2 --trace --config /root/hermes/configs/experiments/a100/exp_v134_mtpw.yaml, stress:--scenario t2-burst)
+LEDGER run w03s-mtpw image:v1.3.4-mtpw2 --trace --config /root/hermes/configs/experiments/a100/exp_v134_mtpw.yaml stress:--scenario t2-burst OK requests=60 lines=60 errors=0 qps=0.2844 mode=image-overlay-arm startup_s=382 image=sha256:9fbe7e57e234
+LEDGER analyse w03s-mtpw-start - - OK mode image-overlay-arm startup_s 382 image sha256:9fbe7e57e234 config exp-v134-mtpw model_ro not enforceable as root jit {"dir":"/tmp/.cache/triton","at_ready":257,"at_end":257} OVERLAY OK image=sha256:9fbe7e57e234910de8b62a9e37e7f1a4f5ee99f4a053bda794774edad0a90096 files=164 site_drift=2
+LEDGER analyse w03s-mtpw - - OK  class   wall s as logged s;  prefill-only   137.5 s;  decode-only, blocked, kv-paced (admitted prefill waits for blocks)   39.8 s;  decode-only, nothing waiting   9.3 s;  decode-only, blocked, held (S3, all waiting)   9.3 s;  decode-only, blocked, policy (S6 budget/sprint, other)   14.0 s;  empty/idle (waiting>0)   0.6 s;  empty/idle   0.0 s; 
+LEDGER analyse w03s-mtpw-spec - - OK num_drafts_total 4637.0 num_draft_tokens_total 9274.0 num_accepted_tokens_total 5235.0 num_accepted_tokens_per_pos_total{position="0"} 3255.0 num_accepted_tokens_per_pos_total{position="1"} 1980.0  | generation_tokens 9853.0
+LEDGER analyse w03s-mtpw-jit - - OK compiled while serving: 0 () cache {"dir": "/tmp/.cache/triton", "at_ready": 257, "at_end": 257}
+LEDGER analyse w03s-mtpw-kvpool - - OK pool: 274577 265 (tokens blocks)
+LEDGER note overlay-drift image:v1.3.4-mtpw2 - RECORDED site_drift=2 
+00:59:15 == w03s-base (image:v1.3.4-mtpw2 --warm --trace, stress:--scenario t2-burst)
+LEDGER run w03s-base image:v1.3.4-mtpw2 --warm --trace stress:--scenario t2-burst OK requests=60 lines=60 errors=0 qps=0.2497 mode=image-overlay startup_s=184 image=sha256:9fbe7e57e234
+LEDGER analyse w03s-base - - OK  class   wall s as logged s;  mixed   98.2 s;  decode-only, blocked, kv-paced (admitted prefill waits for blocks)   57.5 s;  prefill-only   45.0 s;  decode-only, nothing waiting   13.8 s;  decode-only, blocked, held (S3, all waiting)   13.2 s;  decode-only, blocked, policy (S6 budget/sprint, other)   9.9 s;  decode-only, blocked, kv-admission (head prompt does not fit)   2.2 s; 
+LEDGER analyse w03s-base-spec - - OK  | generation_tokens 9851.0
+LEDGER analyse w03s-base-jit - - OK compiled while serving: 3 (      1 _fused_gdn_gated_rms_norm_kernel       1 _merge_kernel       1 kernel_unified_attention ) cache {"dir": "/tmp/.cache/triton", "at_ready": 266, "at_end": 266}
+LEDGER analyse w03s-base-kvpool - - OK pool: 290799 274 (tokens blocks)
+LEDGER note overlay-drift image:v1.3.4-mtpw2 - RECORDED site_drift=2 
+01:07:02 == ref-cold (image:v1.3.4-mtpw2 --warm --config /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml, single)
+LEDGER run ref-cold image:v1.3.4-mtpw2 --warm --config /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml single OK requests=60 lines=60 errors=0 qps=0.0503 mode=image-overlay-arm startup_s=70 image=sha256:9fbe7e57e234
+LEDGER slo w03s-mtpw R1 BF16 cold uncapped (official definition) ALL EVALUATED joint 100% ttft_viol 0 tpot_viol 0 worst_ttft 7.697 worst_tpot 3.143 internal7x FAIL qps 0.2844 valid_qps 0.2844 acc mean 1.0019 min 0.8547 peak 23.277 | joint pass at reference x m: 1.0:60 0.9:60 0.8:60 0.7:54 0.6:42 0.5:18
+LEDGER analyse w03s-mtpw-sustain - - OK | w03s-mtpw | not_sustainable | 471.2460 | 0.00 | +482.6562 (+101%) | 60 | 100% R1 BF16 cold uncapped (official definition) | backlog grows: slope +482.6562 req/s = 101% of the arrival rate (tolerance 10%) |
+LEDGER analyse w03s-mtpw-violations R1 BF16 cold uncapped (official definition) - OK 0 of 60 requests over 10x (attainment 100%) | clusters {} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+LEDGER slo w03s-base R1 BF16 cold uncapped (official definition) ALL EVALUATED joint 100% ttft_viol 0 tpot_viol 0 worst_ttft 8.38 worst_tpot 3.358 internal7x FAIL qps 0.2497 valid_qps 0.2497 acc mean 1.0023 min 0.909 peak 22.785 | joint pass at reference x m: 1.0:60 0.9:60 0.8:54 0.7:42 0.6:35 0.5:12
+LEDGER analyse w03s-base-sustain - - OK | w03s-base | not_sustainable | 453.8462 | 0.00 | +503.3522 (+102%) | 60 | 100% R1 BF16 cold uncapped (official definition) | backlog grows: slope +503.3522 req/s = 102% of the arrival rate (tolerance 10%) |
+LEDGER analyse w03s-base-violations R1 BF16 cold uncapped (official definition) - OK 0 of 60 requests over 10x (attainment 100%) | clusters {} | only prefix_in_flight (no scheduler can avoid it under this reference): 0
+LEDGER note overlay-drift image:v1.3.4-mtpw2 - RECORDED site_drift=2 
+01:28:33 == w03s-mtpw2 (image:v1.3.4-mtpw2 --warm --trace --config /root/hermes/configs/experiments/a100/exp_v134_mtpw.yaml, stress:--scenario t2-burst)

@@ -291,3 +291,73 @@ immediately, and verify that the Pod has stopped through the authenticated API. 
   the first two incurring 7m19s during provider boot failure. The working Pod `fo2zctiuqatc1t` terminated 16:58:14 KST;
   the API returned zero Pods on every connected credential. Remaining approved final validation 13m17s. Evidence:
   `results/a100pod/20261211-rc6-final/release_gate.json`.
+
+- 2026-12-11 17:40 KST — rc6 `sha256:28aca4bc…` remains the measured fallback. A100 80GB PCIe clean public sample
+  passed 60/60 at normal, 0.8x and 0.7x uncapped cold references. T2 measured 0.2676 Valid QPS under competition
+  thresholds, 60/60, peak 22.766 GiB, worst TTFT 8.266x. Internal T2 fails at 0.8x (54/60, all six failures from book
+  147) and 0.7x (42/60). The separately approved 15-minute diagnostic spent ~14m26s on two allocations, with zero
+  active Pods confirmed for all three credentials after 17:35:40. The bounded trace captured 3,244 scheduler decisions
+  and all six engine lifecycles for book 147. Producer first schedule was at 120.955s, usable shared prefix around
+  142.31s, all consumers scheduled at 142.914s. The producer's first allocation succeeded. Earlier prefills had
+  29.186s of observed KV-paced decode before that decision. Release events returned 99 pages for book 114 and 104
+  pages for book 48. The next 6.288s of planned prefill was for already-running book 86. The five-policy replay
+  produced no safe replacement. Research commits are isolated in `research/hx-admission-1211` and
+  `research/hx-prefill-kernels-1211`. Full release checks and independent holdout are incomplete, no GHCR submission,
+  13m17s final validation allocation untouched. Records are in `docs/research/hx_1211/profiling_continuation.md`
+  and `results/a100pod/20261211-rc6-ttft-diagnostic/`.
+
+- 2026-12-11 18:16 KST: user directive "HERMES-X FINAL SLO RECOVERY AND RELEASE VALIDATION" (pass first, throughput
+  second; submission deadline 23:00 KST). User approved (~18:15, AskUserQuestion) ONE A100 session, hard cap 135 min,
+  for validating the immutable rc6 image (sha256:28aca4bc…) on its untested workloads, and chose "ask me first" for
+  the GHCR push even if every official-threshold run passes while T2 0.8x still fails. Pod `o15jjft26ocqeb`
+  (A100 80GB PCIe secure, $2.09/h; 40GB PCIe and 80GB community: HTTP 400 no stock) created 18:16:25 KST, deadline
+  20:31:23 KST; queue `scripts/runpod/q57_hx_rc6_validate.sh` on branch `val/rc6-1211` (3d5ea93, worktree
+  /tmp/hermes-rc6-val, launched from that clean tree, not from the dirty main tree). An orphaned dev-GPU validate
+  container of the previous session (hermes:v1.3.6-workspace, driver gone) was stopped at 18:08.
+- 2026-12-11 18:40 KST: T2 root cause found in the rc6 trace (results/a100pod/20261211-rc6-final/release-burst): the
+  first visible request of the burst (book 5, 144.7K tokens, reference 21.5 s) started on the IDLE engine before the
+  rest was tokenized; EDF never reorders a started prefill, so nearer bounds waited ~20 s (book 147 8.27x). Fix S14
+  burst settle (`HERMES_SLO_SETTLE_*`, scheduling only, default off; idle engine + long cold head only, quiet 0.3 s,
+  max 2.5 s, one log line per hold episode) on branch `cand/hx-settle-1211` (be54299); candidate image
+  `hermes:v1.3.5-rc7-settle` sha256:65e5d412... (bundle artifacts/image_overlay/v1.3.5-rc7). ctrl_sim MODEL only.
+  User approved (~18:45, AskUserQuestion) a SECOND parallel A100 session for rc7, hard cap 125 min: pod
+  `wg86tosqg4r3zb` (A100 80GB PCIe secure, $2.09/h; 40GB and 80GB community: HTTP 400) created 18:39:13 KST, deadman
+  20:44 KST, queue `scripts/runpod/q58_hx_rc7_validate.sh` on `val/rc7-1211` (6b0eb6e, worktree /tmp/hermes-rc7-val).
+  User directive (~18:50): simulation PASS is never reported as A100 PASS; rc7 is adopted only if every required gate
+  passes on the A100 without new failures elsewhere; rc6 stays the fallback; submit by 23:00 under the approval rule.
+- 2026-12-11 20:20 KST: rc6 T2 shuffled (pod `o15jjft26ocqeb`) was official INVALID: 58/60, TPOT 51.0x / 43.67x on the 4- and
+  5-token answers of book 147 (`results/a100pod/20261211-rc6-val/release-burst-shuffled`). Cause (client timestamps + vLLM
+  source; the run had no step trace): the API process, not the GPU. vLLM 0.34 builds the detokenizer with the prompt ids, so
+  a request's FIRST detokenizer step is O(prompt) on the event loop (dev CPU 19.4 ms at 120K tokens, GIL held), and the
+  output handler does not yield while its queue is non-empty; two follow-ups' first steps (~52 ms each on the pod) ran
+  before the already generated tails were written. rc7 (S14 settle, sha256:65e5d412..., be54299): 7 of 7 A100 runs VALID at
+  10x (public, T2 x3, T5, T8, holdout); internal fails T2 repeat 0.8x 59/60, T8 0.8x 21/22, T5 7x. Pods: q57 122 min, q58
+  92.7 min, q59 (holdout, `hasw5f58svww53`) 45.4 min; all terminated, API-verified.
+- 2026-12-11 23:17 KST: **v1.3.5 = rc9 pushed as GHCR tag v1.3.5** after the user's explicit approval (~23:09 KST,
+  AskUserQuestion "Push rc9", and "rc9를 최종 제출 후보로 확정한다"). `hermes:v1.3.5-rc9-flush` = sha256:31a9730e..., label
+  35de7ca (`cand/hx-flush-1211`) = rc7 + API-FLUSH (`HERMES_API_FLUSH=1`: `AsyncMPClient.get_output_async` yields before a
+  batch that carries a request's first token when earlier outputs may be undelivered; no timer, no token change). Push end
+  23:16:23 KST; index digest sha256:31a9730e..., linux/amd64 manifest sha256:0dffac50...; `verify_pushed_identity.sh`
+  23/23 PASS; submission workflow run 48800568159 success; release v1.3.5 published 23:16:36 KST; log
+  `artifacts/submissions/v1.3.5/push.log`. The 12-11 slot is used. A100 80GB PCIe, same-pod cold uncapped reference
+  (`results/a100pod/20261211-{rc9-core,rc9-holdout,short-ab}`): public cold start 60/60 (0.8x 60/60, TTFT 3.50x, TPOT
+  7.00x, 0.1082), mixed 60/60 (0.1991), T2 shuffled 60/60 (6.69x, 0.2497), T2 60/60 but 0.8x 54/60 (8.29x, 0.2519), T2
+  repeat 60/60 (6.81x, 0.2454), holdout 54/54 (0.0883), T8 22/22 (0.8x 22/22, 7.81x, 0.0499); 0 errors, 0 runtime
+  compiles, own peak <= 22.764 GiB, validate-image 9/9. **Accepted and reported risks:** API-FLUSH never fired on the
+  A100 (0 flushes in 7 runs; the fix is proven only in the CPU harness with the image's vLLM classes); S14 hold released
+  after 0.445 s with 4 of 60 requests visible in T2 (quiet rule 0.3 s), so burst TTFT stays 6.6-8.3x; short-answer TPOT is
+  a coalescing lottery (official TPOT = (done - first text) / (n - 1), 0.1 ms resolution): same-pod worst 7.0x, against
+  the fastest reference ever observed 11-20x on 1-2 of 60 (both rc7 and rc9); T5 NOT MEASURED on rc9; no A100 40GB run;
+  the release suite is not cleanly passed (internal 7x / 0.8x). My errors: the rc7 arm of the mixed A/B was cut by my
+  client bound (it counted the server start; only the first 4 books were re-run, 24/24), and my stall-signature script
+  is invalid for official-client runs (no send timestamps). Pods: A `3669zbm3mzloha` 45.8 min, B `ek0ng98grbwssz` 59.3
+  min, C `8hht48ukdxb2gi` 68.5 min, ~6.05 $ of the approved 7.8 $; 0 pods by the API at 23:17:04. The "FINAL RELEASE
+  HARDENING" directive (~23:12 KST) arrived 28 min before the deadline: no new change could be built, A100-validated and
+  pushed in time, so nothing was changed after validation; its open items carry over to 12-12.
+- 2026-12-12 00:20 KST: **v1.3.5 passed the official evaluation** (organizer e-mail pasted by the user ~00:15 KST): status
+  "평가 완료", score **0.045 req/s**, recorded as the team's best (v1.3.0 had failed on SLO at 0.0383 req/s, not recorded).
+  The team directly above is at 0.0459 req/s; public leaderboard rank 10 (no QPS column). The official scenario is still
+  unpublished: 0.045 req/s is 42% of the public sample's arrival bound (0.1083) and close to our T8 (no reuse, above
+  capacity: 0.0499-0.052), so the official workload is NOT the public sample's rate/reuse mix. User directive: commit and
+  push the submitted state, then go for rank 1: find every bubble and remove it. GPU spend and every GHCR tag still need
+  the user's explicit approval.

@@ -1,0 +1,1 @@
+| exp-v134-mtpw | NVIDIA A100 80GB PCIe | T2 burst of the 60 sample requests (w03s-mtpw) | R1 BF16 cold uncapped (official definition) | 0.2844 | 0.2844 | 60/60 | 60/60 | 100% | 7.70x | 3.14x | mean 1.002 min 0.855 PASS | 23.28 GiB |

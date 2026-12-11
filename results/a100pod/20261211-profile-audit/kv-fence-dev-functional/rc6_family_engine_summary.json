@@ -1,0 +1,126 @@
+{
+  "version": "instrumented rc6",
+  "book": 147,
+  "producer": "dev/147/2",
+  "engine_clock_zero": 90837.890236736,
+  "family_observed": 3,
+  "family_expected": 3,
+  "first_schedule_by_document": [
+    {
+      "book": 147,
+      "id": "dev/147/2",
+      "engine_s": 0.0
+    },
+    {
+      "book": 48,
+      "id": "dev/48/3",
+      "engine_s": 18.294349001007504
+    }
+  ],
+  "measured_decisions": 52,
+  "exported_request_lifecycles": 4,
+  "first_producer_allocation": {
+    "iteration_id": 2,
+    "engine_s": 3.002036255,
+    "interval_to_next_decision_s": 15.041912174,
+    "cpu_schedule_logged_s": 0.0007541039999998667,
+    "producer_state": "running_decode",
+    "queue_position": 0,
+    "producer_computed_tokens": 3632,
+    "producer_attempts": 1,
+    "producer_reasons": "",
+    "observation": "scheduled",
+    "producer_tokens": 2,
+    "required_full_pages": "",
+    "required_chunk_pages": "0",
+    "free_pages_before": 23,
+    "free_pages_after": 23,
+    "gdn_pages_before": 9,
+    "gdn_pages_after": 9,
+    "reclaimable_pages_before": 0,
+    "decode_block_release_upper_bound": 13,
+    "live_decodes": "dev/147/2",
+    "live_prefills": "",
+    "dispatched_requests": "dev/147/2",
+    "waiting_requests": "dev/147/1|dev/147/0|dev/48/3",
+    "allocation_reject_ids": "",
+    "allocation_attempts": "[{\"request_id\": \"cmpl-bfe4dc5f0205d537-0-84001add\", \"new_tokens\": 2, \"lookahead_tokens\": 0, \"reserved_pages\": 0, \"physical_free_pages_after_attempt\": 23, \"page_checks\": [{\"required_pages\": 0, \"whole_sequence_gate\": false, \"requested_token_slots\": 3634, \"local_computed_tokens\": 3632}], \"rejection_stage\": null}]"
+  },
+  "producer_before_admission_s": 0.0,
+  "producer_first_output_s": 18.043948428996373,
+  "prefix_observation": null,
+  "producer_wait_by_decision_observation_s": {
+    "scheduled": 0.0
+  },
+  "engine_step_reattribution": {
+    "mode": "decode-step model, > 2x (no main-thread timers in this trace)",
+    "steps_with_timers": 0,
+    "moved_steps": 1,
+    "moved_s": 1.768,
+    "unobserved_not_moved": 0,
+    "decode_model_ms": {
+      "1": 253.75
+    },
+    "matched_scheduler_steps": 52
+  },
+  "producer_wait_by_engine_step_class_s": {
+    "prefill_only": 0.0,
+    "decode-only, policy (S6 budget/sprint, other)": 0.0,
+    "decode-only, decode_only": 0.0,
+    "idle": 0.0
+  },
+  "producer_service_by_engine_step_class_s": {
+    "prefill_only": 11.609948428996375,
+    "decode-only, policy (S6 budget/sprint, other)": 0.2495,
+    "decode-only, decode_only": 6.184499999999998,
+    "idle": 0.0
+  },
+  "producer_after_admission_by_decision_observation_s": {
+    "scheduled": 15.041912174
+  },
+  "request_rows": [
+    {
+      "client_id": "dev/147/0",
+      "engine_id": "cmpl-852650f32d1dc642-0-8d369dcb",
+      "engine_ingress_epoch_s": 1796977838.8464,
+      "engine_first_schedule_s": 18.294349001007504,
+      "first_schedule_source": "engine request log",
+      "engine_first_output_s": 29.948259690005216,
+      "engine_finished_s": 35.87880990700796,
+      "gpu_hit_tokens": 3264,
+      "host_hit_tokens": 0,
+      "client_send_s": 0.0012609739933395758,
+      "client_ttft_s": 30.01036182801181,
+      "client_done_s": 35.94060150299629
+    },
+    {
+      "client_id": "dev/147/1",
+      "engine_id": "cmpl-a73d055ef114a2f8-0-ba17ec03",
+      "engine_ingress_epoch_s": 1796977838.8461,
+      "engine_first_schedule_s": 18.294349001007504,
+      "first_schedule_source": "engine request log",
+      "engine_first_output_s": 29.948259690005216,
+      "engine_finished_s": 30.19677920000686,
+      "gpu_hit_tokens": 3264,
+      "host_hit_tokens": 0,
+      "client_send_s": 0.001637861001654528,
+      "client_ttft_s": 30.010058608997497,
+      "client_done_s": 30.258851252001477
+    },
+    {
+      "client_id": "dev/147/2",
+      "engine_id": "cmpl-bfe4dc5f0205d537-0-84001add",
+      "engine_ingress_epoch_s": 1796977838.8458,
+      "engine_first_schedule_s": 0.0,
+      "first_schedule_source": "engine request log",
+      "engine_first_output_s": 18.043948428996373,
+      "engine_finished_s": 18.293134032006492,
+      "gpu_hit_tokens": 0,
+      "host_hit_tokens": 0,
+      "client_send_s": 0.001981676003197208,
+      "client_ttft_s": 18.10500329399656,
+      "client_done_s": 18.35558215000492
+    }
+  ],
+  "scope": "Diagnostic trace. Engine and client clocks have independent origins. Durations between scheduling decisions do not represent exclusive GPU costs. Deferred owners are possible matches by page ID/fence."
+}

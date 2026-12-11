@@ -1,0 +1,86 @@
+{
+ "campaign_id": "20261211-seg-stages",
+ "target_gpu_sku": [
+  {
+   "sku": "A100 40GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/40-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/40-secure.json"
+   ],
+   "note": "40GB PCIe preferred"
+  },
+  {
+   "sku": "A100 80GB PCIe",
+   "request_files": [
+    "/tmp/hermes-hx-1211.pTu1jx/80-community.json",
+    "/tmp/hermes-hx-1211.pTu1jx/80-secure.json"
+   ],
+   "note": "40GB PCIe preferred"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 5,
+  "usd_per_hour": 2.09,
+  "approved_by": "User",
+  "approved_at": "2026-12-11 KST"
+ },
+ "maximum_runtime": {
+  "cap_min": 2,
+  "deadman_min": 5
+ },
+ "images": {
+  "candidate": "v1.3.5-rc1"
+ },
+ "runtime_configs": [],
+ "reference_ids": {},
+ "workload_ids": {
+  "micros": "Source-level read, FA2, and merge diagnostics on the pinned base; no model or release overlay"
+ },
+ "queues": [
+  "scripts/runpod/q47_hx_seg_stages.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "seg-stages",
+   "queue": "scripts/runpod/q47_hx_seg_stages.sh",
+   "what": "First differing GPU stage on fixed shapes",
+   "est_min": 2,
+   "decides": "resident numerical stability root"
+  }
+ ],
+ "expected_measurements": [
+  "different KV, attention outputs and LSE, merged output per stage"
+ ],
+ "stop_conditions": [
+  "terminate immediately after collecting results",
+  "5 minute creation cutoff"
+ ],
+ "fallback_conditions": [
+  "Use 80GB PCIe only when 40GB PCIe is unavailable",
+  "REST exec transfer if public SSH unavailable"
+ ],
+ "artifact_output_path": "results/a100pod/20261211-seg-stages",
+ "watchdog_configuration": {
+  "hard_cap_from_creation_min": 5
+ },
+ "derived": {
+  "git_commits": {
+   "head": "6fa3fe3f2de5f4bbd779cadd4c0a20095b80b3e2",
+   "branch": "research/hx-final-1211",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.5-rc1",
+    "image_id": "sha256:80fb61e9302f23ca2330b3046916e48dccd4a604bffda9bf244d6407364c8209",
+    "revision": "729bfe9f9baba6e45b77fd4b9a65c93d6ffeda98",
+    "manifest_sha256": "7e404e222cec2c4929f075c89d1c7f126eb34afc60f1c5d0aa57774b755b582e"
+   }
+  },
+  "config_sha256": {},
+  "reference_sha256": {},
+  "queue_sha256": {
+   "scripts/runpod/q47_hx_seg_stages.sh": "e2c0741cb22d296c6d553831c2b526e5d6331d47dbeba98310350bb3461567ce"
+  }
+ }
+}

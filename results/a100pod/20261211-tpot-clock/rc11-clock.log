@@ -1,0 +1,18 @@
+OVERLAY OK image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 files=156
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=187
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[probe] alone en_sum_blank/114/1 chunks=4 tokens=4
+[probe] alone en_sum_blank/39/1 chunks=6 tokens=5
+[probe] alone en_sum_blank/114/1 chunks=4 tokens=4
+[probe] alone en_sum_blank/39/1 chunks=6 tokens=5
+[probe] with-summary en_sum_blank/114/1 chunks=4 tokens=4
+[probe] paced en_sum_next/114/0 chunks=35 tokens=35
+[probe] paced en_sum/114/0 chunks=1161 tokens=1161
+[probe] paced en_sum_next/114/1 chunks=14 tokens=14
+[probe] paced en_sum_next/114/2 chunks=32 tokens=32
+[probe] paced en_sum_blank/114/0 chunks=4 tokens=4
+[probe] paced en_sum_blank/114/1 chunks=4 tokens=4
+/root/hermes/results/a100pod/20261211-tpot-clock/rc11-clock: features ALL_ACTIVE (34/34 requested features active)
+IMAGE BENCH DONE mode=image-overlay image=sha256:724b3ee440634182eefe3cf52fa5834dd8d9e157b21258e46225dfaf288cf089 client=streamprobe:ids=en_sum_blank/114/1,en_sum_blank/39/1;repeat=2;paced=en_sum/114/0,en_sum_next/114/0,en_sum_next/114/1,en_sum_next/114/2,en_sum_blank/114/0,en_sum_blank/114/1;with=en_sum/39/0;with_ids=en_sum_blank/114/1 startup_s=187 jit_cache=215->218 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-tpot-clock/rc11-clock

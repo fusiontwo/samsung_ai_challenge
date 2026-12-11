@@ -1,0 +1,19 @@
+OVERLAY OK image=sha256:94fe9a2bba0c331e404cbb88776110361ac892e4864bdc1c3f1a1ab4d648cb36 files=168
+model_ro: not enforceable as root
+caches: cold (removed 1: /root/.cache/flashinfer)
+startup_s=316
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[probe] alone en_sum_blank/114/1 chunks=4 tokens=4
+[probe] alone en_sum_blank/39/1 chunks=6 tokens=5
+[probe] alone en_sum_blank/114/1 chunks=4 tokens=4
+[probe] alone en_sum_blank/39/1 chunks=6 tokens=5
+[probe] with-summary en_sum_blank/114/1 chunks=4 tokens=4
+[probe] paced en_sum_next/114/0 chunks=35 tokens=35
+[probe] paced en_sum/114/0 chunks=989 tokens=990
+[probe] paced en_sum_next/114/1 chunks=14 tokens=14
+[probe] paced en_sum_next/114/2 chunks=32 tokens=32
+[probe] paced en_sum_blank/114/0 chunks=4 tokens=4
+[probe] paced en_sum_blank/114/1 chunks=4 tokens=4
+/root/hermes/results/a100pod/20261211-tpot-clock/rc5-clock: features ALL_ACTIVE (35/35 requested features active)
+IMAGE BENCH DONE mode=image-overlay image=sha256:94fe9a2bba0c331e404cbb88776110361ac892e4864bdc1c3f1a1ab4d648cb36 client=streamprobe:ids=en_sum_blank/114/1,en_sum_blank/39/1;repeat=2;paced=en_sum/114/0,en_sum_next/114/0,en_sum_next/114/1,en_sum_next/114/2,en_sum_blank/114/0,en_sum_blank/114/1;with=en_sum/39/0;with_ids=en_sum_blank/114/1 startup_s=316 jit_cache=193->193 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-tpot-clock/rc5-clock

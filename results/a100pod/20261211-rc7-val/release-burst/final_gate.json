@@ -1,0 +1,241 @@
+{
+  "candidate": "results/a100pod/20261211-rc7-val/release-burst",
+  "reference": "results/a100pod/20261211-rc7-val/release-ref",
+  "image": "sha256:65e5d41295b5fa4230c3492feddc0cfb6daabb827ce78bcb767200b57f53aedf",
+  "gpu": "NVIDIA A100 80GB PCIe, 81920 MiB, 595.112.07",
+  "checks": {
+    "reference": "PASS",
+    "artifact": "PASS",
+    "cold_start": "PASS",
+    "features": "PASS",
+    "errors": "PASS",
+    "accuracy_official": "PASS",
+    "accuracy_internal": "PASS",
+    "slo_official": "PASS",
+    "slo_internal_7x": "PASS",
+    "sensitivity_0.8x": "PASS",
+    "memory_official": "PASS",
+    "memory_internal": "PASS",
+    "runtime_triton_jit": "PASS"
+  },
+  "verdict": "PASS",
+  "official": {
+    "candidate": "results/a100pod/20261211-rc7-val/release-burst",
+    "reference": "results/a100pod/20261211-rc7-val/release-ref",
+    "single_run": "results/a100pod/20261211-rc7-val/release-ref",
+    "thresholds": {
+      "mean_ratio": 0.95,
+      "min_ratio": 0.6,
+      "slo_factor": 10.0,
+      "mem_cap_gib": 24.0
+    },
+    "req_throughput": 0.2516,
+    "output_tok_throughput": 39.8,
+    "num_errors": 0,
+    "mean_ratio": 1.0033,
+    "min_ratio": 0.9372,
+    "min_ratio_id": "en_sum/39/0",
+    "peak_gpu_GiB": 23.197,
+    "peak_gpu_excl_foreign_GiB": 22.865,
+    "foreign_events": 1,
+    "slo": {
+      "status": "PASS",
+      "violations": [],
+      "unchecked": []
+    },
+    "worst_ttft_ratio": [
+      6.823,
+      "en_sum_next/147/0"
+    ],
+    "worst_tpot_ratio": [
+      4.333,
+      "en_sum_blank/43/0"
+    ],
+    "checks": {
+      "errors": true,
+      "mean_accuracy": true,
+      "min_accuracy": true,
+      "slo": true,
+      "memory": true
+    },
+    "features": {
+      "verdict": "ALL_ACTIVE",
+      "not_active": []
+    },
+    "measures_its_config": true,
+    "verdict": "VALID"
+  },
+  "internal": {
+    "candidate": "results/a100pod/20261211-rc7-val/release-burst",
+    "reference": "results/a100pod/20261211-rc7-val/release-ref",
+    "single_run": "results/a100pod/20261211-rc7-val/release-ref",
+    "thresholds": {
+      "mean_ratio": 0.98,
+      "min_ratio": 0.8,
+      "slo_factor": 7.0,
+      "mem_cap_gib": 23.5
+    },
+    "req_throughput": 0.2516,
+    "output_tok_throughput": 39.8,
+    "num_errors": 0,
+    "mean_ratio": 1.0033,
+    "min_ratio": 0.9372,
+    "min_ratio_id": "en_sum/39/0",
+    "peak_gpu_GiB": 23.197,
+    "peak_gpu_excl_foreign_GiB": 22.865,
+    "foreign_events": 1,
+    "slo": {
+      "status": "PASS",
+      "violations": [],
+      "unchecked": []
+    },
+    "worst_ttft_ratio": [
+      6.823,
+      "en_sum_next/147/0"
+    ],
+    "worst_tpot_ratio": [
+      4.333,
+      "en_sum_blank/43/0"
+    ],
+    "checks": {
+      "errors": true,
+      "mean_accuracy": true,
+      "min_accuracy": true,
+      "slo": true,
+      "memory": true
+    },
+    "features": {
+      "verdict": "ALL_ACTIVE",
+      "not_active": []
+    },
+    "measures_its_config": true,
+    "verdict": "VALID"
+  },
+  "artifact": {
+    "ok": true,
+    "problems": [],
+    "notes": [],
+    "facts": {
+      "mode": "image-overlay",
+      "image_id": "sha256:65e5d41295b5fa4230c3492feddc0cfb6daabb827ce78bcb767200b57f53aedf",
+      "startup_s": 115,
+      "trace": false,
+      "config_name": "v1.3.5-rc7-settle",
+      "model_ro": "not enforceable as root",
+      "runas": "root",
+      "site_drift": 0
+    }
+  },
+  "peak_device_GiB": 23.197,
+  "sensitivity": {
+    "1.0": {
+      "ttft_multiplier": 1.0,
+      "tpot_multiplier": 1.0,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 6.823,
+      "tpot_max": 4.333,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 3.1,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.9": {
+      "ttft_multiplier": 0.9,
+      "tpot_multiplier": 0.9,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 7.582,
+      "tpot_max": 4.815,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 3.444,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.8": {
+      "ttft_multiplier": 0.8,
+      "tpot_multiplier": 0.8,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 8.529,
+      "tpot_max": 5.417,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 3.875,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.7": {
+      "ttft_multiplier": 0.7,
+      "tpot_multiplier": 0.7,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 9.748,
+      "tpot_max": 6.19,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 4.429,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.6": {
+      "ttft_multiplier": 0.6,
+      "tpot_multiplier": 0.6,
+      "num_requests": 60,
+      "ttft_pass": 48,
+      "tpot_pass": 60,
+      "joint_pass": 48,
+      "ttft_pct": 80.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 80.0,
+      "ttft_max": 11.372,
+      "tpot_max": 7.222,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 48,
+      "tpot_max_excl_tiny": 5.167,
+      "pass_excl_tiny_tpot": false
+    },
+    "0.5": {
+      "ttft_multiplier": 0.5,
+      "tpot_multiplier": 0.5,
+      "num_requests": 60,
+      "ttft_pass": 24,
+      "tpot_pass": 60,
+      "joint_pass": 24,
+      "ttft_pct": 40.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 40.0,
+      "ttft_max": 13.647,
+      "tpot_max": 8.667,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 24,
+      "tpot_max_excl_tiny": 6.2,
+      "pass_excl_tiny_tpot": false
+    }
+  },
+  "request_identity": {
+    "basis": "prompt_sha256",
+    "compared": 60,
+    "different": 0,
+    "status": "same"
+  },
+  "same_checkpoint": true
+}

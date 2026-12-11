@@ -1,0 +1,10 @@
+2026-12-11T04:27:21Z	note	src	-	-	OK	q43_hx_short.sh: 
+2026-12-11T04:30:55Z	run	short-reference	image:v1.3.5-rc1 --warm --config /root/hermes/configs/experiments/a100/exp_v135_short_reference.yaml	streamprobe:repeat=5;ids=en_sum_blank/134/1	OK	summary without requests mode=image-overlay-arm startup_s=148 image=sha256:80fb61e9302f
+2026-12-11T04:30:55Z	analyse	short-reference-jit	-	-	OK	compiled while serving: 0 () cache {"dir": "/tmp/.cache/triton", "at_ready": 160, "at_end": 160}
+2026-12-11T04:30:55Z	analyse	short-reference	-	-	OK	stream timeline computed
+2026-12-11T04:34:48Z	run	short-control	image:v1.3.5-rc1 --warm --config /root/hermes/configs/experiments/a100/exp_v135_short_control.yaml	streamprobe:prime=en_sum_blank/134/1;repeat=5;with=en_sum/134/0;with_ids=en_sum_blank/134/1;ids=en_sum_blank/134/1	OK	summary without requests mode=image-overlay-arm startup_s=178 image=sha256:80fb61e9302f
+2026-12-11T04:34:48Z	analyse	short-control-jit	-	-	OK	compiled while serving: 0 () cache {"dir": "/tmp/.cache/triton", "at_ready": 202, "at_end": 202}
+2026-12-11T04:34:48Z	analyse	short-control	-	-	OK	stream timeline computed
+2026-12-11T04:37:47Z	run	short-lookup	image:v1.3.5-rc1 --warm --config /root/hermes/configs/experiments/a100/exp_v135_short_lookup.yaml	streamprobe:prime=en_sum_blank/134/1;repeat=5;with=en_sum/134/0;with_ids=en_sum_blank/134/1;ids=en_sum_blank/134/1	FAIL	rc=3 no summary (FileNotFoundError) STARTUP FAIL server exited before readiness (tail of server.log):
+2026-12-11T04:37:47Z	note	short-lookup	-	-	FAIL	stream probe did not complete
+2026-12-11T04:37:58Z	analyse	host-prefill-micro	-	-	OK	INT8 staging latency, byte counts and exactness

@@ -1,0 +1,15 @@
+MODEL (ctrl_sim: real controller code, simulated A100 80GB PCIe costs) - not a measurement
+
+R1 = simulated cold single run, R2 = simulated warm single run (prefix resident); joint = TTFT and TPOT within 10x; '@ x0.9 / x0.8 / x0.7' = joint pass count if the reference were that much faster on both metrics; tolerance = 10 / max(worst TTFT, worst TPOT) against R1; 'TPOT at any stop' = worst mean TPOT had an answer ended at any token behind the first 7; pass counts are sums over the seeds, worst ratios the maximum over the seeds.
+
+| scenario | policy | QPS | R1 joint | R1 worst TTFT | R1 worst TPOT | R1 TPOT at any stop | R1 tolerance | R1 joint @ x0.9 / x0.8 / x0.7 | R2 joint | R2 worst TTFT | R2 worst TPOT | R2 joint @ x0.9 / x0.8 / x0.7 | decode rows | decode-only s | notes |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| T2 | v132 | 0.2351 | 216/240 | 10.53x sum | 3.95x sum | 6.73x | 0.949 | 198 / 164 / 75 | 36/240 | 241.6x blank | 3.95x sum | 33 / 28 / 13 | 1.68 | 101.2 | R1: prefix_queued 20, cold_queued 4; R2: prefix_queued 180, prefix_in_flight 20, cold_queued 4 |
+| T2 | v132+BACKFILL=True | 0.2351 | 216/240 | 10.53x sum | 3.95x sum | 6.73x | 0.949 | 198 / 164 / 75 | 36/240 | 241.6x blank | 3.95x sum | 33 / 28 / 13 | 1.68 | 101.2 | R1: prefix_queued 20, cold_queued 4; R2: prefix_queued 180, prefix_in_flight 20, cold_queued 4 |
+| T2 | v132+OVERCOMMIT=False | 0.2346 | 216/240 | 10.60x sum | 3.38x sum | 6.63x | 0.943 | 210 / 168 / 90 | 36/240 | 237.4x blank | 3.38x sum | 35 / 28 / 15 | 1.68 | 101.9 | R1: prefix_queued 20, cold_queued 4; R2: prefix_queued 180, prefix_in_flight 20, cold_queued 4 |
+| T5 | v132 | 0.7617 | 240/240 | 6.95x sum | 3.83x sum | 6.44x | 1.439 | 240 / 240 / 240 | 129/240 | 110.1x blank | 3.83x sum | 125 / 121 / 117 | 3.46 | 49.1 | R2: prefix_queued 93, prefix_in_flight 18; preemptions 1, recomputed 64 tok |
+| T5 | v132+BACKFILL=True | 0.7617 | 240/240 | 6.95x sum | 3.83x sum | 6.44x | 1.439 | 240 / 240 / 240 | 129/240 | 110.1x blank | 3.83x sum | 125 / 121 / 117 | 3.46 | 49.1 | R2: prefix_queued 93, prefix_in_flight 18; preemptions 1, recomputed 64 tok |
+| T5 | v132+OVERCOMMIT=False | 0.8186 | 240/240 | 5.52x sum | 4.68x sum | 6.44x | 1.811 | 240 / 240 / 240 | 129/240 | 82.7x blank | 4.68x sum | 125 / 121 / 117 | 4.15 | 43.0 | R2: prefix_queued 89, prefix_in_flight 22; preemptions 6, recomputed 6528 tok |
+| T8 | v132 | 0.0454 | 239/240 | 23.29x sum | 6.43x sum | 6.70x | 0.429 | 235 / 229 / 221 | 239/240 | 23.3x sum | 6.43x sum | 235 / 229 / 221 | 1.01 | 152.7 | R1: cold_queued 1; R2: cold_queued 1 |
+| T8 | v132+BACKFILL=True | 0.0454 | 239/240 | 23.24x sum | 6.45x sum | 6.68x | 0.430 | 235 / 229 / 221 | 239/240 | 23.2x sum | 6.45x sum | 235 / 229 / 221 | 1.01 | 152.7 | R1: cold_queued 1; R2: cold_queued 1 |
+| T8 | v132+OVERCOMMIT=False | 0.0454 | 239/240 | 23.28x sum | 6.44x sum | 6.65x | 0.430 | 235 / 229 / 220 | 239/240 | 23.3x sum | 6.44x sum | 235 / 229 / 220 | 1.02 | 152.2 | R1: cold_queued 1; R2: cold_queued 1 |

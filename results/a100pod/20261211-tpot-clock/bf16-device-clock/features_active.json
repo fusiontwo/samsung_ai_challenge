@@ -1,0 +1,14 @@
+{
+ "features_line": true,
+ "requested": {},
+ "not_active": [],
+ "unverified": [],
+ "jit_first_use_in_serving": [],
+ "jit_cache": {
+  "dir": "/tmp/.cache/triton",
+  "at_ready": 269,
+  "at_end": 269
+ },
+ "run": "/root/hermes/results/a100pod/20261211-tpot-clock/bf16-device-clock",
+ "verdict": "ALL_ACTIVE"
+}

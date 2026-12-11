@@ -1,0 +1,16 @@
+{
+  "decisions": 3244,
+  "allocator_attempt_rejections": {
+    "whole_sequence": 21,
+    "chunk_allocation": 3
+  },
+  "terminal_whole_prompt_iterations": 10,
+  "candidate_time_exposure_s": 5.74070157,
+  "candidate_exposure_before_book_147_dispatch_s": 1.958934306,
+  "observed_same_shape_chunk_checks": 1,
+  "confirmed_safe_new_admissions": 0,
+  "confirmed_safe_removable_wall_clock_s": null,
+  "physical_return_events": 61,
+  "last_captured_request_completion_s": 188.12724126735702,
+  "limits": "Durations are spans after actual terminal rejection, not exclusive GPU cost. A whole-prompt rejection short-circuits the chunk check. Live decode reserve, counterfactual GDN/Conv allocations, last GPU read and safe rolling completion are unproven."
+}

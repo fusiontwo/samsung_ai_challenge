@@ -1,0 +1,5 @@
+event,explicit_bytes,hbm_bytes,capture
+Memcpy HtoD (Pinned -> Device),10226785944,,t2-timeline
+Memcpy DtoH (Device -> Pinned),21161737020,,t2-timeline
+Memcpy DtoD (Device -> Device),257699468576,,t2-timeline
+Memcpy HtoD (Pageable -> Device),3960,,t2-timeline

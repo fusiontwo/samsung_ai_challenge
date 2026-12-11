@@ -1,0 +1,11 @@
+OVERLAY OK image=sha256:c901c6df575bfd2189dbf16dbb956689c7cacdf2ba9c55ad11bfe87050e976cb files=168 site_drift=2
+ARM: config override /root/hermes/configs/experiments/a100/exp_v132_streamtrace.yaml (not the release configuration)
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=154
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[probe] prime en_sum_blank/14/1 chunks=4 text_chunks=2 first_text_ms=30256.44 done_ms=30266.65
+[probe] alone en_sum_blank/14/1 chunks=4 text_chunks=2 first_text_ms=389.77 done_ms=405.72
+[probe] with-summary en_sum_blank/14/1 chunks=4 text_chunks=2 first_text_ms=420.44 done_ms=437.29
+/root/hermes/results/a100pod/20261211-exact/stream-timing: features ALL_ACTIVE (34/34 requested features active)
+IMAGE BENCH DONE mode=image-overlay-arm image=sha256:c901c6df575bfd2189dbf16dbb956689c7cacdf2ba9c55ad11bfe87050e976cb client=streamprobe:prime=en_sum_blank/14/1;repeat=1;with=en_sum/14/0;with_ids=en_sum_blank/14/1;ids=en_sum_blank/14/1 startup_s=154 jit_cache=292->292 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-exact/stream-timing

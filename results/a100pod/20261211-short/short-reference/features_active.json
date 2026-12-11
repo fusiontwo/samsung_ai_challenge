@@ -1,0 +1,14 @@
+{
+ "features_line": true,
+ "requested": {},
+ "not_active": [],
+ "unverified": [],
+ "jit_first_use_in_serving": [],
+ "jit_cache": {
+  "dir": "/tmp/.cache/triton",
+  "at_ready": 160,
+  "at_end": 160
+ },
+ "run": "/root/hermes/results/a100pod/20261211-short/short-reference",
+ "verdict": "ALL_ACTIVE"
+}

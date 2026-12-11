@@ -1,0 +1,21 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "context": 119680,
+  "query_rows": 7616,
+  "control": {
+    "workspace_allocated_bytes": 285988864,
+    "device_free_delta_bytes": 268435456,
+    "prefill_ms": 166.644287109375,
+    "decode_ms": 0.34988799691200256,
+    "decode_scratch_aliased": false
+  },
+  "shared": {
+    "workspace_allocated_bytes": 201850880,
+    "device_free_delta_bytes": 201326592,
+    "prefill_ms": 167.05584716796875,
+    "decode_ms": 0.35071998834609985,
+    "decode_scratch_aliased": true
+  },
+  "prefill_bitwise": true,
+  "decode_bitwise": true
+}

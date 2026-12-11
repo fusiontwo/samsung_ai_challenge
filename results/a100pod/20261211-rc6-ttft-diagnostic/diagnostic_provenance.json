@@ -1,0 +1,41 @@
+{
+  "gpu": "A100 80GB PCIe",
+  "clean_rc6_image": "sha256:28aca4bcb3d62530674c472ffa4a861d3cf00f2d71445d7397dbd654afecda1d",
+  "diagnostic_image": "sha256:0a374e147b8d3c13b6c5f43eb7b4b012dcf1d1f481b5c56e96ae40ad5a17f20e",
+  "engine_code": "e953ca2c0adedb7fda3d8b2cc94298025292ff0e",
+  "diagnostic_code": "d760a83",
+  "startup_s": 259,
+  "candidate_scheduling_configuration_matches_rc6": true,
+  "prompt_sha256_matches_rc6": 60,
+  "scope": "bounded instrumented T2 capture",
+  "e2e_slo_release_validation": false,
+  "client_results_exported": false,
+  "engine_finished_requests": 53,
+  "family_requests_captured": 6,
+  "approved_pod_seconds": 900,
+  "estimated_used_pod_seconds": 866,
+  "gpu_hourly_usd": 2.09,
+  "gpu_seconds_cost_usd": 0.5027611111111111,
+  "provider_attempts": [
+    {
+      "pod": "5cjzy4bul1c6dk",
+      "created_kst": "17:20:23",
+      "terminated_kst": "17:24:04",
+      "result": "provider bootstrap HTTP 409, no workload"
+    },
+    {
+      "pod": "0d1wbyrhsmy6sd",
+      "created_kst": "17:24:55",
+      "terminated_kst": "17:35:40",
+      "result": "captured all six target engine lifecycles; stopped before full client export"
+    }
+  ],
+  "authenticated_post_termination_pod_counts": [
+    0,
+    0,
+    0
+  ],
+  "untouched_final_validation_seconds": 797,
+  "trace_sha256": "5cd833edd8ca6927c61572bcf92efd4d24d231bdc5b8f4ee5a4a1c199ff7800c",
+  "engine_lifecycle_records": 54
+}

@@ -1,0 +1,7 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=10486.84 done_ms=10492.06
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=7653.3 done_ms=7659.34
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=7653.84 done_ms=7660.44
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=7696.53 done_ms=7702.74
+[probe] alone en_sum_blank/134/1 chunks=5 text_chunks=3 first_text_ms=7692.6 done_ms=7708.6

@@ -1,0 +1,37 @@
+{
+ "run": "results/a100pod/20261211-mtpw/w03s-base",
+ "verdict": "not_sustainable",
+ "reasons": [
+  "backlog grows: slope +503.3522 req/s = 102% of the arrival rate (tolerance 10%)"
+ ],
+ "slo": {
+  "R1 BF16 cold uncapped (official definition)": {
+   "joint_attainment": 1.0,
+   "num_errors": 0
+  }
+ },
+ "applicable": true,
+ "num_requests": 60,
+ "arrival_window_s": 0.13,
+ "arrival_rps": 453.8462,
+ "completed_rps": 0.0,
+ "second_half": {
+  "from_s": 0.07,
+  "to_s": 0.13,
+  "arrived": 32,
+  "completed": 0
+ },
+ "backlog_slope_rps": 503.35224,
+ "arrival_rps_second_half": 492.3077,
+ "growth_share": 1.0224,
+ "growth_tolerance": 0.1,
+ "completion_ratio": 0.0,
+ "in_system": {
+  "at_half": 28,
+  "at_last_arrival": 60,
+  "max": 60,
+  "mean_second_half": 43.26
+ },
+ "drain_s": 240.13,
+ "backlog_stable": false
+}

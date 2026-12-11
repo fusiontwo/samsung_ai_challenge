@@ -1,0 +1,15 @@
+OVERLAY OK image=sha256:80fb61e9302f23ca2330b3046916e48dccd4a604bffda9bf244d6407364c8209 files=168
+ARM: config override /root/hermes/configs/experiments/a100/exp_v135_short_control.yaml (not the release configuration)
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=178
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[probe] prime en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=7087.64 done_ms=7093.23
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=207.61 done_ms=215.1
+[probe] alone en_sum_blank/134/1 chunks=3 text_chunks=2 first_text_ms=211.28 done_ms=212.29
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=221.76 done_ms=227.25
+[probe] alone en_sum_blank/134/1 chunks=4 text_chunks=2 first_text_ms=261.09 done_ms=263.27
+[probe] alone en_sum_blank/134/1 chunks=5 text_chunks=3 first_text_ms=227.66 done_ms=242.57
+[probe] with-summary en_sum_blank/134/1 chunks=3 text_chunks=2 first_text_ms=241.46 done_ms=242.85
+/root/hermes/results/a100pod/20261211-short/short-control: features ALL_ACTIVE (35/35 requested features active)
+IMAGE BENCH DONE mode=image-overlay-arm image=sha256:80fb61e9302f23ca2330b3046916e48dccd4a604bffda9bf244d6407364c8209 client=streamprobe:prime=en_sum_blank/134/1;repeat=5;with=en_sum/134/0;with_ids=en_sum_blank/134/1;ids=en_sum_blank/134/1 startup_s=178 jit_cache=202->202 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-short/short-control

@@ -1,0 +1,125 @@
+{
+ "campaign_id": "20261211-rc6-final",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100 40GB PCIe",
+   "request_files": [
+    "40-community.json",
+    "40-secure.json"
+   ],
+   "note": "preferred evaluator SKU"
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe",
+   "request_files": [
+    "80-community.json",
+    "80-secure.json"
+   ],
+   "note": "same-pod evidence if 40 GB is unavailable"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 60,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "existing 67m36s final validation approval minus 7m19s provider boot failures"
+ },
+ "maximum_runtime": {
+  "cap_min": 52,
+  "deadman_min": 60
+ },
+ "images": {
+  "candidate": "v1.3.5-rc6"
+ },
+ "runtime_configs": [
+  "baseline/ref_bf16_uncapped_cold.yaml"
+ ],
+ "reference_ids": {
+  "R1": {
+   "config": "configs/baseline/ref_bf16_uncapped_cold.yaml",
+   "definition": "BF16/BF16 per request, sequential and cold, with prefix caching disabled"
+  }
+ },
+ "workload_ids": {
+  "public": "unmodified official client",
+  "T2": "loadgen t2-burst and exact repeat",
+  "T5": "loadgen t5-interleave, mixed short and long, same official request IDs",
+  "T8": "loadgen t8-overload, one per independent book",
+  "T10": "loadgen t10-holdout, seed 303"
+ },
+ "queues": [
+  "scripts/runpod/q53_hx_lookup_release.sh",
+  "scripts/runpod/q42_hx_final.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "public_startup_and_reference",
+   "queue": "scripts/runpod/q53_hx_lookup_release.sh",
+   "est_min": 37,
+   "what": "cold image, public load and uncapped reference",
+   "decides": "startup, accuracy, memory, JIT, TPOT and TTFT"
+  },
+  {
+   "run": "t2",
+   "queue": "scripts/runpod/q53_hx_lookup_release.sh",
+   "est_min": 5,
+   "what": "60 simultaneous requests",
+   "decides": "saturated QPS and worst TTFT"
+  },
+  {
+   "run": "additional_suite",
+   "queue": "scripts/runpod/q53_hx_lookup_release.sh",
+   "est_min": 18,
+   "what": "T10 holdout, T5 mixed, repeat T2, T8 no reuse as approved time permits",
+   "decides": "robustness and release readiness"
+  }
+ ],
+ "expected_measurements": [
+  "per-request TTFT and TPOT against R1",
+  "errors, raw and valid QPS, generated tokens",
+  "mean and per-request accuracy, peak physical GPU memory, runtime JIT"
+ ],
+ "stop_conditions": [
+  "any required release gate fails",
+  "explicit hard limit from initial Pod allocation"
+ ],
+ "fallback_conditions": [
+  "request 80GB PCIe only if 40GB PCIe allocation is unavailable",
+  "only completed evidence can support a final result"
+ ],
+ "artifact_output_path": "results/a100pod/20261211-rc6-final",
+ "watchdog_configuration": {
+  "transport": "authenticated REST",
+  "external_deadman": true,
+  "early_stop": true,
+  "catalog_regions": [
+   "CA-MTL-3",
+   "US-MO-1"
+  ]
+ },
+ "derived": {
+  "git_commits": {
+   "head": "48ee8fbb0c8faad16d2dfcc1eb15b6c4f5d9aed8",
+   "branch": "research/hx-final-1211",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.5-rc6",
+    "image_id": "sha256:28aca4bcb3d62530674c472ffa4a861d3cf00f2d71445d7397dbd654afecda1d",
+    "revision": "e953ca2c0adedb7fda3d8b2cc94298025292ff0e",
+    "manifest_sha256": "f95bcec0db7dd19e099d79d36da5743bef5f634b3e1457f14fcf92a1b8c69e3c"
+   }
+  },
+  "config_sha256": {
+   "baseline/ref_bf16_uncapped_cold.yaml": "ef159f7f10d4356db9b81bc8216df51cba38dd281acb2f6d7b781c83347cd759"
+  },
+  "reference_sha256": {
+   "R1": "ef159f7f10d4356db9b81bc8216df51cba38dd281acb2f6d7b781c83347cd759"
+  },
+  "queue_sha256": {
+   "scripts/runpod/q53_hx_lookup_release.sh": "d1024eae5caff8a41859db1366d97de3a2c142ff64c75c6d8f77eb1259b1d347",
+   "scripts/runpod/q42_hx_final.sh": "4cfc24e4edff31bc5799d2666d4edb86b265d2216a7463568a1578a4ddd8d750"
+  }
+ }
+}

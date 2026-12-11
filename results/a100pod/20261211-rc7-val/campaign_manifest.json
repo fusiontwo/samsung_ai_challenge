@@ -1,0 +1,149 @@
+{
+ "campaign_id": "20261211-rc7-val",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100 40GB PCIe",
+   "request_files": [
+    "40-community.json",
+    "40-secure.json"
+   ],
+   "note": "evaluator SKU, preferred"
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe",
+   "request_files": [
+    "80-community.json",
+    "80-secure.json"
+   ],
+   "note": "only if no 40 GB stock; limitation recorded"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 125,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "2026-12-11 ~18:45 KST (AskUserQuestion: Parallel now, 125 min)"
+ },
+ "maximum_runtime": {
+  "cap_min": 117,
+  "deadman_min": 125
+ },
+ "images": {
+  "candidate": "v1.3.5-rc7"
+ },
+ "runtime_configs": [
+  "baseline/ref_bf16_uncapped_cold.yaml"
+ ],
+ "reference_ids": {
+  "R1": {
+   "config": "configs/baseline/ref_bf16_uncapped_cold.yaml",
+   "definition": "BF16/BF16 per request, sequential and cold, prefix caching disabled, no memory cap, same pod"
+  }
+ },
+ "workload_ids": {
+  "public": "unmodified official client",
+  "T2": "loadgen t2-burst",
+  "T2s": "loadgen t2-burst --order shuffle --seed 4242",
+  "T2r": "loadgen t2-burst repeat",
+  "T5": "loadgen t5-interleave",
+  "T8": "loadgen t8-overload (no reuse, above capacity)"
+ },
+ "queues": [
+  "scripts/runpod/q58_hx_rc7_validate.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "release-official",
+   "queue": "scripts/runpod/q58_hx_rc7_validate.sh",
+   "est_min": 16,
+   "what": "cold start + public sample",
+   "decides": "startup, short-output TPOT, memory, JIT, S14 cost on the sample"
+  },
+  {
+   "run": "release-burst",
+   "queue": "scripts/runpod/q58_hx_rc7_validate.sh",
+   "est_min": 7,
+   "what": "T2 burst",
+   "decides": "whether S14 removes the rc6 0.8x failure"
+  },
+  {
+   "run": "release-ref",
+   "queue": "scripts/runpod/q58_hx_rc7_validate.sh",
+   "est_min": 22,
+   "what": "same-pod cold uncapped reference of the 60 public requests",
+   "decides": "gates of public, T2, T2s, T2r, T5"
+  },
+  {
+   "run": "release-burst-shuffled",
+   "queue": "scripts/runpod/q58_hx_rc7_validate.sh",
+   "est_min": 7,
+   "what": "T2 in another order",
+   "decides": "order over-fitting"
+  },
+  {
+   "run": "release-burst-repeat",
+   "queue": "scripts/runpod/q58_hx_rc7_validate.sh",
+   "est_min": 7,
+   "what": "T2 repeat",
+   "decides": "stability"
+  },
+  {
+   "run": "release-returning",
+   "queue": "scripts/runpod/q58_hx_rc7_validate.sh",
+   "est_min": 15,
+   "what": "T5 short/long mix",
+   "decides": "short-output interference"
+  },
+  {
+   "run": "release-no-reuse + ref",
+   "queue": "scripts/runpod/q58_hx_rc7_validate.sh",
+   "est_min": 24,
+   "what": "T8 no reuse above capacity",
+   "decides": "sustained load without reuse"
+  }
+ ],
+ "expected_measurements": [
+  "per-request TTFT/TPOT vs same-pod R1 at 1.0/0.9/0.8/0.7",
+  "errors, raw/valid QPS, output tokens",
+  "mean/min accuracy, device peak memory, runtime JIT"
+ ],
+ "stop_conditions": [
+  "any request error, official memory or accuracy failure, feature mismatch, artifact mismatch",
+  "pod-age marks in q58",
+  "deadman 125 min after creation"
+ ],
+ "fallback_conditions": [
+  "80GB PCIe only if 40GB PCIe unavailable",
+  "only completed runs count"
+ ],
+ "artifact_output_path": "results/a100pod/20261211-rc7-val",
+ "watchdog_configuration": {
+  "watcher": "rest_attach poll until deadline-45s",
+  "deadman": "pod_deadman.sh at creation+125 min",
+  "marks": "q58 pod_within"
+ },
+ "derived": {
+  "git_commits": {
+   "head": "6b0eb6e68c4cc238b412d761877b0cde2b7dbaec",
+   "branch": "val/rc7-1211",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.5-rc7",
+    "image_id": "sha256:65e5d41295b5fa4230c3492feddc0cfb6daabb827ce78bcb767200b57f53aedf",
+    "revision": "be542998e7c7678b182014bf3561f5da74291598",
+    "manifest_sha256": "beec3d34db9e8a080d2aa8a193040e7fb4e5bdf136fc50ad64cc23b25afdec1a"
+   }
+  },
+  "config_sha256": {
+   "baseline/ref_bf16_uncapped_cold.yaml": "ef159f7f10d4356db9b81bc8216df51cba38dd281acb2f6d7b781c83347cd759"
+  },
+  "reference_sha256": {
+   "R1": "ef159f7f10d4356db9b81bc8216df51cba38dd281acb2f6d7b781c83347cd759"
+  },
+  "queue_sha256": {
+   "scripts/runpod/q58_hx_rc7_validate.sh": "076e248a1f1b7eea05568b334e34e3a3c5edccfbd7cb18fb11dbdecb4958b7f5"
+  }
+ }
+}

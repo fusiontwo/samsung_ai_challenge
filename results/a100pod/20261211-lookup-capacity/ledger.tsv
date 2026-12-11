@@ -1,0 +1,4 @@
+2026-12-11T04:42:52Z	note	src	-	-	OK	q44_hx_lookup_capacity.sh: 
+2026-12-11T04:49:56Z	run	short-lookup-small	image:v1.3.5-rc3 --config /root/hermes/configs/experiments/a100/exp_v135_short_control.yaml	streamprobe:prime=en_sum_blank/134/1;repeat=5;with=en_sum/134/0;with_ids=en_sum_blank/134/1;ids=en_sum_blank/134/1	OK	summary without requests mode=image-overlay-arm startup_s=355 image=sha256:39c4c0dcb057
+2026-12-11T04:49:56Z	analyse	short-lookup-small-jit	-	-	OK	compiled while serving: 0 () cache {"dir": "/tmp/.cache/triton", "at_ready": 266, "at_end": 266}
+2026-12-11T04:49:56Z	analyse	lookup-screen	-	-	FAIL	{"complete": true, "worst_tpot_ms": 4.3326943802336855, "peak_gib": 22.557, "jit": {"dir": "/tmp/.cache/triton", "at_ready": 266, "at_end": 266}, "status": "FAIL"}

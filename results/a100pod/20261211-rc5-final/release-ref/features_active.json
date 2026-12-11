@@ -1,0 +1,16 @@
+{
+ "features_line": true,
+ "requested": {},
+ "not_active": [],
+ "unverified": [],
+ "jit_first_use_in_serving": [
+  "_fused_gdn_gated_rms_norm_kernel"
+ ],
+ "jit_cache": {
+  "dir": "/tmp/.cache/triton",
+  "at_ready": 202,
+  "at_end": 202
+ },
+ "run": "/root/hermes/results/a100pod/20261211-rc5-final/release-ref",
+ "verdict": "ALL_ACTIVE"
+}

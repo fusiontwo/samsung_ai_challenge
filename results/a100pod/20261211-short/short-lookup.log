@@ -1,0 +1,10 @@
+OVERLAY OK image=sha256:80fb61e9302f23ca2330b3046916e48dccd4a604bffda9bf244d6407364c8209 files=168
+ARM: config override /root/hermes/configs/experiments/a100/exp_v135_short_lookup.yaml (not the release configuration)
+model_ro: not enforceable as root
+caches: warm (kept)
+STARTUP FAIL server exited before readiness (tail of server.log):
+  File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/utils.py", line 1393, in launch_core_engines
+    wait_for_engine_startup(
+  File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/utils.py", line 1477, in wait_for_engine_startup
+    raise RuntimeError(
+RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}

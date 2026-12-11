@@ -1,0 +1,22 @@
+component_id,component,source,operations,exclusive_gpu_s,capture
+C01,Request frontend,hermes/engine/fe_tok.py; vllm/renderers/base.py,"HTTP/JSON, rendering, tokenization, prefix hash, request construction, ingress IPC",,t2-timeline
+C02,Scheduler,hermes/scheduler/slo_controller.py; hermes/scheduler/prefix_defer.py,"deadline/slack, admission, reserve, prefix deferral, token budget, metadata, dispatch",,t2-timeline
+C03,Memory manager,vllm/v1/core/kv_cache_manager.py; hermes/memory/budget.py,"pool/free list, cache match/publish, GDN/Conv checkpoint, eviction, preemption, graph/workspace",,t2-timeline
+C04,Embedding,hermes/engine/emb_so.py; hermes/csrc/emb_gather.cpp,"ID D2H, pinned gather, embedding H2D, event dependency",,t2-timeline
+C05,Dense projection,vllm/models/qwen3_5/nvidia/model.py; vllm/model_executor/layers/linear.py,"packed QKV, GDN qkvz/ba, attention/GDN output, GEMM/GEMV",,t2-timeline
+C06,Full attention prefill,hermes/engine/pth_seg_patch.py; hermes/kernels/seg_fa2.py,"RoPE, KV write/read, scale/dequant, QK, causal mask, softmax, PV, LSE merge",64.35954350100002,t2-timeline
+C07,Full attention decode,hermes/kernels/pth_decode.py; hermes/engine/pth_seg_patch.py,"paged INT8 tile read, QK/PV, split-KV reduction, final write",23.683446219000004,t2-timeline
+C08,Gated DeltaNet prefill,vllm/model_executor/layers/mamba/gdn/qwen_gdn_linear_attn.py,"causal convolution, gate/norm, triangular solve, recurrence, checkpoint",,t2-timeline
+C09,Gated DeltaNet decode,hermes/engine/gdn_bv8.py; vllm/v1/worker/gpu/model_runner.py,"slot mapping, convolution update, recurrent state read, update and write",,t2-timeline
+C10,MLP,vllm/model_executor/models/qwen2_moe.py::Qwen2MoeMLP,"gate/up, SiLU/mul, down, residual/norm, activation write/read",,t2-timeline
+C11,Speculation,vllm/v1/spec_decode; vllm/v1/worker/gpu/model_runner.py,"same-request proposal, target verify, rejection, correction, cache commit/rollback",,t2-timeline
+C12,GPU runtime,hermes/engine/nvtx_profile.py; hermes/engine/kernel_warm.py,"launch, replay, compilation, events, result dependency, device idle",0.176136625,t2-timeline
+C13,Host transfer,vllm/v1/kv_offload/cpu/spec.py; hermes/engine/kvx.py,"host cache lookup, pack, DMA D2H/H2D, unpack, restore dependency",,t2-timeline
+C14,Output processing,vllm/v1/engine/output_processor.py; benchmarks/diagnostics/stream_clock,"LM head, sample, token commit, EOS, readout, IPC, detokenization, SSE, client completion",,t2-timeline
+C05+C10,,,,129.579018732,t2-timeline
+C08+C09,,,,6.144495984000001,t2-timeline
+C05+C08+C09+C10+C14,,,,6.6319055129999995,t2-timeline
+Unclassified,,,,4.310428974000001,t2-timeline
+C04+C13+C14,,,,0.8411715230000001,t2-timeline
+C03+C08+C09,,,,0.069977585,t2-timeline
+C04+C12+C13+C14,,,,0.008474707,t2-timeline

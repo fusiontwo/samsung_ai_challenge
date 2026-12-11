@@ -1,0 +1,690 @@
+{
+ "candidate": "results/a100pod/20261211-exact/burst-exact",
+ "label": {
+  "version": "exact2",
+  "hardware": "A100 80GB PCIe",
+  "workload": "T2 Burst 60"
+ },
+ "features": null,
+ "accuracy": {
+  "mean_ratio": 1.0026,
+  "min_ratio": 0.9125,
+  "min_ratio_id": "en_sum/147/0",
+  "official_pass": true,
+  "internal_pass": true,
+  "zero_baseline_requests": 0
+ },
+ "peak_memory_GiB": 22.845,
+ "references": {
+  "Cross-pod A100 80GB PCIe proxy": {
+   "ref_dir": "results/a100pod/20261211-mtpw/ref-cold",
+   "factor": 10.0,
+   "num_requests": 60,
+   "num_errors": 0,
+   "no_reference": 0,
+   "ttft_attainment": 0.9,
+   "tpot_attainment": 1.0,
+   "joint_attainment": 0.9,
+   "ttft_violations": 6,
+   "tpot_violations": 0,
+   "both_violations": 0,
+   "tpot_unchecked": 0,
+   "worst_ttft_ratio": 13.904,
+   "worst_ttft_id": "en_sum/147/0",
+   "worst_tpot_ratio": 3.444,
+   "worst_tpot_id": "en_sum_blank/14/1",
+   "ttft_ratio": {
+    "p50": 5.42,
+    "p90": 7.563,
+    "p95": 13.851,
+    "p99": 13.904,
+    "max": 13.904
+   },
+   "tpot_ratio": {
+    "p50": 0.783,
+    "p90": 2.496,
+    "p95": 2.827,
+    "p99": 3.444,
+    "max": 3.444
+   },
+   "min_slack": -0.3904,
+   "raw_qps": 0.2451,
+   "duration_s": 244.84,
+   "goodput_rps": 0.2206,
+   "valid_qps": 0.0,
+   "internal": {
+    "factor": 7.0,
+    "joint_attainment": 0.8,
+    "ttft_violations": 12,
+    "tpot_violations": 0,
+    "pass": false
+   },
+   "violations": {
+    "ttft": [
+     "en_sum/147/0",
+     "en_sum_blank/147/0",
+     "en_sum_blank/147/1",
+     "en_sum_next/147/0",
+     "en_sum_next/147/1",
+     "en_sum_next/147/2"
+    ],
+    "tpot": []
+   },
+   "global_mean": {
+    "ttft_limit_s": 176.49,
+    "tpot_limit_ms": 98.3,
+    "ttft_violations": 12,
+    "tpot_violations": 0,
+    "joint_attainment": 0.8
+   },
+   "sensitivity": {
+    "both": {
+     "1.0": {
+      "ttft_multiplier": 1.0,
+      "tpot_multiplier": 1.0,
+      "num_requests": 60,
+      "ttft_pass": 54,
+      "tpot_pass": 60,
+      "joint_pass": 54,
+      "ttft_pct": 90.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 90.0,
+      "ttft_max": 13.904,
+      "tpot_max": 3.444,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 3.143,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.9": {
+      "ttft_multiplier": 0.9,
+      "tpot_multiplier": 0.9,
+      "num_requests": 60,
+      "ttft_pass": 54,
+      "tpot_pass": 60,
+      "joint_pass": 54,
+      "ttft_pct": 90.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 90.0,
+      "ttft_max": 15.449,
+      "tpot_max": 3.827,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 3.492,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.8": {
+      "ttft_multiplier": 0.8,
+      "tpot_multiplier": 0.8,
+      "num_requests": 60,
+      "ttft_pass": 54,
+      "tpot_pass": 60,
+      "joint_pass": 54,
+      "ttft_pct": 90.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 90.0,
+      "ttft_max": 17.38,
+      "tpot_max": 4.306,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 3.929,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.7": {
+      "ttft_multiplier": 0.7,
+      "tpot_multiplier": 0.7,
+      "num_requests": 60,
+      "ttft_pass": 48,
+      "tpot_pass": 60,
+      "joint_pass": 48,
+      "ttft_pct": 80.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 80.0,
+      "ttft_max": 19.862,
+      "tpot_max": 4.921,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 48,
+      "tpot_max_excl_tiny": 4.49,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.6": {
+      "ttft_multiplier": 0.6,
+      "tpot_multiplier": 0.6,
+      "num_requests": 60,
+      "ttft_pass": 30,
+      "tpot_pass": 60,
+      "joint_pass": 30,
+      "ttft_pct": 50.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 50.0,
+      "ttft_max": 23.173,
+      "tpot_max": 5.741,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 30,
+      "tpot_max_excl_tiny": 5.238,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.5": {
+      "ttft_multiplier": 0.5,
+      "tpot_multiplier": 0.5,
+      "num_requests": 60,
+      "ttft_pass": 12,
+      "tpot_pass": 60,
+      "joint_pass": 12,
+      "ttft_pct": 20.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 20.0,
+      "ttft_max": 27.807,
+      "tpot_max": 6.889,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 12,
+      "tpot_max_excl_tiny": 6.286,
+      "pass_excl_tiny_tpot": false
+     }
+    },
+    "ttft": {
+     "1.0": {
+      "ttft_multiplier": 1.0,
+      "tpot_multiplier": 1.0,
+      "num_requests": 60,
+      "ttft_pass": 54,
+      "tpot_pass": 60,
+      "joint_pass": 54,
+      "ttft_pct": 90.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 90.0,
+      "ttft_max": 13.904,
+      "tpot_max": 3.444,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 3.143,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.9": {
+      "ttft_multiplier": 0.9,
+      "tpot_multiplier": 1.0,
+      "num_requests": 60,
+      "ttft_pass": 54,
+      "tpot_pass": 60,
+      "joint_pass": 54,
+      "ttft_pct": 90.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 90.0,
+      "ttft_max": 15.449,
+      "tpot_max": 3.444,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 3.143,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.8": {
+      "ttft_multiplier": 0.8,
+      "tpot_multiplier": 1.0,
+      "num_requests": 60,
+      "ttft_pass": 54,
+      "tpot_pass": 60,
+      "joint_pass": 54,
+      "ttft_pct": 90.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 90.0,
+      "ttft_max": 17.38,
+      "tpot_max": 3.444,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 3.143,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.7": {
+      "ttft_multiplier": 0.7,
+      "tpot_multiplier": 1.0,
+      "num_requests": 60,
+      "ttft_pass": 48,
+      "tpot_pass": 60,
+      "joint_pass": 48,
+      "ttft_pct": 80.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 80.0,
+      "ttft_max": 19.862,
+      "tpot_max": 3.444,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 48,
+      "tpot_max_excl_tiny": 3.143,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.6": {
+      "ttft_multiplier": 0.6,
+      "tpot_multiplier": 1.0,
+      "num_requests": 60,
+      "ttft_pass": 30,
+      "tpot_pass": 60,
+      "joint_pass": 30,
+      "ttft_pct": 50.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 50.0,
+      "ttft_max": 23.173,
+      "tpot_max": 3.444,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 30,
+      "tpot_max_excl_tiny": 3.143,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.5": {
+      "ttft_multiplier": 0.5,
+      "tpot_multiplier": 1.0,
+      "num_requests": 60,
+      "ttft_pass": 12,
+      "tpot_pass": 60,
+      "joint_pass": 12,
+      "ttft_pct": 20.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 20.0,
+      "ttft_max": 27.807,
+      "tpot_max": 3.444,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 12,
+      "tpot_max_excl_tiny": 3.143,
+      "pass_excl_tiny_tpot": false
+     }
+    },
+    "tpot": {
+     "1.0": {
+      "ttft_multiplier": 1.0,
+      "tpot_multiplier": 1.0,
+      "num_requests": 60,
+      "ttft_pass": 54,
+      "tpot_pass": 60,
+      "joint_pass": 54,
+      "ttft_pct": 90.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 90.0,
+      "ttft_max": 13.904,
+      "tpot_max": 3.444,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 3.143,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.9": {
+      "ttft_multiplier": 1.0,
+      "tpot_multiplier": 0.9,
+      "num_requests": 60,
+      "ttft_pass": 54,
+      "tpot_pass": 60,
+      "joint_pass": 54,
+      "ttft_pct": 90.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 90.0,
+      "ttft_max": 13.904,
+      "tpot_max": 3.827,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 3.492,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.8": {
+      "ttft_multiplier": 1.0,
+      "tpot_multiplier": 0.8,
+      "num_requests": 60,
+      "ttft_pass": 54,
+      "tpot_pass": 60,
+      "joint_pass": 54,
+      "ttft_pct": 90.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 90.0,
+      "ttft_max": 13.904,
+      "tpot_max": 4.306,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 3.929,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.7": {
+      "ttft_multiplier": 1.0,
+      "tpot_multiplier": 0.7,
+      "num_requests": 60,
+      "ttft_pass": 54,
+      "tpot_pass": 60,
+      "joint_pass": 54,
+      "ttft_pct": 90.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 90.0,
+      "ttft_max": 13.904,
+      "tpot_max": 4.921,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 4.49,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.6": {
+      "ttft_multiplier": 1.0,
+      "tpot_multiplier": 0.6,
+      "num_requests": 60,
+      "ttft_pass": 54,
+      "tpot_pass": 60,
+      "joint_pass": 54,
+      "ttft_pct": 90.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 90.0,
+      "ttft_max": 13.904,
+      "tpot_max": 5.741,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 5.238,
+      "pass_excl_tiny_tpot": false
+     },
+     "0.5": {
+      "ttft_multiplier": 1.0,
+      "tpot_multiplier": 0.5,
+      "num_requests": 60,
+      "ttft_pass": 54,
+      "tpot_pass": 60,
+      "joint_pass": 54,
+      "ttft_pct": 90.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 90.0,
+      "ttft_max": 13.904,
+      "tpot_max": 6.889,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 6.286,
+      "pass_excl_tiny_tpot": false
+     }
+    }
+   },
+   "safety": [
+    {
+     "ttft_multiplier": 1.0,
+     "tpot_multiplier": 1.0,
+     "num_requests": 60,
+     "ttft_pass": 54,
+     "tpot_pass": 60,
+     "joint_pass": 54,
+     "ttft_pct": 90.0,
+     "tpot_pct": 100.0,
+     "joint_pct": 90.0,
+     "ttft_max": 13.904,
+     "tpot_max": 3.444,
+     "pass": false,
+     "joint_pass_excl_tiny_tpot": 54,
+     "tpot_max_excl_tiny": 3.143,
+     "pass_excl_tiny_tpot": false
+    },
+    {
+     "ttft_multiplier": 0.8,
+     "tpot_multiplier": 0.8,
+     "num_requests": 60,
+     "ttft_pass": 54,
+     "tpot_pass": 60,
+     "joint_pass": 54,
+     "ttft_pct": 90.0,
+     "tpot_pct": 100.0,
+     "joint_pct": 90.0,
+     "ttft_max": 17.38,
+     "tpot_max": 4.306,
+     "pass": false,
+     "joint_pass_excl_tiny_tpot": 54,
+     "tpot_max_excl_tiny": 3.929,
+     "pass_excl_tiny_tpot": false
+    },
+    {
+     "ttft_multiplier": 0.7,
+     "tpot_multiplier": 0.7,
+     "num_requests": 60,
+     "ttft_pass": 48,
+     "tpot_pass": 60,
+     "joint_pass": 48,
+     "ttft_pct": 80.0,
+     "tpot_pct": 100.0,
+     "joint_pct": 80.0,
+     "ttft_max": 19.862,
+     "tpot_max": 4.921,
+     "pass": false,
+     "joint_pass_excl_tiny_tpot": 48,
+     "tpot_max_excl_tiny": 4.49,
+     "pass_excl_tiny_tpot": false
+    },
+    {
+     "ttft_multiplier": 0.6,
+     "tpot_multiplier": 0.6,
+     "num_requests": 60,
+     "ttft_pass": 30,
+     "tpot_pass": 60,
+     "joint_pass": 30,
+     "ttft_pct": 50.0,
+     "tpot_pct": 100.0,
+     "joint_pct": 50.0,
+     "ttft_max": 23.173,
+     "tpot_max": 5.741,
+     "pass": false,
+     "joint_pass_excl_tiny_tpot": 30,
+     "tpot_max_excl_tiny": 5.238,
+     "pass_excl_tiny_tpot": false
+    }
+   ],
+   "robust_margin": {
+    "ttft": 1.4,
+    "tpot": 0.35,
+    "both": 1.4,
+    "checkable": true
+   },
+   "internal_levels": {
+    "7": {
+     "factor": 7.0,
+     "joint_attainment": 0.8,
+     "ttft_violations": 12,
+     "tpot_violations": 0,
+     "pass": false
+    },
+    "6": {
+     "factor": 6.0,
+     "joint_attainment": 0.5,
+     "ttft_violations": 30,
+     "tpot_violations": 0,
+     "pass": false
+    },
+    "5": {
+     "factor": 5.0,
+     "joint_attainment": 0.2,
+     "ttft_violations": 48,
+     "tpot_violations": 0,
+     "pass": false
+    }
+   },
+   "by_kind": {
+    "en_sum": {
+     "num_requests": 10,
+     "ttft": {
+      "worst": 13.904,
+      "p95": 13.904,
+      "violations": 1
+     },
+     "tpot": {
+      "worst": 3.143,
+      "p95": 3.143,
+      "violations": 0
+     }
+    },
+    "en_sum_next": {
+     "num_requests": 30,
+     "ttft": {
+      "worst": 13.861,
+      "p95": 13.851,
+      "violations": 3
+     },
+     "tpot": {
+      "worst": 1.121,
+      "p95": 1.044,
+      "violations": 0
+     }
+    },
+    "en_sum_blank": {
+     "num_requests": 20,
+     "ttft": {
+      "worst": 13.863,
+      "p95": 13.842,
+      "violations": 2
+     },
+     "tpot": {
+      "worst": 3.444,
+      "p95": 2.375,
+      "violations": 0
+     }
+    }
+   },
+   "worst_requests": {
+    "ttft": [
+     {
+      "id": "en_sum/147/0",
+      "kind": "en_sum",
+      "input_tokens": 120648,
+      "output_tokens": 661,
+      "candidate_ms": 234665.1,
+      "reference_ms": 16877.9,
+      "ratio": 13.904
+     },
+     {
+      "id": "en_sum_blank/147/1",
+      "kind": "en_sum_blank",
+      "input_tokens": 120730,
+      "output_tokens": 4,
+      "candidate_ms": 234652.3,
+      "reference_ms": 16926.5,
+      "ratio": 13.863
+     },
+     {
+      "id": "en_sum_next/147/1",
+      "kind": "en_sum_next",
+      "input_tokens": 120870,
+      "output_tokens": 15,
+      "candidate_ms": 235003.5,
+      "reference_ms": 16954.2,
+      "ratio": 13.861
+     },
+     {
+      "id": "en_sum_next/147/2",
+      "kind": "en_sum_next",
+      "input_tokens": 120843,
+      "output_tokens": 38,
+      "candidate_ms": 235000.8,
+      "reference_ms": 16966.5,
+      "ratio": 13.851
+     },
+     {
+      "id": "en_sum_blank/147/0",
+      "kind": "en_sum_blank",
+      "input_tokens": 120720,
+      "output_tokens": 5,
+      "candidate_ms": 234655.3,
+      "reference_ms": 16952.4,
+      "ratio": 13.842
+     }
+    ],
+    "tpot": [
+     {
+      "id": "en_sum_blank/14/1",
+      "kind": "en_sum_blank",
+      "input_tokens": 208571,
+      "output_tokens": 5,
+      "candidate_ms": 3.1,
+      "reference_ms": 0.9,
+      "ratio": 3.444
+     },
+     {
+      "id": "en_sum/134/0",
+      "kind": "en_sum",
+      "input_tokens": 71051,
+      "output_tokens": 803,
+      "candidate_ms": 41.8,
+      "reference_ms": 13.3,
+      "ratio": 3.143
+     },
+     {
+      "id": "en_sum/86/0",
+      "kind": "en_sum",
+      "input_tokens": 117536,
+      "output_tokens": 766,
+      "candidate_ms": 41.1,
+      "reference_ms": 14.2,
+      "ratio": 2.894
+     },
+     {
+      "id": "en_sum/32/0",
+      "kind": "en_sum",
+      "input_tokens": 73727,
+      "output_tokens": 880,
+      "candidate_ms": 37.6,
+      "reference_ms": 13.3,
+      "ratio": 2.827
+     },
+     {
+      "id": "en_sum/39/0",
+      "kind": "en_sum",
+      "input_tokens": 76139,
+      "output_tokens": 808,
+      "candidate_ms": 34.8,
+      "reference_ms": 13.4,
+      "ratio": 2.597
+     }
+    ]
+   },
+   "tiny_answers": {
+    "max_output_tokens": 6,
+    "requests": 20,
+    "tpot_violations": 0,
+    "tpot_violation_ids": [],
+    "tpot_pass_excl": 60,
+    "joint_pass_excl": 54,
+    "worst_tpot_ratio_excl": 3.143
+   },
+   "joint_excl_tiny_tpot": 0.9,
+   "request_set": {
+    "basis": "input_tokens",
+    "compared": 60,
+    "different": 0,
+    "status": "same_length"
+   }
+  }
+ },
+ "workload": {
+  "id": "t2-burst",
+  "scenario": "t2-burst",
+  "class": "capacity",
+  "offered_load": "one burst of 60 at t=0",
+  "nominal_rps": null
+ },
+ "provenance": {
+  "config_name": "exp-v135-exact-rows",
+  "config_hash": "316607c903b61632",
+  "git_commit": null,
+  "image_digest": "sha256:c901c6df575bfd2189dbf16dbb956689c7cacdf2ba9c55ad11bfe87050e976cb",
+  "hardware": "A100 80GB PCIe"
+ },
+ "schema_rows": [
+  {
+   "run": "burst-exact",
+   "version": "exact2",
+   "workload_id": "t2-burst",
+   "workload_class": "capacity",
+   "hardware": "A100 80GB PCIe",
+   "candidate_image_digest": "sha256:c901c6df575bfd2189dbf16dbb956689c7cacdf2ba9c55ad11bfe87050e976cb",
+   "candidate_config": "exp-v135-exact-rows",
+   "reference_id": "Cross-pod A100 80GB PCIe proxy",
+   "offered_load": "one burst of 60 at t=0",
+   "ttft_pass_rate": 0.9,
+   "tpot_pass_rate": 1.0,
+   "joint_slo": 0.9,
+   "worst_ttft": 13.904,
+   "worst_tpot": 3.444,
+   "mean_accuracy_ratio": 1.0026,
+   "worst_accuracy_ratio": 0.9125,
+   "gpu_peak_gib": 22.845,
+   "errors": 0,
+   "raw_qps": 0.2451,
+   "valid_qps": 0.0,
+   "num_requests": 60,
+   "joint_excl_tiny_tpot": 0.9,
+   "request_set": "same_length",
+   "features": null
+  }
+ ]
+}

@@ -1,0 +1,229 @@
+{
+  "version": "instrumented rc6",
+  "book": 147,
+  "producer": "en_sum/147/0",
+  "engine_clock_zero": 2103832.562666021,
+  "family_observed": 6,
+  "family_expected": 6,
+  "first_schedule_by_document": [
+    {
+      "book": 5,
+      "id": "en_sum_next/5/0",
+      "engine_s": 0.0
+    },
+    {
+      "book": 134,
+      "id": "en_sum/134/0",
+      "engine_s": 15.29155469732359
+    },
+    {
+      "book": 32,
+      "id": "en_sum/32/0",
+      "engine_s": 27.849931062199175
+    },
+    {
+      "book": 39,
+      "id": "en_sum/39/0",
+      "engine_s": 41.93425001902506
+    },
+    {
+      "book": 114,
+      "id": "en_sum/114/0",
+      "engine_s": 53.366961397230625
+    },
+    {
+      "book": 48,
+      "id": "en_sum/48/0",
+      "engine_s": 72.96440117014572
+    },
+    {
+      "book": 86,
+      "id": "en_sum/86/0",
+      "engine_s": 93.7098754174076
+    },
+    {
+      "book": 147,
+      "id": "en_sum/147/0",
+      "engine_s": 120.95523176109418
+    },
+    {
+      "book": 43,
+      "id": "en_sum/43/0",
+      "engine_s": 145.50572423124686
+    },
+    {
+      "book": 14,
+      "id": "en_sum/14/0",
+      "engine_s": 188.12724126735702
+    }
+  ],
+  "measured_decisions": 3244,
+  "exported_request_lifecycles": 54,
+  "workload_request_lifecycles": 53,
+  "first_producer_allocation": {
+    "iteration_id": 2154,
+    "engine_s": 120.949927666,
+    "interval_to_next_decision_s": 1.3109316400000068,
+    "cpu_schedule_logged_s": 0.006072041000010131,
+    "producer_state": "queue",
+    "queue_position": 5,
+    "producer_computed_tokens": null,
+    "producer_attempts": 1,
+    "producer_reasons": "",
+    "observation": "scheduled",
+    "producer_tokens": 3264,
+    "required_full_pages": "117",
+    "required_chunk_pages": "9",
+    "free_pages_before": 156,
+    "free_pages_after": 143,
+    "gdn_pages_before": 12,
+    "gdn_pages_after": 18,
+    "reclaimable_pages_before": 156,
+    "decode_block_release_upper_bound": 0,
+    "live_decodes": "",
+    "live_prefills": "en_sum/86/0",
+    "dispatched_requests": "en_sum/86/0|en_sum/147/0",
+    "waiting_requests": "en_sum_blank/86/1|en_sum_blank/86/0|en_sum_next/86/1|en_sum_next/86/0|en_sum_next/86/2|en_sum/147/0|en_sum_blank/147/0|en_sum_blank/147/1|en_sum_next/147/2|en_sum_next/147/1|en_sum_next/147/0|en_sum/43/0|en_sum_blank/43/1|en_sum_blank/43/0|en_sum_next/43/0|en_sum_next/43/2|en_sum_next/43/1|en_sum/14/0|cmpl-ab7196875beae8f9-0-a4902f76|cmpl-99c280612bfa907b-0-843a4da2|cmpl-b5fb192c5d030fcc-0-b5d23d56|cmpl-8c267fd1a6de8936-0-af291309|cmpl-b19dbf56f2a5fe36-0-bb34dcbd",
+    "allocation_reject_ids": "",
+    "allocation_attempts": "[{\"request_id\": \"cmpl-b3b6e9ac356ac723-0-a636b233\", \"new_tokens\": 4352, \"lookahead_tokens\": 0, \"reserved_pages\": 0, \"physical_free_pages_after_attempt\": 152, \"page_checks\": [{\"required_pages\": 7, \"whole_sequence_gate\": false, \"requested_token_slots\": 117504, \"local_computed_tokens\": 113152}], \"rejection_stage\": null}, {\"request_id\": \"cmpl-a5b1c8b8a7c0d25f-0-aa3a4cd3\", \"new_tokens\": 3264, \"lookahead_tokens\": 0, \"reserved_pages\": 0, \"physical_free_pages_after_attempt\": 143, \"page_checks\": [{\"required_pages\": 117, \"whole_sequence_gate\": true, \"requested_token_slots\": 120648, \"local_computed_tokens\": 0}, {\"required_pages\": 9, \"whole_sequence_gate\": false, \"requested_token_slots\": 3264, \"local_computed_tokens\": 0}], \"rejection_stage\": null}]"
+  },
+  "producer_before_admission_s": 120.95523176109418,
+  "producer_first_output_s": 144.18324162997305,
+  "prefix_observation": {
+    "log_line": 5547,
+    "log_observation_lower_s": 142.30323397926986,
+    "junction_tokens": 119680,
+    "free_pages": 38,
+    "pool_pages": 273,
+    "log_observation_upper_s": 142.3114339793101
+  },
+  "producer_wait_by_decision_observation_s": {
+    "not_visible": 1.897727399,
+    "no_producer_allocation_attempt": 114.48815468399995,
+    "other_request_allocation_rejected": 4.440833843000039,
+    "scheduled": 0.005304095094189165
+  },
+  "engine_step_reattribution": {
+    "mode": "main-thread timers (HERMES_SCHED_PROF)",
+    "steps_with_timers": 3239,
+    "moved_steps": 78,
+    "moved_s": 10.396,
+    "unobserved_not_moved": 95,
+    "decode_model_ms": {
+      "1": 14.7,
+      "2": 16.2,
+      "3": 16.7,
+      "4": 19.55,
+      "5": 21.0,
+      "7": 24.0
+    },
+    "matched_scheduler_steps": 3242
+  },
+  "producer_wait_by_engine_step_class_s": {
+    "prefill_only": 25.092831761093827,
+    "decode-only, policy (S6 budget/sprint, other)": 4.163299999999978,
+    "mixed": 62.51330000000004,
+    "decode-only, kv-paced (admitted prefill waits for blocks)": 29.18580000000034,
+    "decode-only, held (S3, all waiting)": 0.0
+  },
+  "producer_service_by_engine_step_class_s": {
+    "prefill_only": 2.578402218237869,
+    "decode-only, policy (S6 budget/sprint, other)": 3.2562000000003906,
+    "mixed": 17.343607650640607,
+    "decode-only, kv-paced (admitted prefill waits for blocks)": 0.04980000000000473,
+    "decode-only, held (S3, all waiting)": 0.0
+  },
+  "producer_after_admission_by_decision_observation_s": {
+    "not_visible": 0.0,
+    "no_producer_allocation_attempt": 17.547282409000005,
+    "other_request_allocation_rejected": 1.1450361459999954,
+    "scheduled": 4.535691313905815
+  },
+  "request_rows": [
+    {
+      "client_id": "en_sum/147/0",
+      "engine_id": "cmpl-a5b1c8b8a7c0d25f-0-aa3a4cd3",
+      "engine_ingress_epoch_s": 1796977941.9496,
+      "engine_first_schedule_s": 120.95523176109418,
+      "first_schedule_source": "engine request log",
+      "engine_first_output_s": 144.18324162997305,
+      "engine_finished_s": 179.14139727223665,
+      "gpu_hit_tokens": 0,
+      "host_hit_tokens": 0,
+      "client_send_s": null,
+      "client_ttft_s": null,
+      "client_done_s": null
+    },
+    {
+      "client_id": "en_sum_next/147/0",
+      "engine_id": "cmpl-a8e96fe2712e63ec-0-9d87e11c",
+      "engine_ingress_epoch_s": 1796977942.0672,
+      "engine_first_schedule_s": 142.91388204414397,
+      "first_schedule_source": "engine request log",
+      "engine_first_output_s": 145.12917281035334,
+      "engine_finished_s": 145.29349580639973,
+      "gpu_hit_tokens": 119680,
+      "host_hit_tokens": 0,
+      "client_send_s": null,
+      "client_ttft_s": null,
+      "client_done_s": null
+    },
+    {
+      "client_id": "en_sum_next/147/1",
+      "engine_id": "cmpl-a6efad8aed97a038-0-962b671a",
+      "engine_ingress_epoch_s": 1796977942.0719,
+      "engine_first_schedule_s": 142.91388204414397,
+      "first_schedule_source": "engine request log",
+      "engine_first_output_s": 145.12917281035334,
+      "engine_finished_s": 145.26252354914322,
+      "gpu_hit_tokens": 119680,
+      "host_hit_tokens": 0,
+      "client_send_s": null,
+      "client_ttft_s": null,
+      "client_done_s": null
+    },
+    {
+      "client_id": "en_sum_next/147/2",
+      "engine_id": "cmpl-988e3f9b6e44d6bd-0-9826efe3",
+      "engine_ingress_epoch_s": 1796977942.0745,
+      "engine_first_schedule_s": 142.91388204414397,
+      "first_schedule_source": "engine request log",
+      "engine_first_output_s": 144.7029805770144,
+      "engine_finished_s": 145.0066887731664,
+      "gpu_hit_tokens": 119680,
+      "host_hit_tokens": 0,
+      "client_send_s": null,
+      "client_ttft_s": null,
+      "client_done_s": null
+    },
+    {
+      "client_id": "en_sum_blank/147/0",
+      "engine_id": "cmpl-8f434edba8e0deff-0-97988f3a",
+      "engine_ingress_epoch_s": 1796977942.0767,
+      "engine_first_schedule_s": 142.91388204414397,
+      "first_schedule_source": "engine request log",
+      "engine_first_output_s": 144.18324162997305,
+      "engine_finished_s": 144.2304939152673,
+      "gpu_hit_tokens": 119680,
+      "host_hit_tokens": 0,
+      "client_send_s": null,
+      "client_ttft_s": null,
+      "client_done_s": null
+    },
+    {
+      "client_id": "en_sum_blank/147/1",
+      "engine_id": "cmpl-a6b69266d9092d56-0-b9ddcde9",
+      "engine_ingress_epoch_s": 1796977942.0835,
+      "engine_first_schedule_s": 142.91388204414397,
+      "first_schedule_source": "engine request log",
+      "engine_first_output_s": 144.18324162997305,
+      "engine_finished_s": 144.23086527828127,
+      "gpu_hit_tokens": 119680,
+      "host_hit_tokens": 0,
+      "client_send_s": null,
+      "client_ttft_s": null,
+      "client_done_s": null
+    }
+  ],
+  "scope": "Diagnostic trace. Engine and client clocks have independent origins. Durations between scheduling decisions do not represent exclusive GPU costs. Deferred owners are possible matches by page ID/fence."
+}

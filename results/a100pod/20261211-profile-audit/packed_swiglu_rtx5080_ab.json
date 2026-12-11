@@ -1,0 +1,190 @@
+{
+  "scope": "isolated synthetic packed BF16 gate/up and SwiGLU",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "shapes": [
+    {
+      "m": 1088,
+      "n_each_projection": 12288,
+      "k": 4096,
+      "flops": 219043332096,
+      "intermediate_write_and_read_bytes_avoided": 106954752,
+      "measured_hbm_bytes": null,
+      "comparison": [
+        {
+          "tile": [
+            64,
+            64,
+            64
+          ],
+          "cublas_and_vllm_activation_ms": 2.2041759490966797,
+          "fused_ms": 2.0530111312866213,
+          "absolute_max": 0.0,
+          "relative_l2": 0.0,
+          "different_bf16_elements": 0
+        },
+        {
+          "tile": [
+            64,
+            128,
+            64
+          ],
+          "cublas_and_vllm_activation_ms": 2.1517568588256837,
+          "fused_ms": 2.1922304153442385,
+          "absolute_max": 0.0,
+          "relative_l2": 0.0,
+          "different_bf16_elements": 0
+        },
+        {
+          "tile": [
+            128,
+            64,
+            64
+          ],
+          "cublas_and_vllm_activation_ms": 2.1169504165649413,
+          "fused_ms": 2.1565183639526366,
+          "absolute_max": 0.0,
+          "relative_l2": 0.0,
+          "different_bf16_elements": 0
+        }
+      ]
+    },
+    {
+      "m": 7616,
+      "n_each_projection": 12288,
+      "k": 4096,
+      "flops": 1533303324672,
+      "intermediate_write_and_read_bytes_avoided": 748683264,
+      "measured_hbm_bytes": null,
+      "comparison": [
+        {
+          "tile": [
+            64,
+            64,
+            64
+          ],
+          "cublas_and_vllm_activation_ms": 14.333255004882812,
+          "fused_ms": 13.439007568359376,
+          "absolute_max": 0.0,
+          "relative_l2": 0.0,
+          "different_bf16_elements": 0
+        },
+        {
+          "tile": [
+            64,
+            128,
+            64
+          ],
+          "cublas_and_vllm_activation_ms": 14.446479797363281,
+          "fused_ms": 14.011251831054688,
+          "absolute_max": 0.0,
+          "relative_l2": 0.0,
+          "different_bf16_elements": 0
+        },
+        {
+          "tile": [
+            128,
+            64,
+            64
+          ],
+          "cublas_and_vllm_activation_ms": 15.118424987792968,
+          "fused_ms": 15.034530639648438,
+          "absolute_max": 0.0,
+          "relative_l2": 0.0,
+          "different_bf16_elements": 0
+        }
+      ]
+    },
+    {
+      "m": 7617,
+      "n_each_projection": 12288,
+      "k": 4096,
+      "flops": 1533504651264,
+      "intermediate_write_and_read_bytes_avoided": 748781568,
+      "measured_hbm_bytes": null,
+      "comparison": [
+        {
+          "tile": [
+            64,
+            64,
+            64
+          ],
+          "cublas_and_vllm_activation_ms": 15.12701416015625,
+          "fused_ms": 13.907487487792968,
+          "absolute_max": 0.0,
+          "relative_l2": 0.0,
+          "different_bf16_elements": 0
+        },
+        {
+          "tile": [
+            64,
+            128,
+            64
+          ],
+          "cublas_and_vllm_activation_ms": 15.204972839355468,
+          "fused_ms": 15.172647094726562,
+          "absolute_max": 0.0,
+          "relative_l2": 0.0,
+          "different_bf16_elements": 0
+        },
+        {
+          "tile": [
+            128,
+            64,
+            64
+          ],
+          "cublas_and_vllm_activation_ms": 15.079481506347657,
+          "fused_ms": 15.912115478515624,
+          "absolute_max": 0.0,
+          "relative_l2": 0.0,
+          "different_bf16_elements": 0
+        }
+      ]
+    },
+    {
+      "m": 7618,
+      "n_each_projection": 12288,
+      "k": 4096,
+      "flops": 1533705977856,
+      "intermediate_write_and_read_bytes_avoided": 748879872,
+      "measured_hbm_bytes": null,
+      "comparison": [
+        {
+          "tile": [
+            64,
+            64,
+            64
+          ],
+          "cublas_and_vllm_activation_ms": 15.122073364257812,
+          "fused_ms": 14.339459228515626,
+          "absolute_max": 0.0,
+          "relative_l2": 0.0,
+          "different_bf16_elements": 0
+        },
+        {
+          "tile": [
+            64,
+            128,
+            64
+          ],
+          "cublas_and_vllm_activation_ms": 15.223785400390625,
+          "fused_ms": 14.968138122558594,
+          "absolute_max": 0.0,
+          "relative_l2": 0.0,
+          "different_bf16_elements": 0
+        },
+        {
+          "tile": [
+            128,
+            64,
+            64
+          ],
+          "cublas_and_vllm_activation_ms": 14.210301208496094,
+          "fused_ms": 15.77969970703125,
+          "absolute_max": 0.0,
+          "relative_l2": 0.0,
+          "different_bf16_elements": 0
+        }
+      ]
+    }
+  ]
+}

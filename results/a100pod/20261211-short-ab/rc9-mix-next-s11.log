@@ -1,0 +1,10 @@
+OVERLAY OK image=sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb files=172
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=145
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147] requests=60 input_tokens_sum=7189677
+[loadgen] offered: family 0.034 books/s, siblings 0 s apart (fixed), mean 0.204 req/s | arrival window 214.61 s | class capacity
+{"num_requests": 60, "num_errors": 0, "duration_s": 301.43, "req_throughput": 0.1991, "output_tok_throughput": 31.4, "accuracy": 0.8458}
+/root/hermes/results/a100pod/20261211-short-ab/rc9-mix-next-s11: features ALL_ACTIVE (41/41 requested features active)
+IMAGE BENCH DONE mode=image-overlay image=sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb client=stress:--tasks official-sample --arrival family --book-rate 0.034 --within-gap 0 --class capacity --first-kind next --seed 11 startup_s=145 jit_cache=243->243 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-short-ab/rc9-mix-next-s11

@@ -1,0 +1,5 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] scenario t2-burst (T2, capacity): --tasks official-sample --arrival burst --burst 60
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147] requests=60 input_tokens_sum=7189677
+[loadgen] offered: one burst of 60 at t=0 | arrival window 0.0 s | class capacity
+{"num_requests": 60, "num_errors": 0, "duration_s": 230.33, "req_throughput": 0.2605, "output_tok_throughput": 39.8, "accuracy": 0.8459}

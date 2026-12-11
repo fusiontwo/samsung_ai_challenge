@@ -1,0 +1,20 @@
+2026-12-11T01:38:38Z	note	src	-	-	OK	q41_hx_exact.sh: 
+2026-12-11T01:38:43Z	note	overlay-drift	image:v1.3.4-mtpw2	-	RECORDED	site_drift=2 
+2026-12-11T01:50:35Z	run	mtpw-timeline	image:v1.3.4-mtpw2 --warm --trace --config /root/hermes/configs/experiments/a100/exp_v135_t2_mtpw_timeline.yaml	timeline:--scenario t2-burst	FAIL	rc=1 requests=60 lines=60 errors=0 qps=0.2901 no provenance IMAGE BENCH FAIL stop_profile failed
+2026-12-11T01:50:35Z	analyse	mtpw-timeline-kernels	-	-	FAIL	check timeline.err and server.log
+2026-12-11T01:50:36Z	note	overlay-drift	image:v1.3.5-exact2	-	RECORDED	site_drift=2 
+2026-12-11T02:02:19Z	run	t2-timeline	image:v1.3.5-exact2 --warm --trace --config /root/hermes/configs/experiments/a100/exp_v135_t2_timeline.yaml	timeline:--scenario t2-burst	FAIL	rc=1 requests=60 lines=60 errors=0 qps=0.2502 no provenance IMAGE BENCH FAIL stop_profile failed
+2026-12-11T02:02:19Z	analyse	t2-timeline-kernels	-	-	FAIL	check timeline.err and server.log
+2026-12-11T02:02:19Z	note	kernel-fallback	-	-	SKIPPED	pod age 31 min >= 24 min mark
+2026-12-11T02:02:21Z	note	overlay-drift	image:v1.3.2-rc11	-	RECORDED	site_drift=2 
+2026-12-11T02:08:56Z	run	burst-control	image:v1.3.2-rc11 --warm --trace	stress:--scenario t2-burst	OK	requests=60 lines=60 errors=0 qps=0.2589 mode=image-overlay startup_s=136 image=sha256:724b3ee44063
+2026-12-11T02:08:57Z	analyse	burst-control	-	-	OK	 class   wall s as logged s;  mixed   99.4 s;  decode-only, blocked, kv-paced (admitted prefill waits for blocks)   50.6 s;  prefill-only   43.4 s;  decode-only, nothing waiting   15.6 s;  decode-only, blocked, held (S3, all waiting)   11.5 s;  decode-only, blocked, policy (S6 budget/sprint, other)   8.7 s;  decode-only, blocked, kv-admission (head prompt does not fit)   2.1 s; 
+2026-12-11T02:08:58Z	note	overlay-drift	image:v1.3.5-exact2	-	RECORDED	site_drift=2 
+2026-12-11T02:15:54Z	run	burst-exact	image:v1.3.5-exact2 --warm --trace --config /root/hermes/configs/experiments/a100/exp_v135_exact_rows.yaml	stress:--scenario t2-burst	OK	requests=60 lines=60 errors=0 qps=0.2451 mode=image-overlay-arm startup_s=142 image=sha256:c901c6df575b
+2026-12-11T02:15:54Z	analyse	burst-exact	-	-	OK	 class   wall s as logged s;  mixed   11.0 s;  decode-only, blocked, kv-paced (admitted prefill waits for blocks)   107.3 s;  prefill-only   50.5 s;  decode-only, blocked, held (S3, all waiting)   23.3 s;  decode-only, nothing waiting   10.2 s;  decode-only, blocked, policy (S6 budget/sprint, other)   38.3 s;  decode-only, blocked, kv-admission (head prompt does not fit)   3.0 s; 
+2026-12-11T02:15:54Z	analyse	burst-exact-jit	-	-	OK	compiled while serving: 0 () cache {"dir": "/tmp/.cache/triton", "at_ready": 291, "at_end": 291}
+2026-12-11T02:15:54Z	note	stream-timing	-	-	SKIPPED	pod age 45 min >= 43 min mark
+2026-12-11T02:15:54Z	note	q41	-	-	OK	research queue finished after 37 min
+2026-12-11T02:15:56Z	note	overlay-drift	image:v1.3.5-exact2	-	RECORDED	site_drift=2 
+2026-12-11T02:19:45Z	run	stream-timing	image:v1.3.5-exact2 --warm --config /root/hermes/configs/experiments/a100/exp_v132_streamtrace.yaml	streamprobe:prime=en_sum_blank/14/1;repeat=1;with=en_sum/14/0;with_ids=en_sum_blank/14/1;ids=en_sum_blank/14/1	OK	summary without requests mode=image-overlay-arm startup_s=154 image=sha256:c901c6df575b
+2026-12-11T02:19:45Z	analyse	stream-sse	-	-	OK	short stream timeline saved

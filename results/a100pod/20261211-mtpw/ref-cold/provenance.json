@@ -1,0 +1,101 @@
+{
+ "git_commit": null,
+ "git_dirty": false,
+ "image": "hermes:v1.3.4-mtpw2",
+ "image_id": "sha256:9fbe7e57e234910de8b62a9e37e7f1a4f5ee99f4a053bda794774edad0a90096",
+ "image_repo_digests": null,
+ "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+ "gpu": "NVIDIA A100 80GB PCIe, 81920 MiB, 595.112.07",
+ "host": "b94a929e4f6c",
+ "client": "single",
+ "memory_plan": {
+  "free_GiB": 78.83587646484375,
+  "total_GiB": 79.250732421875,
+  "cap_GiB": 39.0,
+  "margin_GiB": 1.0,
+  "budget_GiB": 38.0,
+  "driver_reserved_GiB": 0.0,
+  "gpu_memory_utilization": 0.479,
+  "preexisting_used_bytes": 0
+ },
+ "features": {
+  "HERMES_EMBED_ON_CPU": "0",
+  "HERMES_METRICS": "1",
+  "HERMES_PREFIX_DEFER": "0",
+  "HERMES_READY_RESERVE": "0",
+  "HERMES_SLO": "0",
+  "HERMES_HOSTKV_PRIVATE": "0",
+  "HERMES_SEG_FA2": "0",
+  "HERMES_PTH_SEG": "0",
+  "HERMES_KVC": "0",
+  "HERMES_LLDCE": "0",
+  "HERMES_PTH_LLDCE": "0",
+  "HERMES_KVX": "0",
+  "HERMES_SPA": "0",
+  "HERMES_EXPANDABLE_SEGMENTS": "0",
+  "HERMES_GDN_FI_SM80": "0",
+  "HERMES_CONFIG_NAME": "ref-bf16-uncapped-cold",
+  "HERMES_JIT_PREWARM_MODE": "off",
+  "VLLM_HTTP_TIMEOUT_KEEP_ALIVE": "75"
+ },
+ "server_cmd": "vllm serve /model --served-model-name submission --host 0.0.0.0 --port 8000 --dtype bfloat16 --language-model-only --kv-cache-dtype auto --max-model-len 262144 --max-num-seqs 8 --generation-config vllm --disable-prefix-caching --gpu-memory-utilization 0.479",
+ "config_path": "/root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml",
+ "config_name": "ref-bf16-uncapped-cold",
+ "config_hash": "93283b72cad0ffc3",
+ "mode": "image-overlay-arm",
+ "image_revision": "44c30e31b05e8ab71f56c7a4018d6c1ab79ca34d",
+ "image_manifest_digest": "sha256:5e133a275931ec3fd02da7ba59fab3cb30ee2fb79e32089d812943e14d308436",
+ "image_config_digest": "sha256:bd73e0fc870f7c52532773016df614f65562730888078032b5a876846057c7c4",
+ "base_image": "vllm/vllm-openai:v0.34.0",
+ "base_image_id": "sha256:cf5b2fdd087eb4f6d261736967cc5cde974bd22ff4df50365f8fa419b6b4c484",
+ "own_layer_diff_ids": [
+  "sha256:5b2ff258ad390e4c1f53a21fb8fe9e9a3a87efa8f6bbdcc3ad3c855a8a17b8d4",
+  "sha256:b61b8bf5fa15cb0d3784583b384859177b527aa2fe2682253d24a81a201ee9f8",
+  "sha256:f83ac37df8937929f580d58b7839d29eb6f347c49851f11fbb0b16674d59e06e",
+  "sha256:8ad1fdc97b35166a894e579727a3ca973bf6eb03c6037a1c44f4b318e5b8fb0d",
+  "sha256:70f7ed015688ac478e51a0b34725a288bf2422506d7a61d0dded4b237751f6c6",
+  "sha256:add9740cba159cea4a194227a8b34633710c0b1aa584354ca892ddafb5f148cf",
+  "sha256:6556324919ab7fcd27f33265f5d3dac7b5ecf25fe779f6681ffd7cf8609ae849",
+  "sha256:ffe84bc0552c268053e49184d15887931564fa9493777b4296f42e4271895a87"
+ ],
+ "own_layer_digests": [
+  "sha256:599c149436ce910955c313e614fa5263fcbd928241a2d7ac2386da2af10dabda",
+  "sha256:fb754e7df9fe7845930d87026b43e4b1538a5c2b75fc655d577052724776bb39",
+  "sha256:4595d703c92d8f5f700200d2f4490fdafb0e0648923ad63fb97dcfab4a552d00",
+  "sha256:b54136c8f7a6ad0c79fc6a9b064771f093416a34389a4bbda64db50be13475ca",
+  "sha256:70c297cb4816952adc90603c88b7a990505f50c0b8b85396ce2e473c16557f63",
+  "sha256:1e87a5c2f6b28b578eacd7f98ac18b43a7165d153f63c4e480588dbfd4d04b46",
+  "sha256:a409576a3d5788d4fc660ed0315ec9ccab6771b8a16d0f252fd42d5cfc993320",
+  "sha256:77d5aa86143e436eecd3930d9c39dbc5a11251d8b00153fff6e1feec2bb0e2a1"
+ ],
+ "overlay_manifest_sha256": "e64510f8524af4713ca05ab48da0156b33e5557a26ddb413e0304b9b75ef99a3",
+ "overlay_verification": "OVERLAY OK image=sha256:9fbe7e57e234910de8b62a9e37e7f1a4f5ee99f4a053bda794774edad0a90096 files=164 site_drift=2",
+ "image_config_path": "/opt/hermes/configs/production/submission.yaml",
+ "image_config_sha256": "f773f1800842647404e5f98ee2d1df740e2f4dfda08378b85a5c343e0d609ab4",
+ "trace": false,
+ "cache_state": "warm",
+ "server_uid": 0,
+ "config_override": "/root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml",
+ "config_sha256": "7ce8d76aae5cf64cf89779ff442a00c5d39dcc3efaa87f9cac294d7643c1a38a",
+ "config_chain_sha256": [
+  {
+   "path": "/root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml",
+   "sha256": "7ce8d76aae5cf64cf89779ff442a00c5d39dcc3efaa87f9cac294d7643c1a38a"
+  },
+  {
+   "path": "/root/hermes/configs/baseline/ref_bf16_uncapped.yaml",
+   "sha256": "591db23ccaa986debba993cfffbc787a55de013a69d3329cf49dec888ebddbb0"
+  }
+ ],
+ "startup_s": 70,
+ "model_ro": "not enforceable as root",
+ "model_dir_unchanged": true,
+ "runas": "root",
+ "port": 8000,
+ "cold_removed": [],
+ "model_path": "/model",
+ "overlay_site_drift": [
+  "+/usr/lib/python3/dist-packages/ssh_import_id",
+  "+/usr/lib/python3/dist-packages/ssh_import_id-5.11.egg-info"
+ ]
+}

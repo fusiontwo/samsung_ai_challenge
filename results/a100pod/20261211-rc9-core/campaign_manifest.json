@@ -1,0 +1,131 @@
+{
+ "campaign_id": "20261211-rc9-core",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100 40GB PCIe",
+   "request_files": [
+    "40-community.json",
+    "40-secure.json"
+   ],
+   "note": "evaluator SKU, preferred"
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe",
+   "request_files": [
+    "80-community.json",
+    "80-secure.json"
+   ],
+   "note": "only if no 40 GB stock; limitation recorded"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 66,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "2026-12-11 ~22:00 KST (AskUserQuestion: 3 pods, <=$7.8) and the user's directive of ~22:05 KST (deadline 23:40, use the approved 3 pods)"
+ },
+ "maximum_runtime": {
+  "cap_min": 58,
+  "deadman_min": 66
+ },
+ "images": {
+  "candidate": "v1.3.5-rc9"
+ },
+ "runtime_configs": [
+  "baseline/ref_bf16_uncapped_cold.yaml"
+ ],
+ "reference_ids": {
+  "R1": {
+   "config": "configs/baseline/ref_bf16_uncapped_cold.yaml",
+   "definition": "BF16/BF16 per request, sequential and cold, prefix caching disabled, no memory cap, same pod"
+  }
+ },
+ "workload_ids": {
+  "T1": "official sample",
+  "T2": "loadgen t2-burst, also --order shuffle --seed 4242"
+ },
+ "queues": [
+  "scripts/runpod/q60_hx_rc9_core.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "release-official",
+   "queue": "scripts/runpod/q60_hx_rc9_core.sh",
+   "est_min": 16,
+   "what": "rc9 cold start + public sample",
+   "decides": "G14, public sample"
+  },
+  {
+   "run": "release-ref",
+   "queue": "scripts/runpod/q60_hx_rc9_core.sh",
+   "est_min": 22,
+   "what": "same-pod cold uncapped reference",
+   "decides": "gates"
+  },
+  {
+   "run": "release-burst-shuffled",
+   "queue": "scripts/runpod/q60_hx_rc9_core.sh",
+   "est_min": 7,
+   "what": "T2 shuffled seed 4242 (failed rc6 at 10x)",
+   "decides": "API stall regression"
+  },
+  {
+   "run": "release-burst",
+   "queue": "scripts/runpod/q60_hx_rc9_core.sh",
+   "est_min": 7,
+   "what": "T2 burst",
+   "decides": "S14 + flush"
+  },
+  {
+   "run": "release-burst-repeat",
+   "queue": "scripts/runpod/q60_hx_rc9_core.sh",
+   "est_min": 7,
+   "what": "T2 repeat",
+   "decides": "repeat stability"
+  }
+ ],
+ "expected_measurements": [
+  "per-request TTFT/TPOT vs same-pod R1 at 1.0/0.9/0.8/0.7",
+  "errors, raw/valid QPS, output tokens",
+  "mean/min accuracy, device peak memory, runtime JIT"
+ ],
+ "stop_conditions": [
+  "any request error, official memory or accuracy failure, feature mismatch, artifact mismatch",
+  "pod-age marks in q59",
+  "deadman 50 min after creation"
+ ],
+ "fallback_conditions": [
+  "80GB PCIe only if 40GB PCIe unavailable",
+  "only completed runs count"
+ ],
+ "artifact_output_path": "results/a100pod/20261211-rc9-core",
+ "watchdog_configuration": {
+  "watcher": "rest_attach poll until deadline-45s",
+  "deadman": "pod_deadman.sh at creation+66 min",
+  "marks": "pod_within"
+ },
+ "derived": {
+  "git_commits": {
+   "head": "fe9e0e12cd527fa0afd2397e14690f01b717b7a9",
+   "branch": "val/rc9-1211",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.5-rc9",
+    "image_id": "sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb",
+    "revision": "35de7caa046d20f328b28ffcdb9b0416fcb4aa04",
+    "manifest_sha256": "8d8e761807f7eba81eaeac86064339281484f5acca6a98fd13eed47bf6fcdea9"
+   }
+  },
+  "config_sha256": {
+   "baseline/ref_bf16_uncapped_cold.yaml": "ef159f7f10d4356db9b81bc8216df51cba38dd281acb2f6d7b781c83347cd759"
+  },
+  "reference_sha256": {
+   "R1": "ef159f7f10d4356db9b81bc8216df51cba38dd281acb2f6d7b781c83347cd759"
+  },
+  "queue_sha256": {
+   "scripts/runpod/q60_hx_rc9_core.sh": "a8009a4290255874805c954b088b2013b635b17bcf0b21dff4e8d4ee59b0d1b5"
+  }
+ }
+}
