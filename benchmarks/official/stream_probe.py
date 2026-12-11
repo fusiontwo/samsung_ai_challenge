@@ -40,6 +40,7 @@ async def probe(base_url, model, reqs, label="alone", background=None):
                        "stream": True}
             t0 = time.perf_counter()
             lines = []
+            response_id = None
             async with s.post(f"{base_url}/v1/completions", json=payload) as resp:
                 async for line in resp.content:
                     t = time.perf_counter() - t0
@@ -51,10 +52,13 @@ async def probe(base_url, model, reqs, label="alone", background=None):
                         lines.append([round(t * 1000, 2), "[DONE]", None])
                         continue
                     j = json.loads(d)
+                    if response_id is None:
+                        response_id = j.get("id")
                     ch = (j.get("choices") or [{}])[0]
                     lines.append([round(t * 1000, 2), ch.get("text"), ch.get("finish_reason")])
             # t0_ms: CLOCK_MONOTONIC, as the server's stream trace (HERMES_STREAM_TRACE): absolute = t0_ms + line time
-            out.append({"id": r["id"], "label": label, "input_tokens": r["input_tokens"], "t0_ms": round(1000 * t0, 2),
+            out.append({"id": r["id"], "response_id": response_id, "label": label,
+                        "input_tokens": r["input_tokens"], "t0_ms": round(1000 * t0, 2),
                         "background_running": bool(bg) and not bg.done(), "lines": lines})
             txt = [x for x in lines if x[1] not in (None, "", "[DONE]")]
             print(f"[probe] {label} {r['id']} chunks={len(lines)} text_chunks={len(txt)} first_text_ms="

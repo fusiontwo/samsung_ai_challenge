@@ -31,6 +31,8 @@ def install(log=print) -> None:
             if (x.ndim != 2 or x.shape[0] < 1024 or not last_layer_dce.STATE["enabled"]
                     or last_layer_dce.PLP_REQS or not is_forward_context_available()):
                 return None
+            if torch.cuda.is_current_stream_capturing():
+                return None
             metadata = get_forward_context().attn_metadata
             md = metadata.get(name) if isinstance(metadata, dict) else None
             starts = getattr(md, "hermes_qsl", None)

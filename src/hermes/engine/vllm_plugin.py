@@ -415,6 +415,24 @@ def _patch_stream_trace() -> None:
         def get_nowait(self):
             return note(self, orig_nowait(self))
         C.get, C.get_nowait = get, get_nowait
+        from vllm.entrypoints.openai.completion.serving import OpenAIServingCompletion
+        orig_stream = OpenAIServingCompletion.completion_stream_generator
+
+        async def completion_stream(self, request, engine_inputs, result_generator, request_id, *a, **kw):
+            stream = orig_stream(self, request, engine_inputs, result_generator, request_id, *a, **kw)
+            if request.max_tokens is None or request.max_tokens > 128:
+                async for frame in stream:
+                    yield frame
+                return
+            frames = []
+            async for frame in stream:
+                # Starlette awaits ASGI send before asking this generator for the next frame.
+                yielded = ms(time.monotonic())
+                yield frame
+                frames.append([yielded, ms(time.monotonic()), frame.strip() == "data: [DONE]"])
+            _log("sse trace response=%s frames=%s", request_id, json.dumps(frames))
+
+        OpenAIServingCompletion.completion_stream_generator = completion_stream
         _log("plugin: stream trace installed (short answers, API process)")
     except Exception as e:  # noqa: BLE001
         _log("plugin: stream trace NOT installed (%s: %s)", type(e).__name__, e)

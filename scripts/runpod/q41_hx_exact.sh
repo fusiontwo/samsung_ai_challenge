@@ -24,6 +24,11 @@ micro benchmarks/micro/pth_decode_mq_bench.py prefix-decode --shared-prefix --n 
 micro benchmarks/micro/attn_seg_bench.py prefill-backends --seg 16384 --ctx 65280 195840 --chunk 7616 --n 4 \
   --backend fa2 torch-flash torch-cudnn
 micro benchmarks/micro/hw_ceiling.py hardware-ceiling --quick
+if timeout 90 python3 -m pytest -q tests/correctness/test_gdn_mtp_rollback.py > "$OUT/micro/gdn-rollback.log" 2>&1; then
+  _l analyse gdn-rollback - - OK "$(tail -1 "$OUT/micro/gdn-rollback.log")"
+else
+  _l analyse gdn-rollback - - FAIL "$(tail -1 "$OUT/micro/gdn-rollback.log")"
+fi
 
 irun burst-control "$RC11" "$W3S" --warm --trace
 ok_in_ledger burst-control || { _l note q41 - - STOP "burst control failed"; exit 3; }
@@ -38,6 +43,12 @@ fi
 if pod_within 22 kernel-profile; then
   irun kernel-profile "$CAND" "stress:--scenario t2-burst --limit 24" --warm +    --config "$(cfg experiments/a100/exp_v135_profile.yaml)"
   .venv/bin/python benchmarks/analysis/stepprof_report.py "$OUT/kernel-profile" +    > "$OUT/kernel-profile/kernel_breakdown.md" 2> "$OUT/kernel-profile/kernel_breakdown.err"
+fi
+if pod_within 25 stream-timing; then
+  Q=en_sum_blank/14/1
+  PROBE="streamprobe:prime=$Q;repeat=1;with=en_sum/14/0;with_ids=$Q;ids=$Q"
+  irun stream-timing "$CAND" "$PROBE" --warm --config "$(cfg experiments/a100/exp_v132_streamtrace.yaml)"
+  .venv/bin/python benchmarks/analysis/stream_report.py "$OUT/stream-timing" > "$OUT/stream-timing/stream_ms.md" 2>&1
 fi
 if pod_within 31 host-cache-ab; then
   irun host-on "$RC11" "$ILV" --warm --trace

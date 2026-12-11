@@ -22,6 +22,7 @@ import statistics as st
 from pathlib import Path
 
 LINE = re.compile(r"stream rid=(\S+) prompt=(\d+) batches=(\[.*\]) handoffs=(\[.*\])\s*$")
+SSE = re.compile(r"sse trace response=(\S+) frames=(\[.*\])\s*$")
 
 
 def server_lines(run: Path) -> list[dict]:
@@ -35,6 +36,10 @@ def server_lines(run: Path) -> list[dict]:
 
 def join(run: Path) -> list[dict]:
     srv, rows = server_lines(run), []
+    sse = {}
+    for ln in (run / "server.log").read_text(errors="replace").splitlines():
+        if m := SSE.search(ln):
+            sse[m[1]] = json.loads(m[2])
     for p in json.loads((run / "stream_probe.json").read_text()):
         t0, lines = p["t0_ms"], p["lines"]
         text = [x for x in lines if x[1] not in (None, "", "[DONE]")]
@@ -51,17 +56,23 @@ def join(run: Path) -> list[dict]:
         n = sum(b[3] for b in s["b"])
         first, last = s["b"][0], s["b"][-1]
         span = done - (t0 + text[0][0])
+        frames = sse.get(p.get("response_id"), [])
+        done_frame = next((frame for frame in reversed(frames) if frame[2]), None)
         rows.append({
             "id": p["id"], "label": p["label"], "prompt": s["prompt"], "n": n, "batches": len(s["b"]),
             "handoffs": len(s["h"]), "merged": s["h"][0][1], "text_chunks": len(text),
             "ttft": text[0][0], "gen": last[0] - first[0], "ipc1": first[1] - first[0], "detok1": first[4],
             "lag1": t0 + text[0][0] - first[0], "lagN": done - last[0], "span": span,
+            "sse_done_after_engine_ms": None if not done_frame else done_frame[0] - last[0],
+            "sse_done_send_ms": None if not done_frame else done_frame[1] - done_frame[0],
+            "sse_done_to_client_ms": None if not done_frame else done - done_frame[0],
             "tpot": span / (n - 1) if n > 1 else None, "gen_tpot": (last[0] - first[0]) / (n - 1) if n > 1 else None})
     return rows
 
 
 def table(name: str, rows: list[dict]) -> str:
-    cols = ("prompt", "n", "merged", "text_chunks", "gen", "ipc1", "detok1", "lag1", "lagN", "span", "tpot", "gen_tpot")
+    cols = ("prompt", "n", "merged", "text_chunks", "gen", "ipc1", "detok1", "lag1", "lagN", "span", "tpot", "gen_tpot",
+            "sse_done_after_engine_ms", "sse_done_send_ms", "sse_done_to_client_ms")
     out = [f"## {name}", "", "| request | phase | " + " | ".join(cols) + " |", "|---|---|" + "---:|" * len(cols)]
     for r in rows:
         if "unmatched" in r:
