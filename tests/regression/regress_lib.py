@@ -101,6 +101,19 @@ def no_reuse(seed: int, n: int, rate: float, lo: int = 45_000, hi: int = 205_000
     return specs(rows)
 
 
+def revisit(seed: int, n_docs: int = 8, rate: float = 0.1, lo: int = 120_000, hi: int = 205_000) -> list:
+    """Returning documents: the requests of n_docs long documents interleaved round-robin (document 1, 2, ..., n,
+    then 1, 2, ... again), Poisson arrivals at `rate` req/s, so every document comes back after its KV may have been
+    evicted to the host tier."""
+    rng = random.Random(f"regress:revisit:{seed}")
+    fams = [family(rng, 5000 + 11 * i + seed, tokens) for i, tokens in enumerate(doc_lengths(rng, n_docs, lo, hi))]
+    t, rows = 0.0, []
+    for row in (f[i] for i in range(max(map(len, fams))) for f in fams if i < len(f)):
+        t += rng.expovariate(rate)
+        rows.append((t,) + row[1:])
+    return specs(rows)
+
+
 def run(spec_list, policy: dict | None = None, seed: int = 0, cfg=None, cost=None, **overrides):
     """One closed-loop run of the real controller -> (result dict, Sim). policy None = production."""
     pol = dict(prod_policy() if policy is None else policy)
