@@ -1,0 +1,8 @@
+# Instrumentation only. The load is the same as the burst in the unprofiled run.
+extends: ../../production/submission.yaml
+name: exp-v135-profile
+hermes:
+  dev_only: true
+  env:
+    HERMES_STEP_PROF: "25"
+    HERMES_STEP_PROF_EVERY: "9"

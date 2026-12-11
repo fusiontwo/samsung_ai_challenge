@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import shlex
 import sys
@@ -92,6 +93,8 @@ def check_compliance(cfg: dict) -> list[str]:
     if "speculative_config" in va:
         errs += check_speculative(va["speculative_config"])
     h = cfg.get("hermes", {}) or {}
+    if "memory_cap_gib" in h and h["memory_cap_gib"] is None and not h.get("reference_only"):
+        errs.append("memory_cap_gib may be omitted from the memory plan only for a BF16 reference")
     if str(h.get("embed_on_cpu", "")).lower() == "uva" and not h.get("dev_only"):
         errs.append("embed_on_cpu=uva: zero-copy UVA weight access, compliance unclear, dev-only")
     if h.get("embed_on_cpu") and h.get("embed_on_cpu") != "uva" and not (va.get("enable_prompt_embeds") and va.get("language_model_only")):
@@ -123,7 +126,8 @@ def check_compliance(cfg: dict) -> list[str]:
 def memory_plan(cfg: dict) -> dict:
     """Return the gpu_memory_utilization to pass to vLLM and the numbers behind it."""
     h = cfg.get("hermes", {})
-    cap = float(h.get("memory_cap_gib", 24)) * GiB
+    cap_gib = h.get("memory_cap_gib", 24)
+    cap = math.inf if cap_gib is None else float(cap_gib) * GiB
     margin = float(h.get("memory_margin_gib", 1.0)) * GiB
     import torch  # local import: only needed when actually launching
 
@@ -156,7 +160,7 @@ def memory_plan(cfg: dict) -> dict:
     util = budget / total
     max_util = float(h.get("max_gpu_memory_utilization", 0.95))
     util = max(0.05, min(util, max_util))
-    return {"free_GiB": free / GiB, "total_GiB": total / GiB, "cap_GiB": cap / GiB, "margin_GiB": margin / GiB,
+    return {"free_GiB": free / GiB, "total_GiB": total / GiB, "cap_GiB": cap_gib, "margin_GiB": margin / GiB,
             "budget_GiB": budget / GiB, "driver_reserved_GiB": reserved / GiB,
             "gpu_memory_utilization": round(util - 0.0005, 3)}
 

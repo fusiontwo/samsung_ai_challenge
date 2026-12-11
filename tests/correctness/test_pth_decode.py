@@ -95,6 +95,37 @@ def test_pth_decode_cuda_graph_replay_with_padding():
 
 
 @pytest.mark.parametrize("page", [64, 1088])
+def test_pth_decode_shared_prefix_replay_rechecks_physical_pages(page):
+    lens = [9216, 9237, 9120, 0]
+    im, kc, vc, private, sl, q = _setup(lens, page=page)
+    bt = private.clone()
+    baseline = PthDecode(max_seqs=4, device=q.device, page_scalar=True)
+    shared = PthDecode(max_seqs=4, device=q.device, page_scalar=True, share_prefix=True)
+    ref, out = torch.empty_like(q), torch.empty_like(q)
+
+    def run(impl, dest):
+        return impl(q, kc, vc, im._k_scale_cache, im._v_scale_cache, bt, sl, dest, D ** -0.5, len(lens))
+
+    stream = torch.cuda.Stream()
+    stream.wait_stream(torch.cuda.current_stream())
+    with torch.cuda.stream(stream):
+        run(shared, out)
+    torch.cuda.current_stream().wait_stream(stream)
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph):
+        run(shared, out)
+
+    prefix_pages = 4096 // page
+    for participants in ((), (1, 2), (2,), (1,)):
+        bt.copy_(private)
+        for i in participants:
+            bt[i, :prefix_pages] = private[0, :prefix_pages]
+        run(baseline, ref)
+        graph.replay()
+        torch.testing.assert_close(out, ref, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("page", [64, 1088])
 @pytest.mark.parametrize("variant", [(True, False), (False, True), (True, True)])
 def test_pth_decode_variants_match_unified(page, variant):
     """Structural variants (one block-table read per tile; K and V loads issued together) and more splits."""

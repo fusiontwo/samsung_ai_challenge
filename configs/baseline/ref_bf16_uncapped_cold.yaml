@@ -1,7 +1,9 @@
-# Accuracy + SLO reference, COLD reading: as ref_bf16_uncapped.yaml but without prefix caching, so every request's
-# single-run TTFT is a full cold prefill (the other plausible reading of the organizers' "single run without
-# interference"; the warm reading makes follow-ups that arrive during their book's prefill infeasible for any system).
+# Official-like accuracy and per-request latency proxy. Match the public example's maximum device utilization
+# and leave the cap off. Run requests sequentially with prefix caching disabled.
 extends: ref_bf16_uncapped.yaml
 name: ref-bf16-uncapped-cold
 vllm_args:
   enable_prefix_caching: false
+hermes:
+  memory_cap_gib: null
+  max_gpu_memory_utilization: 0.9

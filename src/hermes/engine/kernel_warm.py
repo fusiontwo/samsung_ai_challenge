@@ -82,9 +82,11 @@ def _attention(shared, im, page: int, hq: int, d: int, max_rel: float, device, l
     if dec is not None:
         seen, dq = set(), 1 + shared.get("spec_k", 0)
         for n in range(1, dec.max_seqs + 1):
-            if dec.splits(n) in seen:
+            share_rows = n if dec.share_prefix and 1 < n <= 16 // (dec.HQ // dec.HKV) else 0
+            shape = (dec.splits(n), share_rows)
+            if shape in seen:
                 continue
-            seen.add(dec.splits(n))
+            seen.add(shape)
             sl = torch.full((n,), min(ctx, 5 * page), device=device, dtype=torch.int32)
             q = torch.randn(n * dq, hq, d, device=device, dtype=torch.bfloat16, generator=g)
             # block-table widths: Triton compiles a stride that is a multiple of 16 apart from any other (pool / draft ring)

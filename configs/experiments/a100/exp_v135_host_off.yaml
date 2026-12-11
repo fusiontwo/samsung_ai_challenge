@@ -1,0 +1,4 @@
+extends: ../../production/submission.yaml
+name: exp-v135-host-off
+hermes:
+  host_kv_gib: 0

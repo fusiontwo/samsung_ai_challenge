@@ -142,12 +142,13 @@ class SegFA2:
     """Holds scratch buffers (sized once) and runs the segmented prefill for one request at a time."""
 
     def __init__(self, num_kv_heads: int, head_dim: int, seg_tokens: int = 32768, max_chunk: int = 8192,
-                 device="cuda", q_chunk: int = 0):
+                 device="cuda", q_chunk: int = 0, attention=None):
         self.H, self.D, self.S = num_kv_heads, head_dim, seg_tokens
         self.QC = q_chunk or max_chunk      # queries processed per pass (bounds the fp32 accumulator)
         self.device = device
         self._k = self._v = None
         self.max_chunk = max_chunk
+        self.attention = attention
         self._cu = {}
         # KV packing for few query rows (short suffix prefills on a long cached context): FA2 parallelises over
         # (64-row query blocks x heads) only, so C = 256 rows give 64 CTAs (60% of an A100's SMs) per segment call.
@@ -211,6 +212,7 @@ class SegFA2:
         segmentation is unchanged and FA2's bottom-right causal mask aligns the rows to the end of the chunk, so each
         computed row gets exactly the same keys, segments and merge order as in the full call."""
         from vllm.vllm_flash_attn import flash_attn_varlen_func
+        attention = self.attention or flash_attn_varlen_func
         C, HQ, D = q.shape
         L = ctx_len + chunk_len
         assert C <= chunk_len
@@ -243,7 +245,7 @@ class SegFA2:
             # no context: one causal call straight into the output (single segment, no merge)
             kk = gather_dequant(k_cache, pages, 0, chunk_len, k_scale, k_buf)
             vv = gather_dequant(v_cache, pages, 0, chunk_len, v_scale, v_buf)
-            flash_attn_varlen_func(q, kk, vv, max_seqlen_q=C, cu_seqlens_q=cu_q, max_seqlen_k=chunk_len,
+            attention(q, kk, vv, max_seqlen_q=C, cu_seqlens_q=cu_q, max_seqlen_k=chunk_len,
                                    cu_seqlens_k=self._cu_seqlens(chunk_len), causal=True, softmax_scale=sm_scale,
                                    out=out[:C], fa_version=2)
             return out
@@ -274,7 +276,7 @@ class SegFA2:
                     for j in range(min(8, self.pack_rows // C)):
                         qrep[j * C:(j + 1) * C].copy_(q)
                 cu_qp, cu_kp, mk = self._cu_pack(C, n, p)
-                _, lse = flash_attn_varlen_func(qrep[:p * C], kk, vv, max_seqlen_q=C, cu_seqlens_q=cu_qp,
+                _, lse = attention(qrep[:p * C], kk, vv, max_seqlen_q=C, cu_seqlens_q=cu_qp,
                                                 max_seqlen_k=mk, cu_seqlens_k=cu_kp, causal=False,
                                                 softmax_scale=sm_scale, out=self._orep[:p * C],
                                                 return_softmax_lse=True, fa_version=2)
@@ -283,7 +285,7 @@ class SegFA2:
                     first = False
                 continue
             cu_k = self._cu_seqlens(n)
-            _, lse = flash_attn_varlen_func(q, kk, vv, max_seqlen_q=C, cu_seqlens_q=cu_q, max_seqlen_k=n,
+            _, lse = attention(q, kk, vv, max_seqlen_q=C, cu_seqlens_q=cu_q, max_seqlen_k=n,
                                             cu_seqlens_k=cu_k, causal=causal, softmax_scale=sm_scale,
                                             out=seg_out, return_softmax_lse=True, fa_version=2)
             merge_into(acc, lse_acc, seg_out, lse, first)

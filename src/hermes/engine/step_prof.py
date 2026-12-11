@@ -72,6 +72,18 @@ def summarize(kern, wall_us, top=12, gap_us=100.0) -> dict:
     for _, d, nm in kern:
         by[nm[:56]] += d
         cnt[nm[:56]] += 1
+    boundaries = sorted([(s, 1, name[:56]) for s, _, name in kern]
+                        + [(s + d, -1, name[:56]) for s, d, name in kern])
+    exclusive, active = collections.Counter(), collections.Counter()
+    previous = boundaries[0][0] if boundaries else 0.0
+    for t, sign, name in boundaries:
+        if active and t > previous:
+            label = next(iter(active)) if len(active) == 1 else "(concurrent GPU activities)"
+            exclusive[label] += t - previous
+        active[name] += sign
+        if not active[name]:
+            del active[name]
+        previous = t
     big = [g for g in gaps if g[0] > gap_us]
     span = (max(s + d for s, d, _ in kern) - min(s for s, _, _ in kern)) if kern else 0.0
     return {
@@ -85,6 +97,7 @@ def summarize(kern, wall_us, top=12, gap_us=100.0) -> dict:
                  "largest": [[round(g[0] / 1e3, 3), kern[g[1]][2][:40], kern[g[2]][2][:40]]
                              for g in sorted(big, reverse=True)[:3]]},
         "top": [[k, round(v / 1e3, 3), cnt[k]] for k, v in by.most_common(top)],
+        "exclusive_ms": {k: round(v / 1e3, 4) for k, v in exclusive.most_common()},
     }
 
 

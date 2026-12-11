@@ -37,12 +37,37 @@ def ms(f, n):
     return e0.elapsed_time(e1) / n
 
 
+def torch_attention(backend):
+    """Use the same BF16 gathered K/V and the same segmentation, switching the dense tile kernel only."""
+    from vllm.vllm_flash_attn import flash_attn_varlen_func
+
+    def run(q, k, v, *, causal, softmax_scale, out, return_softmax_lse=False, **opts):
+        if q.shape[0] != opts["max_seqlen_q"] or k.shape[0] != opts["max_seqlen_k"] or (causal and len(q) != len(k)):
+            # Packed varlen batches and bottom-right aligned short tails require the original kernel.
+            return flash_attn_varlen_func(q, k, v, causal=causal, softmax_scale=softmax_scale, out=out,
+                                           return_softmax_lse=return_softmax_lse, **opts)
+        qq, kk, vv = (x.transpose(0, 1).unsqueeze(0) for x in (q, k, v))
+        if backend == "torch-cudnn":
+            o, lse, *_ = torch.ops.aten._scaled_dot_product_cudnn_attention(
+                qq, kk, vv, None, return_softmax_lse, is_causal=causal, scale=softmax_scale
+            )
+        else:
+            o, lse, *_ = torch.ops.aten._scaled_dot_product_flash_attention(
+                qq, kk, vv, is_causal=causal, scale=softmax_scale
+            )
+        out.copy_(o[0].transpose(0, 1))
+        return (out, lse.reshape(q.shape[1], -1)[:, :len(q)]) if return_softmax_lse else out
+
+    return run
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seg", type=int, nargs="+", default=[16384, 4096, 6144, 8192, 12288, 24576, 32768, 16384])
     ap.add_argument("--ctx", type=int, nargs="+", default=[65280, 130560, 195840])
     ap.add_argument("--chunk", type=int, nargs="+", default=[7616])
     ap.add_argument("--n", type=int, default=8)
+    ap.add_argument("--backend", nargs="+", choices=("fa2", "torch-flash", "torch-cudnn"), default=["fa2"])
     ap.add_argument("--out")
     a = ap.parse_args()
     dev, rows = torch.device("cuda"), []
@@ -53,17 +78,25 @@ def main():
             acc = torch.empty(C, HQ, D, device=dev, dtype=torch.float32)
             lse = torch.empty(HQ, C, device=dev, dtype=torch.float32)
             so, out, ref = torch.empty_like(q), torch.empty_like(q), None
-            for i, s in enumerate(a.seg):
-                seg = SegFA2(HKV, D, seg_tokens=s, max_chunk=8192, device=dev, q_chunk=8192)
-                t = ms(lambda: seg.run_one(q, k, v, pages, P, C, D ** -0.5, ks, vs, out, acc, lse, so), a.n)
-                if ref is None:
-                    ref = out.clone()
-                fl = 4.0 * C * (P + C / 2) * HQ * D
-                r = {"ctx": P, "chunk": C, "seg": s, "repeat": i > 0 and s == a.seg[0], "ms": round(t, 3),
-                     "tflops": round(fl / t / 1e9, 1), "max_diff_vs_first": round((out - ref).abs().max().item(), 5)}
-                rows.append(r)
-                print(json.dumps(r), flush=True)
-                del seg
+            for backend in a.backend:
+                for i, s in enumerate(a.seg):
+                    seg = SegFA2(HKV, D, seg_tokens=s, max_chunk=8192, device=dev, q_chunk=8192,
+                                 attention=None if backend == "fa2" else torch_attention(backend))
+                    r = {"ctx": P, "chunk": C, "seg": s, "backend": backend, "repeat": i > 0 and s == a.seg[0]}
+                    try:
+                        t = ms(lambda: seg.run_one(q, k, v, pages, P, C, D ** -0.5, ks, vs, out, acc, lse, so), a.n)
+                        if ref is None:
+                            ref = out.clone()
+                        fl = 4.0 * C * (P + C / 2) * HQ * D
+                        diff = out.float() - ref.float()
+                        r.update(ms=round(t, 3), tflops=round(fl / t / 1e9, 1),
+                                 max_diff_vs_first=round(diff.abs().max().item(), 5),
+                                 relative_l2_vs_first=round((diff.norm() / ref.float().norm()).item(), 6))
+                    except RuntimeError as e:
+                        r["error"] = str(e).splitlines()[0]
+                    rows.append(r)
+                    print(json.dumps(r), flush=True)
+                    del seg
             del k, v, ks, vs
             torch.cuda.empty_cache()
     if a.out:

@@ -12,15 +12,20 @@ import pathlib
 import statistics as st
 
 FAMILIES = (   # first match wins (lower-case substring of the kernel name)
-    ("GDN", ("flashinfergd", "gated_delta", "gdn", "conv1d", "delta_rule", "get_aligned_state")),
+    ("GDN convolution", ("conv1d", "causal_conv")),
+    ("GDN norm / preparation", ("gated_rms_norm", "fused_post_conv_prep", "l2norm")),
+    ("GDN recurrence", ("flashinfergd", "gated_delta", "delta_rule", "chunk_fwd_o", "kkt", "solve_tril",
+                        "recompute_w", "chunk_local_cumsum", "chunk_gated")),
+    ("GDN checkpoints", ("get_aligned_state", "gather_initial_states", "scatter_states", "checkpoint")),
     ("norm / activation / elementwise", ("flashinfernorm", "rms_norm", "act_and_mul", "elementwise", "rope", "silu")),
-    ("GEMM (cuBLAS/cutlass)", ("cutlass::kernel", "cublas", "gemm", "gemv", "splitkreduce")),
     ("attention prefill (FA2)", ("flash_fwd", "flash::")),
+    ("GEMM (cuBLAS/cutlass)", ("cutlass::kernel", "cublas", "gemm", "gemv", "splitkreduce")),
     ("context dequantization", ("gather_dequant",)),
     ("attention merge / pack", ("_merge_kernel", "_pack", "qtail")),
     ("attention decode", ("pth_decode", "unified_attention", "kernel_unified", "reduce_segments")),
     ("KV write", ("reshape_and_cache", "kv_write", "quant")),
     ("memcpy / memset", ("memcpy", "memset")),
+    ("concurrent GPU activities", ("(concurrent gpu activities)",)),
 )
 
 
@@ -72,12 +77,18 @@ def main():
                    f"{st.median(r['gaps']['n'] for r in R):.0f} / {st.median(r['gaps']['ms'] for r in R):.1f} |")
         for r in R:
             f = collections.Counter()
-            for name, ms, _n in r["top"]:
-                f[family(name)] += ms
-            f["(not in top list)"] = max(r["busy_ms"] - sum(ms for _, ms, _ in r["top"]), 0.0)
+            if "exclusive_ms" in r:
+                for name, ms in r["exclusive_ms"].items():
+                    f[family(name)] += ms
+            else:
+                for name, ms, _n in r["top"]:
+                    f[family(name)] += ms
+                f["(not in top list)"] = max(r["busy_ms"] - sum(ms for _, ms, _ in r["top"]), 0.0)
             for k, v in f.items():
                 fams[cls].setdefault(k, []).append(v)
-    out += ["", "GPU busy time by kernel family (median ms per step; top kernels of each step, overlapping kernels counted fully):", ""]
+    exclusive = all("exclusive_ms" in r for r in rows)
+    basis = ("overlaps counted once" if exclusive else "older traces include only top kernels and may double-count overlaps")
+    out += ["", f"GPU busy time by kernel family (mean ms per step, {basis}):", ""]
     classes = [c for c in ("decode", "mixed-small", "mixed-large", "prefill-small", "prefill-large") if c in by]
     out.append("| kernel family | " + " | ".join(classes) + " |")
     out.append("|---|" + "---:|" * len(classes))

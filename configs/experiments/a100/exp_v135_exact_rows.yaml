@@ -1,0 +1,8 @@
+# A100 research arm. Keeps the rc11 policy and skips work only for identical resident pages or unsampled rows.
+extends: ../../production/submission.yaml
+name: exp-v135-exact-rows
+hermes:
+  env:
+    HERMES_FINAL_LAYER_ROWS: "1"
+    HERMES_PTH_DEC_SHARED: "1"
+    HERMES_KERNEL_WARM: "1"

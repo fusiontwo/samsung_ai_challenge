@@ -28,7 +28,8 @@ def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, p
                       PAGE: tl.constexpr, G: tl.constexpr, GP: tl.constexpr, D: tl.constexpr,
                       SPLITS: tl.constexpr, TILE: tl.constexpr, FP8_BITS: tl.constexpr,
                       K_ALIGN: tl.constexpr, V_ALIGN: tl.constexpr,
-                      PAGE_SCALAR: tl.constexpr = False, EARLY_V: tl.constexpr = False):
+                      PAGE_SCALAR: tl.constexpr = False, EARLY_V: tl.constexpr = False,
+                      SHARED_ROWS: tl.constexpr = 0, CHECK_PAGES: tl.constexpr = 16):
     seq = tl.program_id(0)
     kvh = tl.program_id(1)
     sp = tl.program_id(2)
@@ -38,8 +39,41 @@ def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, p
     end = tl.minimum(start + per, L)
     g = tl.arange(0, GP)
     d = tl.arange(0, D)
-    gmask = g < G
-    q = tl.load(q_ptr + seq * s_q_t + (kvh * G + g)[:, None] * s_q_h + d[None, :], mask=gmask[:, None], other=0.0)
+    if SHARED_ROWS:
+        # Share only complete splits with identical physical page IDs. Identical split widths preserve the
+        # baseline split boundaries for every row. Private/padded/partial splits stay on the original path.
+        # Every CTA makes the same decision from graph inputs; no host metadata or tensor readback is needed.
+        rows = tl.arange(0, GP // G)
+        lengths = tl.load(seqlen_ptr + rows, rows < SHARED_ROWS, other=0)
+        widths = tl.cdiv(tl.cdiv(lengths, SPLITS), TILE) * TILE
+        leader_width = tl.cdiv(tl.cdiv(tl.load(seqlen_ptr), SPLITS), TILE) * TILE
+        leader_start = sp * leader_width
+        leader_end = leader_start + leader_width
+        first_page = leader_start // PAGE
+        pages = first_page + tl.arange(0, CHECK_PAGES)
+        page_count = tl.cdiv(leader_end, PAGE) - first_page
+        full = (widths == leader_width) & (lengths >= leader_end) & (rows < SHARED_ROWS)
+        full = full & (leader_width > 0) & (page_count <= CHECK_PAGES) & (tl.load(seqlen_ptr) >= leader_end)
+        mask = (pages < first_page + page_count)
+        leader = tl.load(bt_ptr + pages, mask & (tl.sum(full.to(tl.int32), 0) > 0), other=-1)
+        blocks = tl.load(bt_ptr + rows[:, None] * s_bt + pages[None, :],
+                         full[:, None] & mask[None, :], other=-2)
+        shared = full & (tl.sum((mask[None, :] & (blocks != leader[None, :])).to(tl.int32), 1) == 0)
+        peer_shares = tl.sum((shared & (rows == seq)).to(tl.int32), 0) != 0
+        active = (seq == 0) | ~peer_shares
+        # Rows that have delegated this split do no I/O. The leader writes their distinct partials.
+        end = tl.where(active, end, start)
+        slot_row = g // G
+        owned = tl.sum(((slot_row[:, None] == rows[None, :]) & shared[None, :]).to(tl.int32), 1) != 0
+        gmask = active & ((g < G) | ((seq == 0) & owned))
+        out_seq = tl.where(seq == 0, slot_row, seq)
+        qh = kvh * G + g % G
+    else:
+        gmask = g < G
+        out_seq = seq + tl.zeros([GP], tl.int32)
+        qh = kvh * G + g
+    q = tl.load(q_ptr + out_seq[:, None] * s_q_t + qh[:, None] * s_q_h + d[None, :],
+                mask=gmask[:, None], other=0.0)
     q = (q.to(tl.float32) * sm_scale).to(tl.bfloat16)
     m = tl.full([GP], float("-inf"), tl.float32)
     lsum = tl.zeros([GP], tl.float32)
@@ -94,8 +128,7 @@ def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, p
         acc = acc * alpha[:, None] + tl.dot((p * vsc[None, :]).to(tl.bfloat16), vb)
         m = m_new
     # partials: [seq, qhead, split, D], [seq, qhead, split]
-    qh = kvh * G + g
-    base = (seq * (G * 4) + qh) * SPLITS + sp          # 4 KV heads x G = 16 query heads
+    base = (out_seq * (G * 4) + qh) * SPLITS + sp      # 4 KV heads x G = 16 query heads
     tl.store(po_ptr + base[:, None] * D + d[None, :], acc, mask=gmask[:, None])
     tl.store(pm_ptr + base, m, mask=gmask)
     tl.store(pl_ptr + base, lsum, mask=gmask)
@@ -227,9 +260,11 @@ class PthDecode:
 
     def __init__(self, max_seqs: int, hq: int = 16, hkv: int = 4, d: int = 256, max_splits: int = 256,
                  device="cuda", tile: int = 64, warps: int = 2, stages: int = 1, waves: int = 8,
-                 page_scalar: bool = False, early_v: bool = False, max_qt: int = 1):
+                 page_scalar: bool = False, early_v: bool = False, max_qt: int = 1,
+                 share_prefix: bool = False):
         self.HQ, self.HKV, self.D, self.max_splits, self.waves = hq, hkv, d, max_splits, waves
         self.page_scalar, self.early_v = page_scalar, early_v
+        self.share_prefix = share_prefix
         self.tile, self.warps, self.stages = tile, warps, stages
         try:
             self.sms = torch.cuda.get_device_properties(device).multi_processor_count
@@ -272,6 +307,7 @@ class PthDecode:
             PAGE=PAGE, G=G, GP=16, D=D, SPLITS=S, TILE=self.tile, FP8_BITS=bits,
             K_ALIGN=row_align(kb), V_ALIGN=row_align(vb),
             PAGE_SCALAR=bool(self.page_scalar and PAGE % self.tile == 0), EARLY_V=bool(self.early_v),
+            SHARED_ROWS=nseq if self.share_prefix and 1 < nseq <= 16 // G else 0,
             num_warps=self.warps, num_stages=self.stages)
         _pth_decode_merge[(nseq, HQ)](self.po, self.pm, self.pl, out, out.stride(0), out.stride(1),
                                       HQ=HQ, D=D, SPLITS=S, num_warps=4)

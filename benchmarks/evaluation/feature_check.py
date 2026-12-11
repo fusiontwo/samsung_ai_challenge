@@ -60,6 +60,9 @@ FEATURES = {
     # last layer not full attention, ...): a run that asked for it is not a measurement of its config
     "HERMES_PTH_LLDCE": (ON, r"lldce: installed \(enabled=True\)", [r"pth LL-DCE NOT installed", r"lldce: DISABLED"],
                          []),
+    "HERMES_PTH_DEC_SHARED": (ON, r"pth_seg: physical prefix tile sharing enabled", [],
+                              [r"pth_seg: split-KV decode DISABLED"]),
+    "HERMES_FINAL_LAYER_ROWS": (ON, r"final_layer_rows: installed", [r"pth LL-DCE NOT installed"], []),
     "HERMES_LLDCE": (ON, r"lldce: installed", [r"lldce: DISABLED"], []),
     "HERMES_SEG_FA2": (ON, r"seg_fa2: FlashInfer prefill wrapper replaced", [],
                        [r"seg_fa2: DISABLED after"]),

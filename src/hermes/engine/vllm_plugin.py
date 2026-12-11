@@ -110,6 +110,9 @@ def register() -> None:
             last_layer_dce.STATE["enabled"] = True
             last_layer_dce.install(log=_log)            # prompt-logprob guard (+ an unused FlashInfer wrapper)
             pth_seg_patch._LLDCE = last_layer_dce
+            if os.environ.get("HERMES_FINAL_LAYER_ROWS") == "1":
+                from hermes.engine import final_layer_rows
+                final_layer_rows.install(log=_log)
         except Exception as e:  # noqa: BLE001
             _log("plugin: pth LL-DCE NOT installed (%s: %s)", type(e).__name__, e)
     if os.environ.get("HERMES_PTH_SEG", "0") == "1" and (int(os.environ.get("HERMES_MTP_W", "0") or 0) > 0

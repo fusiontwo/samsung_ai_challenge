@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 import sys
 from pathlib import Path
@@ -63,6 +64,10 @@ def ratio(c, r):
     return (c or 0.0) / r
 
 
+def has_latency(value) -> bool:
+    return isinstance(value, (float, int)) and math.isfinite(value) and value > 0
+
+
 def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
     ids = sorted(ref["reqs"])
     missing = [i for i in ids if i not in cand["reqs"]]
@@ -79,25 +84,30 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
     if single is not None:
         viol = []
         wt, wp = [], []
+        unchecked = []
         for i in ids:
             c, s = cand["reqs"].get(i), single["reqs"].get(i)
-            if c is None or s is None or c["error"]:
+            if c is None or c["error"]:
                 continue
-            if s["ttft_ms"] and c["ttft_ms"] is not None:
-                wt.append((c["ttft_ms"] / s["ttft_ms"], i))
-            if s["tpot_ms"] and c["tpot_ms"] is not None:
-                wp.append((c["tpot_ms"] / s["tpot_ms"], i))
+            if s is None or s["error"]:
+                unchecked.append({"id": i, "metric": "reference"})
+                continue
+            for metric, ratios in (("ttft", wt), ("tpot", wp)):
+                key = f"{metric}_ms"
+                if metric == "tpot" and any(
+                    r.get("output_tokens") is not None and r["output_tokens"] <= 1 for r in (c, s)
+                ):
+                    continue
+                if not (has_latency(c.get(key)) and has_latency(s.get(key))):
+                    unchecked.append({"id": i, "metric": metric})
+                    continue
+                ratios.append((c[key] / s[key], i))
+                if c[key] > th["slo_factor"] * s[key]:
+                    viol.append({"id": i, "metric": metric, "value": c[key], "limit": th["slo_factor"] * s[key]})
         worst_ttft = [round(max(wt)[0], 3), max(wt)[1]] if wt else None
         worst_tpot = [round(max(wp)[0], 3), max(wp)[1]] if wp else None
-        for i in ids:
-            c, s = cand["reqs"].get(i), single["reqs"].get(i)
-            if c is None or s is None or c["error"]:
-                continue
-            if s["ttft_ms"] and c["ttft_ms"] is not None and c["ttft_ms"] > th["slo_factor"] * s["ttft_ms"]:
-                viol.append({"id": i, "metric": "ttft", "value": c["ttft_ms"], "limit": th["slo_factor"] * s["ttft_ms"]})
-            if s["tpot_ms"] and c["tpot_ms"] is not None and c["tpot_ms"] > th["slo_factor"] * s["tpot_ms"]:
-                viol.append({"id": i, "metric": "tpot", "value": c["tpot_ms"], "limit": th["slo_factor"] * s["tpot_ms"]})
-        slo = {"status": "PASS" if not viol else "FAIL", "violations": viol}
+        slo = {"status": "FAIL" if viol else "UNKNOWN" if unchecked else "PASS",
+               "violations": viol, "unchecked": unchecked}
 
     peak = cand["mem"]["peak_used_GiB"] if cand["mem"] else None
     checks = {
