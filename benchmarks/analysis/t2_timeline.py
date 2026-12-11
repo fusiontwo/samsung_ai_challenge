@@ -10,8 +10,12 @@ import gzip
 import json
 from pathlib import Path
 
-from stepprof_report import family
-from trace_step_kernels import ANN
+if __package__:
+    from .stepprof_report import family
+    from .trace_step_kernels import ANN
+else:
+    from stepprof_report import family
+    from trace_step_kernels import ANN
 
 
 def gpu_family(name):
