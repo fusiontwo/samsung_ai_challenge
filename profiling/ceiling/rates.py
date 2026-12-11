@@ -168,8 +168,9 @@ class Regime:
         bw = np.full(len(F), self.bw)
         if self.g_lo is not None:               # measured GEMM / GEMV rates by operator and row count (vectorised)
             lo, hi = self.g_lo, self.g_hi
-            rg = np.where(rows >= 7616, hi, np.where(rows >= 1088, lo + (hi - lo) * (rows - 1088) / 6528.0,
-                                                     lo * rows / 1088.0)) * 1e12
+            # rate between the two measured shapes: linear in M; below M = 1088 the M = 1088 rate (optimistic) and
+            # the bandwidth of the M <= 4 GEMV measurement bound the time (MODEL interpolation)
+            rg = np.where(rows >= 7616, hi, np.where(rows >= 1088, lo + (hi - lo) * (rows - 1088) / 6528.0, lo)) * 1e12
             gv = np.where(rows <= 1, self.g1, np.where(rows <= 2, self.g2, self.g4)) * 1e9 * self.bw_scale
             sel = self.is_gemm & ~np.isnan(lo)
             rate = np.where(sel & (rows > 4), rg, rate)

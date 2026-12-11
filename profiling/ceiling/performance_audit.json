@@ -1,0 +1,76 @@
+{
+ "schema": 1,
+ "generated_by": "profiling/ceiling/audit.py",
+ "floor_82s": {
+  "record": {
+   "doc": "docs/research/hx_1211/break_local_optimum.md",
+   "json": "results/a100pod/20261211-architecture/prefill_budget.json",
+   "floor_s": 82.08320517319548,
+   "dense_flops": 16185641880518656,
+   "attention_flops": 9424318133518336,
+   "tokens": 1204793,
+   "pairs": 82172505736
+  },
+  "tag": "MODEL",
+  "recomputed": {
+   "ideal prefix trie (the record's counts)": {
+    "tokens": 1204793,
+    "pairs": 82172505736,
+    "dense_flops": 16185617721327616,
+    "attention_flops": 9424200337850368,
+    "gdn_chunk_flops": 169283864464896,
+    "lm_head_flops": 122054246400,
+    "floor_dense_plus_attention_s_at_312": 82.08275018967302,
+    "with_gdn_and_lm_head_s_at_312": 82.62571787785026
+   },
+   "executed (recorded first prefix hits, rc11 T2)": {
+    "tokens": 1238317,
+    "pairs": 85985697716,
+    "dense_flops": 16635991062216704,
+    "attention_flops": 9861527699652608,
+    "gdn_chunk_flops": 173994277185024,
+    "lm_head_flops": 122054246400,
+    "floor_dense_plus_attention_s_at_312": 84.92794474958113,
+    "with_gdn_and_lm_head_s_at_312": 85.48600991442544
+   }
+  },
+  "holds_arithmetically": true,
+  "prompt_work_per_operator_roofline_s": {
+   "tag": "MODEL",
+   "value": {
+    "theoretical40": 91.31349594140343,
+    "theoretical80": 90.15696256390977,
+    "empirical80": 136.02217672082548,
+    "empirical40": 136.9084409291072
+   },
+   "note": "every prompt chunk of the T2 run (7,616 tokens, recorded hits) as its own step; per-operator roofline (sequential kernels, compulsory bytes; GEMM / attention / GDN / memory-bound ops), no decode rows, no host or launch time"
+  },
+  "assumptions": [
+   "312 TF/s sustained for every matmul: NOMINAL; the pods ran power-capped near 1.2 GHz SM clock (records), 312 x 1.2 / 1.41 = 266 TF/s at that clock (MODEL); the 40GB card's sustained clock under its 250 W limit is UNKNOWN",
+   "the record's token counts are the IDEAL prefix trie (1,204,793 tokens, 8.217e10 pairs), the run executed 1,238,317 tokens and 8.599e10 pairs: the executed-work floor is 84.93 s",
+   "attention counted as causal pairs only (masked-tile waste, softmax and the SEG-FA2 dequant / merge are excluded: a floor, not an estimate)",
+   "GDN chunk FLOPs, LM head, norms / activations / KV writes, weight reads, decode (9,850 tokens) and host transfers are not in 82.08 s; the per-operator roofline above adds the GDN and memory-bound operators",
+   "the floor is a compute floor of the prompt work only; it is not a makespan floor (decode-only steps and the end tail come on top unless hidden in prompt steps)"
+  ]
+ },
+ "amdahl_22_over_337": {
+  "record": "22 / 337 s = 0.0653 QPS if 337 s of prompt work were irreducible and all else removed",
+  "tag": "MODEL",
+  "requests": 22,
+  "prompt_work_s": {
+   "current (MEASURED fit, prompt part only)": 332.7585601332268,
+   "theoretical40": 203.80987628632292,
+   "empirical80": 301.3958102704788,
+   "empirical40": 303.3173978218285,
+   "sota80": 292.07573720134445
+  },
+  "qps_bound": {
+   "current (MEASURED fit, prompt part only)": 0.0661140016689333,
+   "theoretical40": 0.10794373855118401,
+   "empirical80": 0.07299371540784441,
+   "empirical40": 0.07253128293327575,
+   "sota80": 0.07532292894576911
+  },
+  "note": "the bound assumes decode costs nothing on the critical path (every decode row rides a prompt step for free and no tail); the rc11 trace's 336.8 s prompt-carrying time also carries 221 decode rows (~2.8 s at the fitted 12.6 ms per row) and the launch time moved in from decode-only steps"
+ }
+}

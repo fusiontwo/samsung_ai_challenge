@@ -1,0 +1,1393 @@
+{
+ "schema": 1,
+ "generated_by": "profiling/ceiling/ceilings.py",
+ "tag_legend": {
+  "MEASURED-A100-80GB": "read from an A100 80GB PCIe pod run file (path given)",
+  "NOMINAL": "datasheet figure, never measured by the team on the evaluator card",
+  "MODEL": "arithmetic / schedule model of these tools"
+ },
+ "hardware": {
+  "evaluator": {
+   "name": "NVIDIA A100 40GB PCIe (evaluator)",
+   "tag": "NOMINAL",
+   "bf16_tensor_tflops": 312.0,
+   "tf32_tensor_tflops": 156.0,
+   "fp32_tflops": 19.5,
+   "hbm_GBps": 1555.0,
+   "tdp_W": 250.0,
+   "sm_clock_max_MHz": 1410.0,
+   "l2_MB": 40.0,
+   "pcie": "gen4 x16 (nominal 31.5 GB/s raw; NOT MEASURED on the evaluator host)",
+   "note": "never measured by the team; power cap, clock under load, HBM and PCIe rates: UNKNOWN"
+  },
+  "pods": {
+   "name": "NVIDIA A100 80GB PCIe (RunPod pods of 2026-12-10/11)",
+   "tag": "NOMINAL",
+   "bf16_tensor_tflops": 312.0,
+   "tf32_tensor_tflops": 156.0,
+   "fp32_tflops": 19.5,
+   "hbm_GBps": 1935.0,
+   "tdp_W": 300.0,
+   "sm_clock_max_MHz": 1410.0,
+   "l2_MB": 40.0
+  },
+  "measured_on_pods": {
+   "tag": "MEASURED-A100-80GB",
+   "hbm_read_GBps": 1784.2,
+   "pcie_h2d_GBps": 15.43,
+   "gemm": {
+    "mlp.gate_up_proj": {
+     "1088": 209.3,
+     "7616": 240.1
+    },
+    "mlp.down_proj": {
+     "1088": 204.4,
+     "7616": 225.9
+    },
+    "linear_attn.in_proj_qkvz": {
+     "1088": 211.4,
+     "7616": 219.5
+    },
+    "linear_attn.out_proj": {
+     "1088": 139.3,
+     "7616": 219.3
+    },
+    "self_attn.qkv_proj": {
+     "1088": 175.9,
+     "7616": 216.7
+    },
+    "self_attn.o_proj": {
+     "1088": 138.6,
+     "7616": 219.1
+    },
+    "lm_head": {
+     "1088": null,
+     "7616": null
+    }
+   },
+   "gemv": {
+    "mlp.gate_up_proj": {
+     "1": 1588.1,
+     "2": 1614.8,
+     "4": 1612.3
+    },
+    "mlp.down_proj": {
+     "1": 1349.5,
+     "2": 1412.0,
+     "4": 1502.8
+    },
+    "linear_attn.in_proj_qkvz": {
+     "1": 1505.6,
+     "2": 1563.7,
+     "4": 1564.6
+    },
+    "linear_attn.out_proj": {
+     "1": 1320.0,
+     "2": 1350.5,
+     "4": 1347.2
+    },
+    "self_attn.qkv_proj": {
+     "1": 1526.5,
+     "2": 1521.5,
+     "4": 1520.3
+    },
+    "self_attn.o_proj": {
+     "1": 1307.7,
+     "2": 1351.9,
+     "4": 1353.8
+    },
+    "lm_head": {
+     "1": 1643.2,
+     "2": 1797.9,
+     "4": 1723.4
+    }
+   },
+   "sources": {
+    "hw": "results/a100pod/20261210/hw_ceiling_pcie.json",
+    "attention": "results/a100pod/20261211-architecture/a100_pcie_host_prefill_fixed.json",
+    "t2_components": "results/a100pod/20261211-architecture/critical_path.csv"
+   },
+   "hbm_copy_GBps": 1713.3,
+   "pcie_d2h_GBps": 16.31,
+   "decode_gemms_per_forward_ms": {
+    "1": 10.542,
+    "2": 10.183,
+    "4": 10.1
+   }
+  },
+  "measured_attention": [
+   {
+    "rows": 256,
+    "context": 195840,
+    "ms": 6.570687770843506,
+    "TFLOPS": 125.09367239625857,
+    "note": "one full-attention layer, SEG-FA2 resident path incl. dequant and LSE merge; FLOPs = 4 x 256 x 16 per causal pair (MODEL count, measured time)"
+   },
+   {
+    "rows": 1024,
+    "context": 195840,
+    "ms": 21.7620792388916,
+    "TFLOPS": 151.37562309546047,
+    "note": "one full-attention layer, SEG-FA2 resident path incl. dequant and LSE merge; FLOPs = 4 x 256 x 16 per causal pair (MODEL count, measured time)"
+   },
+   {
+    "rows": 7616,
+    "context": 65280,
+    "ms": 47.00259017944336,
+    "TFLOPS": 183.4133093778811,
+    "note": "one full-attention layer, SEG-FA2 resident path incl. dequant and LSE merge; FLOPs = 4 x 256 x 16 per causal pair (MODEL count, measured time)"
+   },
+   {
+    "rows": 7616,
+    "context": 195840,
+    "ms": 134.57647705078125,
+    "TFLOPS": 185.11592058828813,
+    "note": "one full-attention layer, SEG-FA2 resident path incl. dequant and LSE merge; FLOPs = 4 x 256 x 16 per causal pair (MODEL count, measured time)"
+   }
+  ]
+ },
+ "reference": {
+  "ttft_fit": {
+   "tag": "MEASURED-A100-80GB (fit = MODEL)",
+   "sources": [
+    "results/a100pod/20261211-rc9-holdout/release-no-reuse-ref",
+    "results/a100pod/20261211-rc9-core/release-ref",
+    "results/a100pod/20261211-rc9-holdout/release-holdout-ref"
+   ],
+   "prompts": 130,
+   "n_min": 71051,
+   "n_max": 247475,
+   "a_s_per_100k": 7.976120070923752,
+   "b_s_per_100k_sq": 4.99469343885746,
+   "max_abs_rel_residual": 0.02446400111036183,
+   "formula": "TTFT_ref(n) = a x (n/1e5) + b x (n/1e5)^2"
+  },
+  "tpot_line": {
+   "tag": "MEASURED-A100-80GB",
+   "source": "configs/production/submission.yaml (HERMES_SLO_REF_DEC0 / HERMES_SLO_REF_DEC_CTX; measured 2026-12-10, residual <= 0.5% per the config header)",
+   "dec0_s": 0.01186,
+   "per_Mtok_s": 0.01986
+  },
+  "slo": "TTFT <= 10 x and mean TPOT <= 10 x the cold single-run reference of the same request"
+ },
+ "kv_pool_tokens": {
+  "value": {
+   "golden": 286261,
+   "rc11": 290799,
+   "golden_t2": 286261
+  },
+  "tag": "MEASURED-A100-80GB",
+  "source": "server.log 'GPU KV cache size' of t8_golden / t8_rc11_trace / t2_golden",
+  "pages_of_1088": {
+   "golden": 263.10753676470586,
+   "rc11": 267.27849264705884,
+   "golden_t2": 263.10753676470586
+  }
+ },
+ "step_models": {
+  "t8": {
+   "run": "results/a100pod/20261211-s2/nr-cand",
+   "c_tok": 7.320260178126786e-05,
+   "c_pair": 6.770124155806865e-10,
+   "c_dec": 0.012558641524159378,
+   "d0": 0.013125352196979358,
+   "d_row": -0.00027096165563414594,
+   "d_ctx": 0.013093326724864341,
+   "prefill_steps": 395,
+   "decode_steps": 4813,
+   "prefill_median_abs_rel_err": 0.009300015416965724,
+   "decode_median_abs_rel_err": 0.009635835916286655,
+   "prefill_sum_measured_s": 336.51627091351156,
+   "decode_sum_measured_s": 72.87330002722405
+  },
+  "t2": {
+   "run": "results/a100pod/20261211-mtpw/w03s-base",
+   "c_tok": 7.075177981715288e-05,
+   "c_pair": 7.226573467820372e-10,
+   "c_dec": 0.012634101208280804,
+   "d0": 0.01251422670791865,
+   "d_row": -0.00021885919662334677,
+   "d_ctx": 0.016350687178495592,
+   "prefill_steps": 191,
+   "decode_steps": 5403,
+   "prefill_median_abs_rel_err": 0.031567864544582394,
+   "decode_median_abs_rel_err": 0.016956351125043134,
+   "prefill_sum_measured_s": 154.31295468648187,
+   "decode_sum_measured_s": 85.21159999787622
+  },
+  "tag": "MEASURED-A100-80GB step times (fit = MODEL)"
+ },
+ "trace_checks": {
+  "t8": {
+   "steps_with_unassigned_prefill_tokens": 0,
+   "requests_with_prefill_left": {},
+   "prefill_tokens_logged": 2756743,
+   "prefill_tokens_expected": 2756743
+  },
+  "t2": {
+   "steps_with_unassigned_prefill_tokens": 0,
+   "requests_with_prefill_left": {},
+   "prefill_tokens_logged": 1238317,
+   "prefill_tokens_expected": 1238317
+  }
+ },
+ "documents_fit_at_once": {
+  "tag": "MODEL",
+  "pool_tokens": 286261,
+  "t8_prompt_tokens_min_median_max": [
+   71155,
+   117536,
+   208696
+  ],
+  "max_t8_documents_resident_together": 3,
+  "pairs_that_fit": 0.7142857142857143,
+  "note": "share of T8 document pairs whose prompts fit the pool together (output tokens ignored)"
+ },
+ "calibration": [
+  {
+   "case": "T8 rc11 trace run (pool rc11)",
+   "kappa": 3.0,
+   "model_makespan_s": 412.4019250760281,
+   "measured_makespan_s": 410.1698,
+   "rel_err": 0.005441953737276739,
+   "class_s": {
+    "prefill-carrying": 334.8684119092856,
+    "decode-only, kv-wait": 9.256807939485638,
+    "decode-only, pacing": 58.372689300012894,
+    "decode-only, nothing waiting": 9.904015927248214,
+    "idle (no arrival yet)": 0.0
+   },
+   "tail_s": 9.904015927263288,
+   "slo_ok": 22,
+   "worst_ttft_ratio": 8.697941841232486,
+   "worst_tpot_ratio": 2.963592056574308
+  },
+  {
+   "case": "T8 rc11 trace run (pool rc11)",
+   "kappa": 6.0,
+   "model_makespan_s": 402.21374870890685,
+   "measured_makespan_s": 410.1698,
+   "rel_err": -0.019396969964861288,
+   "class_s": {
+    "prefill-carrying": 336.0112482879841,
+    "decode-only, kv-wait": 30.715803323417692,
+    "decode-only, pacing": 25.58268117025597,
+    "decode-only, nothing waiting": 9.904015927248214,
+    "idle (no arrival yet)": 0.0
+   },
+   "tail_s": 9.904015927263288,
+   "slo_ok": 22,
+   "worst_ttft_ratio": 8.366757946859927,
+   "worst_tpot_ratio": 5.927038239500438
+  },
+  {
+   "case": "T8 golden rc9 (pool golden)",
+   "kappa": 3.0,
+   "model_makespan_s": 420.2920311251775,
+   "measured_makespan_s": 414.2031,
+   "rel_err": 0.014700351410159573,
+   "class_s": {
+    "prefill-carrying": 334.83073598471316,
+    "decode-only, kv-wait": 16.290260882440535,
+    "decode-only, pacing": 59.3447578592619,
+    "decode-only, nothing waiting": 9.826276398776875,
+    "idle (no arrival yet)": 0.0
+   },
+   "tail_s": 9.826276398791833,
+   "slo_ok": 22,
+   "worst_ttft_ratio": 8.968355362038972,
+   "worst_tpot_ratio": 2.9701174020388517
+  },
+  {
+   "case": "T8 golden rc9 (pool golden)",
+   "kappa": 6.0,
+   "model_makespan_s": 408.9932600036754,
+   "measured_makespan_s": 414.2031,
+   "rel_err": -0.012577984076711624,
+   "class_s": {
+    "prefill-carrying": 335.96101372188747,
+    "decode-only, kv-wait": 37.145860408135654,
+    "decode-only, pacing": 26.060109474897356,
+    "decode-only, nothing waiting": 9.826276398776875,
+    "idle (no arrival yet)": 0.0
+   },
+   "tail_s": 9.826276398791833,
+   "slo_ok": 22,
+   "worst_ttft_ratio": 8.599866742062199,
+   "worst_tpot_ratio": 5.92014993058172
+  },
+  {
+   "case": "T2 golden rc9 (pool golden)",
+   "kappa": 3.0,
+   "model_makespan_s": 244.86802333481253,
+   "measured_makespan_s": 238.2309,
+   "rel_err": 0.027860043910393317,
+   "class_s": {
+    "prefill-carrying": 152.40448915422309,
+    "decode-only, kv-wait": 17.016092672156798,
+    "decode-only, pacing": 58.12551582250613,
+    "decode-only, nothing waiting": 17.3219256859286,
+    "idle (no arrival yet)": 0.0
+   },
+   "tail_s": 17.321925685927226,
+   "slo_ok": 60,
+   "worst_ttft_ratio": 8.499187653605485,
+   "worst_tpot_ratio": 2.998682547921348
+  },
+  {
+   "case": "T2 golden rc9 (pool golden)",
+   "kappa": 6.0,
+   "model_makespan_s": 236.58971502463385,
+   "measured_makespan_s": 238.2309,
+   "rel_err": -0.0068890516526871615,
+   "class_s": {
+    "prefill-carrying": 152.93512140497091,
+    "decode-only, kv-wait": 50.357730380651255,
+    "decode-only, pacing": 15.704263056089843,
+    "decode-only, nothing waiting": 17.59260018292732,
+    "idle (no arrival yet)": 0.0
+   },
+   "tail_s": 17.592600182926134,
+   "slo_ok": 60,
+   "worst_ttft_ratio": 7.889993177061843,
+   "worst_tpot_ratio": 5.926644831853106
+  }
+ ],
+ "workloads": {
+  "t8": {
+   "workload": "t8",
+   "requests": 22,
+   "prompt_tokens": 2756743,
+   "computed_prompt_tokens": 2756743,
+   "reused_tokens": 0,
+   "output_tokens": 7072,
+   "causal_pairs_per_layer_computed": 193434857437,
+   "arrival_window_s": 158.697,
+   "sources": {
+    "golden": "results/a100pod/20261211-rc9-holdout/release-no-reuse",
+    "hits": "results/a100pod/20261211-s2/nr-cand",
+    "reference": "results/a100pod/20261211-rc9-holdout/release-no-reuse-ref"
+   },
+   "measured": {
+    "first_send_s": 26.524,
+    "last_done_s": 440.7271,
+    "makespan_s": 414.2031,
+    "n": 22,
+    "qps_from_first_send": 0.05311403994803515,
+    "client_duration_s": 440.73,
+    "qps_reported": 0.0499,
+    "tag": "MEASURED-A100-80GB"
+   },
+   "arrival_bound_qps": {
+    "value": 0.1386289595896583,
+    "tag": "MODEL",
+    "note": "requests / arrival window: no schedule beats it"
+   },
+   "ceilings": {
+    "theoretical": {
+     "regime": "theoretical40",
+     "tag": "MODEL",
+     "inputs_tag": "NOMINAL",
+     "note": "A100 40GB PCIe datasheet; compulsory bytes",
+     "finite_qps": 0.09748849930331412,
+     "finite_makespan_s": 225.66764446287985,
+     "work_bound_qps_all_at_once": 0.09913491311356774,
+     "work_bound_makespan_s": 221.91979908023995,
+     "class_s": {
+      "prefill-carrying": 204.71359783770325,
+      "decode-only, kv-wait": 0.0,
+      "decode-only, pacing": 0.0,
+      "decode-only, nothing waiting": 20.95404662517753,
+      "idle (no arrival yet)": 0.0
+     },
+     "tail_s": 18.671532913222762,
+     "phi": 1.0
+    },
+    "empirical": {
+     "regime": "empirical80",
+     "tag": "MODEL",
+     "inputs_tag": "MEASURED-A100-80GB",
+     "note": "best measured rate per operator family (A100 80GB PCIe pods)",
+     "finite_qps": 0.06892815261380421,
+     "finite_makespan_s": 319.1729237727179,
+     "work_bound_qps_all_at_once": 0.06926669035089589,
+     "work_bound_makespan_s": 317.6129809082968,
+     "class_s": {
+      "prefill-carrying": 301.4377699272917,
+      "decode-only, kv-wait": 0.0,
+      "decode-only, pacing": 0.0,
+      "decode-only, nothing waiting": 17.7351538454291,
+      "idle (no arrival yet)": 0.0
+     },
+     "tail_s": 17.735153845426225,
+     "phi": 1.0
+    },
+    "empirical_40gb_projection": {
+     "regime": "empirical40",
+     "tag": "MODEL",
+     "inputs_tag": "MODEL",
+     "note": "empirical80, bandwidth terms x 1555/1935 (nominal ratio), compute unchanged",
+     "finite_qps": 0.06756864154279563,
+     "finite_makespan_s": 325.59482472451316,
+     "work_bound_qps_all_at_once": 0.06797539392676659,
+     "work_bound_makespan_s": 323.64652456007445,
+     "class_s": {
+      "prefill-carrying": 303.52567829950084,
+      "decode-only, kv-wait": 0.0,
+      "decode-only, pacing": 0.0,
+      "decode-only, nothing waiting": 22.06914642501974,
+      "idle (no arrival yet)": 0.0
+     },
+     "tail_s": 22.06914642501232,
+     "phi": 1.0
+    },
+    "sota": {
+     "regime": "sota80",
+     "tag": "MODEL",
+     "inputs_tag": "MODEL",
+     "note": "empirical80 + fused SwiGLU (packed gate/up: 15.13 -> 13.91 ms on the dev GPU, bit-identical, results/a100pod/20261211-profile-audit/packed_swiglu_rtx5080_ab.json; act_mul kernel removed). GEMM, attention, GDN: no faster SM80 implementation in the repo's notes (UNKNOWN beyond measured)",
+     "finite_qps": 0.0737152250295625,
+     "finite_makespan_s": 298.44580941287495,
+     "work_bound_qps_all_at_once": 0.07409366019418395,
+     "work_bound_makespan_s": 296.9214902103987,
+     "class_s": {
+      "prefill-carrying": 292.0555171596469,
+      "decode-only, kv-wait": 0.0,
+      "decode-only, pacing": 0.0,
+      "decode-only, nothing waiting": 6.3902922532285675,
+      "idle (no arrival yet)": 0.0
+     },
+     "tail_s": 6.39029225322804,
+     "phi": 2.24
+    },
+    "integrated": {
+     "current_kernels": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": null,
+      "finite_qps": 0.05451082336258371,
+      "finite_makespan_s": 403.58957437984367,
+      "finite_slo_ok": 22,
+      "finite_worst_ttft_ratio": 8.423159686097591,
+      "finite_worst_tpot_ratio": 9.637020025583626,
+      "class_s": {
+       "prefill-carrying": 336.5638285150471,
+       "decode-only, kv-wait": 46.25042858333916,
+       "decode-only, pacing": 10.94904088268738,
+       "decode-only, nothing waiting": 9.826276398776875,
+       "idle (no arrival yet)": 0.0
+      },
+      "tail_s": 9.826276398791833,
+      "burst_qps": 0.055406477536566905,
+      "burst_slo_ok": 17,
+      "sustainable_capacity_qps": 0.055496517088676256,
+      "sustainable_capacity_note": "110 T8 documents queued at t = 0 (5 shuffled cycles), requests / makespan",
+      "slo_constrained": {
+       "rate": 0.04111977851382528,
+       "bracket": [
+        0.04111977851382528,
+        0.04162074517899125
+       ],
+       "seeds": [
+        1,
+        2
+       ],
+       "stream_requests": 110
+      }
+     },
+     "current_kernels_40gb_projection": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": 1.19627511899464,
+      "finite_qps": 0.05278941358378125,
+      "finite_makespan_s": 416.75022521483675,
+      "finite_slo_ok": 22,
+      "finite_worst_ttft_ratio": 8.785076560593907,
+      "finite_worst_tpot_ratio": 9.302735313347748,
+      "class_s": {
+       "prefill-carrying": 336.5512698735229,
+       "decode-only, kv-wait": 55.035891530833105,
+       "decode-only, pacing": 13.408133842248468,
+       "decode-only, nothing waiting": 11.754929968220846,
+       "idle (no arrival yet)": 0.0
+      },
+      "tail_s": 11.754929968205033,
+      "burst_qps": 0.05380923714769864,
+      "burst_slo_ok": 16,
+      "sustainable_capacity_qps": 0.0538881955806925,
+      "sustainable_capacity_note": "110 T8 documents queued at t = 0 (5 shuffled cycles), requests / makespan",
+      "slo_constrained": {
+       "rate": 0.03982543658240939,
+       "bracket": [
+        0.03982543658240939,
+        0.0403060035946658
+       ],
+       "seeds": [
+        1,
+        2
+       ],
+       "stream_requests": 110
+      }
+     },
+     "empirical_kernels": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": null,
+      "finite_qps": 0.06144618334583477,
+      "finite_makespan_s": 358.0368836934655,
+      "finite_slo_ok": 22,
+      "finite_worst_ttft_ratio": 6.624035740917479,
+      "finite_worst_tpot_ratio": 9.558842049127295,
+      "class_s": {
+       "prefill-carrying": 301.1434251924335,
+       "decode-only, kv-wait": 40.19910255989732,
+       "decode-only, pacing": 8.9567114440211,
+       "decode-only, nothing waiting": 7.73764449707938,
+       "idle (no arrival yet)": 0.0
+      },
+      "tail_s": 7.737644497097335,
+      "burst_qps": 0.06320199925472772,
+      "burst_slo_ok": 22,
+      "sustainable_capacity_qps": 0.06314461136459297,
+      "sustainable_capacity_note": "110 T8 documents queued at t = 0 (5 shuffled cycles), requests / makespan",
+      "slo_constrained": {
+       "rate": 0.05092632471816793,
+       "bracket": [
+        0.05092632471816793,
+        0.05157276847511683
+       ],
+       "seeds": [
+        1,
+        2
+       ],
+       "stream_requests": 110
+      }
+     },
+     "empirical_kernels_40gb_projection": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": null,
+      "finite_qps": 0.059596963099101154,
+      "finite_makespan_s": 369.1463265236716,
+      "finite_slo_ok": 22,
+      "finite_worst_ttft_ratio": 7.630464466722572,
+      "finite_worst_tpot_ratio": 9.674947291202587,
+      "class_s": {
+       "prefill-carrying": 303.169025790518,
+       "decode-only, kv-wait": 45.095001387196696,
+       "decode-only, pacing": 11.253783524814438,
+       "decode-only, nothing waiting": 9.628515821124484,
+       "idle (no arrival yet)": 0.0
+      },
+      "tail_s": 9.62851582113899,
+      "burst_qps": 0.06084400585867562,
+      "burst_slo_ok": 22,
+      "sustainable_capacity_qps": 0.06077247882460367,
+      "sustainable_capacity_note": "110 T8 documents queued at t = 0 (5 shuffled cycles), requests / makespan",
+      "slo_constrained": {
+       "rate": 0.0471343351599389,
+       "bracket": [
+        0.0471343351599389,
+        0.04772550557707844
+       ],
+       "seeds": [
+        1,
+        2
+       ],
+       "stream_requests": 110
+      }
+     },
+     "nominal40_kernels": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": null,
+      "finite_qps": 0.08369843347627842,
+      "finite_makespan_s": 262.8484081035421,
+      "finite_slo_ok": 22,
+      "finite_worst_ttft_ratio": 3.9293559851237543,
+      "finite_worst_tpot_ratio": 9.573847636295692,
+      "class_s": {
+       "prefill-carrying": 204.26399751972565,
+       "decode-only, kv-wait": 44.49725424055192,
+       "decode-only, pacing": 6.337036013828895,
+       "decode-only, nothing waiting": 7.750120329425081,
+       "idle (no arrival yet)": 0.0
+      },
+      "tail_s": 7.750120329434793,
+      "burst_qps": 0.0875104453255202,
+      "burst_slo_ok": 22,
+      "sustainable_capacity_qps": 0.0872974260950989,
+      "sustainable_capacity_note": "110 T8 documents queued at t = 0 (5 shuffled cycles), requests / makespan",
+      "slo_constrained": {
+       "rate": 0.07487706766603909,
+       "bracket": [
+        0.07487706766603909,
+        0.07592353347955481
+       ],
+       "seeds": [
+        1,
+        2
+       ],
+       "stream_requests": 110
+      }
+     }
+    }
+   }
+  },
+  "t2": {
+   "workload": "t2",
+   "requests": 60,
+   "prompt_tokens": 7189677,
+   "computed_prompt_tokens": 1238317,
+   "reused_tokens": 5951360,
+   "output_tokens": 9398,
+   "causal_pairs_per_layer_computed": 85985697716,
+   "arrival_window_s": 0.0,
+   "sources": {
+    "golden": "results/a100pod/20261211-rc9-core/release-burst",
+    "hits": "results/a100pod/20261211-mtpw/w03s-base",
+    "reference": "results/a100pod/20261211-rc9-core/release-ref"
+   },
+   "measured": {
+    "first_send_s": 0.0002,
+    "last_done_s": 238.2311,
+    "makespan_s": 238.2309,
+    "n": 60,
+    "qps_from_first_send": 0.2518564972050225,
+    "client_duration_s": 238.23,
+    "qps_reported": 0.2519,
+    "tag": "MEASURED-A100-80GB"
+   },
+   "arrival_bound_qps": {
+    "value": null,
+    "tag": "MODEL",
+    "note": "requests / arrival window: no schedule beats it"
+   },
+   "ceilings": {
+    "theoretical": {
+     "regime": "theoretical40",
+     "tag": "MODEL",
+     "inputs_tag": "NOMINAL",
+     "note": "A100 40GB PCIe datasheet; compulsory bytes",
+     "finite_qps": 0.5250647549378289,
+     "finite_makespan_s": 114.27161971118093,
+     "work_bound_qps_all_at_once": 0.5250647549378289,
+     "work_bound_makespan_s": 114.27161971118093,
+     "class_s": {
+      "prefill-carrying": 91.86268205090914,
+      "decode-only, kv-wait": 0.0,
+      "decode-only, pacing": 0.0,
+      "decode-only, nothing waiting": 22.408937660270087,
+      "idle (no arrival yet)": 0.0
+     },
+     "tail_s": 22.40893766027179,
+     "phi": 1.0
+    },
+    "empirical": {
+     "regime": "empirical80",
+     "tag": "MODEL",
+     "inputs_tag": "MEASURED-A100-80GB",
+     "note": "best measured rate per operator family (A100 80GB PCIe pods)",
+     "finite_qps": 0.38455012404522804,
+     "finite_makespan_s": 156.0264741793276,
+     "work_bound_qps_all_at_once": 0.38455012404522804,
+     "work_bound_makespan_s": 156.0264741793276,
+     "class_s": {
+      "prefill-carrying": 135.11475017772915,
+      "decode-only, kv-wait": 0.0,
+      "decode-only, pacing": 0.0,
+      "decode-only, nothing waiting": 20.91172400160051,
+      "idle (no arrival yet)": 0.0
+     },
+     "tail_s": 20.911724001598458,
+     "phi": 1.0
+    },
+    "empirical_40gb_projection": {
+     "regime": "empirical40",
+     "tag": "MODEL",
+     "inputs_tag": "MODEL",
+     "note": "empirical80, bandwidth terms x 1555/1935 (nominal ratio), compute unchanged",
+     "finite_qps": 0.37014271355254,
+     "finite_makespan_s": 162.09963833715528,
+     "work_bound_qps_all_at_once": 0.37014271355254,
+     "work_bound_makespan_s": 162.09963833715528,
+     "class_s": {
+      "prefill-carrying": 136.07765380783684,
+      "decode-only, kv-wait": 0.0,
+      "decode-only, pacing": 0.0,
+      "decode-only, nothing waiting": 26.021984529323266,
+      "idle (no arrival yet)": 0.0
+     },
+     "tail_s": 26.021984529318445,
+     "phi": 1.0
+    },
+    "sota": {
+     "regime": "sota80",
+     "tag": "MODEL",
+     "inputs_tag": "MODEL",
+     "note": "empirical80 + fused SwiGLU (packed gate/up: 15.13 -> 13.91 ms on the dev GPU, bit-identical, results/a100pod/20261211-profile-audit/packed_swiglu_rtx5080_ab.json; act_mul kernel removed). GEMM, attention, GDN: no faster SM80 implementation in the repo's notes (UNKNOWN beyond measured)",
+     "finite_qps": 0.4299593248799129,
+     "finite_makespan_s": 139.54808403506058,
+     "work_bound_qps_all_at_once": 0.4299593248799129,
+     "work_bound_makespan_s": 139.54808403506058,
+     "class_s": {
+      "prefill-carrying": 130.83237528646757,
+      "decode-only, kv-wait": 0.0,
+      "decode-only, pacing": 0.0,
+      "decode-only, nothing waiting": 8.715708748595318,
+      "idle (no arrival yet)": 0.0
+     },
+     "tail_s": 8.715708748593016,
+     "phi": 2.24
+    },
+    "integrated": {
+     "current_kernels": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": null,
+      "finite_qps": 0.25465771603910736,
+      "finite_makespan_s": 235.6103751075263,
+      "finite_slo_ok": 60,
+      "finite_worst_ttft_ratio": 7.9593047541380155,
+      "finite_worst_tpot_ratio": 9.65337595427115,
+      "class_s": {
+       "prefill-carrying": 153.90794719800854,
+       "decode-only, kv-wait": 56.57649462241729,
+       "decode-only, pacing": 7.453722020230106,
+       "decode-only, nothing waiting": 17.672211266863414,
+       "idle (no arrival yet)": 0.0
+      },
+      "tail_s": 17.672211266862377,
+      "burst_qps": 0.25465771603910736,
+      "burst_slo_ok": 60,
+      "sustainable_capacity_qps": 0.25465771603910736,
+      "sustainable_capacity_note": "the 60 requests queued at once (T2 burst = saturated service rate of this book family with its reuse)"
+     },
+     "current_kernels_40gb_projection": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": 1.2058601082141613,
+      "finite_qps": 0.23763087396575644,
+      "finite_makespan_s": 252.4924434214985,
+      "finite_slo_ok": 60,
+      "finite_worst_ttft_ratio": 8.427639574445857,
+      "finite_worst_tpot_ratio": 9.688010900554072,
+      "class_s": {
+       "prefill-carrying": 153.90794719800854,
+       "decode-only, kv-wait": 67.84465174755518,
+       "decode-only, pacing": 9.429629885293744,
+       "decode-only, nothing waiting": 21.31021459064306,
+       "idle (no arrival yet)": 0.0
+      },
+      "tail_s": 21.310214590640555,
+      "burst_qps": 0.23763087396575644,
+      "burst_slo_ok": 60,
+      "sustainable_capacity_qps": 0.23763087396575644,
+      "sustainable_capacity_note": "the 60 requests queued at once (T2 burst = saturated service rate of this book family with its reuse)"
+     },
+     "empirical_kernels": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": null,
+      "finite_qps": 0.3014048626142264,
+      "finite_makespan_s": 199.06779034548987,
+      "finite_slo_ok": 60,
+      "finite_worst_ttft_ratio": 6.657041367405221,
+      "finite_worst_tpot_ratio": 9.64918502256236,
+      "class_s": {
+       "prefill-carrying": 135.2656461723582,
+       "decode-only, kv-wait": 46.5696229041192,
+       "decode-only, pacing": 4.114891304402788,
+       "decode-only, nothing waiting": 13.117629964605468,
+       "idle (no arrival yet)": 0.0
+      },
+      "tail_s": 13.117629964612235,
+      "burst_qps": 0.3014048626142264,
+      "burst_slo_ok": 60,
+      "sustainable_capacity_qps": 0.3014048626142264,
+      "sustainable_capacity_note": "the 60 requests queued at once (T2 burst = saturated service rate of this book family with its reuse)"
+     },
+     "empirical_kernels_40gb_projection": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": null,
+      "finite_qps": 0.2783599234875047,
+      "finite_makespan_s": 215.54827019735598,
+      "finite_slo_ok": 60,
+      "finite_worst_ttft_ratio": 7.127869385783525,
+      "finite_worst_tpot_ratio": 9.677465999509433,
+      "class_s": {
+       "prefill-carrying": 136.1301494914407,
+       "decode-only, kv-wait": 57.81644139399641,
+       "decode-only, pacing": 5.278454886484976,
+       "decode-only, nothing waiting": 16.323224425409457,
+       "idle (no arrival yet)": 0.0
+      },
+      "tail_s": 16.32322442541806,
+      "burst_qps": 0.2783599234875047,
+      "burst_slo_ok": 60,
+      "sustainable_capacity_qps": 0.2783599234875047,
+      "sustainable_capacity_note": "the 60 requests queued at once (T2 burst = saturated service rate of this book family with its reuse)"
+     },
+     "nominal40_kernels": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": null,
+      "finite_qps": 0.38386774012866537,
+      "finite_makespan_s": 156.30383522170712,
+      "finite_slo_ok": 60,
+      "finite_worst_ttft_ratio": 5.2012545995637804,
+      "finite_worst_tpot_ratio": 9.626621618024293,
+      "class_s": {
+       "prefill-carrying": 91.54756832778324,
+       "decode-only, kv-wait": 48.72538939780453,
+       "decode-only, pacing": 2.8128728772321443,
+       "decode-only, nothing waiting": 13.21800461889114,
+       "idle (no arrival yet)": 0.0
+      },
+      "tail_s": 13.218004618894724,
+      "burst_qps": 0.38386774012866537,
+      "burst_slo_ok": 60,
+      "sustainable_capacity_qps": 0.38386774012866537,
+      "sustainable_capacity_note": "the 60 requests queued at once (T2 burst = saturated service rate of this book family with its reuse)"
+     }
+    }
+   }
+  },
+  "public": {
+   "workload": "public",
+   "requests": 60,
+   "prompt_tokens": 7189677,
+   "computed_prompt_tokens": 1238317,
+   "reused_tokens": 5951360,
+   "output_tokens": 9644,
+   "causal_pairs_per_layer_computed": 85985697716,
+   "arrival_window_s": 549.5522,
+   "sources": {
+    "golden": "results/a100pod/20261211-rc9-core/release-official",
+    "hits": "results/a100pod/20261210/official-next",
+    "reference": "results/a100pod/20261211-rc9-core/release-ref"
+   },
+   "measured": {
+    "makespan_s": 554.36,
+    "n": 60,
+    "qps_reported": 0.1082,
+    "note": "official client: no send timestamps; duration = client start -> last completion",
+    "tag": "MEASURED-A100-80GB"
+   },
+   "arrival_bound_qps": {
+    "value": 0.10917980130004029,
+    "tag": "MODEL",
+    "note": "requests / arrival window: no schedule beats it"
+   },
+   "ceilings": {
+    "theoretical": {
+     "regime": "theoretical40",
+     "tag": "MODEL",
+     "inputs_tag": "NOMINAL",
+     "note": "A100 40GB PCIe datasheet; compulsory bytes",
+     "finite_qps": 0.10915331611513024,
+     "finite_makespan_s": 549.6855444750261,
+     "work_bound_qps_all_at_once": 0.5220817100149737,
+     "work_bound_makespan_s": 114.92453929918203,
+     "class_s": {
+      "prefill-carrying": 91.33108362379791,
+      "decode-only, kv-wait": 0.0,
+      "decode-only, pacing": 0.0,
+      "decode-only, nothing waiting": 101.85275794401129,
+      "idle (no arrival yet)": 356.50170290721786
+     },
+     "tail_s": 0.034721986279123485,
+     "phi": 1.0
+    },
+    "empirical": {
+     "regime": "empirical80",
+     "tag": "MODEL",
+     "inputs_tag": "MEASURED-A100-80GB",
+     "note": "best measured rate per operator family (A100 80GB PCIe pods)",
+     "finite_qps": 0.10913803487513124,
+     "finite_makespan_s": 549.7625100969443,
+     "work_bound_qps_all_at_once": 0.38296000089611876,
+     "work_bound_makespan_s": 156.67432593378211,
+     "class_s": {
+      "prefill-carrying": 135.78962148815913,
+      "decode-only, kv-wait": 0.0,
+      "decode-only, pacing": 0.0,
+      "decode-only, nothing waiting": 96.89736607076425,
+      "idle (no arrival yet)": 317.0755225379912
+     },
+     "tail_s": 0.03492876933239586,
+     "phi": 1.0
+    },
+    "empirical_40gb_projection": {
+     "regime": "empirical40",
+     "tag": "MODEL",
+     "inputs_tag": "MODEL",
+     "note": "empirical80, bandwidth terms x 1555/1935 (nominal ratio), compute unchanged",
+     "finite_qps": 0.1091361223066352,
+     "finite_makespan_s": 549.7721444731242,
+     "work_bound_qps_all_at_once": 0.36831099454271327,
+     "work_bound_makespan_s": 162.90580756215184,
+     "class_s": {
+      "prefill-carrying": 136.67936497364423,
+      "decode-only, kv-wait": 0.0,
+      "decode-only, pacing": 0.0,
+      "decode-only, nothing waiting": 118.75445114876601,
+      "idle (no arrival yet)": 294.338328350653
+     },
+     "tail_s": 0.043464417143354694,
+     "phi": 1.0
+    },
+    "sota": {
+     "regime": "sota80",
+     "tag": "MODEL",
+     "inputs_tag": "MODEL",
+     "note": "empirical80 + fused SwiGLU (packed gate/up: 15.13 -> 13.91 ms on the dev GPU, bit-identical, results/a100pod/20261211-profile-audit/packed_swiglu_rtx5080_ab.json; act_mul kernel removed). GEMM, attention, GDN: no faster SM80 implementation in the repo's notes (UNKNOWN beyond measured)",
+     "finite_qps": 0.10914124698031277,
+     "finite_makespan_s": 549.7463301919482,
+     "work_bound_qps_all_at_once": 0.4290788610062725,
+     "work_bound_makespan_s": 139.83443476867737,
+     "class_s": {
+      "prefill-carrying": 131.71618102505562,
+      "decode-only, kv-wait": 0.0,
+      "decode-only, pacing": 0.0,
+      "decode-only, nothing waiting": 42.76875651225902,
+      "idle (no arrival yet)": 375.2613926546383
+     },
+     "tail_s": 0.0226288506464698,
+     "phi": 2.24
+    },
+    "integrated": {
+     "current_kernels": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": null,
+      "finite_qps": 0.10913830271870194,
+      "finite_makespan_s": 549.7611608881874,
+      "finite_slo_ok": 60,
+      "finite_worst_ttft_ratio": 1.473799403318067,
+      "finite_worst_tpot_ratio": 2.4458948650998904,
+      "class_s": {
+       "prefill-carrying": 150.2693260500236,
+       "decode-only, kv-wait": 0.08904770747348315,
+       "decode-only, pacing": 0.76077005659373,
+       "decode-only, nothing waiting": 118.06353995835482,
+       "idle (no arrival yet)": 280.5784771157944
+      },
+      "tail_s": 0.043460762295921995,
+      "burst_qps": 0.255343962886623,
+      "burst_slo_ok": 60,
+      "sustainable_capacity_qps": 0.255343962886623,
+      "sustainable_capacity_note": "the 60 requests queued at once (T2 burst = saturated service rate of this book family with its reuse)"
+     },
+     "current_kernels_40gb_projection": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": 1.2058601082141613,
+      "finite_qps": 0.10913652662608395,
+      "finite_makespan_s": 549.7701077254169,
+      "finite_slo_ok": 60,
+      "finite_worst_ttft_ratio": 1.4931838270601807,
+      "finite_worst_tpot_ratio": 2.7836675379898086,
+      "class_s": {
+       "prefill-carrying": 150.2693260500236,
+       "decode-only, kv-wait": 0.10737913732012158,
+       "decode-only, pacing": 0.9365830766438366,
+       "decode-only, nothing waiting": 142.34935166149629,
+       "idle (no arrival yet)": 256.10746779990745
+      },
+      "tail_s": 0.0524075995253952,
+      "burst_qps": 0.23831784464627104,
+      "burst_slo_ok": 60,
+      "sustainable_capacity_qps": 0.23831784464627104,
+      "sustainable_capacity_note": "the 60 requests queued at once (T2 burst = saturated service rate of this book family with its reuse)"
+     },
+     "empirical_kernels": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": null,
+      "finite_qps": 0.10913803498066364,
+      "finite_makespan_s": 549.7625095653445,
+      "finite_slo_ok": 60,
+      "finite_worst_ttft_ratio": 0.9666467541335496,
+      "finite_worst_tpot_ratio": 1.8168822379743783,
+      "class_s": {
+       "prefill-carrying": 135.8337335053791,
+       "decode-only, kv-wait": 0.06264156783243796,
+       "decode-only, pacing": 0.508921447181849,
+       "decode-only, nothing waiting": 96.3048593303187,
+       "idle (no arrival yet)": 317.0523537146072
+      },
+      "tail_s": 0.034928237732628986,
+      "burst_qps": 0.30193311037283654,
+      "burst_slo_ok": 60,
+      "sustainable_capacity_qps": 0.30193311037283654,
+      "sustainable_capacity_note": "the 60 requests queued at once (T2 burst = saturated service rate of this book family with its reuse)"
+     },
+     "empirical_kernels_40gb_projection": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": null,
+      "finite_qps": 0.10913612243795226,
+      "finite_makespan_s": 549.7721438116158,
+      "finite_slo_ok": 60,
+      "finite_worst_ttft_ratio": 1.007307672433712,
+      "finite_worst_tpot_ratio": 2.1050443227160156,
+      "class_s": {
+       "prefill-carrying": 136.72407348867569,
+       "decode-only, kv-wait": 0.07794954471653477,
+       "decode-only, pacing": 0.6643024298544137,
+       "decode-only, nothing waiting": 117.98576680731637,
+       "idle (no arrival yet)": 294.3200515410068
+      },
+      "tail_s": 0.0434637556350026,
+      "burst_qps": 0.27875932073339654,
+      "burst_slo_ok": 60,
+      "sustainable_capacity_qps": 0.27875932073339654,
+      "sustainable_capacity_note": "the 60 requests queued at once (T2 burst = saturated service rate of this book family with its reuse)"
+     },
+     "nominal40_kernels": {
+      "tag": "MODEL",
+      "pool_tokens": 286261,
+      "kappa": 9.7,
+      "decode_only_scale_40gb": null,
+      "finite_qps": 0.10915331611513024,
+      "finite_makespan_s": 549.6855444750261,
+      "finite_slo_ok": 60,
+      "finite_worst_ttft_ratio": 0.5320539491406276,
+      "finite_worst_tpot_ratio": 1.5089563998882976,
+      "class_s": {
+       "prefill-carrying": 91.33108363232395,
+       "decode-only, kv-wait": 0.0,
+       "decode-only, pacing": 0.03685616526302251,
+       "decode-only, nothing waiting": 101.81544990911489,
+       "idle (no arrival yet)": 356.502154768323
+      },
+      "tail_s": 0.034721986279123485,
+      "burst_qps": 0.38525464072774374,
+      "burst_slo_ok": 60,
+      "sustainable_capacity_qps": 0.38525464072774374,
+      "sustainable_capacity_note": "the 60 requests queued at once (T2 burst = saturated service rate of this book family with its reuse)"
+     }
+    }
+   }
+  }
+ },
+ "amdahl": {
+  "baseline": {
+   "t8_makespan_s": 408.9932600036754,
+   "t8_qps": 0.053790617478151836,
+   "t8_class_s": {
+    "prefill-carrying": 335.96101372188747,
+    "decode-only, kv-wait": 37.145860408135654,
+    "decode-only, pacing": 26.060109474897356,
+    "decode-only, nothing waiting": 9.826276398776875,
+    "idle (no arrival yet)": 0.0
+   },
+   "t2_makespan_s": 236.58971502463385,
+   "t2_qps": 0.25360358540417854,
+   "t2_class_s": {
+    "prefill-carrying": 152.93512140497091,
+    "decode-only, kv-wait": 50.357730380651255,
+    "decode-only, pacing": 15.704263056089843,
+    "decode-only, nothing waiting": 17.59260018292732,
+    "idle (no arrival yet)": 0.0
+   },
+   "pool": 286261,
+   "kappa": 6.0,
+   "tag": "MODEL"
+  },
+  "levers": [
+   {
+    "lever": "decode-only weight passes to 1/3 (speculation)",
+    "assumption": "3 tokens per decode pass at the same pass cost",
+    "tag": "MODEL",
+    "component_cost_now": null,
+    "component_cost_achievable": null,
+    "component_unit": "",
+    "t8_max_saving_s": 48.688164187873255,
+    "t8_critical_path_saving_s": 51.43365521524555,
+    "t8_makespan_s": 357.55960478842985,
+    "t8_qps": 0.06152820314536798,
+    "t8_slo_ok": 22,
+    "t2_critical_path_saving_s": 56.70400135459329,
+    "t2_makespan_s": 179.88571367004056,
+    "t2_qps": 0.3335451091466683,
+    "t2_slo_ok": 60,
+    "source": ""
+   },
+   {
+    "lever": "GEMM at nominal 312 TF/s",
+    "assumption": "prompt-token GEMM FLOPs (last-layer elimination) at 312 TF/s",
+    "tag": "MODEL",
+    "component_cost_now": 5.989005642335525e-05,
+    "component_cost_achievable": 4.305883241025641e-05,
+    "component_unit": "s per prompt token",
+    "t8_max_saving_s": 46.39935897954213,
+    "t8_critical_path_saving_s": 42.91958684728877,
+    "t8_makespan_s": 366.07367315638663,
+    "t8_qps": 0.060097192486720026,
+    "t8_slo_ok": 22,
+    "t2_critical_path_saving_s": 21.155008426727704,
+    "t2_makespan_s": 215.43470659790614,
+    "t2_qps": 0.27850665729540885,
+    "t2_slo_ok": 60,
+    "source": "NOMINAL"
+   },
+   {
+    "lever": "decode-only weight passes halved (speculation)",
+    "assumption": "2 tokens per decode pass at the same pass cost (acceptance not modelled; dev MTP k=2: 2.24 tokens per target pass)",
+    "tag": "MODEL",
+    "component_cost_now": null,
+    "component_cost_achievable": null,
+    "component_unit": "",
+    "t8_max_saving_s": 36.51612314090494,
+    "t8_critical_path_saving_s": 39.017560465657084,
+    "t8_makespan_s": 369.9756995380183,
+    "t8_qps": 0.05946336483036855,
+    "t8_slo_ok": 22,
+    "t2_critical_path_saving_s": 42.601382049765306,
+    "t2_makespan_s": 193.98833297486854,
+    "t2_qps": 0.3092969514190994,
+    "t2_slo_ok": 60,
+    "source": ""
+   },
+   {
+    "lever": "attention at the GEMM's fraction of nominal",
+    "assumption": "prefill attention at 0.719 x 312 = 224 TF/s instead of the serving 169 TF/s",
+    "tag": "MODEL",
+    "component_cost_now": 169.40309713763506,
+    "component_cost_achievable": 224.31696535789237,
+    "component_unit": "TF/s (prefill attention, 7 layers under last-layer elimination)",
+    "t8_max_saving_s": 32.059097113472326,
+    "t8_critical_path_saving_s": 34.14353565442627,
+    "t8_makespan_s": 374.84972434924913,
+    "t8_qps": 0.05869018588233642,
+    "t8_slo_ok": 22,
+    "t2_critical_path_saving_s": 18.44094621497902,
+    "t2_makespan_s": 218.14876880965483,
+    "t2_qps": 0.2750416622903467,
+    "t2_slo_ok": 60,
+    "source": "trace fit (c_pair) / results/a100pod/20261211-architecture/critical_path.csv"
+   },
+   {
+    "lever": "prefill step at the empirical per-operator sum",
+    "assumption": "per-token cost = empirical per-operator composition (removes host / launch / idle / unexplained per-chunk time)",
+    "tag": "MODEL",
+    "component_cost_now": 7.320260178126786e-05,
+    "component_cost_achievable": 6.789352622817626e-05,
+    "component_unit": "s per prompt token",
+    "t8_max_saving_s": 14.635756867456399,
+    "t8_critical_path_saving_s": 16.57121569083614,
+    "t8_makespan_s": 392.42204431283926,
+    "t8_qps": 0.056062090086003366,
+    "t8_slo_ok": 22,
+    "t2_critical_path_saving_s": 3.6064222661626104,
+    "t2_makespan_s": 232.98329275847124,
+    "t2_qps": 0.25752919571877075,
+    "t2_slo_ok": 60,
+    "source": "trace fit (c_tok) vs rates.empirical80"
+   },
+   {
+    "lever": "fused SwiGLU (gate+up one GEMM, no intermediate)",
+    "assumption": "act_mul kernel removed (its bytes at measured HBM) and gate_up 8.1% faster as on the dev GPU (15.13 -> 13.91 ms)",
+    "tag": "MODEL",
+    "component_cost_now": 2.8154692541105295e-05,
+    "component_cost_achievable": 2.4668751049433303e-05,
+    "component_unit": "s per prompt token",
+    "t8_max_saving_s": 9.609844805576323,
+    "t8_critical_path_saving_s": 10.45461863645221,
+    "t8_makespan_s": 398.5386413672232,
+    "t8_qps": 0.055201673605668425,
+    "t8_slo_ok": 22,
+    "t2_critical_path_saving_s": 4.398267260641376,
+    "t2_makespan_s": 232.19144776399247,
+    "t2_qps": 0.2584074503079291,
+    "t2_slo_ok": 60,
+    "source": "results/a100pod/20261211-profile-audit/packed_swiglu_rtx5080_ab.json (dev GPU)"
+   },
+   {
+    "lever": "end tail removed",
+    "assumption": "makespan ends at the last first token",
+    "tag": "MODEL",
+    "component_cost_now": null,
+    "component_cost_achievable": null,
+    "component_unit": "",
+    "t8_max_saving_s": 9.826276398791833,
+    "t8_critical_path_saving_s": 9.826276398791833,
+    "t8_makespan_s": 399.16698360488357,
+    "t8_qps": 0.05511477878585458,
+    "t8_slo_ok": 22,
+    "t2_critical_path_saving_s": 17.592600182926134,
+    "t2_makespan_s": 218.9971148417077,
+    "t2_qps": 0.2739762121677645,
+    "t2_slo_ok": 60,
+    "source": ""
+   },
+   {
+    "lever": "KV-capacity wait removed",
+    "assumption": "unbounded KV pool",
+    "tag": "MODEL",
+    "component_cost_now": null,
+    "component_cost_achievable": null,
+    "component_unit": "",
+    "t8_max_saving_s": 37.145860408135654,
+    "t8_critical_path_saving_s": 9.73140596624495,
+    "t8_makespan_s": 399.26185403743045,
+    "t8_qps": 0.055101682711560816,
+    "t8_slo_ok": 22,
+    "t2_critical_path_saving_s": 24.28274197072261,
+    "t2_makespan_s": 212.30697305391124,
+    "t2_qps": 0.28260965307420294,
+    "t2_slo_ok": 60,
+    "source": ""
+   },
+   {
+    "lever": "+1.0 GiB KV pool",
+    "assumption": "+51,953 tokens",
+    "tag": "MODEL",
+    "component_cost_now": null,
+    "component_cost_achievable": null,
+    "component_unit": "",
+    "t8_max_saving_s": null,
+    "t8_critical_path_saving_s": 7.030865774273138,
+    "t8_makespan_s": 401.96239422940226,
+    "t8_qps": 0.05473148810892114,
+    "t8_slo_ok": 22,
+    "t2_critical_path_saving_s": 11.49688646114447,
+    "t2_makespan_s": 225.09282856348938,
+    "t2_qps": 0.2665566930004457,
+    "t2_slo_ok": 60,
+    "source": ""
+   },
+   {
+    "lever": "GEMM at the measured-best isolated rate",
+    "assumption": "prompt-token GEMM time = isolated M=7616 rates (216.7-240.1 TF/s) instead of the serving GEMM time per token",
+    "tag": "MODEL",
+    "component_cost_now": 5.989005642335525e-05,
+    "component_cost_achievable": 5.847494036678485e-05,
+    "component_unit": "s per prompt token",
+    "t8_max_saving_s": 3.901111283138053,
+    "t8_critical_path_saving_s": 3.9583198523644683,
+    "t8_makespan_s": 405.03494015131093,
+    "t8_qps": 0.05431630167950782,
+    "t8_slo_ok": 22,
+    "t2_critical_path_saving_s": 1.8014591583168738,
+    "t2_makespan_s": 234.78825586631697,
+    "t2_qps": 0.25554940888594796,
+    "t2_slo_ok": 60,
+    "source": "results/a100pod/20261211-architecture/critical_path.csv (Dense GEMM, prefill-carrying) / results/a100pod/20261210/hw_ceiling_pcie.json"
+   },
+   {
+    "lever": "decode row in a prompt chunk at its marginal cost",
+    "assumption": "a decode row riding a chunk costs 1.7 ms (empirical roofline at 100K context) instead of the fitted 12.6 ms",
+    "tag": "MODEL",
+    "component_cost_now": 0.012558641524159378,
+    "component_cost_achievable": 0.0017245826934055852,
+    "component_unit": "s per decode row in a prompt-carrying step",
+    "t8_max_saving_s": null,
+    "t8_critical_path_saving_s": 2.852780964599276,
+    "t8_makespan_s": 406.1404790390761,
+    "t8_qps": 0.05416844942925107,
+    "t8_slo_ok": 22,
+    "t2_critical_path_saving_s": 2.8094231632892104,
+    "t2_makespan_s": 233.78029186134464,
+    "t2_qps": 0.25665123232708625,
+    "t2_slo_ok": 60,
+    "source": "trace fit (c_dec)"
+   },
+   {
+    "lever": "GDN launch gaps removed",
+    "assumption": "23% of the serving GDN time (bubble_inventory.md row 6) removed",
+    "tag": "MODEL",
+    "component_cost_now": 4.331559689481773e-06,
+    "component_cost_achievable": 3.335300960900965e-06,
+    "component_unit": "s per prompt token",
+    "t8_max_saving_s": 2.746429276204042,
+    "t8_critical_path_saving_s": 2.790253420317754,
+    "t8_makespan_s": 406.20300658335765,
+    "t8_qps": 0.054160111184419164,
+    "t8_slo_ok": 22,
+    "t2_critical_path_saving_s": 1.2809488071546014,
+    "t2_makespan_s": 235.30876621747925,
+    "t2_qps": 0.25498412560009026,
+    "t2_slo_ok": 60,
+    "source": "results/a100pod/20261211-architecture/critical_path.csv"
+   },
+   {
+    "lever": "+0.5 GiB KV pool",
+    "assumption": "+25,976 tokens (51,953 tokens per GiB, golden)",
+    "tag": "MODEL",
+    "component_cost_now": null,
+    "component_cost_achievable": null,
+    "component_unit": "",
+    "t8_max_saving_s": null,
+    "t8_critical_path_saving_s": 0.3186559668603195,
+    "t8_makespan_s": 408.6746040368151,
+    "t8_qps": 0.053832559651830356,
+    "t8_slo_ok": 22,
+    "t2_critical_path_saving_s": 0.0010188575184315596,
+    "t2_makespan_s": 236.58869616711542,
+    "t2_qps": 0.25360467753547594,
+    "t2_slo_ok": 60,
+    "source": ""
+   }
+  ],
+  "combined": [
+   {
+    "scenario": "C1 exact software, near term",
+    "assumption": "fused SwiGLU + GDN gaps + decode row at marginal cost + 0.5 GiB more KV",
+    "tag": "MODEL",
+    "t8_makespan_s": 391.7790142636084,
+    "t8_qps": 0.05615410524566103,
+    "t8_saving_s": 17.214245740066985,
+    "t8_slo_ok": 22,
+    "t2_makespan_s": 227.7481806803049,
+    "t2_qps": 0.2634488662907183,
+    "t2_saving_s": 8.841534344328949,
+    "t2_slo_ok": 60
+   },
+   {
+    "scenario": "C2 = C1 + MTP-class decode (2 tokens per decode pass)",
+    "assumption": "C1 + phi 2 at the same pass cost",
+    "tag": "MODEL",
+    "t8_makespan_s": 353.88955509507565,
+    "t8_qps": 0.062166287993691983,
+    "t8_saving_s": 55.10370490859975,
+    "t8_slo_ok": 22,
+    "t2_makespan_s": 185.04105076448823,
+    "t2_qps": 0.32425237401167406,
+    "t2_saving_s": 51.548664260145614,
+    "t2_slo_ok": 60
+   },
+   {
+    "scenario": "C3 = C2 + kernel work (attention at the GEMM's fraction of nominal, per-chunk overhead removed)",
+    "assumption": "C2 + prefill attention at the GEMM fraction + prompt step = empirical per-operator sum",
+    "tag": "MODEL",
+    "t8_makespan_s": 306.4537134337524,
+    "t8_qps": 0.07178898161648757,
+    "t8_saving_s": 102.539546569923,
+    "t8_slo_ok": 22,
+    "t2_makespan_s": 163.09405153963837,
+    "t2_qps": 0.36788588813380235,
+    "t2_saving_s": 73.49566348499548,
+    "t2_slo_ok": 60
+   }
+  ]
+ },
+ "kernel_roofline_rows": 41
+}

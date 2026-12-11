@@ -1,0 +1,181 @@
+{
+ "schema": 1,
+ "generated_by": "profiling/ceiling/audit.py",
+ "record": "docs/research/hx_1212/bubble_inventory.md",
+ "rc11_trace": {
+  "run": "results/a100pod/20261211-s2/nr-cand",
+  "tag": "MEASURED-A100-80GB",
+  "clock": "client (seconds since the client's t0)",
+  "anchor_engine_to_client": {
+   "median_s": -2046507.0831560227,
+   "spread_s": [
+    -0.017875942401587963,
+    0.04822908155620098
+   ],
+   "method": "client first-token time - engine first-token time, per request"
+  },
+  "wall_clock_s": 410.1698,
+  "first_send_s": 26.5064,
+  "last_done_s": 436.6762,
+  "intervals": [
+   {
+    "name": "client send -> first engine step (API, tokenization, admission)",
+    "s": 0.5823730643153198
+   },
+   {
+    "name": "engine steps: prefill-only",
+    "s_logged": 181.14127091364935,
+    "s_attributed": 181.74887091352977,
+    "steps": 195
+   },
+   {
+    "name": "engine steps: mixed",
+    "s_logged": 140.786200000206,
+    "s_attributed": 154.7719000000209,
+    "steps": 201
+   },
+   {
+    "name": "engine steps: decode-only, blocked, kv-paced (admitted prefill waits for blocks)",
+    "s_logged": 44.39210000797175,
+    "s_attributed": 40.025100009476816,
+    "steps": 2587
+   },
+   {
+    "name": "engine steps: decode-only, blocked, policy (S6 budget/sprint, other)",
+    "s_logged": 27.020399981876835,
+    "s_attributed": 18.853399982039644,
+    "steps": 1316
+   },
+   {
+    "name": "engine steps: decode-only, nothing waiting",
+    "s_logged": 10.466000028187409,
+    "s_attributed": 10.421400028232485,
+    "steps": 668
+   },
+   {
+    "name": "engine steps: decode-only, blocked, kv-admission (head prompt does not fit)",
+    "s_logged": 5.572600007522851,
+    "s_attributed": 3.5579000074956557,
+    "steps": 241
+   },
+   {
+    "name": "engine steps: empty/idle (waiting>0)",
+    "s_logged": 0.1932000000961125,
+    "s_attributed": 0.1932000000961125,
+    "steps": 3
+   },
+   {
+    "name": "engine steps: empty/idle",
+    "s_logged": 0.061800000024959445,
+    "s_attributed": 0.061800000024959445,
+    "steps": 1
+   },
+   {
+    "name": "last engine completion -> last client completion (output path)",
+    "s": -0.04732168522775737
+   }
+  ],
+  "explained_s": 410.16862231862285,
+  "explained_share": 0.9999971287954961,
+  "unknown_s": 0.001177681377157569,
+  "mutually_exclusive": "yes: the engine runs one step at a time and the step lines tile its busy time (dt = time between two update_from_output calls); 'attributed' moves the eager launch of a prompt step out of the decode-only step logged in front of it (critical_path.py)",
+  "derived": {
+   "prefill_carrying_attributed_s": 336.5207709135507,
+   "decode_only_attributed_s": 72.8578000272446,
+   "kv_wait_attributed_s": 43.58300001697247,
+   "end_tail_s": 9.907699999999977,
+   "end_tail_steps": 636,
+   "end_tail_note": "last first token -> last completion; inside 'decode-only, nothing waiting'",
+   "check_prefill_tokens": {
+    "steps_with_unassigned_prefill_tokens": 0,
+    "requests_with_prefill_left": {},
+    "prefill_tokens_logged": 2756743,
+    "prefill_tokens_expected": 2756743
+   }
+  },
+  "kv_pool_tokens": 290799
+ },
+ "golden_trace": {
+  "status": "NOT AVAILABLE at generation time",
+  "expected": "results/a100pod/20261212-core-ab/base-nr-trace",
+  "hook": "rerun profiling/ceiling/audit.py and ceilings.py once the directory exists: the same reconstruction runs on it and ceilings.py fits its step model"
+ },
+ "golden_rc9": {
+  "run": "results/a100pod/20261211-rc9-holdout/release-no-reuse",
+  "tag": "MEASURED-A100-80GB (client) + MODEL (split)",
+  "wall_clock_s": 414.2031,
+  "measured_parts": {
+   "end_tail_s": 9.125299999999982,
+   "note": "the only interval the client file measures directly"
+  },
+  "measured_share": 0.022030979488082008,
+  "model_split": {
+   "source": "sim.simulate, current step model of the rc11 trace, golden pool, kappa 6, golden output lengths",
+   "class_s": {
+    "prefill-carrying": 335.96101372188747,
+    "decode-only, kv-wait": 37.145860408135654,
+    "decode-only, pacing": 26.060109474897356,
+    "decode-only, nothing waiting": 9.826276398776875,
+    "idle (no arrival yet)": 0.0
+   },
+   "makespan_s": 408.9932600036754,
+   "tail_s": 9.826276398791833
+  },
+  "unknown_s": 5.209839996324604,
+  "unknown_share": 0.012577984076711651,
+  "controller_counter": {
+   "run": "results/a100pod/20261211-rc9-holdout/release-no-reuse",
+   "last_printed_stats": {
+    "updates": 5000,
+    "steps_controlled": 4441,
+    "decode_only_steps": 1757,
+    "bank_steps": 1750,
+    "sprint_steps": 144
+   },
+   "note": "the controller prints its counters every 500 updates; the last line is a snapshot, not the run total. decode_only_steps counts the steps where the TPOT pacing chose no prompt work (src/hermes/scheduler/slo_controller.py:1216), whatever the KV state"
+  },
+  "differences_to_rc11": {
+   "kv_pool_tokens": [
+    286261,
+    290799
+   ],
+   "output_tokens": [
+    7072,
+    6542
+   ],
+   "speculation": "rc9: prompt lookup k = 1 (vllm:spec_decode_num_drafts 6,282, accepted 789); rc11: none",
+   "other": "rc9 adds S14 burst settle and API-FLUSH"
+  }
+ },
+ "record_check": [
+  {
+   "record": "~337 s prefill-carrying",
+   "build": "rc11 (20261211-s2/nr-cand step trace)",
+   "reconstructed_s": 336.5207709135507,
+   "verdict": "reproduced (prefill-only + mixed, attributed); NOT a golden (rc9) measurement"
+  },
+  {
+   "record": "~40 s KV-capacity wait",
+   "build": "rc11 trace",
+   "reconstructed_s": 40.025100009476816,
+   "verdict": "= the decode-only steps classed kv-paced only; kv-admission adds 3.6 s. These seconds are decode-only steps: the GPU decodes during them (not idle)"
+  },
+  {
+   "record": "23-25 s decode-only (1,757 steps x 12.4-14.4 ms)",
+   "build": "rc9 controller counter",
+   "reconstructed_s": null,
+   "verdict": "not comparable to the other three: the counter (a) is the snapshot printed at update 5,000, not the run total, (b) counts the controller's pacing decisions, which also fall in kv-paced steps: in rc11 the same counter reads 1988 at update 5,000 while the trace has only 1316 'policy' decode-only steps in the whole run, so >= 672 of its steps overlap the KV-wait class. All decode-only steps of rc11 = 72.9 s"
+  },
+  {
+   "record": "9.1 s end tail",
+   "build": "rc9 client timestamps",
+   "reconstructed_s": 9.125299999999982,
+   "verdict": "reproduced from the rc9 client file; rc11: 9.9 s; both lie inside the decode-only 'nothing waiting' class, not on top of it"
+  },
+  {
+   "record": "sum 337 + 40 + 24 + 9 = ~410 s against 414.2 s",
+   "build": "mixed",
+   "verdict": "the four parts are not mutually exclusive (KV wait and the counter overlap; the tail is a decode-only interval) and come from two builds; the rc11 trace alone explains 100.00% of its own 410.2 s; for the golden 414.2 s only the tail (2.2%) is measured, the calibrated model explains 98.7%, 5.2 s stay UNKNOWN"
+  }
+ ]
+}
