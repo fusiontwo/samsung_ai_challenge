@@ -22,57 +22,82 @@ async def drain(s, base_url, model, r):
     """A long answer in the background (the concurrent decode of --with-summary)."""
     payload = {"model": model, "prompt": r["prompt"], "max_tokens": r["max_tokens"], "temperature": 0.0, "stream": True}
     async with s.post(f"{base_url}/v1/completions", json=payload) as resp:
+        resp.raise_for_status()
         async for line in resp.content:
-            if b'"text"' in line:
+            if b'"text"' in line and (json.loads(line.decode().strip().removeprefix("data:"))
+                                      .get("choices") or [{}])[0].get("text"):
                 r.setdefault("started", asyncio.Event()).set()
 
 
-async def probe(base_url, model, reqs, tokenizer, label="alone", background=None):
-    out = []
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=3600)) as s:
+async def capture(session, base_url, model, request, tokenizer, label):
+    payload = {"model": model, "prompt": request["prompt"], "max_tokens": request["max_tokens"],
+               "temperature": 0.0, "stream": True}
+    t0 = time.monotonic_ns()
+    lines, line_ns = [], []
+    first_ns = response_id = None
+    async with session.post(f"{base_url}/v1/completions", json=payload) as response:
+        response.raise_for_status()
+        headers_ns = time.monotonic_ns()
+        async for line in response.content:
+            arrived = time.monotonic_ns()
+            data = line.decode().strip()
+            if not data or data.startswith(":"):
+                continue
+            data = data.removeprefix("data:").strip()
+            line_ns.append(arrived)
+            ms = round((arrived - t0) / 1e6, 2)
+            if data == "[DONE]":
+                lines.append([ms, "[DONE]", None])
+                continue
+            message = json.loads(data)
+            response_id = response_id or message.get("id")
+            choice = (message.get("choices") or [{}])[0]
+            if choice.get("text") and first_ns is None:
+                first_ns = time.monotonic_ns()
+            lines.append([ms, choice.get("text"), choice.get("finish_reason")])
+        eof_ns = time.monotonic_ns()
+    done_ns = time.monotonic_ns()
+    txt = "".join(line[1] for line in lines if line[1] not in (None, "", "[DONE]"))
+    ids = tokenizer.encode(txt, add_special_tokens=False)
+    print(f"[probe] {label} {request['id']} chunks={len(lines)} tokens={len(ids)}", flush=True)
+    return {"id": request["id"], "response_id": response_id, "label": label,
+            "input_tokens": request["input_tokens"], "t0_ms": t0 / 1e6, "sent_ns": t0,
+            "headers_ns": headers_ns, "line_ns": line_ns, "first_text_ns": first_ns,
+            "eof_ns": eof_ns, "done_ns": done_ns, "client_output_tokens": len(ids),
+            "client_output_token_ids": ids, "first_text_ms": None if first_ns is None else (first_ns - t0) / 1e6,
+            "done_ms": (done_ns - t0) / 1e6, "lines": lines}
+
+
+async def probe(base_url, model, reqs, tokenizer, label="alone", background=None, paced=False):
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=3600)) as session:
         bg = None
         if background is not None:
             background["started"] = asyncio.Event()
-            bg = asyncio.create_task(drain(s, base_url, model, background))
-            await background["started"].wait()
-        for r in reqs:
-            payload = {"model": model, "prompt": r["prompt"], "max_tokens": r["max_tokens"], "temperature": 0.0,
-                       "stream": True}
-            t0 = time.perf_counter()
-            lines = []
-            response_id = None
-            first_text_ms = None
-            async with s.post(f"{base_url}/v1/completions", json=payload) as resp:
-                async for line in resp.content:
-                    t = time.perf_counter() - t0
-                    d = line.decode().strip()
-                    if not d or d.startswith(":"):
-                        continue
-                    d = d.removeprefix("data:").strip()
-                    if d == "[DONE]":
-                        lines.append([round(t * 1000, 2), "[DONE]", None])
-                        continue
-                    j = json.loads(d)
-                    if response_id is None:
-                        response_id = j.get("id")
-                    ch = (j.get("choices") or [{}])[0]
-                    if ch.get("text") and first_text_ms is None:
-                        first_text_ms = (time.perf_counter() - t0) * 1000
-                    lines.append([round(t * 1000, 2), ch.get("text"), ch.get("finish_reason")])
-            done_ms = (time.perf_counter() - t0) * 1000
-            # t0_ms: CLOCK_MONOTONIC, as the server's stream trace (HERMES_STREAM_TRACE): absolute = t0_ms + line time
-            txt = [x for x in lines if x[1] not in (None, "", "[DONE]")]
-            n_client = len(tokenizer.encode("".join(line[1] for line in txt), add_special_tokens=False))
-            out.append({"id": r["id"], "response_id": response_id, "label": label,
-                        "input_tokens": r["input_tokens"], "t0_ms": round(1000 * t0, 2),
-                        "client_output_tokens": n_client,
-                        "first_text_ms": first_text_ms, "done_ms": done_ms,
-                        "background_running": bool(bg) and not bg.done(), "lines": lines})
-            print(f"[probe] {label} {r['id']} chunks={len(lines)} text_chunks={len(txt)} first_text_ms="
-                  f"{txt[0][0] if txt else None} done_ms={lines[-1][0] if lines else None}", flush=True)
+            bg = asyncio.create_task(drain(session, base_url, model, background))
+            started = asyncio.create_task(background["started"].wait())
+            done, _ = await asyncio.wait((bg, started), return_when=asyncio.FIRST_COMPLETED)
+            if started not in done:
+                started.cancel()
+                await bg
+                raise RuntimeError("background completion ended before emitting text")
+
+        async def one(request):
+            item = await capture(session, base_url, model, request, tokenizer, label)
+            item["background_running"] = bool(bg) and not bg.done()
+            return item
+
+        if paced:
+            start = time.monotonic()
+            origin = min(r["offset"] for r in reqs)
+            async def at_offset(request):
+                await asyncio.sleep(max(0, start + request["offset"] - origin - time.monotonic()))
+                return await one(request)
+            out = await asyncio.gather(*(at_offset(r) for r in reqs))
+        else:
+            out = [await one(request) for request in reqs]
         if bg is not None:
             await bg
-    return out
+        return out
 
 
 def main():
@@ -86,11 +111,13 @@ def main():
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--with-summary", default="", help="then once more while this request decodes")
     ap.add_argument("--with-ids", default="", help="the requests of that phase (default: --ids)")
+    ap.add_argument("--paced", default="", help="replay these requests at their original relative arrival times")
     a = ap.parse_args()
     if "=" in a.ids:        # one-argument form for the pod runner: "prime=A,B;repeat=2;with=SUM;with_ids=C;ids=D,E"
         kv = dict(x.split("=", 1) for x in a.ids.split(";"))
         a.ids, a.prime, a.repeat = kv["ids"], kv.get("prime", a.prime), int(kv.get("repeat", a.repeat))
         a.with_summary, a.with_ids = kv.get("with", a.with_summary), kv.get("with_ids", a.with_ids)
+        a.paced = kv.get("paced", a.paced)
     tok = AutoTokenizer.from_pretrained(a.tokenizer)
     keep = a.ids.split(",")
     reqs = {r["id"]: r for r in bench.build_requests(tok, bench.SEED)}
@@ -105,6 +132,8 @@ def main():
         if a.with_summary:
             res += await probe(base, a.model, [reqs[i] for i in (a.with_ids.split(",") if a.with_ids else keep)],
                                tok, "with-summary", reqs[a.with_summary])
+        if a.paced:
+            res += await probe(base, a.model, [reqs[i] for i in a.paced.split(",")], tok, "paced", paced=True)
         return res
     res = asyncio.run(all_phases())
     Path(a.out).mkdir(parents=True, exist_ok=True)
