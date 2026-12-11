@@ -27,7 +27,8 @@ gate() {
   local name=$1 ref=$2
   shift 2
   local verdict rc=0
-  verdict=$(.venv/bin/python benchmarks/evaluation/final_run_gate.py "$OUT/$name" "$OUT/$ref" +    --image-id "$ID" --json "$OUT/$name/final_gate.json" "$@") || rc=$?
+  verdict=$(.venv/bin/python benchmarks/evaluation/final_run_gate.py "$OUT/$name" "$OUT/$ref" \
+    --image-id "$ID" --json "$OUT/$name/final_gate.json" "$@") || rc=$?
   _l analyse "$name-gate" - "$ref" "$([[ $rc == 0 ]] && echo PASS || echo FAIL)" "$verdict"
   return "$rc"
 }
@@ -49,18 +50,21 @@ reference() {
   if ! ok_in_ledger "$name"; then _l note "$name" - - BLOCKED "cold uncapped reference failed"; return 3; fi
 }
 
-# Start with empty caches and prove the public sample. The reference starts after the candidate to keep that start cold.
-irun release-official "$CAND" official
-ok_in_ledger release-official || exit 3
-reference release-ref single || exit 3
+# A resumed campaign uses its own cold references for every measurement on the new pod.
 suite_failed=0
-gate release-official release-ref --cold || suite_failed=1
-if [[ $(.venv/bin/python -c 'import json,sys; a=json.load(open(sys.argv[1])); print(a.get("checks", {}).get("memory_official"))' \
-       "$OUT/release-official/final_gate.json") != PASS ]]; then
-  _l note q42 - - STOP "official image memory gate failed or is missing"
-  exit 4
+if [[ ${HERMES_FINAL_REMAINDER:-0} == 0 ]]; then
+  # Start with empty caches before the BF16 reference.
+  irun release-official "$CAND" official
+  ok_in_ledger release-official || exit 3
+  reference release-ref single || exit 3
+  gate release-official release-ref --cold || suite_failed=1
+  if [[ $(.venv/bin/python -c 'import json,sys; a=json.load(open(sys.argv[1])); print(a.get("checks", {}).get("memory_official"))' \
+         "$OUT/release-official/final_gate.json") != PASS ]]; then
+    _l note q42 - - STOP "official image memory gate failed or is missing"
+    exit 4
+  fi
+  measure release-burst release-ref "stress:--scenario t2-burst" --warm || suite_failed=1
 fi
-measure release-burst release-ref "stress:--scenario t2-burst" --warm || suite_failed=1
 
 H10="stress:--scenario t10-holdout"
 if reference release-holdout-ref "$H10 --arrival closed --concurrency 1"; then
@@ -76,7 +80,19 @@ else
   suite_failed=1
 fi
 
-measure release-returning release-ref "stress:--scenario t5-interleave" --warm || suite_failed=1
-measure release-burst-repeat release-ref "stress:--scenario t2-burst" --warm || suite_failed=1
+if [[ ${HERMES_FINAL_REMAINDER:-0} == 0 ]]; then
+  measure release-returning release-ref "stress:--scenario t5-interleave" --warm || suite_failed=1
+  measure release-burst-repeat release-ref "stress:--scenario t2-burst" --warm || suite_failed=1
+else
+  irun release-burst "$CAND" "stress:--scenario t2-burst" --warm
+  if ok_in_ledger release-burst && reference release-ref single; then
+    gate release-burst release-ref || suite_failed=1
+  else
+    suite_failed=1
+  fi
+  # The resumed allocation only covers the remaining priority workloads.
+  _l note q42 - - BLOCKED "T5 and T2 repeat are outside this remaining budget"
+  suite_failed=1
+fi
 _l note q42 - - "$([[ $suite_failed == 0 ]] && echo PASS || echo FAIL)" "suite finished after $(elapsed_min) min on image $ID"
 exit "$suite_failed"
