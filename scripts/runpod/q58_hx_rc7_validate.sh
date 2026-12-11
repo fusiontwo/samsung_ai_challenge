@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 2026-12-11 evening: validation of the rc7 image (rc6 + S14 burst settle, hermes:v1.3.5-rc7-settle sha256:d85bdf5a...,
-# built from ee29014 on cand/hx-settle-1211) on the release workloads, every run judged against a reference measured on
+# 2026-12-11 evening: validation of the rc7 image (rc6 + S14 burst settle, hermes:v1.3.5-rc7-settle sha256:65e5d412...,
+# built from be54299 on cand/hx-settle-1211) on the release workloads, every run judged against a reference measured on
 # THIS pod. Runs only after the user's explicit approval of this session. Order = what decides tonight's submission
 # first: cold start + public sample, the T2 burst S14 targets, then the same-pod reference that gates both. Pod age marks (minutes, lib_session.sh) keep the queue inside the
 # approved time. Stop: any request error, official memory or official accuracy failure (SLO failures are recorded and
@@ -83,24 +83,24 @@ art release-official "$ID"; jitstall release-official; kvsrc release-official; s
 cand release-burst release-ref "stress:--scenario t2-burst" 0 --warm
 
 # C. same-pod reference of the 60 public requests: gates A and B now, D-F below
-if pod_within 70 release-ref && reference release-ref single; then
+if pod_within 62 release-ref && reference release-ref single; then
   gate release-official release-ref --cold
   ok_in_ledger release-burst && gate release-burst release-ref
 fi
 
 # D. burst in another order (T03), E. T2 repeat
-pod_within 78 release-burst-shuffled && cand release-burst-shuffled release-ref \
+pod_within 80 release-burst-shuffled && cand release-burst-shuffled release-ref \
   "stress:--scenario t2-burst --order shuffle --seed 4242" 420 --warm
-pod_within 86 release-burst-repeat && cand release-burst-repeat release-ref "stress:--scenario t2-burst" 420 --warm
+pod_within 88 release-burst-repeat && cand release-burst-repeat release-ref "stress:--scenario t2-burst" 420 --warm
 
 # F. short / long mix, public request ids (T5)
-pod_within 100 release-returning && cand release-returning release-ref "stress:--scenario t5-interleave" 780 --warm
+pod_within 92 release-returning && cand release-returning release-ref "stress:--scenario t5-interleave" 780 --warm
 
 # G. no prefix reuse above capacity (T8), bound 12 min, then its reference
 NR="stress:--scenario t8-overload"
-if pod_within 112 release-no-reuse; then
+if pod_within 100 release-no-reuse; then
   cand release-no-reuse release-no-reuse-ref "$NR" 720 --warm
-  pod_within 122 release-no-reuse-ref && reference release-no-reuse-ref "$NR --arrival closed --concurrency 1" \
+  pod_within 112 release-no-reuse-ref && reference release-no-reuse-ref "$NR --arrival closed --concurrency 1" \
     && ok_in_ledger release-no-reuse && gate release-no-reuse release-no-reuse-ref
 fi
 
