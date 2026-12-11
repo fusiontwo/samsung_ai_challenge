@@ -78,3 +78,17 @@ def test_config_fidelity_is_reported_but_not_part_of_the_verdict(tmp_path):
     assert res["bad"]["verdict"] == "VALID" and res["bad"]["measures_its_config"] is False
     assert res["bad"]["features"] == {"verdict": "MISMATCH", "not_active": ["HERMES_EMB_SO"]}
     assert evaluate(ref, ref, ref, OFFICIAL)["measures_its_config"] is None
+
+
+def test_candidate_requests_without_reference_are_never_silently_valid(tmp_path):
+    """A candidate request the reference did not run has no accuracy or latency baseline, and its error is still an
+    error of the run (official rule: zero errors over the whole run). Before 2026-12-12 both were ignored."""
+    ref = run(tmp_path, "ref", [0.5, 0.4])
+    failed_extra = evaluate(run(tmp_path, "c1", [0.5, 0.4, 0.3], errors={2}, peak=20.0), ref, ref, OFFICIAL)
+    assert failed_extra["num_errors"] == 1 and not failed_extra["checks"]["errors"]
+    assert failed_extra["verdict"] == "INVALID" and failed_extra["extra_in_candidate"] == ["k/2/0"]
+    clean_extra = evaluate(run(tmp_path, "c2", [0.5, 0.4, 0.3], peak=20.0), ref, ref, OFFICIAL)
+    assert clean_extra["checks"]["errors"] and not clean_extra["checks"]["request_set"]
+    assert {"id": "k/2/0", "metric": "reference"} in clean_extra["slo"]["unchecked"]
+    assert clean_extra["slo"]["status"] == "UNKNOWN" and clean_extra["verdict"] == "INVALID"
+    assert evaluate(run(tmp_path, "c3", [0.5, 0.4], peak=20.0), ref, ref, OFFICIAL)["verdict"] == "VALID"
