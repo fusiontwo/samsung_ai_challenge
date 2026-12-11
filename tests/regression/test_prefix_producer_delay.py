@@ -19,7 +19,6 @@ one sibling step of the moment it could be served (the later of its family's fir
 NOT covered here: the producer's own lateness (order / capacity: tests 3, 4, 6, 7).
 """
 import functools
-import random
 
 import pytest
 
@@ -35,25 +34,11 @@ FOLLOW_BOUND_S = SIB_MAX + 2 * T_MAX + 0.5
 RATIO_SLACK = 0.5
 
 
-def _staggered(seed, n_docs=6, lo=60_000, hi=200_000):
-    """Families whose follow-ups arrive spread over 0.05-2x their producer's cold prefill (some while the prefix is in
-    flight, some after), documents 0.3-1.5 prefills apart."""
-    rng = random.Random(f"regress:stagger:{seed}")
-    rows, t = [], 0.0
-    for i, tokens in enumerate(rl.doc_lengths(rng, n_docs, lo, hi)):
-        fam = rl.family(rng, 3000 + 7 * i + seed, tokens, arrival=t)
-        pf = rl.cs.alone_prefill(rl.cs.TrueCost(), 0, tokens)
-        for j, row in enumerate(fam):
-            rows.append((t + (0.0 if j == 0 else rng.uniform(0.05, 2.0) * pf),) + row[1:])
-        t += rng.uniform(0.3, 1.5) * pf
-    return rl.specs(sorted(rows, key=lambda r: r[0]))
-
-
 SCENARIOS = {
     "burst8": lambda: rl.burst(41, n_docs=8),
     "burst10": lambda: rl.burst(42, n_docs=10, lo=60_000, hi=200_000),
-    "stagger1": lambda: _staggered(43),
-    "stagger2": lambda: _staggered(44, n_docs=8, lo=45_000, hi=150_000),
+    "stagger1": lambda: rl.staggered(43),
+    "stagger2": lambda: rl.staggered(44, n_docs=8, lo=45_000, hi=150_000),
 }
 
 

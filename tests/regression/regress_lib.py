@@ -101,6 +101,19 @@ def no_reuse(seed: int, n: int, rate: float, lo: int = 45_000, hi: int = 205_000
     return specs(rows)
 
 
+def staggered(seed: int, n_docs: int = 6, lo: int = 60_000, hi: int = 200_000) -> list:
+    """Families whose follow-ups arrive spread over 0.05-2x their producer's cold prefill (some while the prefix is in
+    flight, some after), documents 0.3-1.5 prefills apart: arrivals interleave with prefills and decodes."""
+    rng = random.Random(f"regress:stagger:{seed}")
+    rows, t = [], 0.0
+    for i, tokens in enumerate(doc_lengths(rng, n_docs, lo, hi)):
+        pf = cs.alone_prefill(cs.TrueCost(), 0, tokens)
+        for j, row in enumerate(family(rng, 3000 + 7 * i + seed, tokens, arrival=t)):
+            rows.append((t + (0.0 if j == 0 else rng.uniform(0.05, 2.0) * pf),) + row[1:])
+        t += rng.uniform(0.3, 1.5) * pf
+    return specs(sorted(rows, key=lambda r: r[0]))
+
+
 def revisit(seed: int, n_docs: int = 8, rate: float = 0.1, lo: int = 120_000, hi: int = 205_000) -> list:
     """Returning documents: the requests of n_docs long documents interleaved round-robin (document 1, 2, ..., n,
     then 1, 2, ... again), Poisson arrivals at `rate` req/s, so every document comes back after its KV may have been
