@@ -1,0 +1,5 @@
+# Reserve more of the existing 24 GiB budget for resident KV after observing rc11's 22.75 GiB device peak.
+extends: exp_v135_exact_rows.yaml
+name: exp-v135-exact-kv
+hermes:
+  memory_margin_gib: 1.2

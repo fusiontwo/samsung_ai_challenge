@@ -9,7 +9,7 @@ IO=/root/hermes/artifacts/image_overlay
 CAND=$IO/$(cat "$IO/HX_EXACT" 2>/dev/null || echo MISSING)
 RC11=$IO/v1.3.2-rc11
 W3S="stress:--scenario t2-burst"
-ILV="stress:--scenario t5-interleave"
+ILV="stress:--scenario t5-interleave --rate 0.2 --limit 30"
 [[ -f $CAND/manifest.json ]] || { _l note q41 - - STOP "bundle missing: $CAND"; exit 3; }
 
 mkdir -p "$OUT/micro"
@@ -39,23 +39,30 @@ if ok_in_ledger burst-exact; then
   jitstall burst-exact
   kvsrc burst-exact
 fi
-
-if pod_within 22 kernel-profile; then
+if ok_in_ledger burst-exact && pod_within 23 burst-exact-kv; then
+  irun burst-exact-kv "$CAND" "$W3S" --warm --trace --config "$(cfg experiments/a100/exp_v135_exact_kv.yaml)"
+  if ok_in_ledger burst-exact-kv; then
+    cpa "$OUT/burst-exact-kv"
+    jitstall burst-exact-kv
+    kvsrc burst-exact-kv
+  fi
+fi
+if pod_within 31 kernel-profile; then
   irun kernel-profile "$CAND" "stress:--scenario t2-burst --limit 24" --warm +    --config "$(cfg experiments/a100/exp_v135_profile.yaml)"
   .venv/bin/python benchmarks/analysis/stepprof_report.py "$OUT/kernel-profile" +    > "$OUT/kernel-profile/kernel_breakdown.md" 2> "$OUT/kernel-profile/kernel_breakdown.err"
 fi
-if pod_within 25 stream-timing; then
+if pod_within 34 stream-timing; then
   Q=en_sum_blank/14/1
   PROBE="streamprobe:prime=$Q;repeat=1;with=en_sum/14/0;with_ids=$Q;ids=$Q"
   irun stream-timing "$CAND" "$PROBE" --warm --config "$(cfg experiments/a100/exp_v132_streamtrace.yaml)"
   .venv/bin/python benchmarks/analysis/stream_report.py "$OUT/stream-timing" > "$OUT/stream-timing/stream_ms.md" 2>&1
 fi
-if pod_within 31 host-cache-ab; then
+if pod_within 39 host-cache-ab; then
   irun host-on "$RC11" "$ILV" --warm --trace
   ok_in_ledger host-on || { _l note q41 - - STOP "host-cache control failed"; exit 3; }
   kvsrc host-on
   cpa "$OUT/host-on"
-  if pod_within 43 host-off; then
+  if pod_within 46 host-off; then
     irun host-off "$RC11" "$ILV" --warm --trace --config "$(cfg experiments/a100/exp_v135_host_off.yaml)"
     if ok_in_ledger host-off; then kvsrc host-off; cpa "$OUT/host-off"; fi
   fi
