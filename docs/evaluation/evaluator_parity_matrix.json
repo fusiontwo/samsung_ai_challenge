@@ -1,0 +1,410 @@
+{
+ "about": "Parity of the HERMES measurement chain (run_bench.sh / single_run.py / loadgen.py, gates.py / slo_eval.py / final_run_gate.py, benchmarks/evaluation/official_like) with the organizers' evaluation. Metric items are judged against the PUBLIC example client third_party/official_challenge/2627 @ ef2c45b (unmodified, upstream re-checked 2026-12-12); that the organizers run that exact client is itself unpublished. Known facts only: anything not published or not measured is UNKNOWN.",
+ "status_meaning": {
+  "EXACT": "the same code or the same definition, proven by running it (byte-identical outputs where applicable)",
+  "VERIFIED_EQUIVALENT": "a different implementation shown by running it to give the same result within a stated tolerance",
+  "APPROXIMATE": "a stand-in that differs in a known way",
+  "UNKNOWN": "not published by the organizers, or not measured by us; our handling is an assumption"
+ },
+ "facts": {
+  "reference": "organizers' uncapped Baseline, every request alone and COLD; warm is not official (official Q&A 2026-12-10)",
+  "evaluator": "one A100 40GB PCIe, 24 GiB cap from initialization, 512 GiB CPU memory, ready within 15 min, driver 590.48.01",
+  "our_measurements": "RunPod A100 80GB PCIe pods, never a 40GB card",
+  "official_scenario": "unpublished; the only public workload is the client repository's sample",
+  "official_result_v1.3.5": "passed, 0.045 req/s (organizer e-mail 2026-12-12; AGENTS.md of research/hx-final-1211 @ 32d6990)",
+  "official_result_v1.3.0": "failed on SLO, about 57% of requests within the SLO, 0.0383 req/s not recorded (organizer e-mail 2026-12-10)"
+ },
+ "evaluator_cross_check": {
+  "status": "VERIFIED_EQUIVALENT",
+  "what": "gates.py (official thresholds, memory excluded), slo_eval.py and official_like.validity on the 24 stored A100 run pairs that have a final_gate.json (results/a100pod/20261211-*): identical verdicts, joint SLO pass counts and mean accuracy ratios",
+  "evidence": "docs/evaluation/evaluator_audit.md section 3 (command and table); run dirs of research/hx-final-1211 @ 32d6990 (tasks.json / summary.json tracked, requests.jsonl git-ignored, read from the main checkout)"
+ },
+ "areas": {
+  "metric": [
+   {
+    "item": "independent evaluator: the client's four files and stdout table from raw records (sent, first text, done, text, error)",
+    "status": "EXACT",
+    "official": "bench.py:90-148, 167-196",
+    "ours": "benchmarks/evaluation/official_like/client_metrics.py + records.py (no import of the client or its libraries)",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_golden_fixture_official_client_and_evaluator_agree",
+     "tests/evaluation/test_official_parity.py::test_seeded_records_give_identical_numbers",
+     "tests/evaluation/test_official_parity.py::test_live_files_are_reproduced_from_the_clients_own_timestamps",
+     "tests/evaluation/test_official_parity.py::test_evaluator_is_independent_of_the_client_and_its_libraries"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "independent evaluator: ROUGE-Lsum reimplementation",
+    "status": "VERIFIED_EQUIVALENT",
+    "official": "sample_workloads.py:145-152",
+    "ours": "official_like/rouge.py (pure Python): equal value and type to rouge-score 0.1.2 on 11 hand cases and 1,500 seeded pairs (lists of golds, CRLF, non-ASCII, empty)",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_rouge_matches_the_official_scorer_on_seeded_texts",
+     "tests/evaluation/test_official_parity.py::test_rouge_hand_cases"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "independent evaluator: stream reading of timed bytes (text, error, first-text event) and server-side timing",
+    "status": "VERIFIED_EQUIVALENT",
+    "official": "bench.py:55-69",
+    "ours": "official_like/sse.py on the bytes the scripted server sent: same text, same parse error, same first-text event; metrics from server-side times within 0.20 s of the client's (TPOT within 0.20 s / (n - 1))",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_live_stream_reading",
+     "tests/evaluation/test_official_parity.py::test_live_timestamps_follow_the_servers_send_times"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "request shape: POST /v1/completions with model, prompt, max_tokens, temperature 0.0, stream true; GET /v1/models first; no retry",
+    "status": "EXACT",
+    "official": "bench.py:46-54, 74-78",
+    "ours": "run_bench.sh runs bench.py unmodified; single_run.py and loadgen.py call bench.send_request",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_live_request_shape",
+     "docs/evaluation/official_metric_semantics.md section 1"
+    ],
+    "unpublished": "that the organizers' evaluator is this public example client (README calls it 클라이언트 예제)"
+   },
+   {
+    "item": "SSE parsing: line-wise, ':' comments and [DONE] skipped, one 'data:' prefix, choices[0].text only, reading continues after [DONE]",
+    "status": "EXACT",
+    "official": "bench.py:55-66",
+    "ours": "same function (bench.send_request) in every client of ours; official_like.sse restates it",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_live_stream_reading",
+     "tests/evaluation/test_official_parity.py::test_sse_lines_and_timed_pieces",
+     "docs/evaluation/official_metric_semantics.md section 2"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "first-text detection: first line whose choices[0].text is a non-empty string",
+    "status": "EXACT",
+    "official": "bench.py:64-65",
+    "ours": "same code; official_like.sse.read_timed predicts the event",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_live_first_text_is_not_the_first_event",
+     "docs/evaluation/official_metric_semantics.md section 3"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "TTFT = first_token - sent (sent stamped when the request task starts, before the POST)",
+    "status": "EXACT",
+    "official": "bench.py:50, 113, 185",
+    "ours": "same code; official_like.client_metrics.ttft_s",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_live_timestamps_follow_the_servers_send_times",
+     "docs/evaluation/official_metric_semantics.md section 3"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "completion timestamp: after the HTTP body ends or after the exception",
+    "status": "EXACT",
+    "official": "bench.py:69, 114",
+    "ours": "same code",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_live_tpot_numerator_is_the_stream_end",
+     "docs/evaluation/official_metric_semantics.md section 4"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "TPOT = (done - first_token) / (output_tokens - 1), None for error / no first text / <= 1 token",
+    "status": "EXACT",
+    "official": "bench.py:108-109, 115",
+    "ours": "same code; official_like.client_metrics.tpot_s reproduces it byte for byte",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_golden_fixture_official_client_and_evaluator_agree",
+     "tests/evaluation/test_official_parity.py::test_seeded_records_give_identical_numbers",
+     "docs/evaluation/official_metric_semantics.md section 5"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "output tokens = len(tokenizer.encode(output, add_special_tokens=False)) of the concatenated text; usage ignored",
+    "status": "EXACT",
+    "official": "bench.py:168",
+    "ours": "same line in bench.main, single_run._record and loadgen.main with the model's tokenizer from the local model directory",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_real_tokenizer_count_is_a_retokenization_of_the_text",
+     "docs/evaluation/official_metric_semantics.md section 6"
+    ],
+    "unpublished": "the tokenizer files the organizers load (`--tokenizer`); our copy is Qwen3.5-9B revision c202236 (docs/competition_rules.md)"
+   },
+   {
+    "item": "ROUGE-Lsum F1: rouge-score 0.1.2, use_stemmer=False, newline sentence split, max over a list of golds",
+    "status": "EXACT",
+    "official": "sample_workloads.py:145-152",
+    "ours": "our clients call sample_workloads.score unmodified; official_like.rouge is an independent reimplementation equal in value and type",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_rouge_matches_the_official_scorer_on_seeded_texts",
+     "tests/evaluation/test_official_parity.py::test_rouge_hand_cases",
+     "docs/evaluation/official_metric_semantics.md section 7"
+    ],
+    "unpublished": "rules text says ROUGE-L F1; Q&A 2026-12-10 item 8 confirmed ROUGE-Lsum F1"
+   },
+   {
+    "item": "client-reported accuracy: plain mean of the scores of requests without error",
+    "status": "EXACT",
+    "official": "bench.py:94, 101",
+    "ours": "bench.summarize reused by single_run.py and loadgen.py",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_live_aggregates_with_failed_requests",
+     "docs/evaluation/official_metric_semantics.md section 8"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "error definition as the client sees it (non-200, disconnect of a chunked body, timeout, parse failure); partial text kept; no score",
+    "status": "EXACT",
+    "official": "bench.py:53-54, 67-70",
+    "ours": "same code",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_live_what_counts_as_an_error",
+     "docs/evaluation/official_metric_semantics.md section 9"
+    ],
+    "unpublished": "how server-side failures the client cannot see (OOM, restart without an HTTP error) are detected; whether an in-band error object or an empty answer counts as an error"
+   },
+   {
+    "item": "request timeout: aiohttp ClientTimeout(total=3600) per request",
+    "status": "EXACT",
+    "official": "bench.py:74",
+    "ours": "single_run.py:34 and loadgen.py:439 use the same value",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_live_timeout",
+     "docs/evaluation/official_metric_semantics.md section 10"
+    ],
+    "unpublished": "the value used in the private run"
+   },
+   {
+    "item": "makespan and QPS: duration = max(done over all requests) - start (start before the first arrival wait); req_throughput = requests without error / duration",
+    "status": "EXACT",
+    "official": "bench.py:81, 93, 99",
+    "ours": "bench.summarize reused; official_like.client_metrics.stage_summary",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_live_aggregates_with_failed_requests",
+     "tests/evaluation/test_official_parity.py::test_golden_fixture_shows_the_documented_edge_cases",
+     "docs/evaluation/official_metric_semantics.md section 11"
+    ],
+    "unpublished": "which number ranks (the e-mailed result of v1.3.5 was '0.045 req/s')"
+   },
+   {
+    "item": "reported precision: ms to 0.1, scores to 4 decimals, duration to 0.01 s, req_throughput to 4 decimals",
+    "status": "EXACT",
+    "official": "bench.py:113-116, 185-186, 98-101",
+    "ours": "bench writers reused (loadgen.py:605 writes the score unrounded in requests.jsonl, differences <= 5e-5)",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_seeded_records_give_identical_numbers",
+     "docs/evaluation/official_metric_semantics.md section 14"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "0- and 1-token outputs, empty / role-only / usage-only chunks",
+    "status": "EXACT",
+    "official": "bench.py:63-64, 108-109",
+    "ours": "same code",
+    "evidence": [
+     "tests/evaluation/test_official_parity.py::test_live_empty_answer_is_not_an_error",
+     "tests/evaluation/test_official_parity.py::test_live_stream_reading",
+     "docs/evaluation/official_metric_semantics.md section 13"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "SLO judged per request: TTFT and TPOT each <= 10 x the same request's reference value",
+    "status": "UNKNOWN",
+    "ours": "official_like.validity A1 (inclusive, per request); gates.py and slo_eval.py the same",
+    "evidence": [
+     "tests/evaluation/test_official_like_validity.py::test_ten_times_is_inclusive_per_request",
+     "docs/evaluation/official_metric_semantics.md section 12"
+    ],
+    "unpublished": "the procedure: the public client computes no SLO. Facts: rules text '10배', '이하'; Q&A 2026-12-10 'per request'"
+   },
+   {
+    "item": "values compared: client-rounded (0.1 ms) or raw",
+    "status": "UNKNOWN",
+    "ours": "reported values (A2); official_like.sensitivity.rounding_exposure lists passes that depend on the rounding",
+    "evidence": [
+     "tests/evaluation/test_official_like_validity.py::test_rounding_exposure_of_short_answers"
+    ],
+    "unpublished": "the precision the organizers compare at"
+   },
+   {
+    "item": "TPOT undefined on one side (<= 1 output token, or 0.0 reported)",
+    "status": "UNKNOWN",
+    "ours": "validity: candidate undefined = not applicable, reference undefined = UNDETERMINED; gates.py / slo_eval.py: reference undefined = not checked (optimistic, see evaluator_audit.md R6)",
+    "evidence": [
+     "tests/evaluation/test_official_like_validity.py::test_tpot_that_one_side_does_not_define"
+    ],
+    "unpublished": "how the organizers treat it"
+   },
+   {
+    "item": "SLO attainment required for validity",
+    "status": "UNKNOWN",
+    "ours": "100% of the requests (any violation = invalid)",
+    "evidence": [
+     "docs/evaluation_protocol.md section 2"
+    ],
+    "unpublished": "the threshold; fact: v1.3.0 failed officially with about 57% of the requests within the SLO (organizer e-mail 2026-12-10)"
+   },
+   {
+    "item": "mean accuracy >= 95% of the workload's baseline",
+    "status": "UNKNOWN",
+    "ours": "ratio of means (the reading the rules text implies: '평균 ROUGE-L F1 Score가 해당 워크로드의 실측 Baseline 대비 95% 이상'); mean of ratios reported separately",
+    "evidence": [
+     "tests/evaluation/test_official_like_validity.py::test_ratio_of_means_decides_and_mean_of_ratios_is_reported"
+    ],
+    "unpublished": "the aggregation; fact: v1.3.5 passed accuracy officially"
+   },
+   {
+    "item": "per-request accuracy >= 60% of that query's baseline",
+    "status": "UNKNOWN",
+    "ours": "score >= 0.6 x reference score, inclusive; a reference score of 0 cannot be undercut",
+    "evidence": [
+     "tests/evaluation/test_official_like_validity.py::test_ratio_of_means_decides_and_mean_of_ratios_is_reported"
+    ],
+    "unpublished": "treatment of a baseline score of 0 and of failed baseline requests"
+   },
+   {
+    "item": "zero errors",
+    "status": "UNKNOWN",
+    "ours": "any client-visible error invalidates (gates.py, slo_eval.py, validity A3)",
+    "evidence": [
+     "tests/evaluation/test_official_like_validity.py::test_an_error_invalidates_the_run_and_counts_as_score_zero_in_the_mean"
+    ],
+    "unpublished": "the organizers' error detection beyond the client (rules text lists HTTP error, disconnect, timeout, OOM)"
+   }
+  ],
+  "reference": [
+   {
+    "item": "what the SLO reference is",
+    "status": "APPROXIMATE",
+    "official": "organizers' uncapped Baseline, every request alone and COLD (Q&A 2026-12-10); warm is not an official condition",
+    "ours": "stock vLLM BF16 weights / BF16 KV, no 24 GiB cap, prefix cache off, one request at a time on one long-lived server, same pod and same requests (configs/baseline/ref_bf16_uncapped_cold.yaml, benchmarks/official/single_run.py; final_run_gate.py checks bf16_cold + sequential + same device + same requests). Warm references (R2 / R4 in slo_eval.py) are diagnostics only",
+    "evidence": [
+     "docs/competition_rules.md (official Q&A 2026-12-10 items 1-3)",
+     "benchmarks/evaluation/final_run_gate.py:24-45"
+    ],
+    "unpublished": "the Baseline's server, version and flags; whether 'cold' means a fresh server per request or only no cached prefix"
+   },
+   {
+    "item": "reference values (per-request TTFT / TPOT)",
+    "status": "UNKNOWN",
+    "ours": "measured on our pods; official_like.sensitivity shows the verdict at reference x0.9 / 0.8 / 0.7",
+    "evidence": [
+     "tests/evaluation/test_official_like_validity.py::test_reference_scaling_flips_at_the_expected_multiplier"
+    ],
+    "unpublished": "every value; the reference GPU (rules: 'NVIDIA A100'; whether the 40GB evaluator card)"
+   },
+   {
+    "item": "accuracy baseline (per-request ROUGE-Lsum of BF16 / BF16)",
+    "status": "APPROXIMATE",
+    "official": "A100, Qwen3.5-9B, BF16 weights, BF16 KV (README 평가 기준)",
+    "ours": "the same pod's uncapped BF16 / BF16 cold run of the same requests; greedy outputs can differ between GPUs and batch shapes, so per-request scores of a re-run are not identical",
+    "evidence": [
+     "docs/competition_rules.md (Scoring)"
+    ],
+    "unpublished": "the baseline scores and on which card / software they were measured"
+   }
+  ],
+  "environment": [
+   {
+    "item": "GPU",
+    "status": "APPROXIMATE",
+    "official": "1 x NVIDIA A100 40GB PCIe 4.0 x16, driver 590.48.01 (README; Q&A 2026-12-10)",
+    "ours": "RunPod A100 80GB PCIe pods (driver 595.112.07 on 2026-12-11); never an A100 40GB card",
+    "evidence": [
+     "git:32d6990:results/a100pod/20261211-rc9-core/release-official/pod.json"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "24 GiB GPU memory cap",
+    "status": "APPROXIMATE",
+    "official": "24 GiB including weights, from initialization through the run (Q&A 2026-12-10)",
+    "ours": "NVML sampler on the pod (own peak and device peak, foreign blip of +0.414 GiB noted); launcher sizes from free memory",
+    "evidence": [
+     "benchmarks/evaluation/nvml_sampler.py",
+     "benchmarks/evaluation/final_run_gate.py:55-56"
+    ],
+    "unpublished": "how the cap is measured and enforced"
+   },
+   {
+    "item": "container isolation",
+    "status": "APPROXIMATE",
+    "official": "--cap-drop ALL, no internet, /model read-only (README)",
+    "ours": "dev: docker --cap-drop ALL, read-only /model (run_bench.sh); pods: image-overlay mode without container isolation (no cap-drop, no read-only mount, no cgroup limit)",
+    "evidence": [
+     "git:32d6990:results/a100pod/20261211-rc9-core/release-official/pod.json (note)",
+     "scripts/run_bench.sh"
+    ],
+    "unpublished": "the exact docker run options"
+   },
+   {
+    "item": "host memory",
+    "status": "APPROXIMATE",
+    "official": "512 GiB CPU memory and 512 GiB shm for the container, 1 TB NVMe (Q&A 2026-12-10); README lists 1,024 GiB system memory, 2 x EPYC 7543",
+    "ours": "pod host memory (not the evaluator's)",
+    "evidence": [
+     "docs/competition_rules.md (Q&A item 7)"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "readiness",
+    "status": "APPROXIMATE",
+    "official": "/v1/models and a 1-token generation succeed, ready within 15 minutes (README; Q&A 2026-12-10)",
+    "ours": "benchmarks/evaluation/wait_ready.py: /v1/models + a 1-token streaming completion; artifact_check requires start within 900 s",
+    "evidence": [
+     "benchmarks/evaluation/wait_ready.py"
+    ],
+    "unpublished": "the probe's prompt and timeouts"
+   },
+   {
+    "item": "client host and libraries",
+    "status": "APPROXIMATE",
+    "official": "client connects to the server over 127.0.0.1 (README diagram)",
+    "ours": "client on the pod host next to the server; dev venv aiohttp 3.14.5, transformers 5.20.2, rouge-score 0.1.2, Python 3.13 (pins of client/requirements.txt)",
+    "evidence": [
+     "third_party/official_challenge/2627/client/requirements.txt"
+    ],
+    "unpublished": "the organizers' client host, its load, Python and library versions; wall-clock TTFT/TPOT include client-side event-loop delay"
+   }
+  ],
+  "workload_distribution": [
+   {
+    "item": "public sample workload (60 requests, 10 books, Poisson 0.1 req/s, seed 20261201)",
+    "status": "EXACT",
+    "official": "client/bench.py constants and sample_workloads.generate",
+    "ours": "run with the unmodified client (T1); loadgen --tasks official-sample reproduces its 60 tasks and ids",
+    "evidence": [
+     "docs/evaluation_protocol.md section 4"
+    ],
+    "unpublished": null
+   },
+   {
+    "item": "private evaluation scenario (books, task kinds, request count, arrival process and rate, max_tokens)",
+    "status": "UNKNOWN",
+    "ours": "scenario suite T1-T10 (benchmarks/stress/loadgen.py); none is claimed to be it",
+    "evidence": [
+     "docs/evaluation_protocol.md section 4"
+    ],
+    "unpublished": "everything; sample_workloads.py:1-2: 'The actual evaluation does not consider using these multiple-choice questions as they are'. Fact: v1.3.5 scored 0.045 req/s officially = 42% of the sample's arrival bound (0.108), so the official workload is not the sample's rate / reuse mix"
+   },
+   {
+    "item": "prompt lengths and prefix reuse",
+    "status": "UNKNOWN",
+    "ours": "sample: 1,196,920 prompt tokens over 10 books, 6 requests per book sharing the book prefix; T8 no reuse",
+    "evidence": [
+     "docs/evaluation_protocol.md section 4"
+    ],
+    "unpublished": "length and reuse distribution of the private scenario"
+   }
+  ]
+ }
+}
