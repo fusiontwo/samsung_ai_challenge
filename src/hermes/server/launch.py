@@ -160,7 +160,8 @@ def memory_plan(cfg: dict) -> dict:
     util = budget / total
     max_util = float(h.get("max_gpu_memory_utilization", 0.95))
     util = max(0.05, min(util, max_util))
-    return {"free_GiB": free / GiB, "total_GiB": total / GiB, "cap_GiB": cap_gib, "margin_GiB": margin / GiB,
+    return {"free_GiB": free / GiB, "total_GiB": total / GiB, "cap_GiB": None if cap_gib is None else cap / GiB,
+            "margin_GiB": margin / GiB,
             "budget_GiB": budget / GiB, "driver_reserved_GiB": reserved / GiB,
             "gpu_memory_utilization": round(util - 0.0005, 3)}
 

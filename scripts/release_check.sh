@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Everything that must hold before asking the user to approve a submission. Never pushes.
 # Usage: scripts/release_check.sh IMAGE
-# Env:   CAND_RESULT (official-client result dir of IMAGE ITSELF on an A100: pod_image_bench.sh release mode),
+# Env:   FINAL_SUITE_DIR (q42 results from the exact image on an A100, includes all six required runs),
+#        CAND_RESULT (official-client result dir of IMAGE ITSELF on an A100: pod_image_bench.sh release mode),
 #        REF_RESULT (BF16/BF16 reference of the same task set: accuracy),
 #        SINGLE_RESULT (the SLO reference: per-request single-run values the limits are 10x of. Official definition,
 #        Q&A relayed 2026-12-10: the organizers' Baseline = stock vLLM BF16, NO 24 GiB cap, every request alone and
@@ -29,7 +30,13 @@ step "image validation"
 if "$ROOT/scripts/validate_image.sh" "$IMAGE" > "$OUT/validate.txt" 2>&1; then note "PASS validate-image"; else note "FAIL validate-image (see validate.txt)"; status=1; fi
 
 step "performance gates"
-if [[ -n "${DEV_CONFIG:-}" ]]; then
+if [[ -n "${FINAL_SUITE_DIR:-}" ]]; then
+  img_id=$(docker image inspect -f '{{.Id}}' "$IMAGE" 2>/dev/null)
+  if "$ROOT/.venv/bin/python" "$ROOT/benchmarks/evaluation/final_run_gate.py" --suite "$FINAL_SUITE_DIR" \
+        --image-id "$img_id" --json "$OUT/final_suite.json" > "$OUT/final_suite.txt" 2>&1; then
+    note "PASS A100 final suite"
+  else note "FAIL A100 final suite (see final_suite.txt)"; status=1; fi
+elif [[ -n "${DEV_CONFIG:-}" ]]; then
   note "BLOCKED gates: DEV_CONFIG set (non-A100 host) - this check cannot release"; status=1
 elif [[ -n "${CAND_RESULT:-}" && -n "${REF_RESULT:-}" && -n "${SINGLE_RESULT:-}" ]]; then
   gpu=$(python3 -c "import json;print(json.load(open('$CAND_RESULT/gpu_mem.json'))['device'])" 2>/dev/null)

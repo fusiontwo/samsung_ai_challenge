@@ -10,6 +10,7 @@
 # Usage: scripts/runpod/pod_image_bench.sh [options] DIR OUT_DIR [client]
 #   DIR      bundle of scripts/release/image_manifest.py, already applied with image_overlay_apply.sh
 #   client   official (default) | single[:args] | stress:<loadgen args> | streamprobe:<ids> | micro[:cases]
+#            | timeline:<loadgen args> (requires a profiler config, diagnostics only)
 #            | none (start + readiness + feature check only: the start-up / fidelity probe)
 # Options:
 #   --warm          keep the JIT caches of the previous start (default: cold = fresh-container cache state)
@@ -52,7 +53,8 @@ if [[ -n "$CONFIG" ]]; then
 fi
 case "$CLIENT" in
   official|single|single:*|stress:*|streamprobe:*|micro|micro:*|none) ;;
-  *) echo "IMAGE BENCH FAIL unknown client $CLIENT (profiler clients need a profiler config: use pod_bench.sh)" >&2; exit 2 ;;
+  timeline:*) [[ -n "$CONFIG" && $TRACE -eq 1 ]] || { usage >&2; exit 2; } ;;
+  *) echo "IMAGE BENCH FAIL unknown client $CLIENT" >&2; exit 2 ;;
 esac
 DIR="$(cd "$DIR" && pwd)"
 mkdir -p "$OUT" || exit 2
@@ -226,6 +228,18 @@ case "$CLIENT" in
     # shellcheck disable=SC2086
     "$PY" "$ROOT/benchmarks/stress/loadgen.py" --base-url "http://127.0.0.1:${PORT}" \
       --tokenizer "$MODEL_DIR" --out "$OUT" ${CLIENT#stress:} 2>&1 | tee "$OUT/client.log" ;;
+  timeline:*)
+    # Profile from before the unchanged loadgen starts to after its final response.
+    curl -fsS --max-time 45 -X POST "http://127.0.0.1:${PORT}/start_profile" || fail "start_profile failed"
+    # shellcheck disable=SC2086
+    "$PY" "$ROOT/benchmarks/stress/loadgen.py" --base-url "http://127.0.0.1:${PORT}" \
+      --tokenizer "$MODEL_DIR" --out "$OUT" ${CLIENT#timeline:} 2>&1 | tee "$OUT/client.log"
+    status=$?
+    curl -fsS --max-time 150 -X POST "http://127.0.0.1:${PORT}/stop_profile" || fail "stop_profile failed"
+    [[ $status -eq 0 && -s "$OUT/summary.json" ]] || fail "timeline loadgen failed"
+    mv "$OUT/summary.json" "$OUT/summary_profiled.json"
+    echo '{"overall":{"note":"full T2 timeline, diagnostic only"}}' > "$OUT/summary.json"
+    ;;
   streamprobe:*)
     "$PY" "$ROOT/benchmarks/official/stream_probe.py" --base-url "http://127.0.0.1:${PORT}" \
       --tokenizer "$MODEL_DIR" --out "$OUT" --ids "${CLIENT#streamprobe:}" 2>&1 | tee "$OUT/client.log"

@@ -62,18 +62,45 @@ def evaluate(candidate: Path, reference: Path, image_id: str, cold: bool) -> dic
             "artifact": art, "peak_device_GiB": dev_peak, "sensitivity": sensitivity}
 
 
+SUITE = {
+    "release-official": "release-ref",
+    "release-burst": "release-ref",
+    "release-burst-repeat": "release-ref",
+    "release-returning": "release-ref",
+    "release-no-reuse": "release-no-reuse-ref",
+    "release-holdout": "release-holdout-ref",
+}
+
+
+def check_run(candidate: Path, reference: Path, image_id: str, cold: bool) -> dict:
+    try:
+        return evaluate(candidate, reference, image_id, cold)
+    except (OSError, ValueError, KeyError) as e:
+        return {"verdict": "NOT MEASURED", "error": str(e)}
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("candidate", type=Path)
-    p.add_argument("reference", type=Path)
+    p.add_argument("candidate", type=Path, nargs="?")
+    p.add_argument("reference", type=Path, nargs="?")
     p.add_argument("--image-id", required=True)
     p.add_argument("--cold", action="store_true")
+    p.add_argument("--suite", type=Path)
     p.add_argument("--json", type=Path, required=True)
     a = p.parse_args()
-    try:
-        record = evaluate(a.candidate, a.reference, a.image_id, a.cold)
-    except (OSError, ValueError, KeyError) as e:
-        record = {"verdict": "NOT MEASURED", "error": str(e)}
+    if a.suite:
+        if a.candidate or a.reference or a.cold:
+            p.error("--suite uses the fixed workload and cold-start requirements")
+        runs = {name: check_run(a.suite / name, a.suite / reference, a.image_id, name == "release-official")
+                for name, reference in SUITE.items()}
+        record = {"verdict": "PASS" if all(r["verdict"] == "PASS" for r in runs.values()) else "FAIL",
+                  "image": a.image_id, "runs": runs}
+        for name, run in runs.items():
+            print(name, run["verdict"], " ".join(k for k, v in run.get("checks", {}).items() if v == "FAIL"))
+    else:
+        if not a.candidate or not a.reference:
+            p.error("provide the candidate and reference directories or --suite")
+        record = check_run(a.candidate, a.reference, a.image_id, a.cold)
     a.json.write_text(json.dumps(record, indent=2) + "\n")
     print(record["verdict"], " ".join(f"{k}={v}" for k, v in record.get("checks", {}).items()), record.get("error", ""))
     return 0 if record["verdict"] == "PASS" else 1

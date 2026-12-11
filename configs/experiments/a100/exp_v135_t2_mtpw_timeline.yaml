@@ -1,0 +1,14 @@
+# Diagnostic run over all 60 T2 requests. Full-size trace stays on the pod.
+extends: exp_v134_mtpw.yaml
+name: exp-v135-t2-mtpw-timeline
+vllm_args:
+  profiler_config:
+    profiler: torch
+    torch_profiler_dir: /tmp/hermes-t2-timeline
+    torch_profiler_with_stack: false
+    torch_profiler_with_flops: false
+    torch_profiler_record_shapes: false
+    torch_profiler_activities: ["CPU", "CUDA"]
+    ignore_frontend: true
+hermes:
+  dev_only: true

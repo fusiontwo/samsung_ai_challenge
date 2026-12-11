@@ -53,17 +53,30 @@ reference() {
 irun release-official "$CAND" official
 ok_in_ledger release-official || exit 3
 reference release-ref single || exit 3
-gate release-official release-ref --cold || exit 4
-
-measure release-burst release-ref "stress:--scenario t2-burst" --warm || exit 4
-measure release-burst-repeat release-ref "stress:--scenario t2-burst" --warm || exit 4
-measure release-returning release-ref "stress:--scenario t5-interleave" --warm || exit 4
-
-NR="stress:--scenario t8-overload"
-reference release-no-reuse-ref "$NR --arrival closed --concurrency 1" || exit 3
-measure release-no-reuse release-no-reuse-ref "$NR" --warm || exit 4
+suite_failed=0
+gate release-official release-ref --cold || suite_failed=1
+if [[ $(.venv/bin/python -c 'import json,sys; a=json.load(open(sys.argv[1])); print(a.get("checks", {}).get("memory_official"))' \
+       "$OUT/release-official/final_gate.json") != PASS ]]; then
+  _l note q42 - - STOP "official image memory gate failed or is missing"
+  exit 4
+fi
+measure release-burst release-ref "stress:--scenario t2-burst" --warm || suite_failed=1
 
 H10="stress:--scenario t10-holdout"
-reference release-holdout-ref "$H10 --arrival closed --concurrency 1" || exit 3
-measure release-holdout release-holdout-ref "$H10" --warm || exit 4
-_l note q42 - - PASS "six runs passed after $(elapsed_min) min on image $ID"
+if reference release-holdout-ref "$H10 --arrival closed --concurrency 1"; then
+  measure release-holdout release-holdout-ref "$H10" --warm || suite_failed=1
+else
+  suite_failed=1
+fi
+
+NR="stress:--scenario t8-overload"
+if reference release-no-reuse-ref "$NR --arrival closed --concurrency 1"; then
+  measure release-no-reuse release-no-reuse-ref "$NR" --warm || suite_failed=1
+else
+  suite_failed=1
+fi
+
+measure release-returning release-ref "stress:--scenario t5-interleave" --warm || suite_failed=1
+measure release-burst-repeat release-ref "stress:--scenario t2-burst" --warm || suite_failed=1
+_l note q42 - - "$([[ $suite_failed == 0 ]] && echo PASS || echo FAIL)" "suite finished after $(elapsed_min) min on image $ID"
+exit "$suite_failed"
