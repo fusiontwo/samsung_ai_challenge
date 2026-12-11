@@ -1,0 +1,234 @@
+{
+  "candidate": "/tmp/hermes-hx-release-cont/results/a100pod/20261211-final-cont/release-holdout",
+  "reference": "/tmp/hermes-hx-release-cont/results/a100pod/20261211-final-cont/release-holdout-ref",
+  "image": "sha256:80fb61e9302f23ca2330b3046916e48dccd4a604bffda9bf244d6407364c8209",
+  "gpu": "NVIDIA A100 80GB PCIe, 81920 MiB, 595.112.13",
+  "checks": {
+    "reference": "PASS",
+    "artifact": "PASS",
+    "cold_start": "PASS",
+    "features": "PASS",
+    "errors": "PASS",
+    "accuracy_official": "PASS",
+    "accuracy_internal": "PASS",
+    "slo_official": "PASS",
+    "slo_internal_7x": "PASS",
+    "sensitivity_0.8x": "PASS",
+    "memory_official": "PASS",
+    "memory_internal": "PASS",
+    "runtime_triton_jit": "PASS"
+  },
+  "verdict": "PASS",
+  "official": {
+    "candidate": "/tmp/hermes-hx-release-cont/results/a100pod/20261211-final-cont/release-holdout",
+    "reference": "/tmp/hermes-hx-release-cont/results/a100pod/20261211-final-cont/release-holdout-ref",
+    "single_run": "/tmp/hermes-hx-release-cont/results/a100pod/20261211-final-cont/release-holdout-ref",
+    "thresholds": {
+      "mean_ratio": 0.95,
+      "min_ratio": 0.6,
+      "slo_factor": 10.0,
+      "mem_cap_gib": 24.0
+    },
+    "req_throughput": 0.0883,
+    "output_tok_throughput": 13.9,
+    "num_errors": 0,
+    "mean_ratio": 1.0006,
+    "min_ratio": 0.9379,
+    "min_ratio_id": "en_sum/36/0",
+    "peak_gpu_GiB": 23.115,
+    "peak_gpu_excl_foreign_GiB": 22.734,
+    "foreign_events": 1,
+    "slo": {
+      "status": "PASS",
+      "violations": [],
+      "unchecked": []
+    },
+    "worst_ttft_ratio": [
+      1.691,
+      "en_sum/89/0"
+    ],
+    "worst_tpot_ratio": [
+      5.0,
+      "en_sum_blank/89/1"
+    ],
+    "checks": {
+      "errors": true,
+      "mean_accuracy": true,
+      "min_accuracy": true,
+      "slo": true,
+      "memory": true
+    },
+    "features": {
+      "verdict": "ALL_ACTIVE",
+      "not_active": []
+    },
+    "measures_its_config": true,
+    "verdict": "VALID"
+  },
+  "internal": {
+    "candidate": "/tmp/hermes-hx-release-cont/results/a100pod/20261211-final-cont/release-holdout",
+    "reference": "/tmp/hermes-hx-release-cont/results/a100pod/20261211-final-cont/release-holdout-ref",
+    "single_run": "/tmp/hermes-hx-release-cont/results/a100pod/20261211-final-cont/release-holdout-ref",
+    "thresholds": {
+      "mean_ratio": 0.98,
+      "min_ratio": 0.8,
+      "slo_factor": 7.0,
+      "mem_cap_gib": 23.5
+    },
+    "req_throughput": 0.0883,
+    "output_tok_throughput": 13.9,
+    "num_errors": 0,
+    "mean_ratio": 1.0006,
+    "min_ratio": 0.9379,
+    "min_ratio_id": "en_sum/36/0",
+    "peak_gpu_GiB": 23.115,
+    "peak_gpu_excl_foreign_GiB": 22.734,
+    "foreign_events": 1,
+    "slo": {
+      "status": "PASS",
+      "violations": [],
+      "unchecked": []
+    },
+    "worst_ttft_ratio": [
+      1.691,
+      "en_sum/89/0"
+    ],
+    "worst_tpot_ratio": [
+      5.0,
+      "en_sum_blank/89/1"
+    ],
+    "checks": {
+      "errors": true,
+      "mean_accuracy": true,
+      "min_accuracy": true,
+      "slo": true,
+      "memory": true
+    },
+    "features": {
+      "verdict": "ALL_ACTIVE",
+      "not_active": []
+    },
+    "measures_its_config": true,
+    "verdict": "VALID"
+  },
+  "artifact": {
+    "ok": true,
+    "problems": [],
+    "notes": [],
+    "facts": {
+      "mode": "image-overlay",
+      "image_id": "sha256:80fb61e9302f23ca2330b3046916e48dccd4a604bffda9bf244d6407364c8209",
+      "startup_s": 130,
+      "trace": false,
+      "config_name": "v1.3.5-rc1-prewarm",
+      "model_ro": "not enforceable as root",
+      "runas": "root",
+      "site_drift": 0
+    }
+  },
+  "peak_device_GiB": 23.115,
+  "sensitivity": {
+    "1.0": {
+      "ttft_multiplier": 1.0,
+      "tpot_multiplier": 1.0,
+      "num_requests": 54,
+      "ttft_pass": 54,
+      "tpot_pass": 54,
+      "joint_pass": 54,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 1.691,
+      "tpot_max": 5.0,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 2.811,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.9": {
+      "ttft_multiplier": 0.9,
+      "tpot_multiplier": 0.9,
+      "num_requests": 54,
+      "ttft_pass": 54,
+      "tpot_pass": 54,
+      "joint_pass": 54,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 1.879,
+      "tpot_max": 5.556,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 3.124,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.8": {
+      "ttft_multiplier": 0.8,
+      "tpot_multiplier": 0.8,
+      "num_requests": 54,
+      "ttft_pass": 54,
+      "tpot_pass": 54,
+      "joint_pass": 54,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 2.114,
+      "tpot_max": 6.25,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 3.514,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.7": {
+      "ttft_multiplier": 0.7,
+      "tpot_multiplier": 0.7,
+      "num_requests": 54,
+      "ttft_pass": 54,
+      "tpot_pass": 54,
+      "joint_pass": 54,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 2.416,
+      "tpot_max": 7.143,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 4.016,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.6": {
+      "ttft_multiplier": 0.6,
+      "tpot_multiplier": 0.6,
+      "num_requests": 54,
+      "ttft_pass": 54,
+      "tpot_pass": 54,
+      "joint_pass": 54,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 2.819,
+      "tpot_max": 8.333,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 4.685,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.5": {
+      "ttft_multiplier": 0.5,
+      "tpot_multiplier": 0.5,
+      "num_requests": 54,
+      "ttft_pass": 54,
+      "tpot_pass": 54,
+      "joint_pass": 54,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 3.382,
+      "tpot_max": 10.0,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 5.622,
+      "pass_excl_tiny_tpot": true
+    }
+  }
+}

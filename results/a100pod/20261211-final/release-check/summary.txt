@@ -1,0 +1,5 @@
+PASS tests
+PASS git clean @ 729bfe9
+PASS image built from HEAD (729bfe9f9baba6e45b77fd4b9a65c93d6ffeda98)
+PASS validate-image
+FAIL A100 final suite (see final_suite.txt)

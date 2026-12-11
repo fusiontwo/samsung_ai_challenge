@@ -2,10 +2,10 @@
 """SLO evaluation of one run against several single-run latency references (2026-12-10, after v1.3.0 failed the
 official evaluation on SLO).
 
-Why a second tool next to gates.py: gates.py answers "VALID or not against ONE reference". The official reference is
-not published (cold or warm prefix cache, which server, which GPU), and the organizers report an SLO *attainment*
-(share of requests that meet both limits). This tool reports, for every reference given, what the official client's
-definitions yield:
+gates.py checks validity against one reference. This tool reports the share of requests that meet both limits and
+the sensitivity to reference speed. The organizers confirmed uncapped, single-request cold runs. Their actual
+per-request values and exact configuration are unpublished. For every supplied reference, this tool applies the
+official client's definitions:
 
   TTFT_i = first non-empty text chunk - request sent          (client wall clock)
   TPOT_i = (stream end - first text) / (output_tokens_i - 1)   (undefined when output_tokens_i <= 1; the client counts
@@ -17,9 +17,9 @@ Reference kinds (docs/forensics/v130_official_failure/README.md):
   R2 BF16 warm      same server, the exact prefix already cached (sequential single run)
   R3 candidate cold the candidate server itself, cold
   R4 candidate warm the candidate server itself, warm
-Which of them the evaluator uses is NOT published: nothing here is an official verdict. "valid_qps" is the raw QPS
-when every request meets both limits of that reference and there is no error, else 0. "goodput" (requests that meet
-the limits / duration) is an internal diagnostic: a run with a partial attainment is not valid.
+R1 is the official-like proxy. R2 through R4 are diagnostics. "valid_qps" in this latency report is the raw QPS
+when every request meets both limits of that reference and there is no error, else 0. Use gates.py to check accuracy,
+memory and feature fidelity as well. "goodput" (requests that meet the limits / duration) measures partial attainment.
 
 A second, HYPOTHETICAL reading is reported as `global_mean`: one limit per metric = factor x the mean of the reference
 values over the workload (the rule text says "10x each metric"). Diagnostic only.

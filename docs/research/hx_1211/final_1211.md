@@ -5,6 +5,9 @@
 | rc11 | A100 80GB PCIe | T2, 60건 동시 도착 | 0.2537 | 0.2537 | 60/60 | 8.32× | 7.75× | 1.001 / 0.941 | 22.75 GiB |
 | MTP-W 설정의 대조군 | A100 80GB PCIe | 같은 T2 | 0.2497 | 0.2497¹ | 60/60 | 8.380× | 3.358× | 1.0023 / 0.9090 | 22.785 GiB |
 | MTP-W | A100 80GB PCIe | 같은 T2 | 0.2844 | 0.2844¹ | 60/60 | 7.697× | 3.143× | 1.0019 / 0.8547 | 23.277 GiB |
+| v1.3.5-rc1 | A100 80GB PCIe | 공식 공개 샘플 | 0.1082 | 0 | 59/60 | 2.918× | 11.600× | 1.0034 / 0.9335 | 23.115 GiB |
+| v1.3.5-rc1 | A100 80GB PCIe | 독립 홀드아웃 T10 | 0.0883 | 0.0883 | 54/54 | 1.691× | 5.000× | 1.0006 / 0.9379 | 23.115 GiB |
+| v1.3.5-rc1 | A100 80GB PCIe | Prefix 재사용 없는 지속 부하 T8 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 
 ¹ 각 요청을 단독 cold 실행한 동일 Pod BF16/BF16 Official-like Proxy Reference로 평가했다. 이 실험의 Reference에는 24 GiB 상한을 적용하지 않았으며 실험 당시 legacy 구성의 39 GiB 예산이 남아 있었다. 이후 검증 구성에서 이 예산을 제거했다. v1.3.0의 공식 57%를 일으킨 상세 실행 조건은 확인되지 않았다.
 
@@ -102,4 +105,32 @@ Device offset을 쓰는 수정은 RTX 5080 CUDA Graph 모드에서 기능만 검
 
 공개 샘플은 554.50초에 60건을 오류 없이 마쳤다. Raw QPS 0.1082, GPU 전체 peak 23.115 GiB, 빈 캐시 기동 286초, 런타임 Triton cache 항목 193→193이다. 동일 Pod에서 단독 cold BF16/BF16 reference 60건을 확보했다. 평균 및 최저 정확도 비율은 100.34%와 93.35%이며 최악 TTFT는 2.918×다. 출력 4토큰인 요청에서 TPOT 5.8ms가 reference 0.5ms의 11.600×에 해당해 10× SLO는 59/60, Valid QPS는 0이다. Reference 0.8×는 59/60, 0.7×는 58/60이다. [요청별 판정](../../../results/a100pod/20261211-final/release-official/request_slo.csv), [공개 샘플 Release Gate](../../../results/a100pod/20261211-final/release-official/final_gate.json)
 
-첫 Pod에서 Gate 실행 인자에 여분의 문자 하나가 있어 자동 평가가 중단되고 Pod가 종료됐다. 확보된 두 실행으로 동일 Gate를 로컬에서 재계산했다. 남은 승인 시간에는 같은 이미지로 독립 Holdout, 무재사용 지속 부하, T2를 검증한다. 새 Pod의 각 결과는 그 Pod에서 따로 측정한 cold reference로 판정한다.
+이 요청에서 첫 응답 텍스트부터 client 수신 완료까지는 17.4ms였다. 같은 reference에서 10× 허용 구간은 15.0ms, 0.8× 조건에서는 12.0ms다. 앞의 5토큰 타임스탬프는 별도 요청에서 얻었다. 그 계측으로 이번 4토큰 요청의 2.4ms 초과분을 특정 GPU 단계나 CPU 구간에 귀속할 수 없다.
+
+첫 Pod에서 Gate 실행 인자에 여분의 문자 하나가 있어 자동 평가가 중단되고 Pod가 종료됐다. 확보된 두 실행으로 동일 Gate를 로컬에서 재계산했다. 남은 승인 시간에 같은 이미지로 독립 Holdout과 무재사용 지속 부하를 실행했다. T2의 최종 이미지 재측정은 시작하지 못했다.
+
+## 독립 홀드아웃
+
+고정 seed 303의 T10에 포함된 책 10권 중 모델 최대 문맥을 넘는 281,330토큰 책 한 권을 기존 workload 규칙에 따라 제외했다. 나머지 9권의 54건은 동일 입력과 생성 설정으로 A100 80GB PCIe의 동일 Pod에서 짝지었다. BF16 cold 단독 reference는 1,620.11초, v1.3.5-rc1은 포아송 도착 구간 598.332초를 포함해 611.32초였다. 오류는 0건이다. SLO는 10×, reference 0.8×와 0.7×에서 모두 54/54였다. Triton 항목은 요청 전후 202개였고 GPU 전체 peak는 23.115 GiB였다. [요청별 판정](../../../results/a100pod/20261211-final/release-holdout/request_slo.csv), [홀드아웃 Gate](../../../results/a100pod/20261211-final/release-holdout/final_gate.json)
+
+## Prefix 재사용 없는 지속 부하와 최종 판정
+
+22건, 입력 총 2,756,743토큰의 T8에서 BF16 cold reference는 514.51초에 오류 없이 끝났다. 후보에는 158.697초 동안 22건을 공급했다. Pod 종료 직전인 13:10:35 KST, 엔진에 7건이 capacity 사유로 대기했고 1건이 실행 중이었다. 약 13분 동안 후보가 계산한 prompt 토큰은 1,377,378개였다. 장치와 호스트의 prefix 재사용, H2D 복원, preemption은 모두 0이었다. 세 시점의 KV 사용률은 83.0%, 87.9%, 55.4%였다. 직전 로그의 생성 속도는 7.1–8.7토큰/초, 순간 GPU 활용률은 100%였다. 예정 도착 시각에 요청별 10× reference TTFT를 더한 마지막 마감은 도착 시작 후 506.699초였다. 이 값과 종료 직전 대기열은 해당 부하의 TTFT 위험을 보여준다. 전체 클라이언트 결과가 없으므로 개별 SLO 판정, QPS, 전체 peak는 `NOT MEASURED`다. [엔진 계측](../../../results/a100pod/20261211-final/release-no-reuse/engine_snapshots.txt), [cold reference 요약](../../../results/a100pod/20261211-final/release-no-reuse/cold_reference_summary.json)
+
+| Release Gate | 결과 | 근거 |
+|---|---|---|
+| Rules | PASS | 문서화한 BF16·INT8 KV 및 허용 실행 경로. 규정 확인이 필요한 MTP-W는 연구 이미지에만 적용. |
+| Functional | PASS | 완료한 공개 샘플 60건과 독립 홀드아웃 54건에서 오류 0건. |
+| Accuracy | PASS | 완료한 두 workload에서 평균과 개별 정확도 통과. |
+| SLO | FAIL | 공개 샘플의 4토큰 응답에서 TPOT 11.600×. |
+| Robustness | FAIL | 공개 샘플에서 0.8× 59/60, 0.7× 58/60. |
+| Memory | PASS | 완료한 두 workload와 공개 샘플 기동에서 장치 전체 peak 23.115 GiB. |
+| Compilation | PASS | 완료한 두 workload에서 요청 중 Triton cache 항목 증가 0개. |
+| Generalization | NOT MEASURED | 독립 홀드아웃 PASS. T8 후보 미완료, T5와 최종 이미지의 T2 미실행. |
+| Artifact | PASS | 동일 OCI 이미지 ID, 레이어 해시, entrypoint와 원본 설정 확인. A100은 레이어 적용 방식이었으며 Docker의 별도 격리는 RTX 5080에서 검증. |
+| Startup | PASS | A100 빈 캐시 기동 286초. |
+| Submission | BLOCKED | `make release-check` 성능 Gate FAIL. Git remote 및 GHCR push 없음. |
+
+최종 이미지의 동일 T2 Valid QPS는 미측정이며 0.8 QPS 목표는 미달성이다. 가장 빠른 연구 실행도 210.99초로 75초에서 135.99초를 더 줄여야 한다. T2에서 분리한 가장 큰 세 구간은 Prefill 포함 단계의 Dense 74.163초, Full Attention Prefill 61.412초, Decode 전용 Dense 49.077초다. MTP-W는 별도 Decode를 줄였으며 Prefill FLOP 절감과 하드웨어 HBM 읽기 감소는 실측되지 않았다. 새 exact 경로의 동기 복사 제거 수정도 A100 end-to-end 효과는 미측정이다. [최종 suite 판정](../../../results/a100pod/20261211-final/release-check/final_suite.txt)
+
+승인 시간 210분 중 약 199분 27초를 사용했다. $2.09/h 기준 GPU 사용료 추정은 $6.95이며 최종 검증에 약 107분 41초를 사용했다. 마지막 Pod는 13:10:54 KST에 종료했다. 40GB PCIe 재고는 확보하지 못했다.

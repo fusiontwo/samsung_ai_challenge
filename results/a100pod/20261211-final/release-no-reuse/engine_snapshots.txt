@@ -1,0 +1,94 @@
+# Read-only engine snapshot 2026-12-11T04:06:28.241719+00:00
+vllm:kv_offload_total_bytes_total{engine="0",model_name="submission",transfer_type="CPU_to_GPU"} 0.0
+vllm:kv_offload_total_bytes_total{engine="0",model_name="submission",transfer_type="GPU_to_CPU"} 2.0659617792e+010
+vllm:num_requests_running{engine="0",model_name="submission"} 2.0
+vllm:num_requests_waiting{engine="0",model_name="submission"} 9.0
+vllm:num_requests_waiting_by_reason{engine="0",model_name="submission",reason="capacity"} 9.0
+vllm:num_requests_waiting_by_reason{engine="0",model_name="submission",reason="deferred"} 0.0
+vllm:num_preemptions_total{engine="0",model_name="submission"} 0.0
+vllm:prompt_tokens_total{engine="0",model_name="submission"} 1.116797e+06
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="device"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="host"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="p2p"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="disk"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="external_unspecified"} 0.0
+vllm:generation_tokens_total{engine="0",model_name="submission"} 2301.0
+vllm:request_success_total{engine="0",finished_reason="stop",model_name="submission"} 11.0
+vllm:request_success_total{engine="0",finished_reason="length",model_name="submission"} 1.0
+vllm:request_success_total{engine="0",finished_reason="abort",model_name="submission"} 0.0
+vllm:request_success_total{engine="0",finished_reason="error",model_name="submission"} 0.0
+vllm:request_success_total{engine="0",finished_reason="repetition",model_name="submission"} 0.0
+
+# Read-only engine snapshot 2026-12-11T04:08:18.944531+00:00
+vllm:kv_offload_total_bytes_total{engine="0",model_name="submission",transfer_type="CPU_to_GPU"} 0.0
+vllm:kv_offload_total_bytes_total{engine="0",model_name="submission",transfer_type="GPU_to_CPU"} 2.3263838208e+010
+vllm:num_requests_running{engine="0",model_name="submission"} 2.0
+vllm:num_requests_waiting{engine="0",model_name="submission"} 8.0
+vllm:num_requests_waiting_by_reason{engine="0",model_name="submission",reason="capacity"} 8.0
+vllm:num_requests_waiting_by_reason{engine="0",model_name="submission",reason="deferred"} 0.0
+vllm:kv_cache_usage_perc{engine="0",model_name="submission"} 0.8304498269896194
+vllm:num_preemptions_total{engine="0",model_name="submission"} 0.0
+vllm:prompt_tokens_total{engine="0",model_name="submission"} 1.232942e+06
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="device"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="host"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="p2p"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="disk"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="external_unspecified"} 0.0
+vllm:generation_tokens_total{engine="0",model_name="submission"} 3450.0
+vllm:request_success_total{engine="0",finished_reason="stop",model_name="submission"} 12.0
+vllm:request_success_total{engine="0",finished_reason="length",model_name="submission"} 1.0
+vllm:request_success_total{engine="0",finished_reason="abort",model_name="submission"} 0.0
+vllm:request_success_total{engine="0",finished_reason="error",model_name="submission"} 0.0
+vllm:request_success_total{engine="0",finished_reason="repetition",model_name="submission"} 0.0
+
+# Read-only engine snapshot 2026-12-11T04:09:45.053362+00:00
+vllm:kv_offload_total_bytes_total{engine="0",model_name="submission",transfer_type="CPU_to_GPU"} 0.0
+vllm:kv_offload_total_bytes_total{engine="0",model_name="submission",transfer_type="GPU_to_CPU"} 2.5487867904e+010
+vllm:num_requests_running{engine="0",model_name="submission"} 2.0
+vllm:num_requests_waiting{engine="0",model_name="submission"} 7.0
+vllm:num_requests_waiting_by_reason{engine="0",model_name="submission",reason="capacity"} 7.0
+vllm:num_requests_waiting_by_reason{engine="0",model_name="submission",reason="deferred"} 0.0
+vllm:kv_cache_usage_perc{engine="0",model_name="submission"} 0.8788927335640139
+vllm:num_preemptions_total{engine="0",model_name="submission"} 0.0
+vllm:prompt_tokens_total{engine="0",model_name="submission"} 1.377378e+06
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="device"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="host"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="p2p"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="disk"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="external_unspecified"} 0.0
+vllm:generation_tokens_total{engine="0",model_name="submission"} 4156.0
+vllm:request_success_total{engine="0",finished_reason="stop",model_name="submission"} 13.0
+vllm:request_success_total{engine="0",finished_reason="length",model_name="submission"} 1.0
+vllm:request_success_total{engine="0",finished_reason="abort",model_name="submission"} 0.0
+vllm:request_success_total{engine="0",finished_reason="error",model_name="submission"} 0.0
+vllm:request_success_total{engine="0",finished_reason="repetition",model_name="submission"} 0.0
+(APIServer pid=5506) INFO 12-11 04:09:09 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 7.1 tokens/s, Running: 2 reqs, Waiting: 7 reqs, GPU KV cache usage: 76.8%, Prefix cache hit rate: 0.0%, External prefix cache hit rate: 0.0%
+(APIServer pid=5506) INFO 12-11 04:09:19 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 7.2 tokens/s, Running: 2 reqs, Waiting: 7 reqs, GPU KV cache usage: 80.3%, Prefix cache hit rate: 0.0%, External prefix cache hit rate: 0.0%
+(APIServer pid=5506) INFO 12-11 04:09:29 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 8.5 tokens/s, Running: 2 reqs, Waiting: 7 reqs, GPU KV cache usage: 83.7%, Prefix cache hit rate: 0.0%, External prefix cache hit rate: 0.0%
+(APIServer pid=5506) INFO 12-11 04:09:39 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 8.7 tokens/s, Running: 2 reqs, Waiting: 7 reqs, GPU KV cache usage: 86.5%, Prefix cache hit rate: 0.0%, External prefix cache hit rate: 0.0%
+100 %, 22481 MiB
+
+# Read-only engine snapshot 2026-12-11T04:10:35.325199+00:00
+vllm:kv_offload_total_bytes_total{engine="0",model_name="submission",transfer_type="CPU_to_GPU"} 0.0
+vllm:kv_offload_total_bytes_total{engine="0",model_name="submission",transfer_type="GPU_to_CPU"} 2.6175832064e+010
+vllm:num_requests_running{engine="0",model_name="submission"} 1.0
+vllm:num_requests_waiting{engine="0",model_name="submission"} 7.0
+vllm:num_requests_waiting_by_reason{engine="0",model_name="submission",reason="capacity"} 7.0
+vllm:num_requests_waiting_by_reason{engine="0",model_name="submission",reason="deferred"} 0.0
+vllm:kv_cache_usage_perc{engine="0",model_name="submission"} 0.5536332179930796
+vllm:num_preemptions_total{engine="0",model_name="submission"} 0.0
+vllm:prompt_tokens_total{engine="0",model_name="submission"} 1.377378e+06
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="device"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="host"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="p2p"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="disk"} 0.0
+vllm:prompt_tokens_cached_by_source_total{engine="0",model_name="submission",source="external_unspecified"} 0.0
+vllm:generation_tokens_total{engine="0",model_name="submission"} 4157.0
+vllm:request_success_total{engine="0",finished_reason="stop",model_name="submission"} 14.0
+vllm:request_success_total{engine="0",finished_reason="length",model_name="submission"} 1.0
+vllm:request_success_total{engine="0",finished_reason="abort",model_name="submission"} 0.0
+vllm:request_success_total{engine="0",finished_reason="error",model_name="submission"} 0.0
+vllm:request_success_total{engine="0",finished_reason="repetition",model_name="submission"} 0.0
+2026-12-11T03:45:30Z	analyse	release-holdout-gate	-	release-holdout-ref	PASS	PASS reference=PASS artifact=PASS cold_start=PASS features=PASS errors=PASS accuracy_official=PASS accuracy_inter
+2026-12-11T03:55:27Z	run	release-no-reuse-ref	image:v1.3.5-rc1 --warm --config /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml	stress:--scenario t8-overload --arrival closed --conc
+100 %, 22481 MiB
