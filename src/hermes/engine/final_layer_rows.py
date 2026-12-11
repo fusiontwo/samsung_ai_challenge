@@ -41,8 +41,12 @@ def install(log=print) -> None:
             indices = getattr(md, "_hermes_final_layer_rows", None)
             if indices is None:
                 # The non-speculative sampler consumes the last row of each request. Preserve the full
-                # output shape for the runner, and leave every row of the earlier KV write intact.
-                indices = (starts[1:md.hermes_num_reqs + 1] - 1).to(device=x.device, dtype=torch.long)
+                # output shape for the runner. Build indices from the runner's device-side offsets:
+                # copying indices from the host here would synchronize every preceding layer.
+                starts_gpu = md.query_start_loc
+                if starts_gpu.device != x.device:
+                    return None
+                indices = starts_gpu[1:md.hermes_num_reqs + 1].to(dtype=torch.long) - 1
                 md._hermes_final_layer_rows = indices
             if first_compact:
                 log("final_layer_rows: compacted O projection and FFN (%d -> %d rows)", x.shape[0], indices.numel())
