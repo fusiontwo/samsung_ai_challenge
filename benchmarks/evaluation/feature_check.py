@@ -37,6 +37,8 @@ FEATURES = {
     "HERMES_FE_TOK": (ON, r"fe_tok: installed", [r"fe_tok:? not installed|fe_tok NOT installed"],
                       [r"fe_tok: fallback after", r"fe_tok: disabled for this tokenizer"]),
     "HERMES_API_FLUSH": (ON, r"api_flush: installed", [r"api_flush NOT installed"], [r"api_flush: disabled after"]),
+    "HERMES_DETOK_TAIL": (lambda v: str(v).isdigit() and int(v) > 0, r"detok_tail: installed",
+                          [r"detok_tail NOT installed"], [r"detok_tail: disabled after"]),
     "HERMES_PREFIX_DEFER": (ON, r"prefix_defer installed", [], []),
     "HERMES_PREFIX_PIN": (ON, r"prefix_defer: junction pin on", [], []),
     "HERMES_HOSTKV_PRIVATE": (ON, r"host KV tier uses a private pinned tensor", [r"host KV tier.*NOT"], []),

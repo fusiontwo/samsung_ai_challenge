@@ -94,6 +94,13 @@ def register() -> None:
             api_flush.install(log=_log)
         except Exception as e:  # noqa: BLE001
             _log("plugin: api_flush NOT installed (%s: %s)", type(e).__name__, e)
+    if int(os.environ.get("HERMES_DETOK_TAIL", "0") or 0) > 0:
+        # DETOK-TAIL: the decode stream is primed with the last K prompt tokens (src/hermes/engine/detok_tail.py)
+        try:
+            from hermes.engine import detok_tail
+            detok_tail.install(log=_log)
+        except Exception as e:  # noqa: BLE001
+            _log("plugin: detok_tail NOT installed (%s: %s)", type(e).__name__, e)
     if os.environ.get("HERMES_PREFIX_DEFER", "0") == "1":
         from hermes.scheduler import prefix_defer
         prefix_defer.install()

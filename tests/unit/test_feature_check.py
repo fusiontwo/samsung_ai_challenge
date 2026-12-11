@@ -161,3 +161,12 @@ def test_lldce_that_disabled_itself_is_a_mismatch():
     r = fc.check(log(ACTIVE + EMB_OK + on + "[hermes] (pid 2) lldce: DISABLED (speculative decoding configured)\n",
                      dict(FEATS, HERMES_PTH_LLDCE="0", HERMES_LLDCE="0")))
     assert not r["not_active"]
+
+
+def test_detok_tail_requested_must_report_itself():
+    feats = dict(FEATS, HERMES_DETOK_TAIL="32")
+    ok = "[hermes] (pid 1) detok_tail: installed (prime the decode stream with the last 32 prompt tokens when ...)\n"
+    assert fc.check(log(ACTIVE + EMB_OK + ok, feats))["requested"]["HERMES_DETOK_TAIL"] == "ACTIVE"
+    assert [x["flag"] for x in fc.check(log(ACTIVE + EMB_OK, feats))["not_active"]] == ["HERMES_DETOK_TAIL"]
+    off = dict(FEATS, HERMES_DETOK_TAIL="0")
+    assert "HERMES_DETOK_TAIL" not in fc.check(log(ACTIVE + EMB_OK, off))["requested"]
