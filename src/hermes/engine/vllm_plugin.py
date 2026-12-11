@@ -87,6 +87,13 @@ def register() -> None:
             fe_tok.install(log=_log)
         except Exception as e:  # noqa: BLE001
             _log("plugin: fe_tok NOT installed (%s: %s)", type(e).__name__, e)
+    if os.environ.get("HERMES_API_FLUSH", "0") == "1":
+        # API-FLUSH: queued tokens leave before another request's first detokenizer step (src/hermes/engine/api_flush.py)
+        try:
+            from hermes.engine import api_flush
+            api_flush.install(log=_log)
+        except Exception as e:  # noqa: BLE001
+            _log("plugin: api_flush NOT installed (%s: %s)", type(e).__name__, e)
     if os.environ.get("HERMES_PREFIX_DEFER", "0") == "1":
         from hermes.scheduler import prefix_defer
         prefix_defer.install()
