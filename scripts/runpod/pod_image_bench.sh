@@ -57,6 +57,14 @@ case "$CLIENT" in
   *) echo "IMAGE BENCH FAIL unknown client $CLIENT" >&2; exit 2 ;;
 esac
 DIR="$(cd "$DIR" && pwd)"
+latest_reference_start="$(dirname "$OUT")/latest_reference_start_epoch"
+if [[ "$(basename "$OUT")" == release-ref && -r "$latest_reference_start" ]]; then
+  read -r last_start < "$latest_reference_start"
+  if [[ ! "$last_start" =~ ^[0-9]+$ ]] || (( $(date +%s) > last_start )); then
+    echo "IMAGE BENCH FAIL full cold reference cannot finish within the reserved GPU window" >&2
+    exit 7
+  fi
+fi
 mkdir -p "$OUT" || exit 2
 OUT="$(cd "$OUT" && pwd)"
 MODEL_DIR="${MODEL_DIR:-/root/models/Qwen3.5-9B}"
