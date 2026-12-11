@@ -9,9 +9,13 @@ Metric conventions (docs/evaluation_protocol.md):
   * ref_score == 0 and cand_score == 0 -> ratio 1.0 (nothing to lose); ref_score == 0 and cand_score > 0 -> 1.0.
   * a failed candidate request (error) -> ratio 0 and an error; failed requests are never dropped from denominators.
 - mean ratio = mean(cand scores) / mean(ref scores) (the rule compares workload means), mean(ref)==0 -> 1.0.
+  A reference request that failed (error / no score) has no baseline: both accuracy checks fail.
 - SLO proxy: per-request TTFT/TPOT thresholds = slo_factor x the *reference single-run* value of that request
   (official rule: 10x single-run). TPOT undefined (<=1 output token) -> not checked for that request.
   If no single-run reference is given, SLO is reported as UNKNOWN, never as PASS.
+- request set = the reference's ids. A candidate request without reference entry fails `request_set` (it has no
+  baseline) and its error counts in `errors` (official rule: zero errors over the whole run). An id whose input
+  token count differs from the reference's or the single run's is another prompt: `request_set` fails as well.
 """
 from __future__ import annotations
 
@@ -64,14 +68,34 @@ def ratio(c, r):
     return (c or 0.0) / r
 
 
-def has_latency(value) -> bool:
-    return isinstance(value, (float, int)) and math.isfinite(value) and value > 0
+def has_latency(value, zero_ok: bool = False) -> bool:
+    """A usable reported latency. zero_ok: a candidate value of 0.0 (the client's rounding of a TPOT below 0.05 ms)
+    meets any limit; a reference of 0.0 does not give a usable limit at the reported resolution."""
+    return isinstance(value, (float, int)) and math.isfinite(value) and (value >= 0 if zero_ok else value > 0)
+
+
+def other_prompts(cand: dict, base: dict) -> list:
+    """Ids of both runs whose input token counts differ: the same id (kind/book/n) names ANOTHER prompt there
+    (another generation seed or other per-book counts). Equal counts are evidence, not proof, of the same prompt;
+    a side without counts is not compared."""
+    return sorted(i for i, c in cand["reqs"].items() if i in base["reqs"]
+                  and None not in (c.get("input_tokens"), base["reqs"][i].get("input_tokens"))
+                  and c["input_tokens"] != base["reqs"][i]["input_tokens"])
 
 
 def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
     ids = sorted(ref["reqs"])
     missing = [i for i in ids if i not in cand["reqs"]]
     errors = [i for i in ids if i in cand["reqs"] and cand["reqs"][i]["error"]]
+    # requests the candidate ran and the reference did not: no accuracy or latency baseline exists for them, and an
+    # error among them is an error of the run all the same (the official rule counts every error)
+    extra = sorted(i for i in cand["reqs"] if i not in ref["reqs"])
+    extra_errors = [i for i in extra if cand["reqs"][i]["error"]]
+    n_errors = len(errors) + len(missing) + len(extra_errors)
+    other_prompt = sorted(set(other_prompts(cand, ref)) | set(other_prompts(cand, single) if single else ()))
+    # a reference request that failed has NO baseline score; counting it as 0 would make its ratio 1.0 and lower the
+    # mean denominator, so both accuracy checks fail instead (the reference must be rerun)
+    ref_failed = [i for i in ids if ref["reqs"][i]["error"] or ref["reqs"][i]["score"] is None]
     ratios = {i: (0.0 if (i in missing or i in errors) else ratio(cand["reqs"][i]["score"], ref["reqs"][i]["score"]))
               for i in ids}
     c_scores = [0.0 if (i in missing or i in errors) else (cand["reqs"][i]["score"] or 0.0) for i in ids]
@@ -98,12 +122,13 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
                     r.get("output_tokens") is not None and r["output_tokens"] <= 1 for r in (c, s)
                 ):
                     continue
-                if not (has_latency(c.get(key)) and has_latency(s.get(key))):
+                if not (has_latency(c.get(key), zero_ok=True) and has_latency(s.get(key))):
                     unchecked.append({"id": i, "metric": metric})
                     continue
                 ratios.append((c[key] / s[key], i))
                 if c[key] > th["slo_factor"] * s[key]:
                     viol.append({"id": i, "metric": metric, "value": c[key], "limit": th["slo_factor"] * s[key]})
+        unchecked += [{"id": i, "metric": "reference"} for i in extra if i not in extra_errors]
         worst_ttft = [round(max(wt)[0], 3), max(wt)[1]] if wt else None
         worst_tpot = [round(max(wp)[0], 3), max(wp)[1]] if wp else None
         slo = {"status": "FAIL" if viol else "UNKNOWN" if unchecked else "PASS",
@@ -111,16 +136,19 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
 
     peak = cand["mem"]["peak_used_GiB"] if cand["mem"] else None
     checks = {
-        "errors": len(errors) + len(missing) == 0,
-        "mean_accuracy": mean_ratio >= th["mean_ratio"],
-        "min_accuracy": worst[1] >= th["min_ratio"],
+        "errors": n_errors == 0,
+        "request_set": not extra and not other_prompt,
+        "mean_accuracy": not ref_failed and mean_ratio >= th["mean_ratio"],
+        "min_accuracy": not ref_failed and worst[1] >= th["min_ratio"],
         "slo": slo["status"] == "PASS",
         "memory": peak is not None and peak <= th["mem_cap_gib"],
     }
     s = cand["summary"]["overall"]
     return {"candidate": cand["dir"], "reference": ref["dir"], "single_run": single["dir"] if single else None,
             "thresholds": th, "req_throughput": s["req_throughput"], "output_tok_throughput": s["output_tok_throughput"],
-            "num_errors": len(errors) + len(missing), "mean_ratio": round(mean_ratio, 4),
+            "num_errors": n_errors, "extra_in_candidate": extra, "other_prompt_ids": other_prompt,
+            "reference_failures": ref_failed,
+            "mean_ratio": round(mean_ratio, 4),
             "min_ratio": round(worst[1], 4), "min_ratio_id": worst[0], "peak_gpu_GiB": peak,
             # informational only (the memory check uses peak_gpu_GiB): device peak outside foreign-memory events
             "peak_gpu_excl_foreign_GiB": (cand["mem"] or {}).get("peak_device_used_excl_foreign_GiB"),

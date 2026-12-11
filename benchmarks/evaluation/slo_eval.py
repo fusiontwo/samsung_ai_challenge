@@ -18,8 +18,9 @@ Reference kinds (docs/forensics/v130_official_failure/README.md):
   R3 candidate cold the candidate server itself, cold
   R4 candidate warm the candidate server itself, warm
 Which of them the evaluator uses is NOT published: nothing here is an official verdict. "valid_qps" is the raw QPS
-when every request meets both limits of that reference and there is no error, else 0. "goodput" (requests that meet
-the limits / duration) is an internal diagnostic: a run with a partial attainment is not valid.
+when every request meets both limits of that reference, there is no error and the reference did not run other prompts
+under the same ids (request_set `different`), else 0. Accuracy is NOT part of it (see `accuracy`). "goodput"
+(requests that meet the limits / duration) is an internal diagnostic: a run with a partial attainment is not valid.
 
 A second, HYPOTHETICAL reading is reported as `global_mean`: one limit per metric = factor x the mean of the reference
 values over the workload (the rule text says "10x each metric"). Diagnostic only.
@@ -63,6 +64,7 @@ INTERNAL_LEVELS = (6.0, 5.0)             # reported next to --internal: the lowe
 SENS = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5)
 SAFETY_MULTIPLIERS = (1.0, 0.8, 0.7, 0.6)   # rows of the report's SLO safety table
 TINY_TOKENS = 6
+REPORTED_HALF_STEP_MS = 0.05             # the client reports TPOT to 0.1 ms: 0.0 stands for any raw value below 0.05
 KINDS = ("en_sum", "en_sum_next", "en_sum_blank")
 SAFETY_HEADER = "| Reference | TTFT Max | TPOT Max | Joint Pass | Status |\n|---|---:|---:|---:|---|"
 
@@ -95,6 +97,11 @@ def request_ratios(cand: dict, ref: dict, tiny_tokens: int = TINY_TOKENS) -> dic
         if not c.get("error") and c.get("ttft_ms") is not None and r.get("ttft_ms"):
             row["ttft"] = c["ttft_ms"] / r["ttft_ms"]
         ct, rt = _tpot(c), _tpot(r)
+        if ct is not None and rt is None and r.get("tpot_ms") == 0 and (r.get("output_tokens") or 0) > 1:
+            # a reference TPOT reported as 0.0 ms is a limit of factor x [0, 0.05) ms, not "no TPOT": compare with the
+            # largest raw value that rounds to 0.0, i.e. the lowest ratio the candidate can have
+            rt = REPORTED_HALF_STEP_MS
+            row["tpot_note"] = "reference TPOT reported 0.0 ms: ratio against 0.05 ms (lowest possible ratio)"
         if ct is None:
             row["tpot_note"] = "candidate TPOT undefined (<= 1 output token)"
         elif rt is None:
@@ -235,6 +242,9 @@ def against(cand: dict, ref: dict, factor: float = OFFICIAL_FACTOR, internal: fl
         ok = [i for i, x in rr.items() if not x["error"] and ttft_ok(x, f) and tpot_ok(x, f)]
         return t_bad, p_bad, both, ok
 
+    # a reference that ran other prompts under the same ids compares different requests: never a valid run
+    rset = request_set(cand, ref)
+    comparable = rset["status"] != "different"
     t_bad, p_bad, both, ok = counts(factor)
     it_bad, ip_bad, _, iok = counts(internal)
     tt = [x["ttft"] for x in rr.values() if x["ttft"] is not None]
@@ -272,20 +282,21 @@ def against(cand: dict, ref: dict, factor: float = OFFICIAL_FACTOR, internal: fl
         "min_slack": None if slack is None else round(slack, 4),
         "raw_qps": raw_qps, "duration_s": dur,
         "goodput_rps": round(len(ok) / dur, 4) if dur else 0.0,
-        "valid_qps": raw_qps if (n and len(ok) == n and errors == 0) else 0.0,
+        "valid_qps": raw_qps if (n and len(ok) == n and errors == 0 and comparable) else 0.0,
         "internal": {"factor": internal, "joint_attainment": round(len(iok) / n, 4) if n else 0.0,
                      "ttft_violations": len(it_bad), "tpot_violations": len(ip_bad),
-                     "pass": bool(n and len(iok) == n and errors == 0)},
+                     "pass": bool(n and len(iok) == n and errors == 0 and comparable)},
         "violations": {"ttft": sorted(t_bad), "tpot": sorted(p_bad)},
         "global_mean": g,
         **robustness(rr, factor, internal, sens, tiny_tokens),
-        "request_set": request_set(cand, ref),
+        "request_set": rset,
     }
 
 
 def accuracy(cand: dict, ref: dict) -> dict:
     """Official reading: mean(candidate scores) / mean(baseline scores) >= 0.95 and every request >= 0.60 of its
-    baseline score. A baseline score of 0 cannot be undercut (ratio 1); how the evaluator treats it is not published."""
+    baseline score. A baseline score of 0 cannot be undercut (ratio 1); how the evaluator treats it is not published.
+    A baseline request that failed has no score: neither pass is possible (`reference_failures`)."""
     ids = list(ref["reqs"])
     c = [0.0 if (i not in cand["reqs"] or cand["reqs"][i].get("error")) else (cand["reqs"][i].get("score") or 0.0)
          for i in ids]
@@ -294,10 +305,12 @@ def accuracy(cand: dict, ref: dict) -> dict:
     per = {i: (0.0 if (i not in cand["reqs"] or cand["reqs"][i].get("error")) else gates.ratio(cs, rs))
            for i, cs, rs in zip(ids, c, r)}
     worst = min(per.items(), key=lambda kv: kv[1])
+    # a failed baseline request has no score at all (not a score of 0): no accuracy verdict can pass
+    failed = [i for i in ids if ref["reqs"][i].get("error") or ref["reqs"][i].get("score") is None]
     return {"mean_ratio": round(mean_ratio, 4), "min_ratio": round(worst[1], 4), "min_ratio_id": worst[0],
-            "official_pass": mean_ratio >= 0.95 and worst[1] >= 0.60,
-            "internal_pass": mean_ratio >= 0.98 and worst[1] >= 0.80,
-            "zero_baseline_requests": sum(1 for x in r if x == 0)}
+            "official_pass": not failed and mean_ratio >= 0.95 and worst[1] >= 0.60,
+            "internal_pass": not failed and mean_ratio >= 0.98 and worst[1] >= 0.80,
+            "zero_baseline_requests": sum(1 for x in r if x == 0), "reference_failures": failed}
 
 
 def peak_memory(run: dict):

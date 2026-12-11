@@ -1,0 +1,216 @@
+{
+ "about": "Observations of 12 requests and the files the organizers' unmodified client (third_party/official_challenge/2627 @ ef2c45b) writes for them. Token counts: tests/evaluation/official_driver.WordTokenizer. Regenerate: HERMES_REGEN_GOLDEN=1 pytest tests/evaluation/test_official_parity.py -k golden",
+ "inputs": {
+  "seed": 20261201,
+  "base_url": "http://127.0.0.1:8000",
+  "start": 86400.125,
+  "requests": [
+   {
+    "seq": 0,
+    "id": "en_sum/5/0",
+    "kind": "en_sum",
+    "ref": 5,
+    "gold": [
+     "Emma Woodhouse lives at Hartfield with her father.\nShe plans a match for Mr. Elton and Mr. Knightley objects.",
+     "A novel about matchmaking."
+    ],
+    "input_tokens": 144717,
+    "max_tokens": 1200
+   },
+   {
+    "seq": 1,
+    "id": "en_sum_next/5/0",
+    "kind": "en_sum_next",
+    "ref": 5,
+    "gold": "B. He walked home in the rain.",
+    "input_tokens": 100000,
+    "max_tokens": 128
+   },
+   {
+    "seq": 2,
+    "id": "en_sum_next/5/1",
+    "kind": "en_sum_next",
+    "ref": 5,
+    "gold": "C. She said nothing at all.",
+    "input_tokens": 100000,
+    "max_tokens": 128
+   },
+   {
+    "seq": 3,
+    "id": "en_sum_next/5/2",
+    "kind": "en_sum_next",
+    "ref": 5,
+    "gold": "A. It was a fine morning.",
+    "input_tokens": 100000,
+    "max_tokens": 128
+   },
+   {
+    "seq": 4,
+    "id": "en_sum_blank/5/0",
+    "kind": "en_sum_blank",
+    "ref": 5,
+    "gold": "The answer is Emma",
+    "input_tokens": 100000,
+    "max_tokens": 128
+   },
+   {
+    "seq": 5,
+    "id": "en_sum_blank/5/1",
+    "kind": "en_sum_blank",
+    "ref": 5,
+    "gold": "The answer is Harriet",
+    "input_tokens": 100000,
+    "max_tokens": 128
+   },
+   {
+    "seq": 6,
+    "id": "en_sum/14/0",
+    "kind": "en_sum",
+    "ref": 14,
+    "gold": [
+     "책에 대한 요약"
+    ],
+    "input_tokens": 71003,
+    "max_tokens": 1200
+   },
+   {
+    "seq": 7,
+    "id": "en_sum_next/14/0",
+    "kind": "en_sum_next",
+    "ref": 14,
+    "gold": "D. No one answered.",
+    "input_tokens": 100000,
+    "max_tokens": 128
+   },
+   {
+    "seq": 8,
+    "id": "en_sum_next/14/1",
+    "kind": "en_sum_next",
+    "ref": 14,
+    "gold": "D. No one answered.",
+    "input_tokens": 100000,
+    "max_tokens": 128
+   },
+   {
+    "seq": 9,
+    "id": "en_sum_next/14/2",
+    "kind": "en_sum_next",
+    "ref": 14,
+    "gold": "A. The door opened.",
+    "input_tokens": 100000,
+    "max_tokens": 128
+   },
+   {
+    "seq": 10,
+    "id": "en_sum_blank/14/0",
+    "kind": "en_sum_blank",
+    "ref": 14,
+    "gold": "The answer is Knightley",
+    "input_tokens": 100000,
+    "max_tokens": 128
+   },
+   {
+    "seq": 11,
+    "id": "en_sum_blank/14/1",
+    "kind": "en_sum_blank",
+    "ref": 14,
+    "gold": "The answer is Weston",
+    "input_tokens": 100000,
+    "max_tokens": 128
+   }
+  ],
+  "observations": {
+   "en_sum/5/0": {
+    "sent": 86403.325,
+    "first_token": 86424.855049,
+    "done": 86440.637345,
+    "output": "Emma Woodhouse, handsome, clever and rich, lives at Hartfield.\nShe decides to find a wife for Mr. Elton.\nMr. Knightley disagrees with her plans.",
+    "error": null
+   },
+   "en_sum_next/5/0": {
+    "sent": 86409.125,
+    "first_token": 86409.5376,
+    "done": 86409.67505,
+    "output": "B. He walked home in the rain.",
+    "error": null
+   },
+   "en_sum_next/5/1": {
+    "sent": 86412.125,
+    "first_token": 86412.435,
+    "done": 86412.525,
+    "output": "C",
+    "error": null
+   },
+   "en_sum_next/5/2": {
+    "sent": 86415.625,
+    "first_token": 86415.92505,
+    "done": 86415.92505,
+    "output": "A. It was",
+    "error": null
+   },
+   "en_sum_blank/5/0": {
+    "sent": 86420.125,
+    "first_token": 86420.375,
+    "done": 86420.3785,
+    "output": "The answer is Emma",
+    "error": null
+   },
+   "en_sum_blank/5/1": {
+    "sent": 86421.125,
+    "first_token": 86421.325,
+    "done": 86421.32515,
+    "output": "Emma Woodhouse",
+    "error": null
+   },
+   "en_sum/14/0": {
+    "sent": 86430.125,
+    "first_token": 86451.125,
+    "done": 86470.125,
+    "output": "책에 대한 요약입니다.",
+    "error": null
+   },
+   "en_sum_next/14/0": {
+    "sent": 86431.125,
+    "first_token": null,
+    "done": 86452.625,
+    "output": "",
+    "error": null
+   },
+   "en_sum_next/14/1": {
+    "sent": 86432.125,
+    "first_token": null,
+    "done": 86432.135,
+    "output": "",
+    "error": "RuntimeError: HTTP 500: {\"error\": \"boom\"}"
+   },
+   "en_sum_next/14/2": {
+    "sent": 86433.125,
+    "first_token": 86454.125,
+    "done": 86461.125,
+    "output": "A. The door",
+    "error": "ClientPayloadError: Response payload is not completed"
+   },
+   "en_sum_blank/14/0": {
+    "sent": 86440.125,
+    "first_token": 86455.12505,
+    "done": 86455.135,
+    "output": "The answer is Elton.",
+    "error": null
+   },
+   "en_sum_blank/14/1": {
+    "sent": 86441.125,
+    "first_token": 86460.125,
+    "done": 90100.125,
+    "output": "The answer",
+    "error": "TimeoutError: "
+   }
+  }
+ },
+ "official_files": {
+  "summary.json": "{\n  \"seed\": 20261201,\n  \"base_url\": \"http://127.0.0.1:8000\",\n  \"stages\": {\n    \"sample\": {\n      \"num_requests\": 12,\n      \"num_errors\": 3,\n      \"duration_s\": 3700.0,\n      \"req_throughput\": 0.0024,\n      \"output_tok_throughput\": 0.0,\n      \"accuracy\": 0.4889\n    }\n  },\n  \"overall\": {\n    \"num_requests\": 12,\n    \"num_errors\": 3,\n    \"duration_s\": 3700.0,\n    \"req_throughput\": 0.0024,\n    \"output_tok_throughput\": 0.0,\n    \"accuracy\": 0.4889\n  }\n}",
+  "requests.jsonl": "{\"stage\": \"sample\", \"seq\": 0, \"id\": \"en_sum/5/0\", \"kind\": \"en_sum\", \"ref\": 5, \"gold\": [\"Emma Woodhouse lives at Hartfield with her father.\\nShe plans a match for Mr. Elton and Mr. Knightley objects.\", \"A novel about matchmaking.\"], \"score\": 0.6977, \"input_tokens\": 144717, \"output_tokens\": 32, \"ttft_s\": 21.53, \"e2e_s\": 37.3123, \"error\": null, \"output\": \"Emma Woodhouse, handsome, clever and rich, lives at Hartfield.\\nShe decides to find a wife for Mr. Elton.\\nMr. Knightley disagrees with her plans.\"}\n{\"stage\": \"sample\", \"seq\": 1, \"id\": \"en_sum_next/5/0\", \"kind\": \"en_sum_next\", \"ref\": 5, \"gold\": \"B. He walked home in the rain.\", \"score\": 1.0, \"input_tokens\": 100000, \"output_tokens\": 9, \"ttft_s\": 0.4126, \"e2e_s\": 0.5501, \"error\": null, \"output\": \"B. He walked home in the rain.\"}\n{\"stage\": \"sample\", \"seq\": 2, \"id\": \"en_sum_next/5/1\", \"kind\": \"en_sum_next\", \"ref\": 5, \"gold\": \"C. She said nothing at all.\", \"score\": 0.2857, \"input_tokens\": 100000, \"output_tokens\": 1, \"ttft_s\": 0.31, \"e2e_s\": 0.4, \"error\": null, \"output\": \"C\"}\n{\"stage\": \"sample\", \"seq\": 3, \"id\": \"en_sum_next/5/2\", \"kind\": \"en_sum_next\", \"ref\": 5, \"gold\": \"A. It was a fine morning.\", \"score\": 0.6667, \"input_tokens\": 100000, \"output_tokens\": 4, \"ttft_s\": 0.3001, \"e2e_s\": 0.3001, \"error\": null, \"output\": \"A. It was\"}\n{\"stage\": \"sample\", \"seq\": 4, \"id\": \"en_sum_blank/5/0\", \"kind\": \"en_sum_blank\", \"ref\": 5, \"gold\": \"The answer is Emma\", \"score\": 1.0, \"input_tokens\": 100000, \"output_tokens\": 4, \"ttft_s\": 0.25, \"e2e_s\": 0.2535, \"error\": null, \"output\": \"The answer is Emma\"}\n{\"stage\": \"sample\", \"seq\": 5, \"id\": \"en_sum_blank/5/1\", \"kind\": \"en_sum_blank\", \"ref\": 5, \"gold\": \"The answer is Harriet\", \"score\": 0.0, \"input_tokens\": 100000, \"output_tokens\": 2, \"ttft_s\": 0.2, \"e2e_s\": 0.2002, \"error\": null, \"output\": \"Emma Woodhouse\"}\n{\"stage\": \"sample\", \"seq\": 6, \"id\": \"en_sum/14/0\", \"kind\": \"en_sum\", \"ref\": 14, \"gold\": [\"책에 대한 요약\"], \"score\": 0, \"input_tokens\": 71003, \"output_tokens\": 4, \"ttft_s\": 21.0, \"e2e_s\": 40.0, \"error\": null, \"output\": \"책에 대한 요약입니다.\"}\n{\"stage\": \"sample\", \"seq\": 7, \"id\": \"en_sum_next/14/0\", \"kind\": \"en_sum_next\", \"ref\": 14, \"gold\": \"D. No one answered.\", \"score\": 0, \"input_tokens\": 100000, \"output_tokens\": 0, \"ttft_s\": null, \"e2e_s\": 21.5, \"error\": null, \"output\": \"\"}\n{\"stage\": \"sample\", \"seq\": 8, \"id\": \"en_sum_next/14/1\", \"kind\": \"en_sum_next\", \"ref\": 14, \"gold\": \"D. No one answered.\", \"score\": null, \"input_tokens\": 100000, \"output_tokens\": 0, \"ttft_s\": null, \"e2e_s\": 0.01, \"error\": \"RuntimeError: HTTP 500: {\\\"error\\\": \\\"boom\\\"}\", \"output\": \"\"}\n{\"stage\": \"sample\", \"seq\": 9, \"id\": \"en_sum_next/14/2\", \"kind\": \"en_sum_next\", \"ref\": 14, \"gold\": \"A. The door opened.\", \"score\": null, \"input_tokens\": 100000, \"output_tokens\": 4, \"ttft_s\": 21.0, \"e2e_s\": 28.0, \"error\": \"ClientPayloadError: Response payload is not completed\", \"output\": \"A. The door\"}\n{\"stage\": \"sample\", \"seq\": 10, \"id\": \"en_sum_blank/14/0\", \"kind\": \"en_sum_blank\", \"ref\": 14, \"gold\": \"The answer is Knightley\", \"score\": 0.75, \"input_tokens\": 100000, \"output_tokens\": 5, \"ttft_s\": 15.0001, \"e2e_s\": 15.01, \"error\": null, \"output\": \"The answer is Elton.\"}\n{\"stage\": \"sample\", \"seq\": 11, \"id\": \"en_sum_blank/14/1\", \"kind\": \"en_sum_blank\", \"ref\": 14, \"gold\": \"The answer is Weston\", \"score\": null, \"input_tokens\": 100000, \"output_tokens\": 2, \"ttft_s\": 19.0, \"e2e_s\": 3659.0, \"error\": \"TimeoutError: \", \"output\": \"The answer\"}\n",
+  "tasks.log": "===== stage 'sample' (12 requests, 3 errors)  req/s 0.0024 =====\n seq id                        in_tok  out_tok    TTFT s     E2E s  TPOT ms Accuracy\n   0 en_sum/5/0                144717       32     21.53     37.31    509.1    0.698\n   1 en_sum_next/5/0           100000        9      0.41      0.55     17.2    1.000\n   2 en_sum_next/5/1           100000        1      0.31      0.40        -    0.286\n   3 en_sum_next/5/2           100000        4      0.30      0.30      0.0    0.667\n   4 en_sum_blank/5/0          100000        4      0.25      0.25      1.2    1.000\n   5 en_sum_blank/5/1          100000        2      0.20      0.20      0.2    0.000\n   6 en_sum/14/0                71003        4     21.00     40.00   6333.3    0.000\n   7 en_sum_next/14/0          100000        0         -     21.50        -    0.000\n   8 en_sum_next/14/1          100000        0         -      0.01        -        -\n   9 en_sum_next/14/2          100000        4     21.00     28.00        -        -\n  10 en_sum_blank/14/0         100000        5     15.00     15.01      2.5    0.750\n  11 en_sum_blank/14/1         100000        2     19.00   3659.00        -        -\n\n",
+  "tasks.json": "{\n  \"seed\": 20261201,\n  \"units\": {\n    \"ttft_ms\": \"ms\",\n    \"e2e_ms\": \"ms\",\n    \"tpot_ms\": \"ms\"\n  },\n  \"stages\": [\n    {\n      \"name\": \"sample\",\n      \"type\": \"poisson\",\n      \"num_requests\": 12,\n      \"num_errors\": 3,\n      \"req_throughput\": 0.0024,\n      \"requests\": [\n        {\n          \"seq\": 0,\n          \"id\": \"en_sum/5/0\",\n          \"stage\": \"sample\",\n          \"kind\": \"en_sum\",\n          \"ref\": 5,\n          \"input_tokens\": 144717,\n          \"output_tokens\": 32,\n          \"ttft_ms\": 21530.0,\n          \"e2e_ms\": 37312.3,\n          \"tpot_ms\": 509.1,\n          \"accuracy\": 0.6977,\n          \"error\": null\n        },\n        {\n          \"seq\": 1,\n          \"id\": \"en_sum_next/5/0\",\n          \"stage\": \"sample\",\n          \"kind\": \"en_sum_next\",\n          \"ref\": 5,\n          \"input_tokens\": 100000,\n          \"output_tokens\": 9,\n          \"ttft_ms\": 412.6,\n          \"e2e_ms\": 550.1,\n          \"tpot_ms\": 17.2,\n          \"accuracy\": 1.0,\n          \"error\": null\n        },\n        {\n          \"seq\": 2,\n          \"id\": \"en_sum_next/5/1\",\n          \"stage\": \"sample\",\n          \"kind\": \"en_sum_next\",\n          \"ref\": 5,\n          \"input_tokens\": 100000,\n          \"output_tokens\": 1,\n          \"ttft_ms\": 310.0,\n          \"e2e_ms\": 400.0,\n          \"tpot_ms\": null,\n          \"accuracy\": 0.2857,\n          \"error\": null\n        },\n        {\n          \"seq\": 3,\n          \"id\": \"en_sum_next/5/2\",\n          \"stage\": \"sample\",\n          \"kind\": \"en_sum_next\",\n          \"ref\": 5,\n          \"input_tokens\": 100000,\n          \"output_tokens\": 4,\n          \"ttft_ms\": 300.1,\n          \"e2e_ms\": 300.1,\n          \"tpot_ms\": 0.0,\n          \"accuracy\": 0.6667,\n          \"error\": null\n        },\n        {\n          \"seq\": 4,\n          \"id\": \"en_sum_blank/5/0\",\n          \"stage\": \"sample\",\n          \"kind\": \"en_sum_blank\",\n          \"ref\": 5,\n          \"input_tokens\": 100000,\n          \"output_tokens\": 4,\n          \"ttft_ms\": 250.0,\n          \"e2e_ms\": 253.5,\n          \"tpot_ms\": 1.2,\n          \"accuracy\": 1.0,\n          \"error\": null\n        },\n        {\n          \"seq\": 5,\n          \"id\": \"en_sum_blank/5/1\",\n          \"stage\": \"sample\",\n          \"kind\": \"en_sum_blank\",\n          \"ref\": 5,\n          \"input_tokens\": 100000,\n          \"output_tokens\": 2,\n          \"ttft_ms\": 200.0,\n          \"e2e_ms\": 200.2,\n          \"tpot_ms\": 0.2,\n          \"accuracy\": 0.0,\n          \"error\": null\n        },\n        {\n          \"seq\": 6,\n          \"id\": \"en_sum/14/0\",\n          \"stage\": \"sample\",\n          \"kind\": \"en_sum\",\n          \"ref\": 14,\n          \"input_tokens\": 71003,\n          \"output_tokens\": 4,\n          \"ttft_ms\": 21000.0,\n          \"e2e_ms\": 40000.0,\n          \"tpot_ms\": 6333.3,\n          \"accuracy\": 0,\n          \"error\": null\n        },\n        {\n          \"seq\": 7,\n          \"id\": \"en_sum_next/14/0\",\n          \"stage\": \"sample\",\n          \"kind\": \"en_sum_next\",\n          \"ref\": 14,\n          \"input_tokens\": 100000,\n          \"output_tokens\": 0,\n          \"ttft_ms\": null,\n          \"e2e_ms\": 21500.0,\n          \"tpot_ms\": null,\n          \"accuracy\": 0,\n          \"error\": null\n        },\n        {\n          \"seq\": 8,\n          \"id\": \"en_sum_next/14/1\",\n          \"stage\": \"sample\",\n          \"kind\": \"en_sum_next\",\n          \"ref\": 14,\n          \"input_tokens\": 100000,\n          \"output_tokens\": 0,\n          \"ttft_ms\": null,\n          \"e2e_ms\": 10.0,\n          \"tpot_ms\": null,\n          \"accuracy\": null,\n          \"error\": \"RuntimeError: HTTP 500: {\\\"error\\\": \\\"boom\\\"}\"\n        },\n        {\n          \"seq\": 9,\n          \"id\": \"en_sum_next/14/2\",\n          \"stage\": \"sample\",\n          \"kind\": \"en_sum_next\",\n          \"ref\": 14,\n          \"input_tokens\": 100000,\n          \"output_tokens\": 4,\n          \"ttft_ms\": 21000.0,\n          \"e2e_ms\": 28000.0,\n          \"tpot_ms\": null,\n          \"accuracy\": null,\n          \"error\": \"ClientPayloadError: Response payload is not completed\"\n        },\n        {\n          \"seq\": 10,\n          \"id\": \"en_sum_blank/14/0\",\n          \"stage\": \"sample\",\n          \"kind\": \"en_sum_blank\",\n          \"ref\": 14,\n          \"input_tokens\": 100000,\n          \"output_tokens\": 5,\n          \"ttft_ms\": 15000.1,\n          \"e2e_ms\": 15010.0,\n          \"tpot_ms\": 2.5,\n          \"accuracy\": 0.75,\n          \"error\": null\n        },\n        {\n          \"seq\": 11,\n          \"id\": \"en_sum_blank/14/1\",\n          \"stage\": \"sample\",\n          \"kind\": \"en_sum_blank\",\n          \"ref\": 14,\n          \"input_tokens\": 100000,\n          \"output_tokens\": 2,\n          \"ttft_ms\": 19000.0,\n          \"e2e_ms\": 3659000.0,\n          \"tpot_ms\": null,\n          \"accuracy\": null,\n          \"error\": \"TimeoutError: \"\n        }\n      ]\n    }\n  ]\n}\n"
+ },
+ "official_stdout_table": "stage         reqs  err   req/s  out tok/s    acc\nsample          12    3    0.00          0  0.489\nOVERALL         12    3    0.00          0  0.489"
+}

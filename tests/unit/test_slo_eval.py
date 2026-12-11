@@ -357,3 +357,46 @@ def test_session_matrix_tables(tmp_path):
     assert "TPOT of tiny answers not checked" in slo_matrix.safety_md(rows, excl_tiny=True)
     wide = slo_matrix.md(rows).splitlines()                              # the earlier table is still there
     assert wide[0].startswith("| Version | Hardware | Workload | Run | Reference | Raw QPS |") and len(wide) == 6
+
+
+def test_accuracy_with_a_failed_reference_request_never_passes(tmp_path):
+    ref = _run(tmp_path, "acc", REF_COLD)
+    rows = [json.loads(x) for x in (ref / "requests.jsonl").read_text().splitlines()]
+    rows[1].update(error="HTTP 500", score=None)
+    (ref / "requests.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    cand = gates.load_run(_run(tmp_path, "cand", {**REF_COLD, "en_sum_next/1/0": (10.0, 12.0, 30, 0.0)}))
+    a = slo_eval.accuracy(cand, gates.load_run(ref))
+    assert a["reference_failures"] == ["en_sum_next/1/0"]
+    assert a["official_pass"] is False and a["internal_pass"] is False
+
+
+def test_reference_tpot_reported_as_zero_is_still_a_limit(tmp_path):
+    """The client reports TPOT to 0.1 ms; a 2-token reference answer whose tokens came in one chunk can be reported
+    as 0.0 ms. That is a limit of 10 x [0, 0.05) ms, not "no TPOT": the candidate is checked against 0.05 ms, the
+    largest raw value that rounds to 0.0 (the lowest possible ratio). Before 2026-12-12 it was not checked at all."""
+    ref = gates.load_run(_run(tmp_path, "ref", {**REF_COLD, "en_sum_blank/1/1": (10.0, 0.0, 2, 1.0)}))
+    slow = gates.load_run(_run(tmp_path, "slow", {**REF_COLD, "en_sum_blank/1/1": (10.0, 3.0, 2, 1.0)}))
+    r = slo_eval.against(slow, ref)
+    assert r["tpot_violations"] == 1 and r["violations"]["tpot"] == ["en_sum_blank/1/1"] and r["valid_qps"] == 0.0
+    assert r["worst_tpot_ratio"] == 60.0 and r["worst_tpot_id"] == "en_sum_blank/1/1"
+    fast = gates.load_run(_run(tmp_path, "fast", {**REF_COLD, "en_sum_blank/1/1": (10.0, 0.4, 2, 1.0)}))
+    assert slo_eval.against(fast, ref)["tpot_violations"] == 0                    # 8x of the bound
+    zero = gates.load_run(_run(tmp_path, "zero", {**REF_COLD, "en_sum_blank/1/1": (10.0, 0.0, 2, 1.0)}))
+    assert slo_eval.against(zero, ref)["valid_qps"] > 0                          # 0.0 <= any limit
+
+
+def test_a_reference_of_other_prompts_gives_no_valid_qps(tmp_path):
+    """request_set `different` = the ratios compare different requests: the run is not valid against that
+    reference, whatever the ratios say (was a warning only; the session matrix showed the raw QPS as valid)."""
+    d = _run(tmp_path, "cand", SPREAD, duration=50.0)
+    ref = _run(tmp_path, "ref", FLAT_REF)
+    _trace(d, SPREAD)
+    _trace(ref, FLAT_REF)
+    same = slo_eval.against(gates.load_run(d), gates.load_run(ref))
+    assert same["request_set"]["status"] == "same" and same["valid_qps"] == same["raw_qps"] == 0.1
+    tr = json.loads((ref / "trace.json").read_text())
+    tr["requests"][2]["prompt_sha256"] = "another question"
+    (ref / "trace.json").write_text(json.dumps(tr))
+    other = slo_eval.against(gates.load_run(d), gates.load_run(ref))
+    assert other["request_set"]["status"] == "different" and other["joint_attainment"] == 1.0
+    assert other["valid_qps"] == 0.0 and other["internal"]["pass"] is False
