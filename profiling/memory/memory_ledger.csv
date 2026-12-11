@@ -1,0 +1,14 @@
+component,gib,tag,source,note
+driver_reserved,0.749,MEASURED-A100-80GB,results/a100pod/20261211-rc9-holdout/release-no-reuse/server.log:2 (memory plan driver_reserved_GiB),NVML total minus CUDA total; counted against the 24 GiB cap by count_driver_reserved
+cuda_context_and_preexisting,0.52,MEASURED-A100-80GB,server.log:130 (free 78.73 of 79.25 GiB on startup),used before vLLM's own accounting starts
+model_weights_decoder_lm_head,15.08,MEASURED-A100-80GB,server.log:110 (Model loading took 15.08 GiB),BF16; embedding table NOT included (EMB-SO keeps it in pinned host memory)
+embedding_on_host,0.0,MEASURED-A100-80GB,server.log:108 (embed_tokens moved to pinned host memory 1.89 GiB),1.89 GiB of host RAM; 0 GPU
+non_torch_after_load,0.14,MEASURED-A100-80GB,server.log:130 (15.22 GiB consumed = weights + non-torch),15.22 - 15.08
+transient_activations_kept,1.10,MEASURED-A100-80GB,server.log:132 (1.1 GiB kept for transient activations),profile peak activation 0.75 GiB (server.log:130); includes pth_seg / SEG-FA2 scratch allocated during warm-up
+cuda_graph_pool,0.17,MEASURED-A100-80GB,server.log:129 (Graph capturing ... took 0.17 GiB),capture sizes 1..64
+kv_pool_int8_plus_gdn_state,4.61,MEASURED-A100-80GB,server.log:137 (Extended KV cache to 273 blocks 4.61 GiB),1088-token blocks; one block = 8 attention layers x 1088 tokens x ~2080 B (INT8 K/V + per-token-head scales); GDN state pages share the pool (padded 4.64%); 286261 tokens reported
+sum_of_attributed,22.37,MODEL,sum of the rows above,
+own_peak_nvml,22.764,MEASURED-A100-80GB,gpu_mem.json peak_device_used_excl_foreign_GiB,process sum 21.939 GiB + driver reserved 0.749
+unattributed,0.39,MODEL,own_peak_nvml - sum_of_attributed,allocator growth / fragmentation / host-tier pinned staging on device / not yet itemised -> UNKNOWN until a torch memory snapshot on an A100
+cap_headroom_golden,1.236,MODEL,24 - own_peak_nvml,golden plans margin 1.7 GiB
+candidate_v1.3.6-rc2_extra_kv,0.50,MODEL,configs/production/submission.yaml of cand/hx-pool-1212 (margin 1.2),~29 blocks (~31.6K tokens); expected own peak ~23.26 GiB -> to be MEASURED on pod 20261212-noreuse-ab / core-ab
