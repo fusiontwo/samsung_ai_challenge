@@ -1,0 +1,4 @@
+phase,client_output_tokens,client_span_to_done_frame_ms,tpot_to_done_frame_ms
+prime,5,10.21,2.553
+alone,5,15.95,3.987
+with-summary,5,16.85,4.213
