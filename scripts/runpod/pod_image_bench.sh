@@ -21,6 +21,7 @@
 #                   slo_forensics.py); never for a release-deciding run
 #   --nsys PATH     wrap a timeline run in Nsight Systems; capture is bounded by vLLM's CUDA profiler endpoints
 #   --stream-clock  install the same passive timestamp hooks in either image (streamprobe diagnostics only)
+#   --stream-gpu-clock  also place CUDA events around small forward and sampling steps
 # Environment (of this script, not of the server): MODEL_DIR (default /root/models/Qwen3.5-9B).
 #
 # The server gets, from `env -i`: the image ENV (manifest.json) + what docker adds (HOME, HOSTNAME) + the evaluator's
@@ -33,12 +34,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STARTUP_LIMIT_S=900   # the evaluator waits 15 minutes for readiness
 
 usage() { sed -n '10,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
-WARM=0; TRACE=0; STREAM_CLOCK=0; SRV_UID=0; CONFIG=""; NSYS=""; POS=()
+WARM=0; TRACE=0; STREAM_CLOCK=0; STREAM_GPU_CLOCK=0; SRV_UID=0; CONFIG=""; NSYS=""; POS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --warm) WARM=1 ;;
     --trace) TRACE=1 ;;
     --stream-clock) STREAM_CLOCK=1 ;;
+    --stream-gpu-clock) STREAM_CLOCK=1; STREAM_GPU_CLOCK=1 ;;
     --uid) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; SRV_UID="$2"; shift ;;
     --config) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; CONFIG="$2"; shift ;;
     --nsys) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; NSYS="$2"; shift ;;
@@ -111,6 +113,7 @@ rm -f "$OUT/image_env.0" "$OUT/image_cmd.0"
 if [[ $STREAM_CLOCK -eq 1 ]]; then
   ENVV+=("HERMES_STREAM_CLOCK=1" "PYTHONPATH=$ROOT/benchmarks/diagnostics/stream_clock")
 fi
+if [[ $STREAM_GPU_CLOCK -eq 1 ]]; then ENVV+=("HERMES_STREAM_GPU_CLOCK=1"); fi
 SRV_HOME="$(printf '%s\n' "${ENVV[@]}" | sed -n 's/^HOME=//p' | head -1)"
 if [[ -n "$CONFIG" ]]; then echo "ARM: config override $CONFIG (not the release configuration)"; fi
 [[ $TRACE -eq 1 ]] && echo "TRACE: HERMES_STEP_TRACE=2 HERMES_SCHED_PROF=1 added (diagnostic run)"

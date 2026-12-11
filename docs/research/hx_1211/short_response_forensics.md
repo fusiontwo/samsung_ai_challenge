@@ -37,9 +37,15 @@ rc11의 이전 공개 샘플 세 실행에서 같은 요청의 4토큰 TPOT는 3
 
 동일 Pod의 BF16 uncapped 단독 cold 3회에서 4토큰 응답 TPOT는 3.761–4.318ms/token이었다. 첫 엔진 출력에서 종료 토큰까지는 54.898–55.198ms, 첫 detokenizer CPU는 42.13–43.82ms였다. BF16 실행에서도 종료 토큰은 첫 텍스트 수신 시점보다 8.777–10.226ms 늦게 확정됐다. 과거 레퍼런스 0.3ms/token은 이번 반복에서 재현되지 않았다. 같은 진단의 참조값을 적용하면 rc5 측정 4건은 10×를 모두 충족한다. 원래 공개 샘플의 판정은 59/60이고, 과거 기준으로 본 짧은 출력의 민감도는 계속 검증한다.
 
+같은 Pod와 계측의 rc11 대조에서 단독 2회, 요약 혼합, 동일 book 도착 간격 순으로 최초 텍스트부터 완료까지 11.781, 11.482, 12.701, 5.457ms였다. rc11도 첫 텍스트가 발생한 뒤 마지막 forward가 진행됐다. 동일 Pod에서 얻은 가장 빠른 BF16 기준 3.761ms/token 대비 rc11 최대 1.126×, rc5 최대 약 1.00×였다. 과거 기준의 9.0ms 예산에서는 두 이미지 모두 4회 중 3회 초과했다. 7배 기준의 6.3ms를 맞추려면 계측한 rc5의 세 초과 사례에서 3.741–4.988ms를 줄여야 한다. 이 A/B에서는 rc5 변경으로 인한 재현 가능한 악화를 관측하지 못했다.
+
+서버 계측을 끈 동일 rc5와 client 진단의 네 실행은 13.713, 8.281, 12.159, 2.012ms였다. 서버 계측 유무와 관계없이 9.0ms 초과를 재현했고 유무에 따른 차이는 조건마다 방향이 달랐다. 같은 book 간격 재현에서 계측을 켠 rc5는 최초 CPU detokenizer가 단독 실행보다 약 6ms 길었으나 GPU 생성 span은 56.55ms로 약 0.24ms 범위에 있었다. API collector는 emitter가 아직 큐를 소비하지 않은 경우 이미 생성된 델타를 합친다. 첫 텍스트가 관찰될 때 더 많은 모델 연산이 끝나 있으면 같은 생성 span에서도 client TPOT는 작아진다. 과거 0.3ms/token이 나온 실행의 원래 phase별 계측은 없으므로 당시의 정확한 델타 집계 횟수와 CPU 시간을 역산할 수 없다.
+
 ## T2 TTFT 위험
 
 Rc5의 0.8× 민감도에서 실패한 6건은 모두 book 147이다. TTFT는 143.855–144.091초, 단독 cold는 17.088–17.184초였다. 8×를 모두 통과하려면 같은 요청 중 가장 큰 초과분인 7.160초를 줄여야 한다. 각 요청을 7× 이내로 제한하려면 최대 24.248초의 절감이 필요하다. 한 book의 6건은 0.24초 안에 첫 텍스트를 받았다. 이전 rc11 계열 trace에서도 첫 텍스트는 141.43–141.73초에 몰렸다. 해당 trace의 전체 workload에서 prefill이 KV 용량 때문에 진행되지 않은 동안 decode-only 단계는 51.5초였다. rc5의 깨끗한 T2에는 요청별 admission 및 prefill 시작 타임스탬프가 없어서 51.5초를 book 147의 대기 시간으로 귀속할 수 없다. [rc5 T2 개별 판정](../../../results/a100pod/20261211-rc5-final/release-burst/request_slo_breakdown.csv) [rc11 계열 engine trace](../../../results/a100pod/20261211-mtpw/w03s-base/critical_path/critical_path.md)
+
+그 rc11 계열 T2에서 첫 workload prefill이 시작된 뒤 book 147 producer의 최초 schedule까지 118.34초가 지났다. 앞선 prefill 포함 step이 80.67초, KV 용량으로 앞선 prefill이 막힌 decode-only step이 31.74초, 기타 정책과 겹친 decode-only step이 5.93초였다. Producer가 처음 schedule된 뒤 첫 토큰까지 22.52초에서 mixed execution은 16.43초, KV 용량 때문에 prefill이 막힌 decode-only는 약 6.09초였다. 재사용 요청 5건은 producer의 최초 schedule보다 20.38초 후에 처음 schedule됐고 각각 GPU prefix 119,680토큰을 재사용했다. 호스트 복원과 preemption은 0회였다. 최초 prefill 이전 CPU tokenization 및 정확한 API 도착부터의 대기는 이 trace에 별도 시계 기준이 없다. 구간들은 같은 벽시계 구간에 대한 분해라 여러 요청 시간을 합산하지 않았다. [Archived step trace](../../../results/a100pod/20261211-mtpw/w03s-base/critical_path/steps.csv)
 
 ## Dense와 Attention의 후속 측정 대상
 

@@ -2,7 +2,9 @@
 from collections import deque
 from functools import wraps
 import json
+import os
 import sys
+from threading import local
 from time import monotonic_ns, thread_time_ns
 
 _installed = False
@@ -10,6 +12,56 @@ _installed = False
 
 def emit(record):
     print("[stream-clock] " + json.dumps(record, separators=(",", ":")), file=sys.stderr)
+
+
+class CopyClock:
+    def __init__(self, event):
+        self.event = event
+        self.window = None
+
+    def synchronize(self):
+        start = monotonic_ns()
+        self.event.synchronize()
+        self.window = [start, monotonic_ns()]
+
+
+def install_gpu_clock(async_output):
+    """Time decode on-device and bracket the existing output-copy wait."""
+    import torch
+    from vllm.v1.worker.gpu.model_runner import GPUModelRunner
+
+    state = local()
+    execute = GPUModelRunner.execute_model
+    init_output = async_output.__init__
+
+    @wraps(execute)
+    def execute_with_clock(self, scheduler_output, *args, **kwargs):
+        state.forward = None
+        short_step = 0 < scheduler_output.total_num_scheduled_tokens <= 8
+        if not short_step or kwargs.get("dummy_run", False):
+            return execute(self, scheduler_output, *args, **kwargs)
+        start, end = (torch.cuda.Event(enable_timing=True) for _ in range(2))
+        start.record(self.main_stream)
+        result = execute(self, scheduler_output, *args, **kwargs)
+        end.record(self.main_stream)
+        state.forward = (start, end)
+        return result
+
+    @wraps(init_output)
+    def init_with_clock(self, model_runner_output, sampler_output, num_sampled_tokens,
+                        main_stream, copy_stream, check_ep_fault, pending_aux_output):
+        forward = getattr(state, "forward", None)
+        state.forward = None
+        if forward is not None:
+            sampled = torch.cuda.Event(enable_timing=True)
+            sampled.record(main_stream)
+        init_output(self, model_runner_output, sampler_output, num_sampled_tokens,
+                    main_stream, copy_stream, check_ep_fault, pending_aux_output)
+        if forward is not None:
+            self._stream_clock_gpu_events = (*forward, sampled)
+
+    GPUModelRunner.execute_model = execute_with_clock
+    async_output.__init__ = init_with_clock
 
 
 def install():
@@ -27,6 +79,10 @@ def install():
     from vllm.v1.serial_utils import MsgpackDecoder, MsgpackEncoder
     from vllm.v1.worker.gpu.async_utils import AsyncOutput
 
+    gpu_clock = os.environ.get("HERMES_STREAM_GPU_CLOCK") == "1"
+    if gpu_clock:
+        install_gpu_clock(AsyncOutput)
+
     plans = deque(maxlen=16)
     core_records = {}
     api_records = {}
@@ -41,9 +97,23 @@ def install():
 
     @wraps(read_output)
     def read_output_with_clock(self):
+        events = getattr(self, "_stream_clock_gpu_events", None) if gpu_clock else None
+        clock = CopyClock(self.copy_event) if events is not None else None
+        if clock is not None:
+            self.copy_event = clock
         start = monotonic_ns()
-        out = read_output(self)
+        try:
+            out = read_output(self)
+        finally:
+            if clock is not None:
+                self.copy_event = clock.event
         out._stream_clock_readout_ns = (start, monotonic_ns())
+        if events is not None:
+            forward_start, forward_end, sampled = events
+            # AsyncOutput has already waited for the copy stream, which depends on the main stream.
+            out._stream_clock_gpu = {"forward_device_ms": forward_start.elapsed_time(forward_end),
+                                    "sample_device_ms": forward_end.elapsed_time(sampled),
+                                    "sync_ns": clock.window}
         return out
 
     @wraps(schedule)
@@ -77,6 +147,7 @@ def install():
                 core_records.setdefault(req.request_id, []).append({
                     "plan_ns": plan, "model_wait_ns": sync_window, "commit_ns": [start, end],
                     "gpu_readout_ns": getattr(model_runner_output, "_stream_clock_readout_ns", None),
+                    "gpu_clock": getattr(model_runner_output, "_stream_clock_gpu", None),
                     "engine_output_ns": round(packet.timestamp * 1e9), "ids": list(req.new_token_ids),
                     "scheduled_tokens": scheduler_output.total_num_scheduled_tokens,
                     "scheduled_requests": len(scheduler_output.num_scheduled_tokens),
