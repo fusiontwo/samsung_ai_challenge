@@ -45,7 +45,7 @@ def _no_reuse(n=24, rate=0.2):
 # presets, clean-up, determinism
 # ----------------------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("name, path", [("v130", "configs/archive/v1.3.0_submission.yaml"),
-                                        ("v132", "configs/production/submission.yaml"),
+                                        ("v135-rc7", "configs/production/submission.yaml"),
                                         *sorted(cs.POLICY_CONFIGS.items())])
 def test_presets_are_the_configs(name, path):
     """The named policies must be what the launcher would set from the YAML files (same effective options)."""

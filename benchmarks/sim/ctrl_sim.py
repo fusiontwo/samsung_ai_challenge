@@ -469,6 +469,8 @@ POLICIES = {
     "v132-s7ref": _V132_RC6,                              # exp_v132_s7ref: S12 off (= hermes:v1.3.2-rc6)
     "v132-pf100": dict(_V132, REF_PF_RATIO=1.0),          # exp_v132_pf100: TTFT deadlines on our own prefill
     "v132-rc8": _V132_RC8,                                # exp_v132_rc8: S13 off (= hermes:v1.3.2-rc8)
+    # S14 burst settle (2026-12-11 evening): configs/production/submission.yaml of hermes:v1.3.5-rc7-settle
+    "v135-rc7": dict(_V132, SETTLE_QUIET_S=0.3, SETTLE_MAX_S=2.5, SETTLE_MIN_TOKENS=32768),
     # stock vLLM (no HERMES scheduler feature): contrast only
     "stock": dict(SLO=False, PREFIX_DEFER=False, PREFIX_PIN=False),
 }
