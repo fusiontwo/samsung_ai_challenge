@@ -1,0 +1,134 @@
+# PRODUCTION = v1.3.2 CANDIDATE (promoted 2026-12-10 20:05 KST on branch research/bubble-1210 so that the image bakes it
+# and the pod validates the artifact itself; staged copy: configs/candidates/release_v132.yaml, identical resolved
+# config; v1.3.0: configs/archive/v1.3.0_submission.yaml = configs/candidates/release_v130.yaml).
+# STATUS: **NOT MEASURED on an A100. Not submitted. No GHCR tag without the release gate and the user's approval**
+# (AGENTS.md decisions log; docs/forensics/v130_official_failure/README.md section 10). Standalone, everything explicit.
+# v1.3.2 = v1.3.0 + scheduling policy only (same model, weights, KV format, kernels, numerics and start-up path as
+# v1.3.0, which passed the official error and accuracy checks and failed on SLO: ~57% of the requests within the
+# TTFT / TPOT limits, 0.0383 req/s, 2026-12-10). Compliance rows 12a, 12b, 12c, 12d.
+#   S7 (v1.3.1)  A1 TPOT target relative to the REFERENCE's TPOT (REF_STEP_RATIO 0.85), A2 ready-first, A3 step cap
+#                1.0 s for every step, A4 earlier TTFT pressure (target 4, deadline order 7x), A5 sprint guard
+#   S8           margin parity: kappa = clamp(projected worst TTFT ratio, 3.0, 6.0). Worst TPOT by construction:
+#                6.0 x 0.85 = 5.1x our own batch-1 step = 5.7-6.3x the BF16 reference TPOT measured on 2026-12-10
+#                (v1.3.0: kappa 9.0-9.5 x own step = 10.0-11.7x the reference when pacing binds for a whole answer)
+#   S10          the TPOT target is a multiple of a ROBUST batch-1 decode step (lower quartile of the decode-only
+#                steps, never above the fit): the least-squares fit alone rises when decode-only steps carry the
+#                launch of the next chunk (ctrl_sim, MODEL: fit at 1.4-1.9x the true step where prefill is sustained);
+#                sprint guard counts the step that decodes the paused request; step-cap floor = one KV page
+#   S11          overload order: among waiting cold documents, the largest set that can still meet 10x its own
+#                single-run prefill goes first in deadline order, the others follow (no request dropped or answered
+#                differently; exactly EDF while every bound is reachable; a document that has waited 900 s is never
+#                moved back). ctrl_sim (MODEL, no reuse, 0.04 / 0.05 / 0.07 req/s): 298 / 291 / 265 of 300 within
+#                the SLO instead of 283 / 265 / 172; every scenario without overload: identical
+#   deadline order factor 10 (v1.3.0) instead of S7's 7: ctrl_sim (MODEL) 7 loses requests under sustained load
+#   S12          (official Q&A relayed 2026-12-10 21:30 KST: the SLO reference is the organizers' Baseline, every
+#                request ALONE and COLD, no 24 GiB cap, judged per request.) Both limits are anchored to that
+#                reference per request: TPOT target = kappa x the reference's TPOT at this request's context
+#                (measured line 11.86 ms + 19.86 ms per Mtok, uncapped BF16 baseline, A100 80GB PCIe 2026-12-10,
+#                residual <= 0.5%; carried to the running GPU by our own measured step) instead of 0.85 x own step
+#                -> worst TPOT 6.0x the reference at every context; TTFT deadlines (EDF, S11, parity projection)
+#                = multiples of 1.08 x our own cold prefill (the reference's cold TTFT measured 1.08-1.12x ours on
+#                the PCIe pod, 1.03-1.14x on the SXM4 pod). ctrl_sim (MODEL, reference 1.10x): burst 180 / 180
+#                within the SLO instead of 162 / 180 with the belief 1.0 (S11 moved a book back that would have
+#                made it); overload rows within +-2 requests of 180.
+#   S13          (2026-12-11 00:30 KST, ctrl_sim, MODEL, 10 seeds per cell, reference line as measured; the image
+#                that carries it is hermes:v1.3.2-rc11; rc8 = the same without S13.) (a) SHED_SLACK 0.03: S11 calls
+#                a document late only when the prediction puts it beyond 1.03x its bound. The prediction is
+#                pessimistic on purpose and a document moved back is lost for certain: with zero slack the burst
+#                of the 60 sample requests is 588 / 600 (one document = 6 requests at 15-16x TTFT in 2 seeds of
+#                10; slack 0.01: 594) where plain EDF and slack >= 0.02 have 600 / 600 at <= 9.9x; no reuse at 0.04 /
+#                0.05 / 0.07 req/s: 598 / 594 / 564 of 600 against 598 / 593 / 562 (S11 off: 289 / 271 / 187 of
+#                300, 5 seeds). The price is on the other side: if the reference were 10% faster, the 0.07 req/s
+#                row is 534 with slack 0.03, 546 with 0 and 520 with 0.05 (the value of rc10), so 0.03, not 0.05.
+#                (b) step cap 1.5 s instead of 1.0 s: with 1.0 the cap binds on most long chunks; returning books
+#                (round-robin over 10 books) 598 / 600 at 0.1 req/s and 597 / 600 at 0.2 req/s with 18 / 27
+#                preemptions, against 600 / 600 and 600 / 600 with 1.5 s or no cap (3 / 28 preemptions); every
+#                other scenario of the suite equal, worst TPOT <= 6.0x in all. 1.5 s still bounds every step
+#                (the longest uncapped step is 1.6-1.7 s). NOT MEASURED on an A100: both are for session 2.
+# Not in it (arms in configs/experiments/a100/exp_v132_*.yaml): S9 late binding (HERMES_SLO_DEFER_S), step cap
+# 0.75 / 0.5 s, ceiling 5.5 / 7 / 8, full JIT prewarm, memory margin 1.3. Arms that switch parts of it off: noshed
+# (S11 off), edf7, rc4 (the candidate as baked into hermes:v1.3.2-rc4: no S10, no S11, factor 7), rc8 (S13 off = what
+# hermes:v1.3.2-rc8 bakes).
+# Functional evidence only (dev GPU RTX 5080, CUDA-graph mode, image without a source mount): EXP-070 / 071 / 072.
+# v1.3.0's A100 measurements (W03 0.2499 / 0.2529 / 0.2482 QPS, official sample 0.1082) are NOT measurements of
+# this config: its TPOT pacing is tighter (MODEL: about -4% QPS on the W03 burst).
+name: v1.3.5-rc9-flush
+vllm_args:
+  dtype: bfloat16                 # weights stay BF16 (rule)
+  language_model_only: true
+  enable_prompt_embeds: true
+  enable_prefix_caching: true
+  kv_cache_dtype: int8_per_token_head
+  attention_backend: TRITON_ATTN
+  max_model_len: 262144
+  max_num_seqs: 16
+  compilation_config:
+    cudagraph_capture_sizes: [1, 2, 4, 8, 12, 16, 24, 32, 48, 64]
+  max_num_batched_tokens: 8192
+  generation_config: vllm
+  max_logprobs: 0
+  renderer_num_workers: 4          # FE-TOK: parallel tokenization of the burst (exact)
+  cache_aware_admission_window: 64
+  cache_aware_admission_threshold: 0.0
+  speculative_config:
+    method: ngram
+    num_speculative_tokens: 1
+    prompt_lookup_min: 2
+    prompt_lookup_max: 4
+hermes:
+  memory_cap_gib: 24
+  memory_margin_gib: 1.7          # own peak ~22.9 GiB on the A100 80GB PCIe pod (2026-12-10); see header
+  count_driver_reserved: true
+  expandable_segments: true
+  jit_prewarm: true               # fresh container: empty Triton cache -> profiling pass once, then the real start
+  embed_on_cpu: copy
+  slo_controller: true
+  prefix_defer: true
+  host_kv_gib: 32
+  seg_fa2: false
+  kv_compress: false
+  lldce: true                     # on the I-14 path (pth_seg): HERMES_PTH_LLDCE
+  pth_seg: true
+  env:
+    HERMES_SEG_FA2_PACK_ROWS: "2048"
+    HERMES_SLO_KAPPA: "3.0"            # S8: floor (no TTFT pressure); v1.3.0: 9.0
+    HERMES_SLO_KAPPA_MAX: "6.0"        #     ceiling; v1.3.0: 9.5
+    HERMES_SLO_KAPPA_PARITY: "1"       #     kappa follows the projected worst TTFT ratio
+    HERMES_SLO_REF_STEP_RATIO: "0.85"  # S7 A1: tau = kappa x 0.85 x own batch-1 decode step (used only if S12 is off)
+    HERMES_SLO_REF_DEC0: "0.01186"     # S12: reference TPOT [s] = 0.01186 + 0.01986 x context [Mtok] (measured, cold,
+    HERMES_SLO_REF_DEC_CTX: "0.01986"  #      uncapped BF16 baseline, same pod as the calibration step below)
+    HERMES_SLO_OWN_CAL0: "0.01344"     #      own batch-1 decode step on that pod = 0.01344 + 0.0126 x context
+    HERMES_SLO_OWN_CAL_CTX: "0.0126"
+    HERMES_SLO_REF_PF_RATIO: "1.08"    # S12: reference cold TTFT / own cold prefill (low end of the measurements)
+    HERMES_SLO_READY_FIRST: "1"        # S7 A2
+    HERMES_SLO_TMAX_S: "1.5"           # S7 A3 step cap; S13: 1.5 s (rc8: 1.0)
+    HERMES_SLO_TTFT_TARGET: "4.0"      # S7 A4
+    HERMES_SLO_EDF_FACTOR: "10"        # deadline = arrival + 10 x own single-run prefill (v1.3.0's order; S7 had 7)
+    HERMES_SLO_SPRINT_GUARD: "1"       # S7 A5
+    HERMES_SLO_SPRINT_GUARD_NEXT: "1"  # S10: the guard also counts the step that decodes the paused request
+    HERMES_SLO_DEC_REF_Q: "0.25"       # S10: TPOT target from the lower quartile of the decode-only steps
+    HERMES_SLO_EDF_SHED: "1"           # S11: overload order (Moore-Hodgson); identical to EDF while every bound is reachable
+    HERMES_SLO_SHED_SLACK: "0.03"      # S13: a document is moved back only beyond 1.03x its bound (rc8: 0)
+    HERMES_SLO_SETTLE_QUIET_S: "0.3"   # S14 (rc7): an idle engine waits until a burst has settled (no new request for
+    HERMES_SLO_SETTLE_MAX_S: "2.5"     #   0.3 s, at most 2.5 s) before a long cold prefill (>= 32K uncached tokens)
+    HERMES_SLO_SETTLE_MIN_TOKENS: "32768"  # starts, so EDF orders the burst. ctrl_sim (MODEL): T2 worst 9.1-9.6x -> 7.3-7.6x
+    HERMES_SLO_SPRINT: "128"        # whole short answer (was 32 tokens / 1.0 s)
+    HERMES_SLO_SPRINT_T: "2.5"
+    HERMES_KERNEL_WARM: "1"
+    HERMES_PTH_DEC: "1"
+    HERMES_PTH_DEC_TILE: "64"
+    HERMES_PTH_DEC_WARPS: "4"
+    HERMES_PTH_DEC_STAGES: "2"
+    HERMES_PTH_DEC_WAVES: "8"
+    HERMES_PTH_DEC_SPEC: "2"
+    HERMES_PTH_DEC_RAGGED: "1"
+    HERMES_PTH_SEG_CHECKS: "2"      # online agreement checks vs the stock Triton prefill (all A100 runs agreed)
+    HERMES_SLO_OVERCOMMIT: "1"      # I-13 overcommit admission + prefill pacing
+    HERMES_API_FLUSH: "1"           # rc9: queued tokens leave before another request's first detokenizer step (API process)
+    HERMES_FE_TOK: "1"              # bundle
+    HERMES_EMB_SO: "1"
+    HERMES_GDN_BV8: "1"
+    HERMES_SLO_OC_PACE_IDLE: "1"    # I-18
+    HERMES_SLO_SIB_RESERVE: "1"     # I-17
+    HERMES_PREFIX_PIN: "1"          # I-16
+    HERMES_SLO_BANK: "1"            # I-19
