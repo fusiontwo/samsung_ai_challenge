@@ -6,3 +6,5 @@ extends: dev_submission.yaml
 name: dev-submission-hostkv4
 hermes:
   host_kv_gib: 4
+  env:
+    HERMES_KERNEL_WARM: "1"
