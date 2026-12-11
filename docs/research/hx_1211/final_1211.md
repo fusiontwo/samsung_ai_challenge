@@ -28,6 +28,24 @@ Prefill 포함 단계는 Target Prefill과 Draft Prefill을 모두 포함한다.
 
 MTP-W 전체 T2 profile의 gzip export가 중단되어 83.49초의 GPU 타임라인을 복구했다. 복구된 구간은 GPU 활동이 81.07초이고 비활동이 2.42초였다. Dense GEMM 45.97초, Full Attention Prefill 21.86초, Full Attention Decode 3.86초, GDN 2.80초를 포함한다. 이 수치를 전체 154.57초에 외삽하지 않았다. [복구 구간 GPU 타임라인](../../../results/a100pod/20261211-exact/mtpw-timeline/partial_gpu_timeline.json)
 
+### rc11 실행 경로의 T2 전체 GPU 타임라인
+
+프로파일용 이미지로 rc11 실행 경로를 구동했다. 요청 60건은 239.79초에 완료됐고 오류는 0건이다. GPU 실행 구간 239.279초에서 커널과 복사의 합집합은 235.805초, GPU 비활동은 3.474초였다. 3.71 GB의 전체 trace 파일을 로컬 Pod에서 분석했다. 프로파일 종료 요청의 CUDA 시간 합계 출력이 지연돼 이미 저장이 끝난 파일을 회수했다.
+
+| Exclusive GPU 시간 | Prefill 포함 단계 | Decode 전용 단계 |
+|---|---:|---:|
+| Dense GEMM | 74.163초 | 49.077초 |
+| Full Attention Prefill | 61.412초 | 0초 |
+| Full Attention Decode | 0.822초 | 22.861초 |
+| Gated DeltaNet | 5.364초 | 0.781초 |
+| Norm, activation, elementwise | 3.940초 | 2.614초 |
+| KV dequantization | 0.833초 | 0초 |
+| Attention merge/pack | 1.190초 | 0.925초 |
+| State/checkpoint copy | 0.0566초 | 0.0133초 |
+| GPU 비활동 | 1.235초 | 1.900초 |
+
+이번 타임라인의 mixed GEMM에는 Prefill과 Decode 행이 모두 들어 있다. 단계 귀속이 없는 Dense 6.339초는 표에 추가하지 않았다. CUDA 동기화 156.629초는 GPU 실행과 겹쳤다. GPU가 비활동인 동안 동기화 호출은 1.673초, PyTorch CPU 활동은 0.764초, 기타 CUDA API는 0.159초였으며 세 항목은 서로 겹칠 수 있다. 계측된 명시적 CUDA 복사는 pinned H2D 10.227 GB, pinned D2H 21.162 GB, D2D 257.699 GB다. 장치의 HBM read/write 카운터는 미측정이다. [전체 GPU 타임라인](../../../results/a100pod/20261211-exact/t2-timeline/gpu_timeline.json), [엔진 단계 타임라인](../../../results/a100pod/20261211-exact/t2-timeline/critical_path/critical_path.md)
+
 ## 연산량 하한과 병목
 
 원본 60개 프롬프트를 고정 체크포인트 tokenizer로 다시 인코딩했다. 모든 프롬프트를 안다고 가정한 exact prefix trie에 1,204,793개 고유 토큰과 82,172,505,736개의 causal query-key pair가 있었다. 현재 런타임은 prefix 페이지 경계 등의 비용을 포함해 1,238,318개를 계산했다. 차이 33,525개는 이상적인 재사용 대비 여유의 상한이다.
