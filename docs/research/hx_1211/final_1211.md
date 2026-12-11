@@ -30,7 +30,7 @@ MTP-W 전체 T2 profile의 gzip export가 중단되어 83.49초의 GPU 타임라
 
 ### rc11 실행 경로의 T2 전체 GPU 타임라인
 
-프로파일용 이미지로 rc11 실행 경로를 구동했다. 요청 60건은 239.79초에 완료됐고 오류는 0건이다. GPU 실행 구간 239.279초에서 커널과 복사의 합집합은 235.805초, GPU 비활동은 3.474초였다. 3.71 GB의 전체 trace 파일을 로컬 Pod에서 분석했다. 프로파일 종료 요청의 CUDA 시간 합계 출력이 지연돼 이미 저장이 끝난 파일을 회수했다.
+프로파일용 이미지로 rc11 실행 경로를 구동했다. 요청 60건은 239.79초에 완료됐고 오류는 0건, 장치 전체 GPU peak는 23.213 GiB였다. GPU 실행 구간 239.279초에서 커널과 복사의 합집합은 235.805초, GPU 비활동은 3.474초였다. 3.71 GB의 전체 trace 파일을 Pod에서 분석했다. 프로파일 종료 요청의 CUDA 시간 합계 출력이 지연돼 이미 저장이 끝난 파일을 회수했다. JSON의 annotation 개수는 CUDA stream별 이벤트 수이며 실제 스케줄러 단계 수는 엔진 타임라인에 있다.
 
 | Exclusive GPU 시간 | Prefill 포함 단계 | Decode 전용 단계 |
 |---|---:|---:|
@@ -87,6 +87,8 @@ MTP-W 전체 T2 profile의 gzip export가 중단되어 83.49초의 GPU 타임라
 실험군은 131개 decode 단계에 잘못 귀속된 다음 prefill의 launch 시간이 90.2초였고, 대조군은 102개에서 8.6초였다. 최종 레이어 O projection 앞의 GPU 인덱스를 CPU tensor에서 blocking copy한 지점을 찾아 기존 device offset으로 계산하도록 바꿨다. 이 변경은 A100에서 재측정해야 하며, 두 기능과 prewarm을 함께 켠 A/B로 GPU 시간 차이 전체를 하나의 원인에 귀속할 수 없다. 최종 검증은 별도 이미지 `hermes:v1.3.5-rc1`로 진행한다. 검증 이미지에는 rc11 정책과 시작 시 커널 예열이 들어 있다. [대조군 Phase 시간](../../../results/a100pod/20261211-exact/burst-control/critical_path/critical_path.md), [실험군 Phase 시간](../../../results/a100pod/20261211-exact/burst-exact/critical_path/critical_path.md)
 
 rc11의 실측 컨트롤러 예측과 실행 시간에서 Prefill 전용 단계 p95 오차는 +293ms였고 43단계 중 7개가 예측보다 30% 넘게 걸렸다. Mixed-full p95 오차는 −62ms였으나 최대 부족분은 +235ms였다. 실험군에서는 Prefill 전용 p95 오차 +688ms, Decode 전용의 p99 상대 과소예측 +47.93으로 악화됐다. 엔진의 비동기 단계 귀속 변경이 포함된 수치다. [rc11 예측 오차](../../../results/a100pod/20261211-exact/burst-control/controller_prediction.md), [실험군 예측 오차](../../../results/a100pod/20261211-exact/burst-exact/controller_prediction.md)
+
+Device offset을 쓰는 수정은 RTX 5080 CUDA Graph 모드에서 기능만 검증했다. 16K context와 CPU offload로 구성했고 7건 모두 오류 없이 처리했으며 반복 프롬프트의 응답이 같았다. 최종 레이어에서 4,096행 중 4행을 실제로 선택했다. 첫 시도는 16 GiB 장치에서 GPU 메모리 부족으로 기동하지 못했다. 수정 경로의 A100 처리량과 SLO는 미측정이다.
 
 ### 짧은 응답의 실제 타임스탬프
 
