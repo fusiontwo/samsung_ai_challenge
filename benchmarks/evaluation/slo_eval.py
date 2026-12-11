@@ -19,8 +19,8 @@ Reference kinds (docs/forensics/v130_official_failure/README.md):
   R4 candidate warm the candidate server itself, warm
 Which of them the evaluator uses is NOT published: nothing here is an official verdict. "valid_qps" is the raw QPS
 when every request meets both limits of that reference, there is no error and the reference did not run other prompts
-under the same ids (request_set `different`), else 0. Accuracy is NOT part of it (see `accuracy`). "goodput" (requests that meet
-the limits / duration) is an internal diagnostic: a run with a partial attainment is not valid.
+under the same ids (request_set `different`), else 0. Accuracy is NOT part of it (see `accuracy`). "goodput"
+(requests that meet the limits / duration) is an internal diagnostic: a run with a partial attainment is not valid.
 
 A second, HYPOTHETICAL reading is reported as `global_mean`: one limit per metric = factor x the mean of the reference
 values over the workload (the rule text says "10x each metric"). Diagnostic only.

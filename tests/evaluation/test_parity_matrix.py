@@ -26,7 +26,8 @@ def test_matrix_items_have_one_allowed_status_and_existing_evidence():
             for ev in x["evidence"]:
                 if ev.startswith("git:"):                  # git:<commit>:<path>: a file of another commit
                     _, rev, path = ev.split(" ")[0].split(":", 2)
-                    git = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{rev}:{path}"], capture_output=True)
+                    git = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{rev}:{path}"],
+                                         capture_output=True)
                     assert git.returncode == 0 or b"not a git repository" in git.stderr, ev
                     continue
                 path = re.match(r"[^\s:]+", ev).group(0)
