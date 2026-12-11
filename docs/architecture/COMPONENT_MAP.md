@@ -115,7 +115,6 @@ These are tracked in git and contain only an empty `__init__.py`. Nothing import
 - `src/hermes/fallback/`
 - `src/hermes/profiler/`
 
-
 ### 6.2 Modules not reachable from the production config
 
 These modules are not executed by golden. They are imported only behind a gate that is false in golden.
