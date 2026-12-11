@@ -92,3 +92,72 @@ def production_log(features: dict | None = None, drop=(), extra=(), prewarm: str
         lines.append(slo_installed_line(None if features is None else tuple(sorted(features.items()))))
     lines += [PID + e for e in extra]
     return prewarm + "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# a release-image run and its same-pod cold BF16 reference, as final_run_gate.evaluate reads them
+# ---------------------------------------------------------------------------------------------------------------
+IMAGE_ID = "sha256:" + "5e" * 32
+GPU, HOST = "NVIDIA A100 80GB PCIe", "pod-regress"
+REF_CMD = ("vllm serve /model --served-model-name submission --dtype bfloat16 --kv-cache-dtype auto "
+           "--disable-prefix-caching")
+
+
+def _write_run(d: pathlib.Path, rows: dict, prov: dict, duration: float, extra: dict) -> pathlib.Path:
+    """rows: id -> (input_tokens, output_tokens, ttft_ms, tpot_ms, score)"""
+    d.mkdir(parents=True)
+    reqs = [{"id": i, "kind": i.split("/")[0], "score": s, "error": None, "input_tokens": n_in, "output_tokens": n_out}
+            for i, (n_in, n_out, _, _, s) in rows.items()]
+    tasks = [{"seq": k, "id": i, "ttft_ms": ttft, "tpot_ms": tpot, "output_tokens": n_out}
+             for k, (i, (_, n_out, ttft, tpot, _)) in enumerate(rows.items())]
+    (d / "requests.jsonl").write_text("\n".join(json.dumps(r) for r in reqs))
+    (d / "tasks.json").write_text(json.dumps({"stages": [{"name": "x", "requests": tasks}]}))
+    (d / "summary.json").write_text(json.dumps({"overall": {"num_requests": len(rows), "num_errors": 0,
+                                                            "duration_s": duration,
+                                                            "req_throughput": round(len(rows) / duration, 4),
+                                                            "output_tok_throughput": round(
+                                                                sum(r[1] for r in rows.values()) / duration, 2)}}))
+    (d / "provenance.json").write_text(json.dumps(prov))
+    for name, obj in extra.items():
+        (d / name).write_text(obj if isinstance(obj, str) else json.dumps(obj))
+    return d
+
+
+def release_pair(tmp: pathlib.Path, seed: int = 0, n: int = 12, jit=(812, 812), server_log: str | None = None,
+                 peak_gib: float = 22.7, slow: float = 2.0):
+    """(candidate dir, reference dir) of a release run that passes every check of final_run_gate.evaluate, unless the
+    arguments say otherwise: `jit` = Triton cache entries (at readiness, at the end) or None for no jit_cache.json,
+    `server_log` = the candidate's server.log (default: a clean start of the production config), `slow` = the
+    candidate's TTFT / TPOT as a multiple of the reference."""
+    import random
+    rng = random.Random(f"regress:release:{seed}")
+    ref, cand = {}, {}
+    for i in range(n):
+        n_in, n_out = rng.randint(30_000, 200_000), rng.choice([3, 5, 40, 120, 900])
+        rid = f"{'sum' if n_out > 128 else 'q'}/{seed * 100 + i}/0"
+        t_ref, p_ref, score = n_in * 1.1e-4 * 1e3, 13.0 + n_in * 2e-5, rng.choice([0.5, 1.0])
+        ref[rid] = (n_in, n_out, t_ref, p_ref, score)
+        cand[rid] = (n_in, n_out, t_ref * slow, p_ref * slow, score)
+    rprov = {"gpu": GPU, "host": HOST, "config_name": "ref-bf16-uncapped-cold", "server_cmd": REF_CMD,
+             "memory_plan": {"cap_GiB": None}, "client": "single"}
+    cprov = {"gpu": GPU, "host": HOST, "mode": "image-overlay", "image_id": IMAGE_ID, "startup_s": 203.0,
+             "cache_state": "cold", "trace": False, "config_name": "v1.3.5-rc9-flush", "model_dir_unchanged": True}
+    extra = {"gpu_mem.json": {"peak_used_GiB": peak_gib, "peak_device_used_GiB": peak_gib},
+             "server.log": production_log() if server_log is None else server_log}
+    if jit is not None:
+        extra["jit_cache.json"] = {"at_ready": jit[0], "at_end": jit[1]}
+    r = _write_run(tmp / "ref", ref, rprov, 600.0, {})
+    c = _write_run(tmp / "cand", cand, cprov, 300.0, extra)
+    return c, r
+
+
+def gate_module():
+    ev = ROOT / "benchmarks/evaluation"
+    if str(ev) not in sys.path:
+        sys.path.insert(0, str(ev))            # final_run_gate imports its siblings as top-level modules
+    import final_run_gate
+    return final_run_gate
+
+
+def final_gate(cand: pathlib.Path, ref: pathlib.Path, cold: bool = True) -> dict:
+    return gate_module().evaluate(cand, ref, IMAGE_ID, cold)
