@@ -1,0 +1,201 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "scope": "isolated synthetic layer",
+  "shapes": [
+    {
+      "context": 0,
+      "chunk": 137,
+      "query_rows": 137,
+      "segmented_ms": 0.08188799768686295,
+      "oracle_sample_rows": [
+        0,
+        68,
+        136
+      ],
+      "oracle_max_abs_error": 0.001336425542831421,
+      "oracle_tolerance_pass": true,
+      "fused": [
+        {
+          "tile_q": 32,
+          "tile_k": 32,
+          "ms": 0.03776000067591667,
+          "max_abs_error": 0.001953125,
+          "rms_error": 0.00014834180183243006,
+          "tolerance_pass": true
+        },
+        {
+          "tile_q": 32,
+          "tile_k": 64,
+          "ms": 0.036479998379945755,
+          "max_abs_error": 0.001953125,
+          "rms_error": 0.0001174001008621417,
+          "tolerance_pass": true
+        },
+        {
+          "tile_q": 64,
+          "tile_k": 32,
+          "ms": 0.042527999728918076,
+          "max_abs_error": 0.001953125,
+          "rms_error": 0.00014834180183243006,
+          "tolerance_pass": true
+        }
+      ]
+    },
+    {
+      "context": 1091,
+      "chunk": 233,
+      "query_rows": 5,
+      "segmented_ms": 0.18220800161361694,
+      "oracle_sample_rows": [
+        0,
+        2,
+        4
+      ],
+      "oracle_max_abs_error": 0.00024021416902542114,
+      "oracle_tolerance_pass": true,
+      "fused": [
+        {
+          "tile_q": 32,
+          "tile_k": 32,
+          "ms": 0.10150399804115295,
+          "max_abs_error": 0.00048828125,
+          "rms_error": 7.402325718430802e-05,
+          "tolerance_pass": true
+        },
+        {
+          "tile_q": 32,
+          "tile_k": 64,
+          "ms": 0.10227199643850327,
+          "max_abs_error": 0.00048828125,
+          "rms_error": 7.415270374622196e-05,
+          "tolerance_pass": true
+        },
+        {
+          "tile_q": 64,
+          "tile_k": 32,
+          "ms": 0.17504000663757324,
+          "max_abs_error": 0.00048828125,
+          "rms_error": 7.402325718430802e-05,
+          "tolerance_pass": true
+        }
+      ]
+    },
+    {
+      "context": 65280,
+      "chunk": 1024,
+      "query_rows": 1024,
+      "segmented_ms": 13.579615592956543,
+      "oracle_sample_rows": [
+        0,
+        512,
+        1023
+      ],
+      "oracle_max_abs_error": 3.237556666135788e-05,
+      "oracle_tolerance_pass": true,
+      "fused": [
+        {
+          "tile_q": 32,
+          "tile_k": 32,
+          "ms": 25.59270477294922,
+          "max_abs_error": 6.103515625e-05,
+          "rms_error": 1.0575485248409677e-05,
+          "tolerance_pass": true
+        },
+        {
+          "tile_q": 32,
+          "tile_k": 64,
+          "ms": 22.39708709716797,
+          "max_abs_error": 6.103515625e-05,
+          "rms_error": 1.0574081898084842e-05,
+          "tolerance_pass": true
+        },
+        {
+          "tile_q": 64,
+          "tile_k": 32,
+          "ms": 20.58835220336914,
+          "max_abs_error": 6.103515625e-05,
+          "rms_error": 1.0575485248409677e-05,
+          "tolerance_pass": true
+        }
+      ]
+    },
+    {
+      "context": 65280,
+      "chunk": 7616,
+      "query_rows": 7616,
+      "segmented_ms": 91.02336120605469,
+      "oracle_sample_rows": [
+        0,
+        3808,
+        7615
+      ],
+      "oracle_max_abs_error": 3.825593739748001e-05,
+      "oracle_tolerance_pass": true,
+      "fused": [
+        {
+          "tile_q": 32,
+          "tile_k": 32,
+          "ms": 144.0667266845703,
+          "max_abs_error": 6.103515625e-05,
+          "rms_error": 1.0371712050982751e-05,
+          "tolerance_pass": true
+        },
+        {
+          "tile_q": 32,
+          "tile_k": 64,
+          "ms": 141.3814697265625,
+          "max_abs_error": 6.103515625e-05,
+          "rms_error": 1.0370780728408135e-05,
+          "tolerance_pass": true
+        },
+        {
+          "tile_q": 64,
+          "tile_k": 32,
+          "ms": 128.7393035888672,
+          "max_abs_error": 6.103515625e-05,
+          "rms_error": 1.0371712050982751e-05,
+          "tolerance_pass": true
+        }
+      ]
+    },
+    {
+      "context": 195840,
+      "chunk": 7616,
+      "query_rows": 7616,
+      "segmented_ms": 259.4718017578125,
+      "oracle_sample_rows": [
+        0,
+        3808,
+        7615
+      ],
+      "oracle_max_abs_error": 2.3873522877693176e-05,
+      "oracle_tolerance_pass": true,
+      "fused": [
+        {
+          "tile_q": 32,
+          "tile_k": 32,
+          "ms": 468.3309326171875,
+          "max_abs_error": 6.103515625e-05,
+          "rms_error": 6.097337518440327e-06,
+          "tolerance_pass": true
+        },
+        {
+          "tile_q": 32,
+          "tile_k": 64,
+          "ms": 412.2499084472656,
+          "max_abs_error": 6.103515625e-05,
+          "rms_error": 6.097104687796673e-06,
+          "tolerance_pass": true
+        },
+        {
+          "tile_q": 64,
+          "tile_k": 32,
+          "ms": 388.1978759765625,
+          "max_abs_error": 6.103515625e-05,
+          "rms_error": 6.097337518440327e-06,
+          "tolerance_pass": true
+        }
+      ]
+    }
+  ]
+}

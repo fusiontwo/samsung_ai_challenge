@@ -1,0 +1,579 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "status": "MEASURED diagnostic; CPU offload and profiling active",
+  "nsys_version": "2025.6.3",
+  "workload": "3 local synthetic streamed requests, max_tokens=6",
+  "http_successes": 3,
+  "iterations_with_markers": {
+    "ITER_PLAN": 13,
+    "ITER_GPU": 13,
+    "ITER_DONE": 13
+  },
+  "cuda_graph_modes": {
+    "NONE": 2,
+    "FULL": 11
+  },
+  "committed_tokens": 18,
+  "sse_marks": {
+    "SSE_EMIT": 21,
+    "SSE_SENT": 21
+  },
+  "report_sha256": "0954af0a31161a31024aa65e5b832da72aead518cd5f4b9ea1052b9c40901254",
+  "timeline": {
+    "scope": "first CUDA activity start to last CUDA activity end",
+    "gpu_span_ms": 25160.738309,
+    "gpu_active_ms": 16119.611342,
+    "gpu_exclusive_ms": {
+      "norm / activation / elementwise": 54.61044,
+      "GPU idle": 9041.126967,
+      "other": 2.699524,
+      "PCIe H2D": 0.881282,
+      "GDN checkpoints": 0.12592,
+      "PCIe D2H": 0.021344,
+      "Device copy": 0.094944,
+      "Dense GEMM": 16010.521086,
+      "Concurrent GPU families": 0.086944,
+      "Gated DeltaNet": 42.201726,
+      "state/checkpoint copy": 0.266972,
+      "KV dequantization": 0.20112,
+      "Full attention prefill": 5.402215,
+      "Full attention decode": 2.3128,
+      "attention merge/pack": 0.185025
+    },
+    "gpu_inclusive_ms": {
+      "norm / activation / elementwise": 54.648328,
+      "other": 2.713508,
+      "GDN checkpoints": 0.12592,
+      "Dense GEMM": 16197.992838,
+      "Gated DeltaNet": 42.236382,
+      "state/checkpoint copy": 0.271388,
+      "KV dequantization": 0.20112,
+      "Full attention prefill": 5.402215,
+      "Full attention decode": 2.3128,
+      "attention merge/pack": 0.185025,
+      "PCIe H2D": 0.881282,
+      "PCIe D2H": 0.03168,
+      "Device copy": 0.095616
+    },
+    "gpu_calls": {
+      "norm / activation / elementwise": 1512,
+      "other": 439,
+      "GDN checkpoints": 61,
+      "Dense GEMM": 2037,
+      "Gated DeltaNet": 936,
+      "state/checkpoint copy": 72,
+      "KV dequantization": 80,
+      "Full attention prefill": 40,
+      "Full attention decode": 176,
+      "attention merge/pack": 32,
+      "PCIe H2D": 55,
+      "PCIe D2H": 39,
+      "Device copy": 81
+    },
+    "cpu_nvtx_interval_ms": {
+      "execute_context_1(1601)_generation_0(0) | overlaps GPU": 1391.184047,
+      "MODEL_FORWARD | overlaps GPU": 2442.368378,
+      "execute_context_1(1601)_generation_0(0) | GPU idle": 4.37841,
+      "MODEL_FORWARD | GPU idle": 9036.610682,
+      "CPU_METADATA_INPUTS | GPU idle": 0.282503,
+      "CPU_METADATA_INPUTS | overlaps GPU": 5.28636,
+      "CPU_METADATA_ATTENTION | GPU idle": 0.0633,
+      "CPU_METADATA_ATTENTION | overlaps GPU": 0.923936,
+      "CUDA blocking synchronization | GPU idle": 4.186022,
+      "CUDA blocking synchronization | overlaps GPU": 16046.950701,
+      "TARGET_SAMPLING | overlaps GPU": 5.154943,
+      "CPU_SCHEDULE | overlaps GPU": 2.99195,
+      "execute_context_0(0)_generation_1(1) | overlaps GPU": 6.792257,
+      "ENGINE_OUTPUT | GPU idle": 0.617777,
+      "ENGINE_OUTPUT | overlaps GPU": 5.691856,
+      "ENGINE_OUTPUT_API | overlaps GPU": 1.907502,
+      "execute_context_0(0)_generation_1(1) | GPU idle": 0.001056,
+      "TARGET_SAMPLING | GPU idle": 0.002112,
+      "CACHE_LOOKUP | overlaps GPU": 0.030136,
+      "execute_context_1(1)_generation_0(0) | overlaps GPU": 1.680181,
+      "execute_context_1(1)_generation_0(0) | GPU idle": 0.000256,
+      "CPU_SCHEDULE | GPU idle": 0.03381,
+      "execute_context_2(1217)_generation_0(0) | overlaps GPU": 1033.895345,
+      "execute_context_2(1217)_generation_0(0) | GPU idle": 9032.229648,
+      "execute_context_0(0)_generation_2(2) | overlaps GPU": 8.752529,
+      "execute_context_0(0)_generation_2(2) | GPU idle": 0.001312,
+      "execute_context_0(0)_generation_0(0) | overlaps GPU": 0.17178
+    },
+    "pcie_intersection_ms": {
+      "PCIe without kernel": 0.903298,
+      "PCIe with kernel": 0.009664
+    },
+    "explicit_cuda_copy_bytes": {
+      "PCIe H2D": 23220904,
+      "PCIe D2H": 11564,
+      "Device copy": 23347708
+    },
+    "activity_calls_by_stream": [
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 7,
+        "calls": 1414
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 394,
+        "calls": 1685
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 395,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 396,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 397,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 398,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 399,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 400,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 401,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 402,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 403,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 404,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 405,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 406,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 407,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 408,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 409,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 410,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 411,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 412,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 413,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 414,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 415,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 416,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 417,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 418,
+        "calls": 5
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 419,
+        "calls": 2022
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 420,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 421,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 422,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 423,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 424,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 425,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 426,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 427,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 428,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 429,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 430,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 431,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 432,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 433,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 434,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 435,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 436,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 437,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 438,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 439,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 440,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 441,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 442,
+        "calls": 6
+      },
+      {
+        "kind": "kernel",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 443,
+        "calls": 6
+      },
+      {
+        "kind": "memcpy",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 7,
+        "calls": 138
+      },
+      {
+        "kind": "memcpy",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 13,
+        "calls": 26
+      },
+      {
+        "kind": "memcpy",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 394,
+        "calls": 5
+      },
+      {
+        "kind": "memcpy",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 419,
+        "calls": 6
+      },
+      {
+        "kind": "synchronization",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 7,
+        "calls": 5
+      },
+      {
+        "kind": "synchronization",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 13,
+        "calls": 13
+      },
+      {
+        "kind": "synchronization",
+        "process": 281486620098560,
+        "device": 0,
+        "context": 1,
+        "stream": 4294967295,
+        "calls": 134
+      }
+    ],
+    "measured_hbm_bytes": null
+  }
+}

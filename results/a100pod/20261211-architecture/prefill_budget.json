@@ -43,5 +43,14 @@
   "a100_dense_bf16_peak_tflops": 312,
   "prefill_conditional_floor_seconds": 82.08320517319548,
   "attention_and_dense_seconds_at_280_tflops": 91.46414290727498,
-  "optimistic_qps_ceiling_at_312_tflops": 0.7309656082922208
+  "optimistic_qps_ceiling_at_312_tflops": 0.7309656082922208,
+  "checkpoint_gemm": {
+    "matrix_count": 248,
+    "flops_by_family": {
+      "mlp": 11278912516521984,
+      "linear_attn": 3896069704384512,
+      "self_attn": 1010659659612160
+    },
+    "dense_with_perfect_final_layer_row_elimination_flops": 16185641880518656
+  }
 }

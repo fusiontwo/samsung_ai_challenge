@@ -1,0 +1,31 @@
+{
+  "scope": "isolated CPU kernel, one request and one attention layer",
+  "threads": 8,
+  "repeats": 12,
+  "shapes": [
+    {
+      "context": 4313,
+      "layer_ms": 0.1962020032806322,
+      "logical_kv_bytes": 8971040,
+      "logical_kv_GBps": 45.72348829266803,
+      "output_error": 2.159498864104381e-07,
+      "lse_error": 6.661897806736761e-07
+    },
+    {
+      "context": 65536,
+      "layer_ms": 2.5722014979692176,
+      "logical_kv_bytes": 136314880,
+      "logical_kv_GBps": 52.99541272626665
+    },
+    {
+      "context": 195840,
+      "layer_ms": 8.680093997099902,
+      "logical_kv_bytes": 407347200,
+      "logical_kv_GBps": 46.92889272121919
+    }
+  ],
+  "cpu": "AMD Ryzen 7 9800X3D",
+  "eight_layer_serial_kernel_ms_model": 69.44075197679922,
+  "measured_pcie_overlap": null,
+  "measured_epyc_7543": false
+}

@@ -1,0 +1,173 @@
+{
+  "scope": "isolated synthetic BF16 GEMMs; cuBLASLt preference may fall back per operation",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "shapes": [
+    {
+      "shape": "mlp.gate_up [24576,4096] x32",
+      "calls_per_full_forward": 32,
+      "m": 1088,
+      "n": 24576,
+      "k": 4096,
+      "flops": 219043332096,
+      "cublas_ms": 2.1146623611450197,
+      "cublaslt_ms": 2.1583967208862305,
+      "different_bf16_elements": 0,
+      "max_absolute_error": 0.0,
+      "relative_l2_error": 0.0
+    },
+    {
+      "shape": "mlp.down [4096,12288] x32",
+      "calls_per_full_forward": 32,
+      "m": 1088,
+      "n": 4096,
+      "k": 12288,
+      "flops": 109521666048,
+      "cublas_ms": 1.0803839683532714,
+      "cublaslt_ms": 1.1121024131774901,
+      "different_bf16_elements": 0,
+      "max_absolute_error": 0.0,
+      "relative_l2_error": 0.0
+    },
+    {
+      "shape": "gdn.in_proj_qkvz [12288,4096] x24",
+      "calls_per_full_forward": 24,
+      "m": 1088,
+      "n": 12288,
+      "k": 4096,
+      "flops": 109521666048,
+      "cublas_ms": 1.0973664283752442,
+      "cublaslt_ms": 1.0566143989562988,
+      "different_bf16_elements": 0,
+      "max_absolute_error": 0.0,
+      "relative_l2_error": 0.0
+    },
+    {
+      "shape": "gdn.out_proj [4096,4096] x24",
+      "calls_per_full_forward": 24,
+      "m": 1088,
+      "n": 4096,
+      "k": 4096,
+      "flops": 36507222016,
+      "cublas_ms": 0.3896480083465576,
+      "cublaslt_ms": 0.35415680408477784,
+      "different_bf16_elements": 0,
+      "max_absolute_error": 0.0,
+      "relative_l2_error": 0.0
+    },
+    {
+      "shape": "attn.qkv [10240,4096] x8",
+      "calls_per_full_forward": 8,
+      "m": 1088,
+      "n": 10240,
+      "k": 4096,
+      "flops": 91268055040,
+      "cublas_ms": 0.9241727828979492,
+      "cublaslt_ms": 0.9055359840393067,
+      "different_bf16_elements": 0,
+      "max_absolute_error": 0.0,
+      "relative_l2_error": 0.0
+    },
+    {
+      "shape": "attn.o_proj [4096,4096] x8",
+      "calls_per_full_forward": 8,
+      "m": 1088,
+      "n": 4096,
+      "k": 4096,
+      "flops": 36507222016,
+      "cublas_ms": 0.36515839099884034,
+      "cublaslt_ms": 0.36406080722808837,
+      "different_bf16_elements": 0,
+      "max_absolute_error": 0.0,
+      "relative_l2_error": 0.0
+    },
+    {
+      "shape": "mlp.gate_up [24576,4096] x32",
+      "calls_per_full_forward": 32,
+      "m": 7616,
+      "n": 24576,
+      "k": 4096,
+      "flops": 1533303324672,
+      "cublas_ms": 14.486985778808593,
+      "cublaslt_ms": 14.988922119140625,
+      "different_bf16_elements": 0,
+      "max_absolute_error": 0.0,
+      "relative_l2_error": 0.0
+    },
+    {
+      "shape": "mlp.down [4096,12288] x32",
+      "calls_per_full_forward": 32,
+      "m": 7616,
+      "n": 4096,
+      "k": 12288,
+      "flops": 766651662336,
+      "cublas_ms": 7.152140808105469,
+      "cublaslt_ms": 7.201856231689453,
+      "different_bf16_elements": 0,
+      "max_absolute_error": 0.0,
+      "relative_l2_error": 0.0
+    },
+    {
+      "shape": "gdn.in_proj_qkvz [12288,4096] x24",
+      "calls_per_full_forward": 24,
+      "m": 7616,
+      "n": 12288,
+      "k": 4096,
+      "flops": 766651662336,
+      "cublas_ms": 7.338848114013672,
+      "cublaslt_ms": 7.398397064208984,
+      "different_bf16_elements": 0,
+      "max_absolute_error": 0.0,
+      "relative_l2_error": 0.0
+    },
+    {
+      "shape": "gdn.out_proj [4096,4096] x24",
+      "calls_per_full_forward": 24,
+      "m": 7616,
+      "n": 4096,
+      "k": 4096,
+      "flops": 255550554112,
+      "cublas_ms": 2.3973215103149412,
+      "cublaslt_ms": 2.4739904403686523,
+      "different_bf16_elements": 0,
+      "max_absolute_error": 0.0,
+      "relative_l2_error": 0.0
+    },
+    {
+      "shape": "attn.qkv [10240,4096] x8",
+      "calls_per_full_forward": 8,
+      "m": 7616,
+      "n": 10240,
+      "k": 4096,
+      "flops": 638876385280,
+      "cublas_ms": 6.0808063507080075,
+      "cublaslt_ms": 6.096502304077148,
+      "different_bf16_elements": 0,
+      "max_absolute_error": 0.0,
+      "relative_l2_error": 0.0
+    },
+    {
+      "shape": "attn.o_proj [4096,4096] x8",
+      "calls_per_full_forward": 8,
+      "m": 7616,
+      "n": 4096,
+      "k": 4096,
+      "flops": 255550554112,
+      "cublas_ms": 2.3989824295043944,
+      "cublaslt_ms": 2.4500543594360353,
+      "different_bf16_elements": 0,
+      "max_absolute_error": 0.0,
+      "relative_l2_error": 0.0
+    }
+  ],
+  "all_shapes_bitwise_equal": true,
+  "weighted_isolated_layer_sum_ms": {
+    "1088": {
+      "cublas": 148.2444784164429,
+      "cublaslt": 148.67125549316407
+    },
+    "7616": {
+      "cublas": 993.9584320068359,
+      "cublaslt": 1015.4146606445312
+    }
+  }
+}

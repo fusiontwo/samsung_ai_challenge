@@ -2,8 +2,8 @@
 
 | Build | GPU | Workload | Raw QPS | Valid QPS | Joint SLO | Worst TTFT | Worst TPOT | Accuracy 평균 / 최저 | Peak Memory |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| rc11 대조군 | A100 80GB PCIe | T2 60건 | 0.2497 | 0.2497 | 60/60 | 8.380× | 3.358× | 1.0023 / 0.9090 | 22.785 GiB |
-| MTP-W 연구 | A100 80GB PCIe | 동일 T2 | 0.2844 | 0.2844¹ | 60/60 | 7.697× | 3.143× | 1.0019 / 0.8547 | 23.277 GiB |
+| rc11 대조군 | A100 80GB PCIe | T2 60건 | 0.2497 | 미확정¹ | 60/60 | 8.380× | 3.358× | 1.0023 / 0.9090 | 22.785 GiB |
+| MTP-W 연구 | A100 80GB PCIe | 동일 T2 | 0.2844 | 미확정¹ | 60/60 | 7.697× | 3.143× | 1.0019 / 0.8547 | 23.277 GiB |
 | rc1 | A100 80GB PCIe | 공개 샘플 | 0.1082 | 0 | 59/60 | 2.918× | 11.600× | 1.0034 / 0.9335 | 23.115 GiB |
 
 ¹ 동일 Pod의 단독 cold BF16 proxy 기준이다. 해당 연구 회차의 reference에는 39 GiB 설정이 남아 있었다. 최종 후보 검증에서는 이를 제거했다. MTP-W는 규정 확인이 필요한 연구 기능이다. 엔진 합계 9,851→9,853은 1토큰 기동 검사를 포함한다. 실제 workload는 9,850→9,852다. Decode 시간만 생성 토큰 수에 비례한다고 놓은 정규화 모델은 약 0.2844 QPS로 실측과 소수점 넷째 자리까지 같다. [최초 요청별 Gate 및 실측](final_1211.md)
@@ -63,3 +63,14 @@ A100에서 고정 7,616 query rows와 3개 key 길이의 직접 FA2는 출력 �
 ### 제출 상태
 
 rc1의 공개 샘플 Gate는 FAIL이다. rc3과 rc4는 제한된 같은 요청 진단의 출력과 메모리 기준을 충족했으며, 역사적 reference의 0.8× latency screen에서 실패했다. rc5(`8f2e6e4`, `sha256:94fe9a2bba0c331e404cbb88776110361ac892e4864bdc1c3f1a1ab4d648cb36`)에는 검증한 LSE 병합 수정만 패키징했다. 동일 이미지의 RTX 5080 dev 설정에서 `validate-image` 9/9, 오프라인 기동 127초 및 재기동 49초를 확인했다. rc5의 A100 release artifact, 공개 샘플 SLO 및 독립 holdout은 미측정이다. rc11을 보존했으며 공식 제출은 진행하지 않았다. [기존 Release Gate](../../../results/a100pod/20261211-architecture/release_gate.json) [rc5 개발 장비 검증](../../../results/a100pod/20261211-architecture/rc5_dev_validate.json) [실측 실행 시간 차이](../../../results/a100pod/20261211-architecture/optimization_waterfall.csv)
+
+### 아키텍처 후속 검증
+
+- **BF16 GEMM dispatch.** 큰 MLP의 M=7,616, N=24,576, K=4,096에서 RTX 5080 단일 호출은 14.49→14.99ms였다. 비교는 cuBLAS와 cuBLASLt 우선 설정으로 동일한 BF16 입력과 출력 버퍼에서 실행했다. 12개 형상의 출력은 비트 단위로 일치했다. 측정값에 레이어별 횟수를 곱한 대형 GEMM 합은 994.0→1,015.4ms였다. 이 합은 실행 중첩과 실제 A100 backend를 포함하지 않는다. T2 시간을 단축할 근거를 확보하지 못해 현행 dispatch를 채택했다. [격리 GEMM 실측](../../../results/a100pod/20261211-architecture/bf16_blas_dispatch_rtx5080.json) [cuBLASLt](https://docs.nvidia.com/cuda/cublas/#using-the-cublaslt-api)
+- **INT8 KV 직접 복원.** 현재 SEG-FA2는 context segment당 K/V를 한 번 복원한다. 새 Triton 경로는 Query 타일마다 해당 페이지를 직접 읽고 FP32 scale 적용과 BF16 변환 후 online softmax로 전체 causal 구간을 처리한다. 무작위 물리 페이지 순서, 비정렬 causal 경계, 마지막 레이어 행 일부를 포함한 5개 형상에서 허용 오차를 통과했다. 가장 큰 형상에서 한 레이어가 259.47→388.20ms로 늘었다. 반복되는 tile-local 복원과 달라진 행렬곱 실행 구조를 각각 분리 계측할 필요가 있다. A100 T2 개선으로 이어질 근거를 확보하지 못했다. [직접 복원 실측](../../../results/a100pod/20261211-architecture/fused_prefill_rtx5080.json) [FlashAttention-2](https://arxiv.org/abs/2307.08691)
+- **CPU의 INT8 KV attention.** 기존 KVX AVX2 worker pool에 per-token-head INT8 scale을 지원하는 계산을 추가했다. CPU가 하나의 195,840토큰 요청에서 K/V 407.35MB를 읽는 데 Ryzen 7 9800X3D 8스레드로 레이어당 8.68ms가 걸렸다. 4,313토큰의 두 개 이상 split에서 float64 기준 최대 output/LSE 차이는 각각 2.16e−7 및 6.66e−7이었다. 8개 레이어 직렬 합인 69.44ms는 모델값이며 PCIe와 동시 실행은 미측정이다. 전체 prefix를 CPU에서 처리하는 방식은 이 개발 장비의 대역폭에서 기존 15.5ms decode 단계보다 비쌌다. 평가 장비의 양쪽 EPYC 소켓에서 소량 KV만 떼어 내는 방식의 임계 경로 절감은 미측정이다. [CPU 실측](../../../results/a100pod/20261211-architecture/pth_cpu_attention_dev.json) [NEO](https://arxiv.org/abs/2411.01142)
+- **스케줄러 예측 여유.** Decode, Prefill, Mixed의 최근 양의 예측 잔차에서 각각 P95를 구해 chunk 허용 시간과 진행 중 step 비용에 적용했다. 단독 Cold Reference 추정치에는 실행 지연을 섞지 않았다. 실제 정책을 돌린 시뮬레이션에서 1% stall 가정의 T2는 공동 통과 162/180을 유지했지만 0.8×에서 114→108건으로 줄었다. T5의 최악 TPOT는 7.42→9.92×였다. 이 조건에서 안전성이 약해져 후보에 포함하지 않았다. [시뮬레이션](../../../results/a100pod/20261211-architecture/slo_tail_margin_model.csv)
+
+체크포인트 헤더의 BF16 행렬 248개에서 `2 × M × N × K`를 다시 합산했다. 마지막 레이어에서 필요한 KV projection과 sampling 행만 포함하면 Dense 16.1856 PFLOP다. Exact trie에서 계산한 QK/PV 9.4243 PFLOP를 더하면 25.60996 PFLOP다. A100의 dense BF16 피크 312 TFLOP/s를 적용한 82.08초는 이 연산 분해의 조건부 하한이다. 측정 GPU에서도 mask 및 tile padding의 실제 실행 FLOP과 HBM 하드웨어 읽기 양은 확보하지 못했다. [행렬 헤더 기반 산출](../../../results/a100pod/20261211-architecture/prefill_budget.json) [NVIDIA A100 사양](https://www.nvidia.com/en-us/data-center/a100/)
+
+Nsight Systems 2025.6.3의 RTX 5080 functional trace에서 Scheduler 계획, CUDA Graph dispatch, GPU launch와 engine commit을 13회 모두 동일 ID로 연결했다. FULL Graph가 11회였고 실제 commit은 18토큰이었다. 21개 SSE frame의 전달 시작과 반환 시각을 각각 기록했다. A100의 전체 T2에서는 기존 Kineto trace에서 분류한 구간을 썼다. 양쪽 데이터를 속도 비교에 섞지 않았다. [RTX 5080 SQLite 분석 결과](../../../results/a100pod/20261211-architecture/nvtx_iteration_rtx5080.json) [Nsight Systems SQLite](https://docs.nvidia.com/nsight-systems/AnalysisGuide/index.html)
