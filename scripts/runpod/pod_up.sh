@@ -49,7 +49,7 @@ import json,sys; d=json.load(sys.stdin); print('unreachable pod:', {k: d.get(k) 
   echo "$(date +%T) ssh unreachable at $IP:$PORT after 6 min: pod $P terminated"; exit 2
 fi
 echo "$(date +%T) ssh ok ($IP:$PORT)"
-rsync -az -e "ssh -F $HOME/.runpod/ssh_config" --exclude .venv --exclude 'results/' --exclude 'artifacts/' \
+rsync -az -e "ssh -F $HOME/.runpod/ssh_config" --exclude .venv --exclude '/.claude/' --exclude 'results/' --exclude 'artifacts/' \
   --exclude '__pycache__' --exclude .git ./ a100:/root/hermes/ || exit 1
 if [[ -n "${DEADMAN_MIN:-}" && "$REQ" != "--attach" ]]; then   # pod-side guard, 15 min after the host-side deadline
   ssh -F ~/.runpod/ssh_config a100 "cd /root/hermes && (nohup scripts/runpod/pod_selfterm.sh $(( DEADMAN_MIN * 60 + 900 )) > /root/selfterm.log 2>&1 < /dev/null &)"
