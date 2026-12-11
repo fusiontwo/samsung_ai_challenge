@@ -1,0 +1,10 @@
+prompt tokens 120720, chars 534576
+  json.loads of the request body (on the loop)                                       duration     0.39 ms   longest event-loop gap     1.45 ms
+  tokenizer(prompt) in a worker thread (stock renderer path)                         duration   104.97 ms   longest event-loop gap     2.52 ms
+  encode_batch of 8 pieces in a worker thread (FE-TOK's call)                        duration    20.27 ms   longest event-loop gap     3.35 ms
+  msgpack encode of the EngineCoreRequest (IPC to the engine, on the loop)           duration     0.37 ms   longest event-loop gap     1.44 ms
+  OutputProcessor.add_request: DecodeStream(ids=prompt) (on the loop)                duration     0.93 ms   longest event-loop gap     1.06 ms
+  first detokenizer step (decodes the prompt twice, on the loop)                     duration    19.41 ms   longest event-loop gap    19.42 ms
+  second detokenizer step (on the loop)                                              duration     0.01 ms   longest event-loop gap     1.06 ms
+  first detokenizer step in a worker thread (does the Rust call release the GIL?)    duration    20.31 ms   longest event-loop gap    19.30 ms
+  dropping two finished request states (on the loop)                                 duration     0.01 ms   longest event-loop gap     1.06 ms
