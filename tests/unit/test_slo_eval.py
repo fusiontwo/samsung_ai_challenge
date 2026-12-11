@@ -383,3 +383,20 @@ def test_reference_tpot_reported_as_zero_is_still_a_limit(tmp_path):
     assert slo_eval.against(fast, ref)["tpot_violations"] == 0                    # 8x of the bound
     zero = gates.load_run(_run(tmp_path, "zero", {**REF_COLD, "en_sum_blank/1/1": (10.0, 0.0, 2, 1.0)}))
     assert slo_eval.against(zero, ref)["valid_qps"] > 0                          # 0.0 <= any limit
+
+
+def test_a_reference_of_other_prompts_gives_no_valid_qps(tmp_path):
+    """request_set `different` = the ratios compare different requests: the run is not valid against that
+    reference, whatever the ratios say (was a warning only; the session matrix showed the raw QPS as valid)."""
+    d = _run(tmp_path, "cand", SPREAD, duration=50.0)
+    ref = _run(tmp_path, "ref", FLAT_REF)
+    _trace(d, SPREAD)
+    _trace(ref, FLAT_REF)
+    same = slo_eval.against(gates.load_run(d), gates.load_run(ref))
+    assert same["request_set"]["status"] == "same" and same["valid_qps"] == same["raw_qps"] == 0.1
+    tr = json.loads((ref / "trace.json").read_text())
+    tr["requests"][2]["prompt_sha256"] = "another question"
+    (ref / "trace.json").write_text(json.dumps(tr))
+    other = slo_eval.against(gates.load_run(d), gates.load_run(ref))
+    assert other["request_set"]["status"] == "different" and other["joint_attainment"] == 1.0
+    assert other["valid_qps"] == 0.0 and other["internal"]["pass"] is False

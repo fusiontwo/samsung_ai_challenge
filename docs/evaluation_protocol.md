@@ -44,7 +44,8 @@ the SAME requests, and a failure under R2 / R4 is never dropped by assuming a co
 
 Definitions (official client): TTFT = first non-empty text chunk − send; TPOT = (stream end − first text) /
 (output tokens − 1), undefined for ≤ 1 output token (then not checked); limit = 10 × the reference value of the
-same request. `valid QPS` = raw QPS if every request meets both limits and there is no error, else 0.
+same request. `valid QPS` = raw QPS if every request meets both limits, there is no error and the reference
+ran the same prompts (`request_set` not `different`), else 0; accuracy is reported next to it, not inside it.
 
 - **Same requests.** The join is by id (`kind/book/n`). Another generation seed or other per-book counts give
   other questions under the same ids; `slo_eval.py` compares prompt hashes (`trace.json`) or, without them, prompt

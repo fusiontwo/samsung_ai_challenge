@@ -18,7 +18,8 @@ Reference kinds (docs/forensics/v130_official_failure/README.md):
   R3 candidate cold the candidate server itself, cold
   R4 candidate warm the candidate server itself, warm
 Which of them the evaluator uses is NOT published: nothing here is an official verdict. "valid_qps" is the raw QPS
-when every request meets both limits of that reference and there is no error, else 0. "goodput" (requests that meet
+when every request meets both limits of that reference, there is no error and the reference did not run other prompts
+under the same ids (request_set `different`), else 0. Accuracy is NOT part of it (see `accuracy`). "goodput" (requests that meet
 the limits / duration) is an internal diagnostic: a run with a partial attainment is not valid.
 
 A second, HYPOTHETICAL reading is reported as `global_mean`: one limit per metric = factor x the mean of the reference
@@ -241,6 +242,9 @@ def against(cand: dict, ref: dict, factor: float = OFFICIAL_FACTOR, internal: fl
         ok = [i for i, x in rr.items() if not x["error"] and ttft_ok(x, f) and tpot_ok(x, f)]
         return t_bad, p_bad, both, ok
 
+    # a reference that ran other prompts under the same ids compares different requests: never a valid run
+    rset = request_set(cand, ref)
+    comparable = rset["status"] != "different"
     t_bad, p_bad, both, ok = counts(factor)
     it_bad, ip_bad, _, iok = counts(internal)
     tt = [x["ttft"] for x in rr.values() if x["ttft"] is not None]
@@ -278,14 +282,14 @@ def against(cand: dict, ref: dict, factor: float = OFFICIAL_FACTOR, internal: fl
         "min_slack": None if slack is None else round(slack, 4),
         "raw_qps": raw_qps, "duration_s": dur,
         "goodput_rps": round(len(ok) / dur, 4) if dur else 0.0,
-        "valid_qps": raw_qps if (n and len(ok) == n and errors == 0) else 0.0,
+        "valid_qps": raw_qps if (n and len(ok) == n and errors == 0 and comparable) else 0.0,
         "internal": {"factor": internal, "joint_attainment": round(len(iok) / n, 4) if n else 0.0,
                      "ttft_violations": len(it_bad), "tpot_violations": len(ip_bad),
-                     "pass": bool(n and len(iok) == n and errors == 0)},
+                     "pass": bool(n and len(iok) == n and errors == 0 and comparable)},
         "violations": {"ttft": sorted(t_bad), "tpot": sorted(p_bad)},
         "global_mean": g,
         **robustness(rr, factor, internal, sens, tiny_tokens),
-        "request_set": request_set(cand, ref),
+        "request_set": rset,
     }
 
 
