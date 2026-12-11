@@ -2,6 +2,7 @@
 import sys
 
 from hermes.server import launch as L
+from hermes.server import prewarm as P   # _jit_prewarm / _jit_prewarm_serve look device_used_before_us up here
 
 
 def test_production_prewarms_jit_caches():
@@ -20,7 +21,7 @@ def test_cache_empty_detection(tmp_path):
 
 
 def test_prewarm_runs_the_command_once_with_the_flag(tmp_path, monkeypatch):
-    monkeypatch.setattr(L, "device_used_before_us", lambda: 0)
+    monkeypatch.setattr(P, "device_used_before_us", lambda: 0)
     out = tmp_path / "flag"
     cmd = [sys.executable, "-c", "import os,sys; open(sys.argv[1],'w').write(os.environ['HERMES_JIT_PREWARM'])",
            str(out)]
@@ -29,7 +30,7 @@ def test_prewarm_runs_the_command_once_with_the_flag(tmp_path, monkeypatch):
 
 
 def test_prewarm_timeout_kills_the_group(tmp_path, monkeypatch):
-    monkeypatch.setattr(L, "device_used_before_us", lambda: 0)
+    monkeypatch.setattr(P, "device_used_before_us", lambda: 0)
     L._jit_prewarm([sys.executable, "-c", "import time; time.sleep(60)"], {"PATH": "/usr/bin:/bin"}, timeout_s=1)
 
 
@@ -77,7 +78,7 @@ HTTPServer(("127.0.0.1", int(os.environ["PORT"])), H).serve_forever()
 
 def test_serving_prewarm_drives_requests_then_writes_marker(tmp_path, monkeypatch):
     import socket
-    monkeypatch.setattr(L, "device_used_before_us", lambda: 0)
+    monkeypatch.setattr(P, "device_used_before_us", lambda: 0)
     s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
     log = tmp_path / "log"
     marker = tmp_path / "cache" / ".hermes_prewarm_x"
@@ -137,7 +138,7 @@ def test_serve_prewarm_is_skipped_on_a_slow_host(tmp_path, monkeypatch):
 
 
 def test_serving_prewarm_without_server_writes_no_marker(tmp_path, monkeypatch):
-    monkeypatch.setattr(L, "device_used_before_us", lambda: 0)
+    monkeypatch.setattr(P, "device_used_before_us", lambda: 0)
     marker = tmp_path / ".hermes_prewarm_y"
     L._jit_prewarm_serve([sys.executable, "-c", "import sys; sys.exit(3)"], {"PATH": "/usr/bin:/bin",
                          "HERMES_PREWARM_PORT": "1"}, marker, timeout_s=10)

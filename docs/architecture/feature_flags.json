@@ -601,7 +601,7 @@
    "kind": "launcher",
    "reads": [
     {
-     "at": "src/hermes/server/launch.py:269",
+     "at": "src/hermes/server/engine_args.py:17",
      "in": "build_argv",
      "default": "0.0.0.0",
      "parser": "os.environ.get('HERMES_BIND_HOST', '0.0.0.0')"
@@ -609,7 +609,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:524",
+     "at": "src/hermes/server/prewarm.py:136",
      "in": "_jit_prewarm_serve"
     }
    ],
@@ -626,7 +626,7 @@
    "kind": "launcher",
    "reads": [
     {
-     "at": "src/hermes/server/launch.py:327",
+     "at": "src/hermes/server/launch.py:34",
      "in": "main",
      "default": "/opt/hermes/configs/production/submission.yaml",
      "parser": "os.environ.get('HERMES_CONFIG', '/opt/hermes/configs/production/submission.yaml')"
@@ -647,7 +647,7 @@
    "reads": [],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:311",
+     "at": "src/hermes/server/engine_args.py:59",
      "in": "feature_env"
     }
    ],
@@ -679,7 +679,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:376",
+     "at": "src/hermes/server/launch.py:83",
      "in": "main"
     }
    ],
@@ -704,7 +704,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:295",
+     "at": "src/hermes/server/engine_args.py:43",
      "in": "feature_env"
     }
    ],
@@ -856,7 +856,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:309",
+     "at": "src/hermes/server/engine_args.py:57",
      "in": "feature_env"
     }
    ],
@@ -983,7 +983,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:310",
+     "at": "src/hermes/server/engine_args.py:58",
      "in": "feature_env"
     }
    ],
@@ -1034,7 +1034,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:300",
+     "at": "src/hermes/server/engine_args.py:48",
      "in": "feature_env"
     }
    ],
@@ -1057,7 +1057,7 @@
      "parser": "os.environ.get('HERMES_JIT_PREWARM') == '1'"
     },
     {
-     "at": "src/hermes/server/launch.py:339",
+     "at": "src/hermes/server/launch.py:46",
      "in": "main",
      "default": null,
      "parser": "not args.dry_run and h0.get('jit_prewarm') and (not os.environ.get('HERMES_JIT_PREWARM')) and (_jit_caches_empty(os.environ) or not marker.exists())"
@@ -1065,11 +1065,11 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:443",
+     "at": "src/hermes/server/prewarm.py:55",
      "in": "_jit_prewarm"
     },
     {
-     "at": "src/hermes/server/launch.py:524",
+     "at": "src/hermes/server/prewarm.py:136",
      "in": "_jit_prewarm_serve"
     }
    ],
@@ -1094,11 +1094,11 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:348",
+     "at": "src/hermes/server/launch.py:55",
      "in": "main"
     },
     {
-     "at": "src/hermes/server/launch.py:525",
+     "at": "src/hermes/server/prewarm.py:137",
      "in": "_jit_prewarm_serve"
     }
    ],
@@ -1116,7 +1116,7 @@
    "reads": [],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:314",
+     "at": "src/hermes/server/engine_args.py:62",
      "in": "feature_env"
     }
    ],
@@ -1168,7 +1168,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:303",
+     "at": "src/hermes/server/engine_args.py:51",
      "in": "feature_env"
     }
    ],
@@ -1578,7 +1578,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:306",
+     "at": "src/hermes/server/engine_args.py:54",
      "in": "feature_env"
     }
    ],
@@ -1776,7 +1776,7 @@
    "sets": [],
    "mentions": [
     {
-     "at": "src/hermes/server/launch.py:109",
+     "at": "src/hermes/server/compliance.py:75",
      "in": "check_compliance"
     }
    ],
@@ -1872,7 +1872,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:304",
+     "at": "src/hermes/server/engine_args.py:52",
      "in": "feature_env"
     }
    ],
@@ -1943,7 +1943,7 @@
    "reads": [],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:296",
+     "at": "src/hermes/server/engine_args.py:44",
      "in": "feature_env"
     }
    ],
@@ -1977,7 +1977,7 @@
    "sets": [],
    "mentions": [
     {
-     "at": "src/hermes/server/launch.py:105",
+     "at": "src/hermes/server/compliance.py:71",
      "in": "check_compliance"
     }
    ],
@@ -2009,7 +2009,7 @@
    "sets": [],
    "mentions": [
     {
-     "at": "src/hermes/server/launch.py:105",
+     "at": "src/hermes/server/compliance.py:71",
      "in": "check_compliance"
     }
    ],
@@ -2054,7 +2054,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:377",
+     "at": "src/hermes/server/launch.py:84",
      "in": "main"
     }
    ],
@@ -2071,13 +2071,13 @@
    "kind": "launcher",
    "reads": [
     {
-     "at": "src/hermes/server/launch.py:233",
+     "at": "src/hermes/server/resources.py:119",
      "in": "nvml_total_bytes",
      "default": "0",
      "parser": "int(os.environ.get('HERMES_NVML_INDEX', '0'))"
     },
     {
-     "at": "src/hermes/server/launch.py:249",
+     "at": "src/hermes/server/resources.py:135",
      "in": "device_used_before_us",
      "default": "0",
      "parser": "int(os.environ.get('HERMES_NVML_INDEX', '0'))"
@@ -2105,7 +2105,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:381",
+     "at": "src/hermes/server/launch.py:88",
      "in": "main"
     }
    ],
@@ -2130,7 +2130,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:297",
+     "at": "src/hermes/server/engine_args.py:45",
      "in": "feature_env"
     }
    ],
@@ -2252,7 +2252,7 @@
    "kind": "launcher",
    "reads": [
     {
-     "at": "src/hermes/server/launch.py:521",
+     "at": "src/hermes/server/prewarm.py:133",
      "in": "_jit_prewarm_serve",
      "default": "18731",
      "parser": "int(env.get('HERMES_PREWARM_PORT', '18731'))"
@@ -2532,7 +2532,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:305",
+     "at": "src/hermes/server/engine_args.py:53",
      "in": "feature_env"
     }
    ],
@@ -2575,7 +2575,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:302",
+     "at": "src/hermes/server/engine_args.py:50",
      "in": "feature_env"
     }
    ],
@@ -2725,7 +2725,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:298",
+     "at": "src/hermes/server/engine_args.py:46",
      "in": "feature_env"
     }
    ],
@@ -2785,7 +2785,7 @@
    "sets": [],
    "mentions": [
     {
-     "at": "src/hermes/server/launch.py:114",
+     "at": "src/hermes/server/compliance.py:80",
      "in": "check_compliance"
     }
    ],
@@ -2872,7 +2872,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:301",
+     "at": "src/hermes/server/engine_args.py:49",
      "in": "feature_env"
     }
    ],
@@ -3118,7 +3118,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:299",
+     "at": "src/hermes/server/engine_args.py:47",
      "in": "feature_env"
     }
    ],
@@ -4431,7 +4431,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:307",
+     "at": "src/hermes/server/engine_args.py:55",
      "in": "feature_env"
     }
    ],
@@ -4821,7 +4821,7 @@
    "sets": [],
    "mentions": [
     {
-     "at": "src/hermes/server/launch.py:111",
+     "at": "src/hermes/server/compliance.py:77",
      "in": "check_compliance"
     }
    ],
@@ -4947,7 +4947,7 @@
    "reads": [],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:319",
+     "at": "src/hermes/server/engine_args.py:67",
      "in": "feature_env"
     }
    ],
