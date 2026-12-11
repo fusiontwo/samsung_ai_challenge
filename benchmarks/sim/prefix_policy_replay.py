@@ -12,7 +12,7 @@ from . import ctrl_sim as sim
 
 
 POLICIES = {
-    "rc6": {},
+    "rc6": {"SETTLE_QUIET_S": 0.0},   # the base config is rc7 (S14 on): rc6 = S14 off
     "settle": {"SETTLE_QUIET_S": 0.3, "SETTLE_MAX_S": 2.5},
     "settle_q1": {"SETTLE_QUIET_S": 1.0, "SETTLE_MAX_S": 4.0},
 }
