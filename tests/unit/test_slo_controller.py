@@ -1409,3 +1409,19 @@ def test_settle_bound_holds_when_new_requests_take_the_head(monkeypatch):
         slo.settle_note(st, sched, 10.0 + 0.05 * i)
         held = slo.settle_hold(st, sched, 10.0 + 0.05 * i)
         assert held == (0.05 * i < 2.5)
+
+
+def test_settle_reports_why_it_released_and_logs_one_line_per_episode(monkeypatch):
+    lines = []
+    monkeypatch.setattr(slo, "_log", lines.append)
+    st, sched = _settle_world(monkeypatch, [_doc("a", 100_000, 1000)])
+    slo.settle_note(st, sched, 10.0)
+    for t in (10.0, 10.1, 10.2):
+        slo.settle_episode(st, sched, t, slo.settle_hold(st, sched, t))
+    assert st.settle_why == "hold" and not lines
+    held = slo.settle_hold(st, sched, 10.31)
+    slo.settle_episode(st, sched, 10.31, held)
+    assert not held and st.settle_why == "quiet"
+    assert len(lines) == 1 and "held 0.310s steps=3" in lines[0] and "release=quiet" in lines[0]
+    sched.running.append(object())
+    assert not slo.settle_hold(st, sched, 10.4) and st.settle_why == "busy"

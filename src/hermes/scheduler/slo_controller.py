@@ -385,6 +385,8 @@ class _State:
         self.shed_shared: dict = {}  # S11: (request id, document leader id) -> shared prefix tokens
         self.seen: dict[str, float] = {}             # S14: request id -> monotonic time it was first waiting
         self.settle_t0 = None                        # S14: start of the current idle period with waiting work
+        self.settle_why = ""                         # S14: last decision (hold / quiet / max / short_head / busy / empty)
+        self.settle_ep = None                        # S14: [start, steps, waiting at start] of the current hold
 
     def inflight_end(self, now):
         if not self.pending:
@@ -418,12 +420,17 @@ def settle_hold(st: _State, sched, now) -> bool:
     """S14: True when the engine is idle and the waiting set is still growing (see SETTLE_QUIET_S)."""
     if sched.running or not sched.waiting:
         st.settle_t0 = None
+        st.settle_why = "busy" if sched.running else "empty"
         return False
     head = list(itertools.islice(sched.waiting, WINDOW))
     times = [st.seen.get(r.request_id, now) for r in head]
     if st.settle_t0 is None:
         st.settle_t0 = min(times)               # the idle period with waiting work began (bound for this hold)
-    if now - min(st.settle_t0, min(times)) >= SETTLE_MAX_S or now - max(times) >= SETTLE_QUIET_S:
+    if now - min(st.settle_t0, min(times)) >= SETTLE_MAX_S:
+        st.settle_why = "max"
+        return False
+    if now - max(times) >= SETTLE_QUIET_S:
+        st.settle_why = "quiet"
         return False
     if EDF:
         edf_reorder(st, sched, now, time.time())
@@ -431,7 +438,30 @@ def settle_hold(st: _State, sched, now) -> bool:
     # the request the stock scheduler would start now (EDF / cache-aware order already applied): hold only when it
     # would commit the GPU to a long cold prefill
     r = head[0]
-    return r.num_prompt_tokens - expected_hit(sched, r) >= SETTLE_MIN_TOKENS
+    if r.num_prompt_tokens - expected_hit(sched, r) < SETTLE_MIN_TOKENS:
+        st.settle_why = "short_head"
+        return False
+    st.settle_why = "hold"
+    return True
+
+
+def settle_episode(st: _State, sched, now, held: bool) -> None:
+    """S14 runtime evidence: one log line per hold episode (start -> release), with the reason of the release."""
+    if held:
+        if st.settle_ep is None:
+            st.settle_ep = [now, 0, len(sched.waiting)]
+        st.settle_ep[1] += 1
+        return
+    if st.settle_ep is None:
+        return
+    t0, n, w0 = st.settle_ep
+    st.settle_ep = None
+    STATS["settle_episodes"] += 1
+    head = next(iter(sched.waiting), None)
+    hid = getattr(head, "request_id", "-")
+    htok = getattr(head, "num_prompt_tokens", 0)
+    _log(f"settle: held {now - t0:.3f}s steps={n} waiting {w0}->{len(sched.waiting)} running={len(sched.running)} "
+         f"release={st.settle_why} head={hid} head_tokens={htok}")
 
 
 def defer_next_step(st: _State, now) -> bool:
@@ -1223,6 +1253,7 @@ def install() -> None:
             try:
                 settle_note(st, self, now)
                 settle = settle_hold(st, self, now)
+                settle_episode(st, self, now, settle)
             except Exception as e:  # noqa: BLE001
                 settle = False
                 if not STATS["settle_errors"]:
