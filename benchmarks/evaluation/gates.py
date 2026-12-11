@@ -13,7 +13,8 @@ Metric conventions (docs/evaluation_protocol.md):
   (official rule: 10x single-run). TPOT undefined (<=1 output token) -> not checked for that request.
   If no single-run reference is given, SLO is reported as UNKNOWN, never as PASS.
 - request set = the reference's ids. A candidate request without reference entry fails `request_set` (it has no
-  baseline) and its error counts in `errors` (official rule: zero errors over the whole run).
+  baseline) and its error counts in `errors` (official rule: zero errors over the whole run). An id whose input
+  token count differs from the reference's or the single run's is another prompt: `request_set` fails as well.
 """
 from __future__ import annotations
 
@@ -70,6 +71,15 @@ def has_latency(value) -> bool:
     return isinstance(value, (float, int)) and math.isfinite(value) and value > 0
 
 
+def other_prompts(cand: dict, base: dict) -> list:
+    """Ids of both runs whose input token counts differ: the same id (kind/book/n) names ANOTHER prompt there
+    (another generation seed or other per-book counts). Equal counts are evidence, not proof, of the same prompt;
+    a side without counts is not compared."""
+    return sorted(i for i, c in cand["reqs"].items() if i in base["reqs"]
+                  and None not in (c.get("input_tokens"), base["reqs"][i].get("input_tokens"))
+                  and c["input_tokens"] != base["reqs"][i]["input_tokens"])
+
+
 def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
     ids = sorted(ref["reqs"])
     missing = [i for i in ids if i not in cand["reqs"]]
@@ -79,6 +89,7 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
     extra = sorted(i for i in cand["reqs"] if i not in ref["reqs"])
     extra_errors = [i for i in extra if cand["reqs"][i]["error"]]
     n_errors = len(errors) + len(missing) + len(extra_errors)
+    other_prompt = sorted(set(other_prompts(cand, ref)) | set(other_prompts(cand, single) if single else ()))
     ratios = {i: (0.0 if (i in missing or i in errors) else ratio(cand["reqs"][i]["score"], ref["reqs"][i]["score"]))
               for i in ids}
     c_scores = [0.0 if (i in missing or i in errors) else (cand["reqs"][i]["score"] or 0.0) for i in ids]
@@ -120,7 +131,7 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
     peak = cand["mem"]["peak_used_GiB"] if cand["mem"] else None
     checks = {
         "errors": n_errors == 0,
-        "request_set": not extra,
+        "request_set": not extra and not other_prompt,
         "mean_accuracy": mean_ratio >= th["mean_ratio"],
         "min_accuracy": worst[1] >= th["min_ratio"],
         "slo": slo["status"] == "PASS",
@@ -129,7 +140,8 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
     s = cand["summary"]["overall"]
     return {"candidate": cand["dir"], "reference": ref["dir"], "single_run": single["dir"] if single else None,
             "thresholds": th, "req_throughput": s["req_throughput"], "output_tok_throughput": s["output_tok_throughput"],
-            "num_errors": n_errors, "extra_in_candidate": extra, "mean_ratio": round(mean_ratio, 4),
+            "num_errors": n_errors, "extra_in_candidate": extra, "other_prompt_ids": other_prompt,
+            "mean_ratio": round(mean_ratio, 4),
             "min_ratio": round(worst[1], 4), "min_ratio_id": worst[0], "peak_gpu_GiB": peak,
             # informational only (the memory check uses peak_gpu_GiB): device peak outside foreign-memory events
             "peak_gpu_excl_foreign_GiB": (cand["mem"] or {}).get("peak_device_used_excl_foreign_GiB"),

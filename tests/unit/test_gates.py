@@ -92,3 +92,34 @@ def test_candidate_requests_without_reference_are_never_silently_valid(tmp_path)
     assert {"id": "k/2/0", "metric": "reference"} in clean_extra["slo"]["unchecked"]
     assert clean_extra["slo"]["status"] == "UNKNOWN" and clean_extra["verdict"] == "INVALID"
     assert evaluate(run(tmp_path, "c3", [0.5, 0.4], peak=20.0), ref, ref, OFFICIAL)["verdict"] == "VALID"
+
+
+def _counted(tmp, name, scores, counts, **kw):
+    """run() with input token counts in requests.jsonl (the official writer has them)."""
+    from benchmarks.evaluation.gates import load_run
+    d = tmp / name
+    if not d.exists():
+        run(tmp, name, scores, **kw)
+    rows = [json.loads(x) for x in (d / "requests.jsonl").read_text().splitlines()]
+    for r, n in zip(rows, counts):
+        r["input_tokens"] = n
+    (d / "requests.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    return load_run(d)
+
+
+def test_same_id_other_prompt_is_not_a_comparison(tmp_path):
+    """An id (kind/book/n) names another question under another generation seed or other per-book counts (W03 seed
+    777 against the official sample: 47 of 60 ids). Different input token counts prove it; such a pair is never
+    joined into a verdict."""
+    ref = _counted(tmp_path, "ref", [0.5, 0.4], [1000, 2000])
+    single = _counted(tmp_path, "single", [0.5, 0.4], [1000, 2000])
+    same = _counted(tmp_path, "c1", [0.5, 0.4], [1000, 2000], peak=20.0)
+    assert evaluate(same, ref, single, OFFICIAL)["verdict"] == "VALID"
+    other = _counted(tmp_path, "c2", [0.5, 0.4], [1000, 2001], peak=20.0)
+    r = evaluate(other, ref, single, OFFICIAL)
+    assert r["verdict"] == "INVALID" and not r["checks"]["request_set"] and r["other_prompt_ids"] == ["k/1/0"]
+    other_single = _counted(tmp_path, "single", [0.5, 0.4], [999, 2000])
+    r = evaluate(same, ref, other_single, OFFICIAL)
+    assert not r["checks"]["request_set"] and r["other_prompt_ids"] == ["k/0/0"]
+    # no counts on one side (older files): not comparable, not a finding
+    assert evaluate(run(tmp_path, "c3", [0.5, 0.4], peak=20.0), ref, single, OFFICIAL)["checks"]["request_set"]
