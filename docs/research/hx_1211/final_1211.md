@@ -95,3 +95,11 @@ Device offset을 쓰는 수정은 RTX 5080 CUDA Graph 모드에서 기능만 검
 같은 A100에서 208,571토큰 입력과 5개 출력 토큰을 단독으로 보낼 때와 다른 요약이 생성 중일 때 계측했다. 첫 Engine Output에서 마지막 Engine Output까지는 각각 79.65ms, 81.09ms였다. 첫 출력의 detokenizer 처리 시간은 62.78ms, 65.42ms였다. 마지막 Engine Output부터 클라이언트의 마지막 SSE 수신까지 1.95ms, 3.30ms가 걸렸고, 서버의 마지막 SSE 전송 호출 자체는 0.02ms, 0.03ms였다. 마지막 SSE 프레임까지의 진단 TPOT는 클라이언트가 실제 센 5토큰 기준 3.987ms, 4.213ms다. 이후 진단 도구는 마지막 SSE와 별도로 HTTP 수신 완료 시각을 기록한다. [타임스탬프 연결](../../../results/a100pod/20261211-exact/stream-timing/stream_ms.md), [실제 출력 토큰 분모](../../../results/a100pod/20261211-exact/stream-timing/client_tpot.csv)
 
 규정에 명시된 same-request prompt lookup의 여유를 공개 T2 대조군 응답으로 별도 재생했다. 고정 설정으로 2–4 token suffix와 최대 3개 draft를 사용했다. GPU 및 검증 비용을 제외한 토큰 기준으로 전체 순차 forward 9,729개가 7,866개로 줄었으며, 답변 종류별 감소는 요약 13.85%, 다음 문장 71.49%, 빈칸 27.78%였다. 이를 기존 별도 Decode 시간 85.21초에 그대로 적용한 낙관적 추정은 약 16.3초다. 실제 제안·검증 커널과 혼합 배치에서는 달라진다. 이 기법은 Prefill 연산량을 줄이지 않으며 이번 제출 이미지에 들어 있지 않다. [Prompt lookup 재생](../../../benchmarks/analysis/prompt_lookup_bound.py)
+
+## 최종 이미지의 공식 공개 샘플
+
+`hermes:v1.3.5-rc1`은 빌드 커밋 `729bfe9`의 이미지다. ID는 `sha256:80fb61e9302f23ca2330b3046916e48dccd4a604bffda9bf244d6407364c8209`다. 로컬 RTX 5080에서 오프라인 Docker의 시작과 재시작, 읽기 전용 모델 마운트, capability 제거 검사를 통과했다. 런타임 설정은 dev 기능 검사용이었다. A100 80GB PCIe는 고정된 베이스에 해시를 검증한 이미지 레이어와 원본 entrypoint 및 설정을 적용했다. 이 Pod에서는 Docker 내부에 별도 컨테이너 격리를 만들 수 없었다. 40GB PCIe는 RunPod에서 확보하지 못했다.
+
+공개 샘플은 554.50초에 60건을 오류 없이 마쳤다. Raw QPS 0.1082, GPU 전체 peak 23.115 GiB, 빈 캐시 기동 286초, 런타임 Triton cache 항목 193→193이다. 동일 Pod에서 단독 cold BF16/BF16 reference 60건을 확보했다. 평균 및 최저 정확도 비율은 100.34%와 93.35%이며 최악 TTFT는 2.918×다. 출력 4토큰인 요청에서 TPOT 5.8ms가 reference 0.5ms의 11.600×에 해당해 10× SLO는 59/60, Valid QPS는 0이다. Reference 0.8×는 59/60, 0.7×는 58/60이다. [요청별 판정](../../../results/a100pod/20261211-final/release-official/request_slo.csv), [공개 샘플 Release Gate](../../../results/a100pod/20261211-final/release-official/final_gate.json)
+
+첫 Pod에서 Gate 실행 인자에 여분의 문자 하나가 있어 자동 평가가 중단되고 Pod가 종료됐다. 확보된 두 실행으로 동일 Gate를 로컬에서 재계산했다. 남은 승인 시간에는 같은 이미지로 독립 Holdout, 무재사용 지속 부하, T2를 검증한다. 새 Pod의 각 결과는 그 Pod에서 따로 측정한 cold reference로 판정한다.
