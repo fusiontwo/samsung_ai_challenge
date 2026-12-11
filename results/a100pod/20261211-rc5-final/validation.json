@@ -1,0 +1,58 @@
+{
+  "image": "hermes:v1.3.5-rc5",
+  "image_id": "sha256:94fe9a2bba0c331e404cbb88776110361ac892e4864bdc1c3f1a1ab4d648cb36",
+  "image_revision": "8f2e6e47916a94d5076c077115b660a9e120eb45",
+  "pod_id": "elpo994d2aq5ys",
+  "gpu": "NVIDIA A100 80GB PCIe",
+  "created_kst": "2026-12-11T14:15:59+09:00",
+  "termination_kst": "2026-12-11T14:58:23+09:00",
+  "api_verified_kst": "2026-12-11T14:58:35+09:00",
+  "api_pods_remaining": 0,
+  "seconds_used": 2544,
+  "reserved_minutes": 110,
+  "gpu_cost_usd_estimate": 1.48,
+  "request_identity_audit": {
+    "t2_prompt_hashes_matching_pinned_generator": 60,
+    "max_tokens_matched": 60,
+    "arrival_offsets_s": [
+      0.0
+    ],
+    "cold_reference_ids_and_lengths_matched": 60
+  },
+  "results": {
+    "release-official": {
+      "config": "v1.3.5-rc5-lse",
+      "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+      "memory_cap_GiB": 24.0,
+      "startup_s": 202,
+      "duration_s": 554.38,
+      "raw_qps": 0.1082,
+      "requests": 60,
+      "errors": 0,
+      "requests_jsonl_sha256": "b1a30d0520e6bf3542b36dff8f8b1ed5383e8ade5071550ab3741fcfbdd66dad"
+    },
+    "release-burst": {
+      "config": "v1.3.5-rc5-lse",
+      "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+      "memory_cap_GiB": 24.0,
+      "startup_s": 73,
+      "duration_s": 242.17,
+      "raw_qps": 0.2478,
+      "requests": 60,
+      "errors": 0,
+      "requests_jsonl_sha256": "3b9a7512c9845aa1f79d9ddffc6afd780be30e6da002a20e5641a73f36f613ac"
+    },
+    "release-ref": {
+      "config": "ref-bf16-uncapped-cold",
+      "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+      "memory_cap_GiB": null,
+      "startup_s": 46,
+      "duration_s": 1205.25,
+      "raw_qps": 0.0498,
+      "requests": 60,
+      "errors": 0,
+      "requests_jsonl_sha256": "0225595a2ce2fd0d566463a05e0b53a2dfabf4fc698c16d6fbcfd14faa0685ab"
+    }
+  },
+  "submission": "BLOCKED by release gates"
+}

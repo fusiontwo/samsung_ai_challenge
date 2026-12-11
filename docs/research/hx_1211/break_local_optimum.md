@@ -58,11 +58,28 @@ A100에서 고정 7,616 query rows와 3개 key 길이의 직접 FA2는 출력 �
 
 수정 후 A100에서 4회 반복의 모든 단계별 차이가 0이었다. Host-backed 경로는 대표 4개 형상 모두 resident 출력과 비트 단위로 같았다. 195,840문맥·7,616행 한 레이어는 resident 134.58ms, staged 139.44ms였다. GPU KV 할당이 423.19→160.68 MB로 줄었고 PCIe H2D 418.66 MB가 추가됐다. 256행에서는 6.57→23.86ms로 늘어 전송을 숨기기 어려웠다. 서버의 KV ownership 및 Decode 전환은 이 작은 실험의 범위 밖이다. 전체 T2에서 제거된 시간과 유효 QPS는 미측정이다. [수정 후 A100 형상별 측정](../../../results/a100pod/20261211-architecture/a100_pcie_host_prefill_fixed.json)
 
-추가 승인 후 A100은 총 35분 13초 사용했고 계산 기준 추정 비용은 $1.23이다. 마지막 Pod는 14:04:37 KST에 종료했고 API로 Pod 0개를 확인했다. 추가 진단 40분 중 4분 47초, 최종 검증 110분 전체가 남았다. 40GB PCIe 재고는 네 진단 세션에서 확보하지 못했다. A100은 측정·컴파일·프로파일링·검증 중에만 사용하고 종료를 API에서 확인하는 원칙을 프로젝트 `AGENTS.md`와 로컬 메모리에 저장했다.
+추가 승인 후 진단용 A100은 총 35분 13초 사용했고 계산 기준 추정 비용은 $1.23이다. 이 진단의 마지막 Pod는 14:04:37 KST에 종료했고 API로 Pod 0개를 확인했다. 추가 진단 40분 중 4분 47초가 남았다. 40GB PCIe 재고는 네 진단 세션에서 확보하지 못했다. A100은 측정·컴파일·프로파일링·검증 중에만 사용하고 종료를 API에서 확인하는 원칙을 프로젝트 `AGENTS.md`와 로컬 메모리에 저장했다.
 
 ### 제출 상태
 
-rc1의 공개 샘플 Gate는 FAIL이다. rc3과 rc4는 제한된 같은 요청 진단의 출력과 메모리 기준을 충족했으며, 역사적 reference의 0.8× latency screen에서 실패했다. rc5(`8f2e6e4`, `sha256:94fe9a2bba0c331e404cbb88776110361ac892e4864bdc1c3f1a1ab4d648cb36`)에는 검증한 LSE 병합 수정만 패키징했다. 동일 이미지의 RTX 5080 dev 설정에서 `validate-image` 9/9, 오프라인 기동 127초 및 재기동 49초를 확인했다. rc5의 A100 release artifact, 공개 샘플 SLO 및 독립 holdout은 미측정이다. rc11을 보존했으며 공식 제출은 진행하지 않았다. [기존 Release Gate](../../../results/a100pod/20261211-architecture/release_gate.json) [rc5 개발 장비 검증](../../../results/a100pod/20261211-architecture/rc5_dev_validate.json) [실측 실행 시간 차이](../../../results/a100pod/20261211-architecture/optimization_waterfall.csv)
+rc1의 공개 샘플 Gate는 FAIL이다. rc3과 rc4는 제한된 같은 요청 진단의 출력과 메모리 기준을 충족했으며, 역사적 reference의 0.8× latency screen에서 실패했다. rc5(`8f2e6e4`, `sha256:94fe9a2bba0c331e404cbb88776110361ac892e4864bdc1c3f1a1ab4d648cb36`)에는 검증한 LSE 병합 수정만 패키징했다. 동일 이미지의 RTX 5080 dev 설정에서 `validate-image` 9/9, 오프라인 기동 127초 및 재기동 49초를 확인했다. [기존 Release Gate](../../../results/a100pod/20261211-architecture/release_gate.json) [rc5 개발 장비 검증](../../../results/a100pod/20261211-architecture/rc5_dev_validate.json) [실측 실행 시간 차이](../../../results/a100pod/20261211-architecture/optimization_waterfall.csv)
+
+### rc5 실물 이미지 최종 판정
+
+| Build | GPU | Workload | Raw QPS | Valid QPS | Joint SLO | Worst TTFT | Worst TPOT | Accuracy 평균 / 최저 | Peak Memory |
+|---|---|---|---:|---:|---:|---:|---:|---|---:|
+| rc5 | A100 80GB PCIe | T2 60건 동시 도착 | 0.2478 | 0.2478¹ | 60/60 | 8.419× | 3.127× | 1.0031 / 0.9567 | 22.701 GiB |
+| rc5 | A100 80GB PCIe | 공개 샘플 | 0.1082 | 0 | 59/60 | 3.482× | 11.667× | 1.0026 / 0.9666 | 23.115 GiB |
+
+¹ 같은 Pod의 uncapped BF16/BF16 단독 cold reference와 비교한 대회 기준의 로컬 판정이다. 실제 평가 장비 대상 수치는 미측정이다.
+
+T2는 242.17초, 생성 9,638토큰, 오류·preemption·런타임 JIT 각각 0건이다. 0.9×·0.8×·0.7× Reference에서 각각 60/60·54/60·42/60이다. 0.8×에서 놓친 6건은 같은 prefix 계열이며 TTFT가 원인이다. 0.8 QPS 달성에는 167.17초를 추가로 줄여야 한다. [T2 요청별 결과](../../../results/a100pod/20261211-rc5-final/release-burst/request_slo_breakdown.csv)
+
+공개 샘플은 554.38초, 생성 9,836토큰, 오류·런타임 JIT 0건이다. `en_sum_blank/114/1`의 4토큰 응답에서 Reference 0.3ms/token 대비 3.5ms/token이 걸렸다. 이 요청의 TTFT는 341.2ms이고 정확도는 Reference와 일치했다. 최초 텍스트 이후 수신 완료까지의 허용 9.0ms를 약 1.5ms 초과했다. 이번 clean execution에는 단계별 GPU부터 SSE까지의 계측을 넣지 않았으므로 그 초과분의 발생 위치는 미확인이다. [공개 샘플 요청별 결과](../../../results/a100pod/20261211-rc5-final/release-official/request_slo_breakdown.csv)
+
+rc5의 공개 샘플 빈 캐시 기동은 202초, Reference 60건은 1,205.25초였다. A100 40GB PCIe 재고를 확보하지 못해 80GB PCIe에서 동일 OCI 레이어와 설정을 검증했다. A100은 파일별 레이어 적용 방식으로 실행했고, Docker 격리는 RTX 5080에서 검증했다. 공개 샘플의 SLO 실패로 T2 반복, 독립 holdout, 반환 요청, 지속 무재사용 workload는 생략했다. 따라서 rc5 제출 Gate는 FAIL이며 GHCR 제출 없이 검증을 종료했다. [최종 Release Gate](../../../results/a100pod/20261211-rc5-final/release_gate.json)
+
+Pod는 14:15:59 KST에 시작해 14:58:23 KST에 종료했다. 최종 검증용 110분 중 42분 24초를 사용했고 시간당 $2.09로 계산한 GPU 비용은 약 $1.48이다. 인증된 API에서 연결된 계정의 Pod가 모두 0개임을 확인했다. [A100 실행 기록](../../../results/a100pod/20261211-rc5-final/ledger.tsv)
 
 ### 아키텍처 후속 검증
 
@@ -76,3 +93,5 @@ rc1의 공개 샘플 Gate는 FAIL이다. rc3과 rc4는 제한된 같은 요청 �
 Nsight Systems 2025.6.3의 RTX 5080 functional trace에서 Scheduler 계획, CUDA Graph dispatch, GPU launch와 engine commit을 13회 모두 동일 ID로 연결했다. FULL Graph가 11회였고 실제 commit은 18토큰이었다. 21개 SSE frame의 전달 시작과 반환 시각을 각각 기록했다. A100의 전체 T2에서는 기존 Kineto trace에서 분류한 구간을 썼다. RTX 5080 trace는 계측 기능 검증에 사용했다. [RTX 5080 SQLite 분석 결과](../../../results/a100pod/20261211-architecture/nvtx_iteration_rtx5080.json) [Nsight Systems SQLite](https://docs.nvidia.com/nsight-systems/AnalysisGuide/index.html)
 
 RTX 5080에서 65,280문맥과 7,616행의 attention kernel을 Nsight Compute로 각각 replay했다. 분할 FA2의 attention 호출 3개 합계에서 DRAM 읽기는 564.67MB였고 직접 복원 커널에서는 319.83MB였다. Tensor Core active 비율은 분할 호출마다 88.64–89.65%, 직접 복원은 65.10%였다. 분할 측정 범위는 attention 호출 3개이며 별도 복원과 merge는 kernel 카운터 범위 밖이다. A100 hardware counter는 미측정이다. [RTX 5080 커널 카운터](../../../results/a100pod/20261211-architecture/prefill_ncu_rtx5080.json)
+
+rc5에 포함된 FlashInfer 0.7.3의 BatchPOD API는 head dimension을 인자로 받는다. K/V scale 인자는 scalar이고 I-14는 각 token과 KV head마다 별도 FP32 scale이 필요하다. 현재 인터페이스에서 이 표현을 직접 전달할 수 없으므로 비교한 공동 실행은 기존 CUDA 스트림 격리 실험까지다. [FlashInfer POD API](https://docs.flashinfer.ai/api/pod.html)

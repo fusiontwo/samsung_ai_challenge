@@ -1,0 +1,7 @@
+release-official FAIL slo_official slo_internal_7x sensitivity_0.8x
+release-burst FAIL slo_internal_7x sensitivity_0.8x
+release-burst-repeat NOT MEASURED
+release-returning NOT MEASURED
+release-no-reuse NOT MEASURED
+release-holdout NOT MEASURED
+FAIL

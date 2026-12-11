@@ -256,3 +256,15 @@ immediately, and verify that the Pod has stopped through the authenticated API. 
   (sha256:9fbe7e57..., 44c30e3) on the dev GPU 0 compiles while serving, 18/19 answers equal to full MTP, the other a three-way model
   tie within one BF16 logit step (EXP-087); validate-image 9/9; pod bundle named in `artifacts/image_overlay/MTPW`. A100 NOT MEASURED,
   RULE_UNCERTAIN (row 4c). GitHub: `research/hx-mtpw-1211`, `research/bubble-1210`, `stable/v1.3.2-rc11` pushed (no image tag).
+- 2026-12-11 14:58 KST: rc5 (`8f2e6e4`, image `sha256:94fe9a2bba0c331e404cbb88776110361ac892e4864bdc1c3f1a1ab4d648cb36`)
+  completed clean runs on an A100 80GB PCIe with the same Pod's uncapped BF16/BF16 sequential cold reference.
+  T2: 0.2478 QPS VALID at the competition thresholds, 242.17 s, 9,638 generated tokens, 60/60 joint SLO,
+  worst TTFT 8.419x and TPOT 3.127x, accuracy mean/min 1.0031/0.9567, physical peak 22.701 GiB.
+  At 0.8x reference T2 is 54/60. Public sample: 0.1082 raw QPS, 59/60, one four-token TPOT violation
+  (3.5 ms/token vs 0.3 ms/token in the reference), physical peak 23.115 GiB, cold startup 202 s. Both runs
+  had zero errors and zero runtime Triton cache growth. Release suite FAIL, no GHCR tag. The matched
+  rc11/MTP-W T2 comparison saved 29.27 s, but its legacy reference had a 39 GiB budget and MTP-W remains
+  RULE_UNCERTAIN. Checkpoint matrix headers independently confirm the 82.08 s conditional dense BF16
+  prefill floor for conventional GEMM and QK/PV on one A100. Records: `docs/research/hx_1211/break_local_optimum.md`
+  and `results/a100pod/20261211-rc5-final/`. The only Pod used for this validation was on for 42m24s and
+  terminated at 14:58:23 KST. The authenticated API returned zero Pods under every connected credential.
