@@ -2,4 +2,5 @@ change,before_s,after_s,saved_s,status
 Research prompt-window MTP,240.26,210.99,29.27,MEASURED same-Pod T2
 "Research prompt-window MTP, prefill-bearing steps",154.54,154.57,-0.03,MEASURED same-Pod T2
 Final-row elimination and shared KV combined,231.78,244.84,-13.06,MEASURED same-Pod T2
-Host-backed exact prefill,,,,NOT MEASURED full runtime; RTX 5080 and A100 diagnostic microbench
+"Host-backed prefill with LSE ordering fix (one layer, A100)",0.134576477,0.13943924,-0.004862762,MEASURED A100 microbenchmark at 195840 context/7616 queries; KV allocation -262.51 MB
+LSE ordering fix (full serving),,,,NOT MEASURED; fixed repeated GPU segment results

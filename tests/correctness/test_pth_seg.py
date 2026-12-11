@@ -12,7 +12,7 @@ from vllm.v1.attention.ops.triton_reshape_and_cache_flash import (  # noqa: E402
 from vllm.v1.attention.ops.triton_unified_attention import unified_attention  # noqa: E402
 from vllm.v1.kv_cache_interface import KVQuantMode  # noqa: E402
 
-from hermes.kernels.seg_fa2 import SegFA2, gather_dequant  # noqa: E402
+from hermes.kernels.seg_fa2 import SegFA2, gather_dequant, merge_into  # noqa: E402
 
 HQ, H, D, PAGE = 16, 4, 256, 32
 
@@ -73,3 +73,19 @@ def test_seg_fa2_on_int8_per_token_head_matches_unified(ctx, chunk):
     seg.run_one(q[-2:], kc.permute(0, 2, 1, 3)[..., :D], vc.permute(0, 2, 1, 3)[..., :D], perm, ctx, chunk, scale, ksc,
                 vsc, out2)
     assert torch.equal(out2, out[-2:])
+
+
+def test_merge_reads_old_lse_across_all_warps():
+    rows = 2048
+    shape = (rows, HQ, D)
+    acc = torch.empty(shape, device="cuda", dtype=torch.float32)
+    segment = torch.full(shape, 3, device="cuda", dtype=torch.bfloat16)
+    current_lse = torch.empty(HQ, rows, device="cuda", dtype=torch.float32)
+    segment_lse = torch.zeros_like(current_lse)
+    expected_lse = torch.log(torch.full_like(current_lse, 2))
+    for _ in range(4):
+        acc.fill_(1)
+        current_lse.zero_()
+        merge_into(acc, current_lse, segment, segment_lse, False)
+        assert torch.all(acc == 2)
+        torch.testing.assert_close(current_lse, expected_lse)

@@ -1,0 +1,39 @@
+{
+  "depth": 1,
+  "ngram_min": 2,
+  "ngram_max": 4,
+  "by_request_kind": {
+    "en_sum": {
+      "serial_forwards": 8780,
+      "oracle_verifier_forwards": 7846,
+      "drafted_tokens": 4029,
+      "accepted_tokens": 934,
+      "requests": 10,
+      "avoided_fraction": 0.10637813211845103
+    },
+    "all": {
+      "serial_forwards": 9729,
+      "oracle_verifier_forwards": 8358,
+      "drafted_tokens": 4493,
+      "accepted_tokens": 1396,
+      "requests": 60,
+      "avoided_fraction": 0.14091890225100215
+    },
+    "en_sum_next": {
+      "serial_forwards": 877,
+      "oracle_verifier_forwards": 460,
+      "drafted_tokens": 439,
+      "accepted_tokens": 439,
+      "requests": 30,
+      "avoided_fraction": 0.475484606613455
+    },
+    "en_sum_blank": {
+      "serial_forwards": 72,
+      "oracle_verifier_forwards": 52,
+      "drafted_tokens": 25,
+      "accepted_tokens": 23,
+      "requests": 20,
+      "avoided_fraction": 0.2777777777777778
+    }
+  }
+}

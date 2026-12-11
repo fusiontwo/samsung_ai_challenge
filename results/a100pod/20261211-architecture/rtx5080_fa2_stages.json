@@ -1,0 +1,128 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "bounds": [
+    [
+      65280,
+      72896,
+      true
+    ],
+    [
+      0,
+      32768,
+      false
+    ],
+    [
+      32768,
+      65280,
+      false
+    ]
+  ],
+  "context": 65280,
+  "query_rows": 7616,
+  "different_elements_by_trial_and_segment": [
+    [
+      {
+        "gather_k": 0,
+        "gather_v": 0,
+        "attention_output": 0,
+        "attention_lse": 0,
+        "merge_output": 0,
+        "merge_lse": 0
+      },
+      {
+        "gather_k": 0,
+        "gather_v": 0,
+        "attention_output": 0,
+        "attention_lse": 0,
+        "merge_output": 0,
+        "merge_lse": 0
+      },
+      {
+        "gather_k": 0,
+        "gather_v": 0,
+        "attention_output": 0,
+        "attention_lse": 0,
+        "merge_output": 0,
+        "merge_lse": 0
+      }
+    ],
+    [
+      {
+        "gather_k": 0,
+        "gather_v": 0,
+        "attention_output": 0,
+        "attention_lse": 0,
+        "merge_output": 0,
+        "merge_lse": 0
+      },
+      {
+        "gather_k": 0,
+        "gather_v": 0,
+        "attention_output": 0,
+        "attention_lse": 0,
+        "merge_output": 0,
+        "merge_lse": 0
+      },
+      {
+        "gather_k": 0,
+        "gather_v": 0,
+        "attention_output": 0,
+        "attention_lse": 0,
+        "merge_output": 0,
+        "merge_lse": 0
+      }
+    ],
+    [
+      {
+        "gather_k": 0,
+        "gather_v": 0,
+        "attention_output": 0,
+        "attention_lse": 0,
+        "merge_output": 0,
+        "merge_lse": 0
+      },
+      {
+        "gather_k": 0,
+        "gather_v": 0,
+        "attention_output": 0,
+        "attention_lse": 0,
+        "merge_output": 0,
+        "merge_lse": 0
+      },
+      {
+        "gather_k": 0,
+        "gather_v": 0,
+        "attention_output": 0,
+        "attention_lse": 0,
+        "merge_output": 0,
+        "merge_lse": 0
+      }
+    ],
+    [
+      {
+        "gather_k": 0,
+        "gather_v": 0,
+        "attention_output": 0,
+        "attention_lse": 0,
+        "merge_output": 0,
+        "merge_lse": 0
+      },
+      {
+        "gather_k": 0,
+        "gather_v": 0,
+        "attention_output": 0,
+        "attention_lse": 0,
+        "merge_output": 0,
+        "merge_lse": 0
+      },
+      {
+        "gather_k": 0,
+        "gather_v": 0,
+        "attention_output": 0,
+        "attention_lse": 0,
+        "merge_output": 0,
+        "merge_lse": 0
+      }
+    ]
+  ]
+}

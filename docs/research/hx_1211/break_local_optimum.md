@@ -47,3 +47,19 @@ Prompt lookup 진단은 262,144토큰에 필요한 KV 4.32 GiB 중 3.95 GiB만 �
 rc3은 `max_num_seqs` 16과 CUDA Graph capture size 상한 64로 262,144토큰을 지원하는 조건에서 기동했다. A100 기동 시간은 355초, Graph pool 0.17 GiB, KV 4.52 GiB였다. 7개 진단 응답은 이전 BF16과 모두 일치했고 Triton 항목 266→266, GPU peak 22.557 GiB였다. 동일 SKU의 별도 Pod에서 엔진 생성 구간 중앙값은 rc1 54.33ms, rc3 43.09ms였다. 공개 샘플의 이전 0.5ms proxy를 대입한 5.0ms 한도는 7/7이었다. 0.8×의 4.0ms는 5/7, 0.7×의 3.5ms는 1/7이었고 최악 TPOT는 4.333ms였다. 따라서 rc3은 전체 release suite에 들어가지 않았다. 측정된 개선은 GPU 생성 구간의 11.24ms이며 T2 QPS는 미측정이다. [타임스탬프](../../../results/a100pod/20261211-architecture/short_path_timing.csv) [짧은 요청 판정](../../../results/a100pod/20261211-architecture/short_path_screen.json)
 
 rc3의 진단 당시 집계는 draft 1,713개 중 65개를 채택했으며 위치별 채택률은 8.1%, 2.5%, 0.9%였다. 이 분포에 근거해 한 개만 제안하는 rc4를 준비했다. 공개 T2 응답에 대한 offline token replay에서는 한 개 제안의 target forward 감소 여지가 약 14.1%였으며, 이 값에는 GPU 비용·runtime acceptance·스케줄링이 들어 있지 않다.
+
+rc4도 262,144토큰 설정으로 기동했으며 시작 시간 265초, peak 22.586 GiB, 런타임 Triton 항목 242→242였다. 응답은 7/7이 BF16과 일치했다. 엔진 생성 구간 중앙값은 41.90ms였으나 최악 TPOT는 5.056ms였다. 이전 0.5ms proxy로 10×, 0.8×, 0.7× sensitivity를 계산하면 각각 6/7, 6/7, 5/7이다. 실제 생성이 빨라졌지만 rc1의 짧은 요청 SLO 실패를 완전히 해결하지 못했다. 110분 최종 검증용 예산은 사용하지 않았다. [진단 판정](../../../results/a100pod/20261211-architecture/short_path_screen.json) [단일 draft T2 모델](../../../results/a100pod/20261211-architecture/prompt_lookup_model_k1.json)
+
+A100에서 고정 7,616 query rows와 3개 key 길이의 직접 FA2는 출력 및 LSE 반복 차이가 0이었다. 반면 host staging을 제외한 resident SEG-FA2에서 동일한 버퍼를 재사용한 5회 반복 모두 기준 실행과 달랐다. 차이가 난 출력은 1,404–2,038개였고 최대 절대 오차가 0.02696이었다. A100에서 관측한 변동은 기존 resident 경로에서도 발생했다. [A100 고정 입력 반복](../../../results/a100pod/20261211-architecture/a100_fa2_repeat.json)
+
+### SEG-FA2 병합 결함 수정
+
+같은 65,280토큰 문맥의 resident 실행에서 K/V 복원, 각 FA2 출력 및 LSE는 GPU에서 반복 간 모두 일치했다. 첫 병합도 일치했고 두 번째 segment의 병합 출력에서 처음 766–1,022개 값이 달라졌다. `_merge_kernel`에서는 CTA의 여러 warp가 한 LSE 값을 읽는다. 한 warp가 자기 출력을 계산한 뒤 같은 주소를 먼저 덮어쓸 수 있었다. 모든 warp가 기존 LSE를 사용해 출력을 계산할 때까지 CTA 내 barrier로 scalar overwrite를 정렬했다. 계산식과 segment 순서는 유지했다. [수정 전](../../../results/a100pod/20261211-architecture/a100_lse_before.json) [수정 후](../../../results/a100pod/20261211-architecture/a100_lse_after.json)
+
+수정 후 A100에서 4회 반복의 모든 단계별 차이가 0이었다. Host-backed 경로는 대표 4개 형상 모두 resident 출력과 비트 단위로 같았다. 195,840문맥·7,616행 한 레이어는 resident 134.58ms, staged 139.44ms였다. GPU KV 할당이 423.19→160.68 MB로 줄었고 PCIe H2D 418.66 MB가 추가됐다. 256행에서는 6.57→23.86ms로 늘어 전송을 숨기기 어려웠다. 서버의 KV ownership 및 Decode 전환은 이 작은 실험의 범위 밖이다. 전체 T2에서 제거된 시간과 유효 QPS는 미측정이다. [수정 후 A100 형상별 측정](../../../results/a100pod/20261211-architecture/a100_pcie_host_prefill_fixed.json)
+
+추가 승인 후 A100은 총 35분 13초 사용했고 계산 기준 추정 비용은 $1.23이다. 마지막 Pod는 14:04:37 KST에 종료했고 API로 Pod 0개를 확인했다. 추가 진단 40분 중 4분 47초, 최종 검증 110분 전체가 남았다. 40GB PCIe 재고는 네 진단 세션에서 확보하지 못했다. A100은 측정·컴파일·프로파일링·검증 중에만 사용하고 종료를 API에서 확인하는 원칙을 프로젝트 `AGENTS.md`와 로컬 메모리에 저장했다.
+
+### 제출 상태
+
+공개 샘플을 통과하지 못한 rc1의 Gate는 그대로 FAIL이다. rc3과 rc4는 제한된 같은 요청 진단에서 출력과 메모리 기준을 충족했지만 역사적 0.8× latency screen을 통과하지 못했다. rc5에는 검증한 LSE 병합 수정만 패키징했다. rc5의 A100 release artifact, 공개 샘플 SLO 및 독립 holdout은 미측정이다. rc11을 보존했으며 공식 제출은 진행하지 않았다. [기존 Release Gate](../../../results/a100pod/20261211-architecture/release_gate.json) [실측 실행 시간 차이](../../../results/a100pod/20261211-architecture/optimization_waterfall.csv)
