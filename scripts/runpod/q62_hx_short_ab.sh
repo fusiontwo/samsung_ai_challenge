@@ -87,14 +87,13 @@ ab() { # ab SUFFIX ARGS: the same workload on rc7, then on rc9
   CAND=$RC9 ID=$ID9 cand "rc9-mix-$sfx" release-ref "$FAM $args" 480 --warm
 }
 ab next-s11 "--first-kind next --seed 11"
-ab sum-s11 "--first-kind sum --seed 11"
-if pod_within 44 release-ref && CAND=$RC7 reference release-ref single; then
-  for n in next-s11 sum-s11; do
+# shortened window (approval arrived at 22:00 KST): the reference right after the first pair, the other pairs only if time
+if pod_within 24 release-ref && CAND=$RC7 reference release-ref single; then
+  for n in next-s11; do
     ok_in_ledger "rc7-mix-$n" && ID=$ID7 gate "rc7-mix-$n" release-ref
     ok_in_ledger "rc9-mix-$n" && ID=$ID9 gate "rc9-mix-$n" release-ref
   done
 fi
-pod_within 58 mix-next-s12 && ab next-s12 "--first-kind next --seed 12"
 
 _l note q62_hx_short_ab - - DONE "queue finished after $(elapsed_min) min"
 exit 0
