@@ -1,0 +1,9 @@
+{
+ "host": "runpod",
+ "config": "image:/opt/hermes/configs/production/submission.yaml",
+ "base_image": "vllm/vllm-openai:v0.34.0@sha256:cf5b2fdd087eb4f6d261736967cc5cde974bd22ff4df50365f8fa419b6b4c484",
+ "image": "hermes:v1.3.5-rc9-flush",
+ "image_id": "sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb",
+ "gpu": "NVIDIA A100 80GB PCIe, 81920 MiB, 595.112.07",
+ "note": "image-overlay mode: the image's own layers on the pod's base filesystem, image ENV / ENTRYPOINT, process without container isolation (no cap-drop, no read-only mount, no cgroup limit, no PID 1); an A100 80GB is a proxy for the evaluator's A100 40GB PCIe"
+}

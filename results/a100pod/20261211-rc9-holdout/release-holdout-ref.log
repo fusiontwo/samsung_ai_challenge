@@ -1,0 +1,16 @@
+OVERLAY OK image=sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb files=172
+ARM: config override /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml (not the release configuration)
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=181
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] scenario t10-holdout (T10, release): --books heldout:10 --seed 303 --arrival poisson --rate 0.1
+[loadgen] preset arguments overridden: arrival poisson -> closed (class stays 'release' unless --class says otherwise)
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (281330 > 262144). Running this sequence through the model will result in indexing errors
+[loadgen] dropped 6 tasks longer than 262144 (prompt+max_tokens)
+[loadgen] books=[1, 19, 30, 35, 36, 50, 89, 91, 139, 145] requests=54 input_tokens_sum=8801010
+[loadgen] offered: closed loop, concurrency 1 | arrival window 0.0 s | class release
+{"num_requests": 54, "num_errors": 0, "duration_s": 1606.75, "req_throughput": 0.0336, "output_tok_throughput": 5.0, "accuracy": 0.8135}
+/root/hermes/results/a100pod/20261211-rc9-holdout/release-holdout-ref: features ALL_ACTIVE (0/0 requested features active)
+IMAGE BENCH DONE mode=image-overlay-arm image=sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb client=stress:--scenario t10-holdout --arrival closed --concurrency 1 startup_s=181 jit_cache=160->161 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-rc9-holdout/release-holdout-ref

@@ -1,0 +1,241 @@
+{
+  "candidate": "results/a100pod/20261211-rc9-core/release-burst-repeat",
+  "reference": "results/a100pod/20261211-rc9-core/release-ref",
+  "image": "sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb",
+  "gpu": "NVIDIA A100 80GB PCIe, 81920 MiB, 595.112.07",
+  "checks": {
+    "reference": "PASS",
+    "artifact": "PASS",
+    "cold_start": "PASS",
+    "features": "PASS",
+    "errors": "PASS",
+    "accuracy_official": "PASS",
+    "accuracy_internal": "PASS",
+    "slo_official": "PASS",
+    "slo_internal_7x": "PASS",
+    "sensitivity_0.8x": "PASS",
+    "memory_official": "PASS",
+    "memory_internal": "PASS",
+    "runtime_triton_jit": "PASS"
+  },
+  "verdict": "PASS",
+  "official": {
+    "candidate": "results/a100pod/20261211-rc9-core/release-burst-repeat",
+    "reference": "results/a100pod/20261211-rc9-core/release-ref",
+    "single_run": "results/a100pod/20261211-rc9-core/release-ref",
+    "thresholds": {
+      "mean_ratio": 0.95,
+      "min_ratio": 0.6,
+      "slo_factor": 10.0,
+      "mem_cap_gib": 24.0
+    },
+    "req_throughput": 0.2454,
+    "output_tok_throughput": 39.6,
+    "num_errors": 0,
+    "mean_ratio": 1.0019,
+    "min_ratio": 0.8928,
+    "min_ratio_id": "en_sum/43/0",
+    "peak_gpu_GiB": 22.764,
+    "peak_gpu_excl_foreign_GiB": 22.764,
+    "foreign_events": 1,
+    "slo": {
+      "status": "PASS",
+      "violations": [],
+      "unchecked": []
+    },
+    "worst_ttft_ratio": [
+      6.812,
+      "en_sum_next/147/1"
+    ],
+    "worst_tpot_ratio": [
+      5.333,
+      "en_sum_blank/14/1"
+    ],
+    "checks": {
+      "errors": true,
+      "mean_accuracy": true,
+      "min_accuracy": true,
+      "slo": true,
+      "memory": true
+    },
+    "features": {
+      "verdict": "ALL_ACTIVE",
+      "not_active": []
+    },
+    "measures_its_config": true,
+    "verdict": "VALID"
+  },
+  "internal": {
+    "candidate": "results/a100pod/20261211-rc9-core/release-burst-repeat",
+    "reference": "results/a100pod/20261211-rc9-core/release-ref",
+    "single_run": "results/a100pod/20261211-rc9-core/release-ref",
+    "thresholds": {
+      "mean_ratio": 0.98,
+      "min_ratio": 0.8,
+      "slo_factor": 7.0,
+      "mem_cap_gib": 23.5
+    },
+    "req_throughput": 0.2454,
+    "output_tok_throughput": 39.6,
+    "num_errors": 0,
+    "mean_ratio": 1.0019,
+    "min_ratio": 0.8928,
+    "min_ratio_id": "en_sum/43/0",
+    "peak_gpu_GiB": 22.764,
+    "peak_gpu_excl_foreign_GiB": 22.764,
+    "foreign_events": 1,
+    "slo": {
+      "status": "PASS",
+      "violations": [],
+      "unchecked": []
+    },
+    "worst_ttft_ratio": [
+      6.812,
+      "en_sum_next/147/1"
+    ],
+    "worst_tpot_ratio": [
+      5.333,
+      "en_sum_blank/14/1"
+    ],
+    "checks": {
+      "errors": true,
+      "mean_accuracy": true,
+      "min_accuracy": true,
+      "slo": true,
+      "memory": true
+    },
+    "features": {
+      "verdict": "ALL_ACTIVE",
+      "not_active": []
+    },
+    "measures_its_config": true,
+    "verdict": "VALID"
+  },
+  "artifact": {
+    "ok": true,
+    "problems": [],
+    "notes": [],
+    "facts": {
+      "mode": "image-overlay",
+      "image_id": "sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb",
+      "startup_s": 121,
+      "trace": false,
+      "config_name": "v1.3.5-rc9-flush",
+      "model_ro": "not enforceable as root",
+      "runas": "root",
+      "site_drift": 0
+    }
+  },
+  "peak_device_GiB": 22.764,
+  "sensitivity": {
+    "1.0": {
+      "ttft_multiplier": 1.0,
+      "tpot_multiplier": 1.0,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 6.812,
+      "tpot_max": 5.333,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 3.03,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.9": {
+      "ttft_multiplier": 0.9,
+      "tpot_multiplier": 0.9,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 7.569,
+      "tpot_max": 5.926,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 3.367,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.8": {
+      "ttft_multiplier": 0.8,
+      "tpot_multiplier": 0.8,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 8.515,
+      "tpot_max": 6.667,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 3.788,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.7": {
+      "ttft_multiplier": 0.7,
+      "tpot_multiplier": 0.7,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 9.732,
+      "tpot_max": 7.619,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 4.329,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.6": {
+      "ttft_multiplier": 0.6,
+      "tpot_multiplier": 0.6,
+      "num_requests": 60,
+      "ttft_pass": 36,
+      "tpot_pass": 60,
+      "joint_pass": 36,
+      "ttft_pct": 60.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 60.0,
+      "ttft_max": 11.354,
+      "tpot_max": 8.889,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 36,
+      "tpot_max_excl_tiny": 5.05,
+      "pass_excl_tiny_tpot": false
+    },
+    "0.5": {
+      "ttft_multiplier": 0.5,
+      "tpot_multiplier": 0.5,
+      "num_requests": 60,
+      "ttft_pass": 24,
+      "tpot_pass": 59,
+      "joint_pass": 24,
+      "ttft_pct": 40.0,
+      "tpot_pct": 98.3,
+      "joint_pct": 40.0,
+      "ttft_max": 13.624,
+      "tpot_max": 10.667,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 24,
+      "tpot_max_excl_tiny": 6.06,
+      "pass_excl_tiny_tpot": false
+    }
+  },
+  "request_identity": {
+    "basis": "prompt_sha256",
+    "compared": 60,
+    "different": 0,
+    "status": "same"
+  },
+  "same_checkpoint": true
+}

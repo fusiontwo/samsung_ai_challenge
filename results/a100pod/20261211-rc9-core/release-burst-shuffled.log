@@ -1,0 +1,11 @@
+OVERLAY OK image=sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb files=172
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=118
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] scenario t2-burst (T2, capacity): --tasks official-sample --arrival burst --burst 60
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147] requests=60 input_tokens_sum=7189677
+[loadgen] offered: one burst of 60 at t=0 | arrival window 0.0 s | class capacity
+{"num_requests": 60, "num_errors": 0, "duration_s": 240.27, "req_throughput": 0.2497, "output_tok_throughput": 40.5, "accuracy": 0.8482}
+/root/hermes/results/a100pod/20261211-rc9-core/release-burst-shuffled: features ALL_ACTIVE (41/41 requested features active)
+IMAGE BENCH DONE mode=image-overlay image=sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb client=stress:--scenario t2-burst --order shuffle --seed 4242 startup_s=118 jit_cache=254->254 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261211-rc9-core/release-burst-shuffled
