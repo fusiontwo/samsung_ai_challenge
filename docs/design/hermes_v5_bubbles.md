@@ -8,7 +8,7 @@ and attack them, without A100 access. Everything below is either measured on the
 
 | level | tool | what it can see on the dev box |
 |---|---|---|
-| kernel | `benchmarks/kernels/bubble_bench.py` (torch profiler + CUDA events, no weight offload) | per piece of a prefill step: wall vs GPU-busy, kernel count, achieved TFLOP/s, host syncs |
+| kernel | `benchmarks/micro/bubble_bench.py` (torch profiler + CUDA events, no weight offload) | per piece of a prefill step: wall vs GPU-busy, kernel count, achieved TFLOP/s, host syncs |
 | engine | `scripts/run_bench.sh` client `profile:` + `configs/experiments/dev/dev_v5_profile.yaml` (vLLM torch profiler), `benchmarks/evaluation/bubble_trace.py` | idle gaps between kernels / steps, CPU op active during each large gap, kernel time by category, per-step stats |
 | workload | A100 model components (`components_s`, `breakdown` in `results/sim/hard_v5/*.json`) | where a saturated A100 spends its time: linear, attention, GDN, decode-only steps, small-prefill steps, per-step overhead |
 

@@ -1,41 +1,48 @@
-# HERMES — Qwen3.5-9B serving for Samsung AI System Challenge 26/27
+# HERMES
 
-**H**ybrid-state **E**fficient **R**untime with **M**emory **E**lastic **S**cheduling: a vLLM-v0.34.0-based serving
-system for Qwen3.5-9B (BF16 weights) on one A100 with a 24GiB GPU-memory cap. Goal: highest valid QPS
-(zero errors, ROUGE-Lsum ≥95% of the BF16 baseline on average and ≥60% per request, TTFT/TPOT ≤10× single run).
+HERMES serves Qwen3.5-9B with BF16 weights on vLLM v0.34.0 for the Samsung AI System Challenge 26/27.
+The serving target is one A100 with a 24 GiB device memory cap. Valid throughput requires zero request errors,
+both latency limits on every request, and accuracy within the competition thresholds.
+[Competition rules](docs/competition_rules.md) · [Compliance matrix](docs/compliance_matrix.md)
 
-> Current state: see `STATUS.md` (what is verified and on which GPU) and `NEXT_ACTIONS.md`.
-> **No A100 measurements exist yet.** Everything measured so far ran on an RTX 5080 16GB dev GPU, with dev-only weight offload.
+## Repository layout
 
-## What is different from stock vLLM
-| Feature | Flag (config `hermes:`) | Why | State |
-|---|---|---|---|
-| Embedding table in pinned host memory, lookup on CPU + one explicit H2D copy | `embed_on_cpu: copy` | frees 1.9 GiB = +62K BF16 / +124K FP8 KV tokens under the cap; the lookup costs 3.6 ms per 8K-token prefill chunk | works (dev GPU) |
-| In-flight prefix deferral with GDN junction checkpoint | `prefix_defer: true` | requests of the same 70K–210K-token document arrive while its first prefill is running; without deferral each one re-prefills the whole prefix | implemented, A/B in progress |
-| 24GiB memory plan from free memory, compliance guard | always | evaluator exposes part of a 40GB A100; forbidden options are refused before start | works |
-| FP8 KV cache (allowed by the rules) | `vllm_args.kv_cache_dtype` | 262,144-token context does not fit under 24GiB with BF16 KV | functional; accuracy gate pending |
+| Path | Purpose |
+| --- | --- |
+| `src/hermes/server/` | Serving entry point, config inheritance, compliance checks, and startup warm-up |
+| `src/hermes/memory/` | Startup memory limits and the offline budget model |
+| `src/hermes/engine/` | vLLM plugin registration, model patches, host embeddings, and runtime tracing |
+| `src/hermes/scheduler/`, `src/hermes/kernels/` | Scheduling policy and GPU kernels |
+| `configs/` | Production, reference, candidate, experiment, and archived configurations |
+| `benchmarks/` | Workloads, evaluation gates, trace analysis, and microbenchmarks in `micro/` |
+| `docker/`, `scripts/` | Serving images, benchmark runners, RunPod scripts, and release checks |
+| `tests/`, `third_party/` | Test suites and the checksum-pinned official client |
+| `docs/`, `results/`, `artifacts/` | Design history, measurement records, and build validation evidence |
 
-## Layout
-See `AGENTS.md` (layout, commands, rules for agents), `docs/` (rules, compliance matrix, model analysis, research,
-troubleshooting), `configs/` (every run is a config), `benchmarks/` (official client wrapper, extended load generator,
-validity gates), `figures/` (scripts + data + PDF/SVG).
+The experiment ledger links configurations to run evidence. The HERMES-X reports document A100 80GB PCIe
+measurements and the short-response investigation. Dated status and planning snapshots are in the archive.
+[Experiment ledger](experiments/EXPERIMENTS.md) · [A100 evidence](docs/research/hx_1211/break_local_optimum.md) ·
+[Short-response analysis](docs/research/hx_1211/short_response_forensics.md) · [Status archive](docs/status/archive/)
 
-## Quick start (dev host)
+## Local development
+
 ```bash
-make setup                      # host venv (official client pins)
-make model                      # pinned model download with sha256 check -> ~/models/Qwen3.5-9B
-make test                       # unit + compliance tests
-make build                      # docker image hermes:dev (never pushes)
-# dev GPU (<24GB) needs a dev config that offloads weights:
-DEV_CONFIG=experiments/dev/dev_submission.yaml scripts/validate_image.sh hermes:dev
+make setup
+make test
+make model
+make build
+DEV_CONFIG=experiments/dev/dev_submission.yaml make validate-image
 ```
-On an A100: `make build && make validate-image && make bench-single && make bench-official` and compare with
-`make compare CAND=... REF=... SINGLE=...`.
+
+The dev config uses weight offload for the 16 GB RTX 5080. Compare release results with the same workload's uncapped
+BF16/BF16 reference, running requests individually with cold caches. Keep raw prompts, gold answers, and generated
+outputs local. [Evaluation protocol](docs/evaluation_protocol.md)
 
 ## Submission
-`docker push ghcr.io/fusiontwo/fusiontwo1ssai:<new-tag>` **is** an official submission (1 per day). It is never done by
-scripts; it requires `make release-check` to pass on an A100 result and the user's explicit approval. See AGENTS.md.
+
+A new tag in `ghcr.io/fusiontwo/fusiontwo1ssai` counts as an official submission. Run `make release-check` and obtain
+the user's approval for the exact tag before pushing. [Working agreement](AGENTS.md)
 
 ## Licenses
-vLLM (Apache-2.0), official challenge client (see `third_party/official_challenge/2627/LICENSE`), Qwen3.5 weights
-(Apache-2.0, not redistributed). See `licenses/`.
+
+See [license notices](licenses/README.md) for vLLM, the official client, and the model weights.

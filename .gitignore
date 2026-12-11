@@ -1,5 +1,7 @@
 # never commit: models, datasets, gold answers, large logs, credentials
 .venv/
+.pytest_cache/
+.claude/worktrees/
 __pycache__/
 *.pyc
 *.egg-info/
@@ -9,7 +11,7 @@ models/
 .env
 *.token
 *credentials*
-# raw run outputs contain prompts/gold/outputs: keep only summaries in git (see results/README.md)
+# Raw run outputs can contain prompts, gold answers, and generated text.
 results/**/requests.jsonl
 results/**/requests.partial.jsonl
 results/**/server.log

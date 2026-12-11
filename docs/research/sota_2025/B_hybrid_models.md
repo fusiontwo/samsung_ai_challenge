@@ -148,7 +148,7 @@ recurrent state exists only at checkpoints, and (b) how long a document's attent
 - **Fits our rules:** yes.
 - **SM80:** "platform-agnostic". The README does not name A100 specifically (UNVERIFIED for SM80 tuning).
 - **In vLLM v0.34:** a vendored copy is in `vllm/third_party/flash_linear_attention`. On SM80, `_resolve_gdn_prefill_backend` (`qwen_gdn_linear_attn.py:185–350`) always returns `"triton"`. FlashInfer GDN is SM90 and SM10x/12x only; CuteDSL is SM10x/11x only. The fused CUDA **decode** kernel (`VLLM_GDN_DECODE_KERNEL=cuda`, the default) needs only compute capability ≥ 8.0 (`qwen_gdn_linear_attn.py:953`), so we get it.
-- **What we can take:** the local benchmark `benchmarks/kernels/benchmark_gdn_chunk.py` can measure our real GDN prefill share on the A100. Re-tuning Triton autotune configs for SM80 is the only kernel lever we have.
+- **What we can take:** the local benchmark `benchmarks/micro/bubble_bench.py` can measure our real GDN prefill share on the A100. Re-tuning Triton autotune configs for SM80 is the only kernel lever we have.
 
 ### 1.9 FlashQLA: Efficient Context Parallelism for Gated DeltaNet (Qwen team). **V**
 - **Venue/date:** arXiv 2611.32039, 24 Nov 2026.
@@ -340,6 +340,6 @@ Implications:
 - **Cost: high.** It needs a custom attention-layer prefetch hook in the model runner (attention layers 4, 8, …, 32) and a shared staging buffer, and nothing in v0.34 does this. Attempt it only after ideas 1 and 2 are measured.
 
 **Deprioritized:**
-- GDN kernel work: FlashQLA is SM90+, SparseGDN is lossy, and either is capped at about 5–8% of cold prefill (§2). Do a quick `benchmarks/kernels/benchmark_gdn_chunk.py` run on the A100 first to confirm the GDN share.
+- GDN kernel work: FlashQLA is SM90+, SparseGDN is lossy, and either is capped at about 5–8% of cold prefill (§2). Do a quick `benchmarks/micro/bubble_bench.py` run on the A100 first to confirm the GDN share.
 - DASC state compression: our checkpoint memory is already about 1% of KV.
 - MTP speculative decoding: rules question ("draft models" forbidden). Not pursued here.

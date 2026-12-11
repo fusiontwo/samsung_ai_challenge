@@ -148,7 +148,7 @@ def test_slot_fenced_when_a_call_fails_midway():
 def test_plugin_falls_back_to_sync_gather_on_runtime_error():
     """vllm_plugin's embed_input_ids: an EMB-SO failure at run time serves the step (and the rest of the process) with
     the synchronous gather, exactly; no exception reaches vLLM (zero-error rule)."""
-    from hermes.engine import vllm_plugin as vp
+    from hermes.engine import host_embeddings, vllm_plugin
 
     class Model:
         def load_weights(self, weights):
@@ -157,7 +157,7 @@ def test_plugin_falls_back_to_sync_gather_on_runtime_error():
         def embed_input_ids(self, input_ids, multimodal_embeddings=None, *, is_multimodal=None):
             raise AssertionError("the GPU embedding path must not be used in copy mode")
 
-    vp._patch_embed_class(Model, "copy")
+    host_embeddings._patch_embed_class(Model, "copy", vllm_plugin._log)
     m = Model()
     t = _table(pinned=True)
     m._hermes_embed_cpu = t

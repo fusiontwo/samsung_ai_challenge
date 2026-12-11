@@ -8,7 +8,7 @@ paged KV cache (what vLLM runs for every chunk of a long prompt). Backends:
   fi-fp8        FlashInfer, FP8 e4m3 KV (our v1.0.2 path on SM80)
 Reports ms and achieved TFLOP/s (causal FLOPs = 4 * H * D * C * (P + C/2)). Run inside the vLLM image:
   docker run --rm --gpus all -v $PWD:/w -w /w --entrypoint python3 vllm/vllm-openai:v0.34.0 \
-      benchmarks/kernels/attn_prefill_bench.py --json results/<gpu>/attn_bench.json
+      benchmarks/micro/attn_prefill_bench.py --json results/<gpu>/attn_bench.json
 Label the GPU: numbers from a non-A100 GPU are relative evidence only.
 """
 import argparse

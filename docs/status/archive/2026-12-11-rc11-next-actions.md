@@ -2,7 +2,7 @@
 
 ## Needs the user
 
-1. **The 12-11 tag (rc11).** Everything measured passes the official limits; the internal 7x gate is open (STATUS.md), so
+1. **The 12-11 tag (rc11).** Everything measured passes the official limits; the internal 7x gate is open (2026-12-11-rc11-status.md), so
    `release_check.sh` will not pass cleanly. The image is pushed as it is, never rebuilt.
 2. **More A100 time for MTP-W.** The approved 192 min are used up. Research answer only: ~40 min (~1.4 $: reference 21, burst of
    MTP-W and of rc11, set-up). With release-deciding runs: ~85 min (~3 $).

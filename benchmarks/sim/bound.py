@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Work-based throughput bound for a saturated (all-arrived) workload, from MEASURED per-kernel rates on the target
-GPU (benchmarks/kernels/bubble_bench.py output) instead of an assumed % of peak. It answers: if every kernel ran at
+GPU (benchmarks/micro/bubble_bench.py output) instead of an assumed % of peak. It answers: if every kernel ran at
 the rate it reaches in isolation on this GPU, with no bubbles, ideal batching and the prefix reuse the workload allows,
 how long would the work take? Anything the real system does above that is overhead (bubbles, small-chunk
 inefficiency, recompute, decode-only steps, host stalls) and is listed per component.

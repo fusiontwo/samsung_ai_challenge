@@ -130,7 +130,7 @@ the run was served dense with 0 errors and 24/24 identical outputs (archive/exp0
 The dev GPU streams 3 of 4 decoder layers' weights over PCIe every step (16 GB card), so attention is a smaller share
 of a prefill step than on the A100; the kernel-level speedup is the transferable number (§4.4).
 
-### 4.4 Kernel bench (one chunk of 7616 rows, one attention layer; `benchmarks/kernels/spa_bench.py`, RTX 5080)
+### 4.4 Kernel bench (one chunk of 7616 rows, one attention layer; `benchmarks/micro/spa_bench.py`, RTX 5080)
 | context | dense SEG-FA2 | SPA r0.4 | SPA r0.2 | SPA r0.1 | selector |
 |---|---|---|---|---|---|
 | 32K | 48.9 ms | x1.51 | x1.90 | x2.14 | 0.8 ms |

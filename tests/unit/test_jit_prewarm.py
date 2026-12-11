@@ -1,55 +1,55 @@
 """Fresh-container JIT prewarm in the launcher (A100 cold starts fail the 262K KV requirement otherwise)."""
 import sys
 
-from hermes.server import launch as L
+from hermes.server import launch, prewarm
 
 
 def test_production_prewarms_jit_caches():
-    cfg = L.load_config("configs/production/submission.yaml")
+    cfg = launch.load_config("configs/production/submission.yaml")
     assert cfg["hermes"].get("jit_prewarm") is True
 
 
 def test_cache_empty_detection(tmp_path):
     env = {"TRITON_CACHE_DIR": str(tmp_path / "missing")}
-    assert L._jit_caches_empty(env)
+    assert prewarm._jit_caches_empty(env)
     (tmp_path / "c").mkdir()
     env = {"TRITON_CACHE_DIR": str(tmp_path / "c")}
-    assert L._jit_caches_empty(env)
+    assert prewarm._jit_caches_empty(env)
     (tmp_path / "c" / "abc").mkdir()
-    assert not L._jit_caches_empty(env)
+    assert not prewarm._jit_caches_empty(env)
 
 
 def test_prewarm_runs_the_command_once_with_the_flag(tmp_path, monkeypatch):
-    monkeypatch.setattr(L, "device_used_before_us", lambda: 0)
+    monkeypatch.setattr(prewarm, "device_used_before_us", lambda: 0)
     out = tmp_path / "flag"
     cmd = [sys.executable, "-c", "import os,sys; open(sys.argv[1],'w').write(os.environ['HERMES_JIT_PREWARM'])",
            str(out)]
-    L._jit_prewarm(cmd, {"PATH": "/usr/bin:/bin"}, timeout_s=30)
+    prewarm._jit_prewarm(cmd, {"PATH": "/usr/bin:/bin"}, timeout_s=30)
     assert out.read_text() == "1"
 
 
 def test_prewarm_timeout_kills_the_group(tmp_path, monkeypatch):
-    monkeypatch.setattr(L, "device_used_before_us", lambda: 0)
-    L._jit_prewarm([sys.executable, "-c", "import time; time.sleep(60)"], {"PATH": "/usr/bin:/bin"}, timeout_s=1)
+    monkeypatch.setattr(prewarm, "device_used_before_us", lambda: 0)
+    prewarm._jit_prewarm([sys.executable, "-c", "import time; time.sleep(60)"], {"PATH": "/usr/bin:/bin"}, timeout_s=1)
 
 
 def test_marker_is_build_specific(tmp_path):
     env = {"TRITON_CACHE_DIR": str(tmp_path)}
-    cfg = L.load_config("configs/production/submission.yaml")
-    m1 = L._jit_prewarm_marker(env, cfg)
+    cfg = launch.load_config("configs/production/submission.yaml")
+    m1 = prewarm._jit_prewarm_marker(env, cfg)
     assert m1.parent == tmp_path and m1.name.startswith(".hermes_prewarm_")
     cfg2 = dict(cfg, hermes={**cfg["hermes"], "env": {**cfg["hermes"].get("env", {}), "X": "1"}})
-    assert L._jit_prewarm_marker(env, cfg2) != m1
-    assert L._jit_prewarm_marker(env, cfg) == m1
+    assert prewarm._jit_prewarm_marker(env, cfg2) != m1
+    assert prewarm._jit_prewarm_marker(env, cfg) == m1
 
 
 def test_non_empty_cache_without_marker_still_prewarms(tmp_path, monkeypatch):
     """A100 2026-12-09: 307 unrelated cache entries skipped the prewarm and the 262K start failed."""
     (tmp_path / "unrelated").mkdir()
     env = {"TRITON_CACHE_DIR": str(tmp_path)}
-    cfg = L.load_config("configs/production/submission.yaml")
-    assert not L._jit_caches_empty(env)
-    assert not L._jit_prewarm_marker(env, cfg).exists()          # -> main() prewarms
+    cfg = launch.load_config("configs/production/submission.yaml")
+    assert not prewarm._jit_caches_empty(env)
+    assert not prewarm._jit_prewarm_marker(env, cfg).exists()          # -> main() prewarms
 
 
 STUB = r'''
@@ -77,13 +77,13 @@ HTTPServer(("127.0.0.1", int(os.environ["PORT"])), H).serve_forever()
 
 def test_serving_prewarm_drives_requests_then_writes_marker(tmp_path, monkeypatch):
     import socket
-    monkeypatch.setattr(L, "device_used_before_us", lambda: 0)
+    monkeypatch.setattr(prewarm, "device_used_before_us", lambda: 0)
     s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
     log = tmp_path / "log"
     marker = tmp_path / "cache" / ".hermes_prewarm_x"
     # max_model_len 4000 -> the long prompt is 0.6 x 4000 = 2400 words: it must fit the context limit (dev GPU
     # 2026-12-10: the fixed 40,000-word prompt got HTTP 400 at a 32K limit and the pass was INCOMPLETE)
-    L._jit_prewarm_serve([sys.executable, "-c", STUB, str(log)],
+    prewarm._jit_prewarm_serve([sys.executable, "-c", STUB, str(log)],
                          {"PATH": "/usr/bin:/bin", "HERMES_PREWARM_PORT": str(port), "SERVED_MODEL_NAME": "submission"},
                          marker, timeout_s=60, max_model_len=4000)
     rows = log.read_text().splitlines()
@@ -107,16 +107,16 @@ def _main_with_prewarm_times(monkeypatch, tmp_path, t_profile, budget):
 
     def fake_serve(cmd, env, marker, timeout_s, max_model_len=262144):
         calls["serve"] = (timeout_s, max_model_len)
-    monkeypatch.setattr(L, "_jit_prewarm", fake_profile)
-    monkeypatch.setattr(L, "_jit_prewarm_serve", fake_serve)
-    monkeypatch.setattr(L, "device_used_before_us", lambda: (_ for _ in ()).throw(SystemExit(0)))   # stop after prewarm
+    monkeypatch.setattr(prewarm, "_jit_prewarm", fake_profile)
+    monkeypatch.setattr(prewarm, "_jit_prewarm_serve", fake_serve)
+    monkeypatch.setattr(launch, "device_used_before_us", lambda: (_ for _ in ()).throw(SystemExit(0)))   # stop after prewarm
     cfg = tmp_path / "c.yaml"
     cfg.write_text("vllm_args: {dtype: bfloat16, max_model_len: 262144}\n"
                    "hermes: {jit_prewarm: true, jit_prewarm_mode: full, startup_budget_s: %d}\n" % budget)
     monkeypatch.setenv("TRITON_CACHE_DIR", str(tmp_path / "empty"))
     monkeypatch.delenv("HERMES_JIT_PREWARM", raising=False)
     try:
-        L.main(["--config", str(cfg)])
+        launch.main(["--config", str(cfg)])
     except SystemExit:
         pass
     return calls.get("serve")
@@ -137,11 +137,8 @@ def test_serve_prewarm_is_skipped_on_a_slow_host(tmp_path, monkeypatch):
 
 
 def test_serving_prewarm_without_server_writes_no_marker(tmp_path, monkeypatch):
-    monkeypatch.setattr(L, "device_used_before_us", lambda: 0)
+    monkeypatch.setattr(prewarm, "device_used_before_us", lambda: 0)
     marker = tmp_path / ".hermes_prewarm_y"
-    L._jit_prewarm_serve([sys.executable, "-c", "import sys; sys.exit(3)"], {"PATH": "/usr/bin:/bin",
+    prewarm._jit_prewarm_serve([sys.executable, "-c", "import sys; sys.exit(3)"], {"PATH": "/usr/bin:/bin",
                          "HERMES_PREWARM_PORT": "1"}, marker, timeout_s=10)
     assert not marker.exists()
-
-
-L._prewarm_requests_orig = L._prewarm_requests

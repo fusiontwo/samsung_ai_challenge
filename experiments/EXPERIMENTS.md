@@ -204,12 +204,12 @@ GPU "5080" = RTX 5080 16GB dev host with dev-only weight offload + eager mode: f
   host tier 10 GiB clamped, docker default /dev/shm). `artifacts/release_check/20261204-211610/`.
 
 ## EXP-013 — HERMES v3 kernels: attention microbenchmarks and SEG-FA2 (dev GPU, 2026-12-05)
-- **Attention microbench** (`benchmarks/kernels/attn_prefill_bench.py`, one full-attention layer shape: 16 Q / 4 KV
+- **Attention microbench** (`benchmarks/micro/attn_prefill_bench.py`, one full-attention layer shape: 16 Q / 4 KV
   heads, hdim 256, causal chunk C after P cached tokens, paged KV; `results/dev-rtx5080/attn_bench/attn_prefill_bench.json`):
   at C=8192, P=32K-196K: FA2-BF16 ~87 TF/s, FlashInfer-BF16 ~94 TF/s, **FlashInfer-FP8 ~70 TF/s (1.33-1.36x slower
   than FlashInfer-BF16)**; C=2048 is ~10% less efficient than 8192. SM120, not SM80: relative evidence only.
 - **FP8->BF16 gather+dequant** of a whole 196K context (K and V, one layer): 3.4 ms vs 287-388 ms attention per 8K chunk.
-- **SEG-FA2 kernel** (`benchmarks/kernels/seg_fa2_bench.py`, `results/dev-rtx5080/attn_bench/seg_fa2_bench.json`):
+- **SEG-FA2 kernel** (`benchmarks/micro/seg_fa2_bench.py`, `results/dev-rtx5080/attn_bench/seg_fa2_bench.json`):
   max |error| vs an fp32 reference over the dequantized KV <= FlashInfer-FP8's own (e.g. 6.8e-5 vs 7.6e-5 at P=70K,
   C=8192; unaligned P and C included); **1.29-1.34x faster than FlashInfer-FP8** at C=8192, P=0-196K
   (196K: 370.7 -> 285.3 ms), i.e. FlashInfer-BF16 speed: dequant + merge overhead ~0.
@@ -429,7 +429,7 @@ RTX 5080, eager + weight offload: relative evidence only.
   **0.816** (dev prefill steps also stream offloaded weights over PCIe, so attention is a smaller share than on the
   A100). exp039a (archived): TAIL_MID 0 first build called FA2 with an empty tail -> CUDA invalid argument -> SPA
   self-disabled, run served dense, 0 errors (fallback works); fixed + test `test_patch_tail_mid_zero_on_non_final_chunk`.
-- **Kernel bench** (`benchmarks/kernels/spa_bench.py`, `results/dev-rtx5080/spa_bench/`): one 7616-row chunk, one
+- **Kernel bench** (`benchmarks/micro/spa_bench.py`, `results/dev-rtx5080/spa_bench/`): one 7616-row chunk, one
   layer: r0.1 x2.14 (32K) .. x3.16 (196K), r0.2 x1.90 .. x2.52, r0.4 x1.51 .. x1.78 vs dense SEG-FA2; selector 0.8-4.0
   ms (~1.5%). Executor efficiency per kept key ~0.80 -> A100 model presets `v5c-*` (`results/sim/hard_v5/
   matrix_calibrated.json`): r10+TAIL_MID 0 +24% sample-burst, +41% long10-burst, +45% hard-long20, +46% hard-maxlen,

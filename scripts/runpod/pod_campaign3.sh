@@ -107,11 +107,11 @@ run w03-v110b $OUT/w03-v110b candidates/v110b_kscale.yaml "$W3"
 gate $OUT/w03-v110b $OUT/w03-ref w03; gate $OUT/w03-v110b $OUT/w03-ref w03cold $OUT/ref-single-cold
 .venv/bin/python benchmarks/evaluation/flips.py $OUT/w03-ref $OUT/w03-v108 $OUT/w03-v110a $OUT/w03-v110b 2>&1
 echo "$(date +%T) == kernel bubble bench (A100)"
-if PYTHONPATH=src timeout 900 python3 benchmarks/kernels/bubble_bench.py --out "$OUT/bubble_bench_a100.json" > $OUT/bubble_bench.log 2>&1
+if PYTHONPATH=src timeout 900 python3 benchmarks/micro/bubble_bench.py --out "$OUT/bubble_bench_a100.json" > $OUT/bubble_bench.log 2>&1
 then _l bench bubble - - OK "$OUT/bubble_bench_a100.json"; else _l bench bubble - - FAIL "rc=$?"; fi
 # Idea I-05 feasibility: decode step on a second stream concurrent with a prefill chunk (same weights)
 for b in 4 16; do
-  if timeout 600 python3 benchmarks/kernels/overlap_bench.py --batch $b --out "$OUT/overlap_bench_b$b.json" > $OUT/overlap_bench_b$b.log 2>&1
+  if timeout 600 python3 benchmarks/micro/overlap_bench.py --batch $b --out "$OUT/overlap_bench_b$b.json" > $OUT/overlap_bench_b$b.log 2>&1
   then _l bench overlap-b$b - - OK "$(python3 -c "import json;d=json.load(open('$OUT/overlap_bench_b$b.json'));c=d['concurrent'][0];print('Tp',round(d['prefill_alone_ms'],1),'Td',round(d['decode_graph_ms'],2),'slowdown',round(c['prefill_slowdown'],3),'steps',c['decode_steps_during_prefill'],'saved',round(c['time_saved_frac'],3))")"
   else _l bench overlap-b$b - - FAIL "rc=$?"; fi
 done

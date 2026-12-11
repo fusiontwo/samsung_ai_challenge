@@ -4,7 +4,7 @@
 Correctness reference: fp32 attention over the *dequantized* FP8 K/V (what both kernels are meant to compute).
 Run inside the vLLM image (needs PYTHONPATH=src):
   docker run --rm --gpus all -v $PWD:/w -w /w -e PYTHONPATH=src --entrypoint python3 vllm/vllm-openai:v0.34.0 \
-      benchmarks/kernels/seg_fa2_bench.py --json results/<gpu>/seg_fa2_bench.json
+      benchmarks/micro/seg_fa2_bench.py --json results/<gpu>/seg_fa2_bench.json
 """
 import argparse
 import json

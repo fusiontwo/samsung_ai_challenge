@@ -111,7 +111,7 @@ Every saving below is a fraction of one of these rows.
 - The chunk-parallel SM80 path is auto-selected only when `num_seqs·max(Hq,Hv) ≤ 16` and the sequence is ≥ 8192 tokens
   (`varlen_helper.py:212-229`). It measured **0.57-0.58× at 32-way**. We have Hv=32 and 7616-token chunks, so it never applies.
 - Plus side: the output is written in place, and the fp32 state never goes to HBM.
-- Recommendation: measure `gdn T=7616` (H=16, HV=32) FI vs FLA in `benchmarks/kernels/bubble_bench.py` on the pod **before** any
+- Recommendation: measure `gdn T=7616` (H=16, HV=32) FI vs FLA in `benchmarks/micro/bubble_bench.py` on the pod **before** any
   release. Do not count on +1.5%.
 
 **(G5) Fuse conv1d and post-conv prep.**
@@ -171,7 +171,7 @@ Every saving below is a fraction of one of these rows.
 - It rejects candidates that fail its accuracy check. Split-K still reorders sums, which is normal FP reordering.
 - A100 gains for these shapes: **NOT FOUND**. [EST] 0-3% of GEMM time → **0-1.5 us/token**.
 - Effort: 1 day. Tune the 6 shapes on the pod and ship the CSV, which contains no weights.
-- Cheap to measure first: `benchmarks/kernels/bubble_bench.py` already times `gemm-mlp c=7616`.
+- Cheap to measure first: `benchmarks/micro/bubble_bench.py` already times `gemm-mlp c=7616`.
 
 **(M2) SwiGLU in the gate_up epilogue.**
 - cuBLASLt has no SwiGLU epilogue. cuDNN's GEMM+SwiGLU is SM100-only.

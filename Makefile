@@ -67,7 +67,7 @@ bench-stress:
 
 profile:  ## microbenchmarks on this host's GPU (PCIe bandwidth, embedding gather), labelled with the GPU name
 	docker run --rm --gpus all --entrypoint python3 -v $(ROOT):/w:ro -w /w $(VLLM_BASE) \
-	  benchmarks/microbench/pcie_bw.py | tee artifacts/microbench_pcie_$(TS).json
+	  benchmarks/micro/pcie_bw.py | tee artifacts/microbench_pcie_$(TS).json
 
 REF ?=
 SINGLE ?=

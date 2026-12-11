@@ -5,7 +5,7 @@ torch profiler), kernel count, mean kernel length, achieved TFLOP/s and the top 
 non-A100 GPU are relative evidence only (SM count, clocks and bandwidth differ).
 
   docker run --rm --gpus all -v $PWD:/w -w /w -e PYTHONPATH=src --entrypoint python3 hermes:v5spa \
-      benchmarks/kernels/bubble_bench.py --out results/<gpu>/bubble_bench.json
+      benchmarks/micro/bubble_bench.py --out results/<gpu>/bubble_bench.json
 
 Pieces (shapes of the real model: hidden 4096, MLP 12288, GDN 32 heads x 128/128, attention 16q/4kv x 256):
   gemm-mlp      one decoder layer's MLP GEMMs for c tokens (gate_up + down)

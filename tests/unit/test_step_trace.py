@@ -74,8 +74,8 @@ def patched(monkeypatch):
     for k, v in mods.items():
         monkeypatch.setitem(sys.modules, k, v)
     monkeypatch.setenv("HERMES_STEP_TRACE", "2")
-    from hermes.engine import vllm_plugin
-    vllm_plugin._patch_step_trace()
+    from hermes.engine import trace, vllm_plugin
+    trace.install_step_trace(vllm_plugin._log)
     return Scheduler
 
 

@@ -10,11 +10,11 @@
 source /root/hermes/scripts/runpod/lib_campaign.sh
 ( timeout 1500 nvidia-smi --query-gpu=timestamp,clocks.current.sm,clocks.current.memory,power.draw,temperature.gpu,temperature.memory,utilization.gpu,utilization.memory,clocks_throttle_reasons.active --format=csv -lms 500 > $OUT/hw_clock_power_kernel.csv 2>/dev/null & )
 for c in 7616 1088 544; do
-  if PYTHONPATH=src timeout 900 python3 benchmarks/kernels/bubble_bench.py --chunk $c --out "$OUT/bubble_bench_pcie_c$c.json" > $OUT/bubble_bench_pcie_c$c.log 2>&1
+  if PYTHONPATH=src timeout 900 python3 benchmarks/micro/bubble_bench.py --chunk $c --out "$OUT/bubble_bench_pcie_c$c.json" > $OUT/bubble_bench_pcie_c$c.log 2>&1
   then _l bench bubble-c$c - - OK "$OUT/bubble_bench_pcie_c$c.json"; else _l bench bubble-c$c - - FAIL "rc=$? $(tail -1 $OUT/bubble_bench_pcie_c$c.log | cut -c1-160)"; fi
 done
 for b in 4; do
-  if timeout 600 python3 benchmarks/kernels/overlap_bench.py --batch $b --out "$OUT/overlap_bench_pcie_b$b.json" > $OUT/overlap_bench_pcie_b$b.log 2>&1
+  if timeout 600 python3 benchmarks/micro/overlap_bench.py --batch $b --out "$OUT/overlap_bench_pcie_b$b.json" > $OUT/overlap_bench_pcie_b$b.log 2>&1
   then _l bench overlap-b$b - - OK "$(.venv/bin/python -c "import json;d=json.load(open('$OUT/overlap_bench_pcie_b$b.json'));c=d['concurrent'][0];print('Tp',round(d['prefill_alone_ms'],1),'Td',round(d['decode_graph_ms'],2),'slowdown',round(c['prefill_slowdown'],3),'steps',c['decode_steps_during_prefill'],'saved',round(c['time_saved_frac'],3))" 2>&1 | cut -c1-200)"
   else _l bench overlap-b$b - - FAIL "rc=$?"; fi
 done

@@ -192,7 +192,7 @@ prefill, more steps are TPOT-limited small chunks. K3 alone moves the bottleneck
 
 ## 6. Kernel-level observation on the PCIe card (MEASURED microbenchmarks, A100 80GB PCIe, 2026-12-10 01:44-01:46 KST)
 
-No server running; same tools as on the SXM4 pod of 12-08 (`benchmarks/kernels/bubble_bench.py`, `overlap_bench.py`,
+No server running; same tools as on the SXM4 pod of 12-08 (`benchmarks/micro/bubble_bench.py`, `overlap_bench.py`,
 `benchmarks/micro/hw_ceiling.py`); files `results/a100pod/20261210/{bubble_bench_pcie_c*.json,overlap_bench_pcie_b4.json,
 hw_ceiling_pcie.json,hw_clock_power_kernel.csv}`. Microbenchmark numbers are per piece, not end-to-end gains.
 The card is power-capped during these benches as well (active samples: SM clock 1,266 MHz mean / 1,035 min of 1,410,

@@ -5,7 +5,7 @@ Scope: the 8 full-attention layers of Qwen3.5-9B during chunked prefill against 
 
 Labels: **VERIFIED** means I read it in code or a paper (path:line is given). **UNVERIFIED** means I did not.
 **[EST]** marks an estimate whose formula is shown. **[measured: RTX 5080]** marks a number from
-`results/dev-rtx5080/attn_bench/attn_prefill_bench.json`. That file was produced by `benchmarks/kernels/attn_prefill_bench.py`
+`results/dev-rtx5080/attn_bench/attn_prefill_bench.json`. That file was produced by `benchmarks/micro/attn_prefill_bench.py`
 on the dev GPU (SM120). It is relative evidence only and never an A100 claim.
 
 Sources read (local, exact versions):

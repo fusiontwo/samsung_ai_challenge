@@ -1,7 +1,7 @@
 import pytest
 
 torch = pytest.importorskip("torch")
-from hermes.engine.vllm_plugin import apply_k_scales, parse_k_scales  # noqa: E402
+from hermes.engine.kv_precision import apply_k_scales, parse_k_scales  # noqa: E402
 
 
 def test_parse_and_apply_k_scales():

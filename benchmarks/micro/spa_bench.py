@@ -3,7 +3,7 @@
 sparse head rows + dense 1024-row tail), per context length and keep fraction. Labels the GPU; numbers from a
 non-A100 GPU are relative evidence only.
   docker run --rm --gpus all -v $PWD:/w -w /w -e PYTHONPATH=src --entrypoint python3 hermes:v5spa \
-      benchmarks/kernels/spa_bench.py --out results/<gpu>/spa_bench.json
+      benchmarks/micro/spa_bench.py --out results/<gpu>/spa_bench.json
 """
 import argparse
 import importlib
