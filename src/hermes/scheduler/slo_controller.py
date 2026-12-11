@@ -48,6 +48,7 @@ TTFT_TARGET = float(os.environ.get("HERMES_SLO_TTFT_TARGET", "6.0"))   # project
 # KAPPA_EMERG (both ratios are kept equal: the TPOT margin is spent only once TTFT has lost the same margin).
 KAPPA_EMERG = float(os.environ.get("HERMES_SLO_KAPPA_EMERG", "0"))
 SAFETY = float(os.environ.get("HERMES_SLO_SAFETY", "0.85"))           # fraction of the allowance the prediction may use
+TAIL_P95 = os.environ.get("HERMES_SLO_TAIL_P95", "0") == "1"
 MARGIN_S = float(os.environ.get("HERMES_SLO_MARGIN_S", "0.003"))
 MIN_PREFILL = int(os.environ.get("HERMES_SLO_MIN_PREFILL", "64"))
 READY_MAX_TOKENS = int(os.environ.get("HERMES_SLO_READY_MAX_TOKENS", "4096"))
@@ -248,6 +249,9 @@ class StepModel:
         self.refit_every, self.n_new = refit_every, 0
         self.err = collections.deque(maxlen=200)   # relative prediction errors, for logging
         self.dec_scale = None                       # lower-quartile decode step / prior shape (decode_ref)
+        if TAIL_P95:
+            self.tail_errors = [collections.deque(maxlen=96) for _ in range(3)]
+            self.tail_margin = [0.0] * 3
 
     @staticmethod
     def _prior_points_dec():
@@ -282,6 +286,14 @@ class StepModel:
         mixed = c[0] + c[1] * (n_pf + n_dec) / 1000.0 + c[2] * attn_g + c[3] * c_mtok
         return max(mixed, self.predict_decode(n_dec, c_mtok))
 
+    def p95_margin(self, n_pf, n_dec):
+        if not TAIL_P95:
+            return 0.0
+        return self.tail_margin[0 if n_pf == 0 else 1 + bool(n_dec)]
+
+    def guarded_predict(self, n_pf, attn_g, n_dec, c_mtok):
+        return self.predict(n_pf, attn_g, n_dec, c_mtok) + self.p95_margin(n_pf, n_dec)
+
     def prefill_time(self, start, n, budget):
         """Predicted time to prefill n tokens from position start alone, in chunks of `budget`."""
         if n <= 0:
@@ -292,6 +304,10 @@ class StepModel:
 
     def max_prefill(self, allow, n_dec, c_mtok, start, cap):
         """Largest n <= cap with predict(n, n*(start+n/2), ...) <= allow (closed form, attention is quadratic in n)."""
+        if TAIL_P95:
+            allow -= self.p95_margin(1, n_dec)
+            if allow < self.predict_decode(n_dec, c_mtok):
+                return 0
         c = self.mix
         rest = allow - (c[0] + c[1] * n_dec / 1000.0 + c[3] * c_mtok)
         if rest <= 0:
@@ -308,6 +324,10 @@ class StepModel:
             return
         pred = self.predict(n_pf, attn_g, n_dec, c_mtok)
         self.err.append((dt - pred) / dt)
+        if TAIL_P95:
+            # Engine completion intervals include host stalls. Use the residual
+            # from the prediction made before this observation enters the fit.
+            self.tail_errors[0 if n_pf == 0 else 1 + bool(n_dec)].append(max(0.0, dt - pred))
         if n_pf > 0:
             self.obs_mix.append(((1.0, (n_pf + n_dec) / 1000.0, attn_g, c_mtok), dt))
         else:
@@ -316,6 +336,9 @@ class StepModel:
         if self.n_new >= self.refit_every:
             self.n_new = 0
             self._refit()
+            if TAIL_P95:
+                self.tail_margin = [sorted(xs)[math.ceil(0.95 * len(xs)) - 1] if len(xs) >= 20 else 0.0
+                                    for xs in self.tail_errors]
 
     def _refit(self):
         import numpy as np
@@ -1058,12 +1081,12 @@ def plan_step(st: _State, sched, now, wall_now):
             sprint.append(r)
         if sprint and SPRINT_GUARD and len(sprint) < len(decodes):
             ids = {id(r) for r in sprint}
-            t_sp = model.predict_decode(len(sprint), sum(r.num_computed_tokens for r in sprint) / 1e6)
+            t_sp = model.guarded_predict(0, 0.0, len(sprint), sum(r.num_computed_tokens for r in sprint) / 1e6)
             if SPRINT_GUARD_NEXT:
                 # a decode left out of this step gets its next token from the step AFTER it: the allowance has to
                 # cover both (ctrl_sim 2026-12-10: without it the paused decode's first interval ends up to one
                 # decode step late, 1.08-1.36x the bound at token 2)
-                t_sp += model.predict_decode(len(decodes), sum(r.num_computed_tokens for r in decodes) / 1e6)
+                t_sp += model.guarded_predict(0, 0.0, len(decodes), sum(r.num_computed_tokens for r in decodes) / 1e6)
             others = (decode_allowance(st, r, now, t_start, model) for r in decodes if id(r) not in ids)
             worst = min((da[0] for da in others if da is not None), default=math.inf)
             if worst * SAFETY - MARGIN_S < t_sp:
@@ -1199,7 +1222,7 @@ def install() -> None:
                         # cannot happen with a zero budget; if it does, account for the step like any other
                         n_pf, attn_g, n_dec, c_mtok, emit = step_shape(self, out)
                         st.pending.append((out, now, (n_pf, attn_g, n_dec, c_mtok),
-                                           st.model.predict(n_pf, attn_g, n_dec, c_mtok), emit))
+                                           st.model.guarded_predict(n_pf, attn_g, n_dec, c_mtok), emit))
                         STATS["defer_nonempty"] += 1
                     else:
                         st.pending.append((out, now, (0, 0.0, 0, 0.0), 0.0, ()))
@@ -1288,7 +1311,7 @@ def install() -> None:
         if not st.failed:
             try:
                 n_pf, attn_g, n_dec, c_mtok, emit = step_shape(self, out)
-                pred = st.model.predict(n_pf, attn_g, n_dec, c_mtok) if (n_pf or n_dec) else 0.0
+                pred = st.model.guarded_predict(n_pf, attn_g, n_dec, c_mtok) if (n_pf or n_dec) else 0.0
                 st.pending.append((out, now, (n_pf, attn_g, n_dec, c_mtok), pred, emit))
             except Exception as e:
                 st.failed = True
@@ -1343,4 +1366,4 @@ def install() -> None:
          f"kappa_parity={KAPPA_PARITY}, parity_gain={PARITY_GAIN}, parity_duty={PARITY_DUTY}, defer={DEFER_S}, "
          f"dec_ref_q={DEC_REF_Q}, sprint_guard_next={SPRINT_GUARD_NEXT}, edf_shed={EDF_SHED}, "
          f"shed_factor={SHED_FACTOR}, shed_max_wait={SHED_MAX_WAIT_S}, shed_slack={SHED_SLACK}, ref_dec0={REF_DEC0}, ref_dec_ctx={REF_DEC_CTX}, "
-         f"own_cal0={OWN_CAL0}, own_cal_ctx={OWN_CAL_CTX}, ref_pf_ratio={REF_PF_RATIO}, ref_abs={REF_ABS})")
+         f"own_cal0={OWN_CAL0}, own_cal_ctx={OWN_CAL_CTX}, ref_pf_ratio={REF_PF_RATIO}, ref_abs={REF_ABS}, tail_p95={TAIL_P95})")

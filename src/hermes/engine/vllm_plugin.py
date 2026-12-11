@@ -358,6 +358,10 @@ def _patch_stream_trace() -> None:
     import json
     import time
     try:
+        nvtx_mark = None
+        if os.environ.get("HERMES_NVTX") == "1":
+            from torch.cuda import nvtx
+            nvtx_mark = nvtx.mark
         from vllm.v1.engine import detokenizer as dtk
         from vllm.v1.engine import output_processor as op
         D = dtk.FastIncrementalDetokenizer
@@ -430,9 +434,13 @@ def _patch_stream_trace() -> None:
             frames = []
             async for frame in stream:
                 # Starlette awaits ASGI send before asking this generator for the next frame.
+                if nvtx_mark:
+                    nvtx_mark(f"SSE_EMIT|{request_id}|{len(frames)}")
                 yielded = ms(time.monotonic())
                 yield frame
                 frames.append([yielded, ms(time.monotonic()), frame.strip() == "data: [DONE]"])
+                if nvtx_mark:
+                    nvtx_mark(f"SSE_SENT|{request_id}|{len(frames) - 1}")
             _log("sse trace response=%s frames=%s", request_id, json.dumps(frames))
 
         OpenAIServingCompletion.completion_stream_generator = completion_stream

@@ -9,6 +9,12 @@ import json
 from pathlib import Path
 import sqlite3
 from statistics import median
+import subprocess
+
+if __package__:
+    from .t2_timeline import gpu_family
+else:
+    from t2_timeline import gpu_family
 
 
 def schema(connection):
@@ -80,6 +86,114 @@ def interval_summary(activities):
     return {key: value / 1e6 for key, value in {"span": span, **bins}.items()}
 
 
+def timeline(connection, tables):
+    """Count one copy of each span, with CPU activity shown as an intersection."""
+    marks = []
+    calls = Counter()
+    inclusive = Counter()
+    explicit_bytes = Counter()
+
+    def add(domain, label, start, end):
+        if end > start:
+            marks.extend(((start, domain, label, 1), (end, domain, label, -1)))
+            if domain == "gpu":
+                calls[label] += 1
+                inclusive[label] += end - start
+
+    for start, end, name in connection.execute(
+            "SELECT k.start, k.end, s.value FROM CUPTI_ACTIVITY_KIND_KERNEL k "
+            "JOIN StringIds s ON s.id = k.demangledName"):
+        add("gpu", gpu_family(name), start, end)
+    if "CUPTI_ACTIVITY_KIND_MEMCPY" in tables:
+        for start, end, kind, count in connection.execute(
+                "SELECT start, end, copyKind, bytes FROM CUPTI_ACTIVITY_KIND_MEMCPY"):
+            label = {1: "PCIe H2D", 2: "PCIe D2H", 8: "Device copy"}.get(kind, f"CUDA copy kind {kind}")
+            add("gpu", label, start, end)
+            explicit_bytes[label] += count
+    if "CUPTI_ACTIVITY_KIND_MEMSET" in tables:
+        for start, end in connection.execute("SELECT start, end FROM CUPTI_ACTIVITY_KIND_MEMSET"):
+            add("gpu", "CUDA memset", start, end)
+    for ranges in nvtx_intervals(connection, tables, None).values():
+        for start, end, label in ranges:
+            add("cpu", label.split("|", 1)[0].split(" ", 1)[0], start, end)
+    if "CUPTI_ACTIVITY_KIND_RUNTIME" in tables:
+        for start, end in connection.execute(
+                "SELECT r.start, r.end FROM CUPTI_ACTIVITY_KIND_RUNTIME r "
+                "JOIN StringIds s ON s.id = r.nameId WHERE lower(s.value) LIKE '%synchronize%'"):
+            add("cpu", "CUDA blocking synchronization", start, end)
+
+    bounds = [ts for ts, domain, _, _ in marks if domain == "gpu"]
+    if not bounds:
+        raise ValueError("no timed CUDA activities in the export")
+    start, end = min(bounds), max(bounds)
+    prev = start
+    active = defaultdict(Counter)
+    exclusive = Counter()
+    host = Counter()
+    overlap = Counter()
+    transfers = {"PCIe H2D", "PCIe D2H"}
+    for ts, domain, label, delta in sorted(marks):
+        width = min(ts, end) - max(prev, start)
+        if width > 0:
+            gpu = active["gpu"]
+            family = (next(iter(gpu)) if len(gpu) == 1 else "Concurrent GPU families" if gpu else "GPU idle")
+            exclusive[family] += width
+            for name in active["cpu"]:
+                host[name, bool(gpu)] += width
+            if gpu.keys() & transfers:
+                overlap["PCIe with kernel" if gpu.keys() - transfers - {"Device copy", "CUDA memset"}
+                        else "PCIe without kernel"] += width
+        active[domain][label] += delta
+        if not active[domain][label]:
+            del active[domain][label]
+        prev = ts
+
+    return {
+        "scope": "first CUDA activity start to last CUDA activity end",
+        "gpu_span_ms": (end - start) / 1e6,
+        "gpu_active_ms": (end - start - exclusive["GPU idle"]) / 1e6,
+        "gpu_exclusive_ms": {name: t / 1e6 for name, t in exclusive.items()},
+        "gpu_inclusive_ms": {name: t / 1e6 for name, t in inclusive.items()},
+        "gpu_calls": dict(calls),
+        "cpu_nvtx_interval_ms": {f"{name} | {'overlaps GPU' if on else 'GPU idle'}": t / 1e6
+                                 for (name, on), t in host.items()},
+        "pcie_intersection_ms": {name: t / 1e6 for name, t in overlap.items()},
+        "explicit_cuda_copy_bytes": dict(explicit_bytes),
+        "activity_calls_by_stream": stream_calls(connection, tables),
+        "measured_hbm_bytes": None,
+    }
+
+
+def stream_calls(connection, tables):
+    rows = []
+    for kind in ("KERNEL", "MEMCPY", "MEMSET", "SYNCHRONIZATION"):
+        table = f"CUPTI_ACTIVITY_KIND_{kind}"
+        if table not in tables:
+            continue
+        for pid, device, context, stream, calls in connection.execute(
+                f"SELECT globalPid, deviceId, contextId, streamId, count(*) FROM {table} "
+                "GROUP BY globalPid, deviceId, contextId, streamId"):
+            rows.append({"kind": kind.lower(), "process": pid, "device": device, "context": context,
+                         "stream": stream, "calls": calls})
+    return rows
+
+
+def iterations(connection, tables):
+    if "NVTX_EVENTS" not in tables:
+        return {}
+    records = defaultdict(dict)
+    for start, name in connection.execute(
+            "SELECT n.start, coalesce(n.text, s.value) FROM NVTX_EVENTS n "
+            "LEFT JOIN StringIds s ON s.id = n.textId WHERE n.end IS NULL ORDER BY n.start"):
+        if not name or not name.startswith(("ITER_PLAN ", "ITER_GPU ", "ITER_DONE ")):
+            continue
+        kind, payload = name.split(" ", 1)
+        entry = json.loads(payload)
+        entry["nsys_timestamp_ns"] = start
+        records[entry["iteration_id"]][kind] = entry
+    return dict(records)
+
+
 def analyse(connection, prefix):
     tables = schema(connection)
     annotations = launch_annotations(connection, tables, prefix)
@@ -128,13 +242,28 @@ def analyse(connection, prefix):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("sqlite", type=Path)
+    parser.add_argument("trace", type=Path, help="Nsight Systems SQLite export or .nsys-rep")
+    parser.add_argument("--nsys", default="nsys", help="Nsight Systems CLI used for .nsys-rep input")
     parser.add_argument("--range-prefix")
+    parser.add_argument("--timeline", action="store_true", help="also report the full capture and iteration markers")
     parser.add_argument("--summary", type=Path, required=True)
     parser.add_argument("--histogram", type=Path, required=True)
     args = parser.parse_args()
-    with sqlite3.connect(args.sqlite.resolve().as_uri() + "?mode=ro", uri=True) as connection:
+    db_path = args.trace
+    if db_path.suffix == ".nsys-rep":
+        db_path = db_path.with_suffix(".sqlite")
+        subprocess.run([args.nsys, "export", "--type=sqlite", "--force-overwrite=true",
+                        f"--output={db_path}", str(args.trace)], check=True)
+    with sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True) as connection:
         summary, rows = analyse(connection, args.range_prefix)
+        if args.timeline:
+            tables = schema(connection)
+            summary["timeline"] = timeline(connection, tables)
+            metadata = iterations(connection, tables)
+            for number, record in metadata.items():
+                label = f"MODEL_FORWARD|{number}"
+                record["gpu_launch_window"] = summary["gpu_intervals"].get(label)
+            summary["iterations"] = metadata
     if not rows:
         parser.error("no kernel launches matched the selected NVTX ranges")
     args.summary.write_text(json.dumps(summary, indent=2) + "\n")

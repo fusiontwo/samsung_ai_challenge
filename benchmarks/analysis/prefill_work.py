@@ -14,6 +14,45 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "third_party/official_challenge/26
 from hermes.memory.budget import Qwen35Text  # noqa: E402
 
 
+def decoder_matrix_headers(model_dir):
+    marker = "language_model.layers."
+    for shard in sorted(Path(model_dir).glob("*.safetensors")):
+        with shard.open("rb") as stream:
+            size = int.from_bytes(stream.read(8), "little")
+            header = json.loads(stream.read(size))
+        for name, tensor in header.items():
+            if marker not in name or not name.endswith(".weight"):
+                continue
+            if tensor["dtype"] == "BF16" and len(tensor["shape"]) == 2:
+                layer, matrix = name.split(marker, 1)[1].split(".", 1)
+                yield shard, size, int(layer), matrix, tensor
+
+
+def checkpoint_gemm_work(model_dir, model, unique_tokens, final_rows):
+    """Count required GEMM arithmetic directly from checkpoint matrix dimensions."""
+    import collections
+    import math
+
+    if model.layer_types[-1] != "full_attention":
+        raise ValueError("this final-layer row reduction assumes full attention in the final layer")
+    seen_layers = set()
+    seen_matrices = set()
+    groups = collections.Counter()
+    for _, _, layer, name, tensor in decoder_matrix_headers(model_dir):
+        if (layer, name) in seen_matrices:
+            raise ValueError(f"duplicate decoder matrix header: {layer}.{name}")
+        seen_layers.add(layer)
+        seen_matrices.add((layer, name))
+        final_kv = name in ("self_attn.k_proj.weight", "self_attn.v_proj.weight")
+        group = name.split(".", 1)[0]
+        rows = final_rows if layer == model.layers - 1 and not final_kv else unique_tokens
+        groups[group] += 2 * math.prod(tensor["shape"]) * rows
+    if seen_layers != set(range(model.layers)):
+        raise ValueError("checkpoint matrix headers do not cover every configured text layer")
+    return {"matrix_count": len(seen_matrices), "flops_by_family": dict(groups),
+            "dense_with_perfect_final_layer_row_elimination_flops": sum(groups.values())}
+
+
 def prefix_work(prompts):
     """In trie order, a prompt shares its longest existing prefix with its predecessor."""
     prompts = sorted([[], *prompts])
@@ -87,34 +126,26 @@ def checkpoint_structure(model_dir):
     import numpy as np
 
     total = zeros = groups = sparse_groups = duplicate_rows = matrix_count = sparse_matrices = 0
-    for shard in sorted(Path(model_dir).glob("*.safetensors")):
-        with shard.open("rb") as stream:
-            n = int.from_bytes(stream.read(8), "little")
-            header = json.loads(stream.read(n))
-        for name, tensor in header.items():
-            if name == "__metadata__" or "language_model.layers." not in name or not name.endswith(".weight"):
-                continue
-            if tensor["dtype"] != "BF16" or len(tensor["shape"]) != 2:
-                continue
-            rows, cols = tensor["shape"]
-            data = np.memmap(shard, dtype="<u2", mode="r", offset=8 + n + tensor["data_offsets"][0],
-                             shape=(rows, cols))
-            matrix_count += 1
-            total += data.size
-            groups += rows * (cols // 4)
-            digests = set()
-            eligible = 0
-            for start in range(0, rows, 256):
-                block = data[start:start + 256]
-                zero = (block & 0x7fff) == 0
-                zeros += int(zero.sum())
-                aligned = zero[:, :cols // 4 * 4].reshape(-1, 4)
-                eligible += int((aligned.sum(axis=1) >= 2).sum())
-                digests.update(hashlib.blake2b(row, digest_size=16).digest() for row in block)
-            sparse_groups += eligible
-            sparse_matrices += cols % 4 == 0 and eligible == rows * cols // 4
-            duplicate_rows += rows - len(digests)
-            del data
+    for shard, n, _, _, tensor in decoder_matrix_headers(model_dir):
+        rows, cols = tensor["shape"]
+        data = np.memmap(shard, dtype="<u2", mode="r", offset=8 + n + tensor["data_offsets"][0],
+                         shape=(rows, cols))
+        matrix_count += 1
+        total += data.size
+        groups += rows * (cols // 4)
+        digests = set()
+        eligible = 0
+        for start in range(0, rows, 256):
+            block = data[start:start + 256]
+            zero = (block & 0x7fff) == 0
+            zeros += int(zero.sum())
+            aligned = zero[:, :cols // 4 * 4].reshape(-1, 4)
+            eligible += int((aligned.sum(axis=1) >= 2).sum())
+            digests.update(hashlib.blake2b(row, digest_size=16).digest() for row in block)
+        sparse_groups += eligible
+        sparse_matrices += cols % 4 == 0 and eligible == rows * cols // 4
+        duplicate_rows += rows - len(digests)
+        del data
     if matrix_count == 0:
         raise ValueError("no BF16 language decoder matrices found")
     return {"decoder_matrices": matrix_count, "bf16_values": total, "exact_zeros": zeros,
@@ -142,6 +173,9 @@ def main():
     lengths = [len(x) for x in prompts]
     unique, pairs = prefix_work(prompts)
     ops = operation_count(model, unique, pairs, lengths)
+    checkpoint = checkpoint_gemm_work(a.model, model, unique, len(requests))
+    if checkpoint["dense_with_perfect_final_layer_row_elimination_flops"] != ops["dense_with_perfect_final_layer_row_elimination_flops"]:
+        raise ValueError("checkpoint matrix dimensions and config-derived GEMM arithmetic disagree")
     compact_pf = (ops["dense_with_perfect_final_layer_row_elimination_flops"]
                   + ops["full_attention_with_final_layer_sampled_rows_flops"])
     # This is a conditional roofline for conventional exact dense QK/PV and projection GEMMs on one GPU.
@@ -149,6 +183,7 @@ def main():
     print(json.dumps({"workload": "unchanged official sample prompts, all available",
                       "requests": len(requests), "logical_tokens": sum(lengths), "unique_prefix_trie_tokens": unique,
                       "unique_causal_query_key_pairs": pairs, **ops,
+                      "checkpoint_gemm": checkpoint,
                       **({"checkpoint_structure": checkpoint_structure(a.model)} if a.checkpoint_structure else {}),
                       "execution_budget": execution_budget(ops, len(requests), a.target_qps, 312, a.cpu_tflops),
                       "a100_dense_bf16_peak_tflops": 312,

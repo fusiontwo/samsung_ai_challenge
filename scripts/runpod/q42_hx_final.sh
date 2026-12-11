@@ -28,7 +28,8 @@ gate() {
   shift 2
   local verdict rc=0
   verdict=$(.venv/bin/python benchmarks/evaluation/final_run_gate.py "$OUT/$name" "$OUT/$ref" \
-    --image-id "$ID" --json "$OUT/$name/final_gate.json" "$@") || rc=$?
+    --image-id "$ID" --json "$OUT/$name/final_gate.json" \
+    --requests-csv "$OUT/$name/request_slo_breakdown.csv" "$@") || rc=$?
   _l analyse "$name-gate" - "$ref" "$([[ $rc == 0 ]] && echo PASS || echo FAIL)" "$verdict"
   return "$rc"
 }

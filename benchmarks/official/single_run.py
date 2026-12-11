@@ -8,6 +8,7 @@ Extra options (not part of the official client): --limit N (first N requests), -
 """
 import argparse
 import asyncio
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -66,6 +67,9 @@ def main():
         reqs = reqs[: a.limit]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    fingerprints = [{"id": r["id"], "input_tokens": r["input_tokens"], "max_tokens": r["max_tokens"],
+                     "prompt_sha256": hashlib.sha256(r["prompt"].encode()).hexdigest()} for r in reqs]
+    (out / "trace.json").write_text(json.dumps({"seed": a.seed, "requests": fingerprints}, indent=2) + "\n")
     # Every finished request is written at once (requests.partial.jsonl): a reference run that is cut short (a pod
     # that is terminated or vanishes; 2026-12-10 22:47 KST: 25 of 60 done, nothing but the log left) keeps its
     # per-request TTFT / TPOT. The complete files below are written only when every request ran.

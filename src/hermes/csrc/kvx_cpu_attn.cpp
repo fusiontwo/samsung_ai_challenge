@@ -42,6 +42,16 @@ inline void deq16(const uint8_t* p, __m256& lo, __m256& hi) {
   lo = _mm256_cvtph_ps(_mm256_castsi256_si128(h));
   hi = _mm256_cvtph_ps(_mm256_extracti128_si256(h, 1));
 }
+template<bool PTH>
+inline void load16(const uint8_t* p, __m256& lo, __m256& hi) {
+  if constexpr (PTH) {
+    const __m128i values = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
+    lo = _mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(values));
+    hi = _mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_srli_si128(values, 8)));
+  } else {
+    deq16(p, lo, hi);
+  }
+}
 inline float hsum(__m256 v) {
   __m128 a = _mm_add_ps(_mm256_castps256_ps128(v), _mm256_extractf128_ps(v, 1));
   a = _mm_hadd_ps(a, a);
@@ -54,6 +64,8 @@ struct Row {            // one request (row of the decode batch) for one layer
   const uint8_t* v;
   int64_t n_tok;
   int64_t q_row;        // row index into q / o / lse
+  const float* ks = nullptr;  // PTH scales [n_pages, PAGE, HK]
+  const float* vs = nullptr;
 };
 
 struct Job {
@@ -64,6 +76,7 @@ struct Job {
   int page;
   float qmul;           // sm_scale * k_scale * 2^8
   float omul;           // v_scale * 2^8
+  bool pth = false;
   // work decomposition
   std::vector<int64_t> unit_row, unit_h, unit_t0, unit_t1;
   std::vector<float> uo, um, ul;   // per unit partials: o[G][D], m[G], l[G]
@@ -72,6 +85,7 @@ struct Job {
 };
 
 // partial attention of kv head h over tokens [t0, t1) of one row; o unnormalized, (m, l) running max / sum
+template<bool PTH>
 void part(const Job& J, const Row& R, int h, int64_t t0, int64_t t1, const float* qs, float* o, float* m, float* l) {
   for (int g = 0; g < G; g++) { m[g] = -INFINITY; l[g] = 0.f; }
   std::memset(o, 0, sizeof(float) * G * D);
@@ -91,8 +105,8 @@ void part(const Job& J, const Row& R, int h, int64_t t0, int64_t t1, const float
       for (int g = 0; g < G; g++) { a[g][0] = _mm256_setzero_ps(); a[g][1] = _mm256_setzero_ps(); }
       for (int d = 0; d < D; d += 16) {
         __m256 x0, x1, y0, y1;
-        deq16(k0 + d, x0, x1);
-        deq16(k1 + d, y0, y1);
+        load16<PTH>(k0 + d, x0, x1);
+        load16<PTH>(k1 + d, y0, y1);
         for (int g = 0; g < G; g++) {
           __m256 q0 = _mm256_load_ps(qs + g * D + d), q1 = _mm256_load_ps(qs + g * D + d + 8);
           a[g][0] = _mm256_fmadd_ps(q0, x0, a[g][0]); a[g][0] = _mm256_fmadd_ps(q1, x1, a[g][0]);
@@ -107,7 +121,7 @@ void part(const Job& J, const Row& R, int h, int64_t t0, int64_t t1, const float
         __m256 acc = _mm256_setzero_ps();
         for (int d = 0; d < D; d += 16) {
           __m256 x0, x1;
-          deq16(k0 + d, x0, x1);
+          load16<PTH>(k0 + d, x0, x1);
           acc = _mm256_fmadd_ps(_mm256_load_ps(qs + g * D + d), x0, acc);
           acc = _mm256_fmadd_ps(_mm256_load_ps(qs + g * D + d + 8), x1, acc);
         }
@@ -117,10 +131,18 @@ void part(const Job& J, const Row& R, int h, int64_t t0, int64_t t1, const float
     float corr[G];
     for (int g = 0; g < G; g++) {
       float mx = m[g];
-      for (int i = 0; i < n; i++) mx = std::max(mx, s[g][i]);
+      for (int i = 0; i < n; i++) {
+        if constexpr (PTH) s[g][i] *= R.ks[(tb + i) * HK + h];
+        mx = std::max(mx, s[g][i]);
+      }
       corr[g] = std::exp(m[g] - mx);
       float sum = 0.f;
-      for (int i = 0; i < n; i++) { s[g][i] = std::exp(s[g][i] - mx); sum += s[g][i]; }
+      for (int i = 0; i < n; i++) {
+        const float weight = std::exp(s[g][i] - mx);
+        sum += weight;
+        if constexpr (PTH) s[g][i] = weight * R.vs[(tb + i) * HK + h];
+        else s[g][i] = weight;
+      }
       l[g] = l[g] * corr[g] + sum;
       m[g] = mx;
     }
@@ -133,7 +155,7 @@ void part(const Job& J, const Row& R, int h, int64_t t0, int64_t t1, const float
       }
       for (int i = 0; i < n; i++) {
         __m256 v0, v1;
-        deq16(V + (int64_t)i * D + d, v0, v1);
+        load16<PTH>(V + (int64_t)i * D + d, v0, v1);
         for (int g = 0; g < G; g++) {
           __m256 p = _mm256_broadcast_ss(&s[g][i]);
           c[g][0] = _mm256_fmadd_ps(p, v0, c[g][0]);
@@ -155,7 +177,10 @@ void run_unit(Job& J, int64_t u) {
   alignas(32) float qs[G * D];
   const float* q = J.q + (R.q_row * HQ + h * G) * D;
   for (int i = 0; i < G * D; i++) qs[i] = q[i] * J.qmul;
-  part(J, R, h, J.unit_t0[u], J.unit_t1[u], qs, &J.uo[u * G * D], &J.um[u * G], &J.ul[u * G]);
+  if (J.pth)
+    part<true>(J, R, h, J.unit_t0[u], J.unit_t1[u], qs, &J.uo[u * G * D], &J.um[u * G], &J.ul[u * G]);
+  else
+    part<false>(J, R, h, J.unit_t0[u], J.unit_t1[u], qs, &J.uo[u * G * D], &J.um[u * G], &J.ul[u * G]);
 }
 
 // ---------------------------------------------------------------------------------------------- thread pool
@@ -324,6 +349,26 @@ int kvx_attn(const float* q, float* o, float* lse, const int64_t* kptr, const in
   Job* J = make_job(q, o, lse, kptr, vptr, ntok, qrow, nrows, page, sm_scale, k_scale, v_scale);
   try { execute(*J); } catch (...) { delete J; g_errors.fetch_add(1); return -1; }
   delete J;
+  return 0;
+}
+
+// Synchronous research path for I-14, using the same worker pool and LSE
+// reduction. K and V are signed INT8 and scales are per token and head.
+int kvx_pth_attn(const float* q, float* o, float* lse, const int64_t* kptr, const int64_t* vptr,
+                 const int64_t* ksptr, const int64_t* vsptr, const int64_t* ntok, const int64_t* qrow,
+                 int nrows, int page, float sm_scale) {
+  try {
+    Job job;
+    job.q = q; job.o = o; job.lse = lse; job.page = page; job.qmul = sm_scale; job.omul = 1.0f; job.pth = true;
+    for (int i = 0; i < nrows; i++)
+      job.rows.push_back({reinterpret_cast<const uint8_t*>(kptr[i]), reinterpret_cast<const uint8_t*>(vptr[i]),
+                          ntok[i], qrow[i], reinterpret_cast<const float*>(ksptr[i]),
+                          reinterpret_cast<const float*>(vsptr[i])});
+    execute(job);
+  } catch (...) {
+    g_errors.fetch_add(1);
+    return -1;
+  }
   return 0;
 }
 
