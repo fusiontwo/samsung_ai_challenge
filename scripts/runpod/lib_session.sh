@@ -24,7 +24,7 @@ kvsrc() { _l analyse "$1-kv" - - OK "$(grep -hE '^vllm:(prompt_tokens_total|prom
 jitstall() { _l analyse "$1-jit" - - OK "compiled while serving: $(grep -c 'JIT compilation during inference' $OUT/$1/server.log 2>/dev/null) ($(grep -o 'JIT compilation during inference: [A-Za-z0-9_]*' $OUT/$1/server.log 2>/dev/null | sed 's/.*: //' | sort | uniq -c | tr '\n' ' ' | cut -c1-200)) cache $(cat $OUT/$1/jit_cache.json 2>/dev/null | tr -d '\n' | cut -c1-120)"; }
 # shed NAME: the controller's last counters of the overload order, the overcommit waits and the step cap, plus the
 # engine's preemption count (a preempted request loses what it had computed)
-shed() { _l analyse "$1-order" - - OK "preemptions $(grep -h '^vllm:num_preemptions_total' $OUT/$1/metrics.prom 2>/dev/null | awk '{s+=$NF} END{print s+0}'); $(grep -o "slo: kappa=[0-9.]* stats={[^}]*}" $OUT/$1/server.log | tail -1 | grep -oE "'(shed_[a-z_]+|edf_reorders|oc_admits|oc_idle_fallback|oc_idle_wait_steps|tmax_capped_steps)': [0-9]+" | tr '\n' ' ')"; }
+shed() { _l analyse "$1-order" - - OK "preemptions $(grep -h '^vllm:num_preemptions_total' $OUT/$1/metrics.prom 2>/dev/null | awk '{s+=$NF} END{print s+0}'); $(grep -o "slo: kappa=[0-9.]* stats={[^}]*}" $OUT/$1/server.log | tail -1 | grep -oE "'(shed_[a-z_]+|edf_reorders|oc_admits|oc_idle_fallback|oc_idle_wait_steps|tmax_capped_steps|settle_steps|settle_errors|defer_errors)': [0-9]+" | tr '\n' ' ')"; }
 kvpool() { local t b
   t=$(grep -o "GPU KV cache size: [0-9,]* tokens" $OUT/$1/server.log 2>/dev/null | tail -1 | tr -dc '0-9')
   b=$(grep -o "Extended KV cache to [0-9]* blocks" $OUT/$1/server.log 2>/dev/null | tail -1 | tr -dc '0-9')
