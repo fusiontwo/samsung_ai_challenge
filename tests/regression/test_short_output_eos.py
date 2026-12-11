@@ -30,12 +30,12 @@ from api_harness import out
 from hermes.server import launch
 
 CFG = launch.load_config(rl.PROD_CONFIG)
-SPEC = CFG["vllm_args"]["speculative_config"]
-K = int(SPEC["num_speculative_tokens"])
+SPEC = (CFG.get("vllm_args") or {}).get("speculative_config") or {}
+K = int(SPEC.get("num_speculative_tokens", 0))
 
 
 def test_production_serves_with_one_token_prompt_lookup_and_the_launcher_passes_it():
-    assert SPEC["method"] == "ngram" and K >= 1
+    assert SPEC.get("method") == "ngram" and K >= 1, SPEC
     assert launch.check_speculative(SPEC) == [] and launch.check_compliance(CFG) == []
     argv = launch.build_argv(CFG, None)
     assert json.loads(argv[argv.index("--speculative-config") + 1]) == SPEC

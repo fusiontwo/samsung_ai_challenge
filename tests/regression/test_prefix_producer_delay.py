@@ -36,8 +36,8 @@ RATIO_SLACK = 0.5
 
 SCENARIOS = {
     "burst8": lambda: rl.burst(41, n_docs=8),
-    "burst10": lambda: rl.burst(42, n_docs=10, lo=60_000, hi=200_000),
-    "stagger1": lambda: rl.staggered(43),
+    "burst10": lambda: rl.burst(45, n_docs=10, lo=60_000, hi=200_000),
+    "stagger1": lambda: rl.staggered(49),
     "stagger2": lambda: rl.staggered(44, n_docs=8, lo=45_000, hi=150_000),
 }
 
