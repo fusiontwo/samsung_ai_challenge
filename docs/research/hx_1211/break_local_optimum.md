@@ -62,4 +62,4 @@ A100에서 고정 7,616 query rows와 3개 key 길이의 직접 FA2는 출력 �
 
 ### 제출 상태
 
-공개 샘플을 통과하지 못한 rc1의 Gate는 그대로 FAIL이다. rc3과 rc4는 제한된 같은 요청 진단에서 출력과 메모리 기준을 충족했지만 역사적 0.8× latency screen을 통과하지 못했다. rc5에는 검증한 LSE 병합 수정만 패키징했다. rc5의 A100 release artifact, 공개 샘플 SLO 및 독립 holdout은 미측정이다. rc11을 보존했으며 공식 제출은 진행하지 않았다. [기존 Release Gate](../../../results/a100pod/20261211-architecture/release_gate.json) [실측 실행 시간 차이](../../../results/a100pod/20261211-architecture/optimization_waterfall.csv)
+rc1의 공개 샘플 Gate는 FAIL이다. rc3과 rc4는 제한된 같은 요청 진단의 출력과 메모리 기준을 충족했으며, 역사적 reference의 0.8× latency screen에서 실패했다. rc5(`8f2e6e4`, `sha256:94fe9a2bba0c331e404cbb88776110361ac892e4864bdc1c3f1a1ab4d648cb36`)에는 검증한 LSE 병합 수정만 패키징했다. 동일 이미지의 RTX 5080 dev 설정에서 `validate-image` 9/9, 오프라인 기동 127초 및 재기동 49초를 확인했다. rc5의 A100 release artifact, 공개 샘플 SLO 및 독립 holdout은 미측정이다. rc11을 보존했으며 공식 제출은 진행하지 않았다. [기존 Release Gate](../../../results/a100pod/20261211-architecture/release_gate.json) [rc5 개발 장비 검증](../../../results/a100pod/20261211-architecture/rc5_dev_validate.json) [실측 실행 시간 차이](../../../results/a100pod/20261211-architecture/optimization_waterfall.csv)
