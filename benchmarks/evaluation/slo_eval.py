@@ -63,6 +63,7 @@ INTERNAL_LEVELS = (6.0, 5.0)             # reported next to --internal: the lowe
 SENS = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5)
 SAFETY_MULTIPLIERS = (1.0, 0.8, 0.7, 0.6)   # rows of the report's SLO safety table
 TINY_TOKENS = 6
+REPORTED_HALF_STEP_MS = 0.05             # the client reports TPOT to 0.1 ms: 0.0 stands for any raw value below 0.05
 KINDS = ("en_sum", "en_sum_next", "en_sum_blank")
 SAFETY_HEADER = "| Reference | TTFT Max | TPOT Max | Joint Pass | Status |\n|---|---:|---:|---:|---|"
 
@@ -95,6 +96,11 @@ def request_ratios(cand: dict, ref: dict, tiny_tokens: int = TINY_TOKENS) -> dic
         if not c.get("error") and c.get("ttft_ms") is not None and r.get("ttft_ms"):
             row["ttft"] = c["ttft_ms"] / r["ttft_ms"]
         ct, rt = _tpot(c), _tpot(r)
+        if ct is not None and rt is None and r.get("tpot_ms") == 0 and (r.get("output_tokens") or 0) > 1:
+            # a reference TPOT reported as 0.0 ms is a limit of factor x [0, 0.05) ms, not "no TPOT": compare with the
+            # largest raw value that rounds to 0.0, i.e. the lowest ratio the candidate can have
+            rt = REPORTED_HALF_STEP_MS
+            row["tpot_note"] = "reference TPOT reported 0.0 ms: ratio against 0.05 ms (lowest possible ratio)"
         if ct is None:
             row["tpot_note"] = "candidate TPOT undefined (<= 1 output token)"
         elif rt is None:

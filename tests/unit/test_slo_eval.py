@@ -368,3 +368,18 @@ def test_accuracy_with_a_failed_reference_request_never_passes(tmp_path):
     a = slo_eval.accuracy(cand, gates.load_run(ref))
     assert a["reference_failures"] == ["en_sum_next/1/0"]
     assert a["official_pass"] is False and a["internal_pass"] is False
+
+
+def test_reference_tpot_reported_as_zero_is_still_a_limit(tmp_path):
+    """The client reports TPOT to 0.1 ms; a 2-token reference answer whose tokens came in one chunk can be reported
+    as 0.0 ms. That is a limit of 10 x [0, 0.05) ms, not "no TPOT": the candidate is checked against 0.05 ms, the
+    largest raw value that rounds to 0.0 (the lowest possible ratio). Before 2026-12-12 it was not checked at all."""
+    ref = gates.load_run(_run(tmp_path, "ref", {**REF_COLD, "en_sum_blank/1/1": (10.0, 0.0, 2, 1.0)}))
+    slow = gates.load_run(_run(tmp_path, "slow", {**REF_COLD, "en_sum_blank/1/1": (10.0, 3.0, 2, 1.0)}))
+    r = slo_eval.against(slow, ref)
+    assert r["tpot_violations"] == 1 and r["violations"]["tpot"] == ["en_sum_blank/1/1"] and r["valid_qps"] == 0.0
+    assert r["worst_tpot_ratio"] == 60.0 and r["worst_tpot_id"] == "en_sum_blank/1/1"
+    fast = gates.load_run(_run(tmp_path, "fast", {**REF_COLD, "en_sum_blank/1/1": (10.0, 0.4, 2, 1.0)}))
+    assert slo_eval.against(fast, ref)["tpot_violations"] == 0                    # 8x of the bound
+    zero = gates.load_run(_run(tmp_path, "zero", {**REF_COLD, "en_sum_blank/1/1": (10.0, 0.0, 2, 1.0)}))
+    assert slo_eval.against(zero, ref)["valid_qps"] > 0                          # 0.0 <= any limit
