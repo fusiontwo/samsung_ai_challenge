@@ -231,6 +231,40 @@
    "prefill_tokens_expected": 1238317
   }
  },
+ "sota_per_operator": [
+  {
+   "operator": "dense BF16 GEMM (M = 7,616)",
+   "sota": "UNKNOWN beyond measured",
+   "measured": "216.7-240.1 TF/s (results/a100pod/20261210/hw_ceiling_pcie.json)",
+   "note": "docs/research/sota_2025/B_hybrid_models.md:283 estimates 170-235 TF/s on A100: below the measurement"
+  },
+  {
+   "operator": "SwiGLU (gate_up + act_mul)",
+   "sota": "packed gate/up + fused activation: gate_up 15.13 -> 13.91 ms, bit-identical (dev RTX 5080; A100 NOT MEASURED)",
+   "source": "results/a100pod/20261211-profile-audit/packed_swiglu_rtx5080_ab.json"
+  },
+  {
+   "operator": "prefill attention (head_dim 256, GQA 4, causal)",
+   "sota": "UNKNOWN beyond measured (FA2 class on SM80)",
+   "measured": "183.4-186.9 TF/s isolated (a100_pcie_host_prefill_fixed.json, bubble_bench_pcie_c7616.json)",
+   "note": "B_hybrid_models.md:284 estimates 130-190 TF/s; FA3 / FA4 are Hopper / Blackwell only (D_prefill_kernels_kv_precision.md:68-69); INT8 QK (D:98) is activation INT8 = not permitted (compliance row 23)"
+  },
+  {
+   "operator": "GDN chunked prefill",
+   "sota": "FlashInfer GDN on SM80: 1.439 vs 1.619 ms per layer at 7,616 tokens (-11%, A100 80GB, isolated)",
+   "source": "results/a100pod/20261210/bubble_bench_pcie_c7616.json",
+   "note": "SparseGDN 1.50-1.93x (B_hybrid_models.md:176) is approximate: not permitted"
+  },
+  {
+   "operator": "decode weight passes",
+   "sota": "native MTP k = 2: 2.24 tokens per target forward (dev RTX 5080, EXP-075, functional); MTP-W on the A100: T2 240.26 -> 210.99 s (RULE_UNCERTAIN, compliance row 4c)",
+   "source": "AGENTS.md decisions 2026-12-10 22:30 / 2026-12-11 04:02; results/a100pod/20261211-mtpw"
+  },
+  {
+   "operator": "decode attention, norms, KV write, sampling",
+   "sota": "UNKNOWN"
+  }
+ ],
  "documents_fit_at_once": {
   "tag": "MODEL",
   "pool_tokens": 286261,
@@ -445,19 +479,19 @@
      "regime": "sota80",
      "tag": "MODEL",
      "inputs_tag": "MODEL",
-     "note": "empirical80 + fused SwiGLU (packed gate/up: 15.13 -> 13.91 ms on the dev GPU, bit-identical, results/a100pod/20261211-profile-audit/packed_swiglu_rtx5080_ab.json; act_mul kernel removed). GEMM, attention, GDN: no faster SM80 implementation in the repo's notes (UNKNOWN beyond measured)",
-     "finite_qps": 0.0737152250295625,
-     "finite_makespan_s": 298.44580941287495,
-     "work_bound_qps_all_at_once": 0.07409366019418395,
-     "work_bound_makespan_s": 296.9214902103987,
+     "note": "empirical80 + fused SwiGLU (packed gate/up: 15.13 -> 13.91 ms on the dev GPU, bit-identical, results/a100pod/20261211-profile-audit/packed_swiglu_rtx5080_ab.json; act_mul kernel removed) + FlashInfer GDN prefill (1.439 vs 1.619 ms per layer at 7,616 tokens, results/a100pod/20261210/bubble_bench_pcie_c7616.json). GEMM and attention: no faster SM80 implementation in the repo's notes (UNKNOWN beyond measured)",
+     "finite_qps": 0.07404784774306922,
+     "finite_makespan_s": 297.10519171786694,
+     "work_bound_qps_all_at_once": 0.07442643550392852,
+     "work_bound_makespan_s": 295.59389551631494,
      "class_s": {
-      "prefill-carrying": 292.0555171596469,
+      "prefill-carrying": 290.7317665371941,
       "decode-only, kv-wait": 0.0,
       "decode-only, pacing": 0.0,
-      "decode-only, nothing waiting": 6.3902922532285675,
+      "decode-only, nothing waiting": 6.3734251806756115,
       "idle (no arrival yet)": 0.0
      },
-     "tail_s": 6.39029225322804,
+     "tail_s": 6.373425180672825,
      "phi": 2.24
     },
     "integrated": {
@@ -730,13 +764,13 @@
      "regime": "sota80",
      "tag": "MODEL",
      "inputs_tag": "MODEL",
-     "note": "empirical80 + fused SwiGLU (packed gate/up: 15.13 -> 13.91 ms on the dev GPU, bit-identical, results/a100pod/20261211-profile-audit/packed_swiglu_rtx5080_ab.json; act_mul kernel removed). GEMM, attention, GDN: no faster SM80 implementation in the repo's notes (UNKNOWN beyond measured)",
-     "finite_qps": 0.4299593248799129,
-     "finite_makespan_s": 139.54808403506058,
-     "work_bound_qps_all_at_once": 0.4299593248799129,
-     "work_bound_makespan_s": 139.54808403506058,
+     "note": "empirical80 + fused SwiGLU (packed gate/up: 15.13 -> 13.91 ms on the dev GPU, bit-identical, results/a100pod/20261211-profile-audit/packed_swiglu_rtx5080_ab.json; act_mul kernel removed) + FlashInfer GDN prefill (1.439 vs 1.619 ms per layer at 7,616 tokens, results/a100pod/20261210/bubble_bench_pcie_c7616.json). GEMM and attention: no faster SM80 implementation in the repo's notes (UNKNOWN beyond measured)",
+     "finite_qps": 0.43180461730389974,
+     "finite_makespan_s": 138.95173325062572,
+     "work_bound_qps_all_at_once": 0.43180461730389974,
+     "work_bound_makespan_s": 138.95173325062572,
      "class_s": {
-      "prefill-carrying": 130.83237528646757,
+      "prefill-carrying": 130.2360245020327,
       "decode-only, kv-wait": 0.0,
       "decode-only, pacing": 0.0,
       "decode-only, nothing waiting": 8.715708748595318,
@@ -952,17 +986,17 @@
      "regime": "sota80",
      "tag": "MODEL",
      "inputs_tag": "MODEL",
-     "note": "empirical80 + fused SwiGLU (packed gate/up: 15.13 -> 13.91 ms on the dev GPU, bit-identical, results/a100pod/20261211-profile-audit/packed_swiglu_rtx5080_ab.json; act_mul kernel removed). GEMM, attention, GDN: no faster SM80 implementation in the repo's notes (UNKNOWN beyond measured)",
-     "finite_qps": 0.10914124698031277,
-     "finite_makespan_s": 549.7463301919482,
-     "work_bound_qps_all_at_once": 0.4290788610062725,
-     "work_bound_makespan_s": 139.83443476867737,
+     "note": "empirical80 + fused SwiGLU (packed gate/up: 15.13 -> 13.91 ms on the dev GPU, bit-identical, results/a100pod/20261211-profile-audit/packed_swiglu_rtx5080_ab.json; act_mul kernel removed) + FlashInfer GDN prefill (1.439 vs 1.619 ms per layer at 7,616 tokens, results/a100pod/20261210/bubble_bench_pcie_c7616.json). GEMM and attention: no faster SM80 implementation in the repo's notes (UNKNOWN beyond measured)",
+     "finite_qps": 0.10914134736933652,
+     "finite_makespan_s": 549.7458245311815,
+     "work_bound_qps_all_at_once": 0.4309165874962066,
+     "work_bound_makespan_s": 139.2380839842425,
      "class_s": {
-      "prefill-carrying": 131.71618102505562,
+      "prefill-carrying": 131.1198303627232,
       "decode-only, kv-wait": 0.0,
       "decode-only, pacing": 0.0,
-      "decode-only, nothing waiting": 42.76875651225902,
-      "idle (no arrival yet)": 375.2613926546383
+      "decode-only, nothing waiting": 42.76876329248545,
+      "idle (no arrival yet)": 375.8572308759782
      },
      "tail_s": 0.0226288506464698,
      "phi": 2.24

@@ -41,6 +41,7 @@ R80 = "results/a100pod/"
 HW = R80 + "20261210/hw_ceiling_pcie.json"
 ATTN = R80 + "20261211-architecture/a100_pcie_host_prefill_fixed.json"
 T2CP = R80 + "20261211-architecture/critical_path.csv"
+BUBBLE = R80 + "20261210/bubble_bench_pcie_c7616.json"
 GEMM_KEYS = {"mlp.gate_up_proj": "mlp.gate_up [24576,4096] x32", "mlp.down_proj": "mlp.down [4096,12288] x32",
              "linear_attn.in_proj_qkvz": "gdn.in_proj_qkvz [12288,4096] x24",
              "linear_attn.out_proj": "gdn.out_proj [4096,4096] x24", "self_attn.qkv_proj": "attn.qkv [10240,4096] x8",
@@ -243,12 +244,17 @@ def make_regimes(inv) -> dict:
                                  bw_scale=A40["hbm_GBps"] / A80["hbm_GBps"],
                                  note="empirical80, bandwidth terms x 1555/1935 (nominal ratio), compute unchanged",
                                  **common_kw)
+    kw_sota = dict(common_kw)
+    if gdn_tok:
+        # FlashInfer GDN on SM80: 1.439 vs 1.619 ms per layer at T = 7,616 (wall, A100 80GB PCIe, BUBBLE)
+        kw_sota["gdn_s_per_tok"] = gdn_tok * 1.439 / 1.619
     regs["sota80"] = Regime("sota80", inv, tag=common.MODEL, bw=m["hbm_read_GBps"] * 1e9, fused_swiglu=True,
                             swiglu_gate_up_gain=1 - 13.91 / 15.13,
                             note="empirical80 + fused SwiGLU (packed gate/up: 15.13 -> 13.91 ms on the dev GPU, "
                                  "bit-identical, results/a100pod/20261211-profile-audit/packed_swiglu_rtx5080_ab.json; "
-                                 "act_mul kernel removed). GEMM, attention, GDN: no faster SM80 implementation in "
-                                 "the repo's notes (UNKNOWN beyond measured)", **common_kw)
+                                 "act_mul kernel removed) + FlashInfer GDN prefill (1.439 vs 1.619 ms per layer at "
+                                 f"7,616 tokens, {BUBBLE}). GEMM and attention: no faster SM80 implementation in the "
+                                 "repo's notes (UNKNOWN beyond measured)", **kw_sota)
     regs["_measured"] = m
     regs["_t2_components"] = comp
     return regs

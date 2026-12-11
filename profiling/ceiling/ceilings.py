@@ -42,6 +42,26 @@ KAPPA_SLO = 9.7            # pacing just inside the 10x TPOT limit (integrated c
 KAPPA_PROD = 6.0           # production S8 ceiling of kappa (configs/production/submission.yaml HERMES_SLO_KAPPA_MAX)
 MTP_PHI = 2.24             # tokens per target forward, native MTP k=2, dev RTX 5080 EXP-075 (AGENTS.md 2026-12-10 22:30)
 POOL_PER_GIB = None        # set in main(): KV pool tokens per GiB of KV memory (golden build)
+SOTA = [   # repository literature notes only (no web); UNKNOWN = no faster SM80 figure in the notes
+    {"operator": "dense BF16 GEMM (M = 7,616)", "sota": "UNKNOWN beyond measured",
+     "measured": "216.7-240.1 TF/s (results/a100pod/20261210/hw_ceiling_pcie.json)",
+     "note": "docs/research/sota_2025/B_hybrid_models.md:283 estimates 170-235 TF/s on A100: below the measurement"},
+    {"operator": "SwiGLU (gate_up + act_mul)", "sota": "packed gate/up + fused activation: gate_up 15.13 -> 13.91 ms, "
+     "bit-identical (dev RTX 5080; A100 NOT MEASURED)",
+     "source": "results/a100pod/20261211-profile-audit/packed_swiglu_rtx5080_ab.json"},
+    {"operator": "prefill attention (head_dim 256, GQA 4, causal)", "sota": "UNKNOWN beyond measured (FA2 class on SM80)",
+     "measured": "183.4-186.9 TF/s isolated (a100_pcie_host_prefill_fixed.json, bubble_bench_pcie_c7616.json)",
+     "note": "B_hybrid_models.md:284 estimates 130-190 TF/s; FA3 / FA4 are Hopper / Blackwell only "
+             "(D_prefill_kernels_kv_precision.md:68-69); INT8 QK (D:98) is activation INT8 = not permitted "
+             "(compliance row 23)"},
+    {"operator": "GDN chunked prefill", "sota": "FlashInfer GDN on SM80: 1.439 vs 1.619 ms per layer at 7,616 tokens "
+     "(-11%, A100 80GB, isolated)", "source": "results/a100pod/20261210/bubble_bench_pcie_c7616.json",
+     "note": "SparseGDN 1.50-1.93x (B_hybrid_models.md:176) is approximate: not permitted"},
+    {"operator": "decode weight passes", "sota": "native MTP k = 2: 2.24 tokens per target forward (dev RTX 5080, "
+     "EXP-075, functional); MTP-W on the A100: T2 240.26 -> 210.99 s (RULE_UNCERTAIN, compliance row 4c)",
+     "source": "AGENTS.md decisions 2026-12-10 22:30 / 2026-12-11 04:02; results/a100pod/20261211-mtpw"},
+    {"operator": "decode attention, norms, KV write, sampling", "sota": "UNKNOWN"},
+]
 
 
 def group_of(rid: str):
@@ -443,6 +463,7 @@ def main(argv=None):
         "step_models": {"t8": cur8.fit, "t2": cur2.fit, "tag": common.MEASURED + " step times (fit = MODEL)"},
         "trace_checks": {"t8": st8["check"], "t2": st2["check"]},
     }
+    result["sota_per_operator"] = SOTA
     w8docs = sorted(r["n"] for r in w8["requests"])
     result["documents_fit_at_once"] = {
         "tag": common.MODEL, "pool_tokens": pool,

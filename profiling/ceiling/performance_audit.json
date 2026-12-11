@@ -62,14 +62,14 @@
    "theoretical40": 203.80987628632292,
    "empirical80": 301.3958102704788,
    "empirical40": 303.3173978218285,
-   "sota80": 292.07573720134445
+   "sota80": 290.74814026894717
   },
   "qps_bound": {
    "current (MEASURED fit, prompt part only)": 0.0661140016689333,
    "theoretical40": 0.10794373855118401,
    "empirical80": 0.07299371540784441,
    "empirical40": 0.07253128293327575,
-   "sota80": 0.07532292894576911
+   "sota80": 0.0756668640413301
   },
   "note": "the bound assumes decode costs nothing on the critical path (every decode row rides a prompt step for free and no tail); the rc11 trace's 336.8 s prompt-carrying time also carries 221 decode rows (~2.8 s at the fitted 12.6 ms per row) and the launch time moved in from decode-only steps"
  }
