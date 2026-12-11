@@ -235,7 +235,7 @@ case "$CLIENT" in
     "$PY" "$ROOT/benchmarks/stress/loadgen.py" --base-url "http://127.0.0.1:${PORT}" \
       --tokenizer "$MODEL_DIR" --out "$OUT" ${CLIENT#timeline:} 2>&1 | tee "$OUT/client.log"
     status=$?
-    curl -fsS --max-time 150 -X POST "http://127.0.0.1:${PORT}/stop_profile" || fail "stop_profile failed"
+    curl -fsS --max-time 315 -X POST "http://127.0.0.1:${PORT}/stop_profile" || fail "stop_profile failed"
     [[ $status -eq 0 && -s "$OUT/summary.json" ]] || fail "timeline loadgen failed"
     mv "$OUT/summary.json" "$OUT/summary_profiled.json"
     echo '{"overall":{"note":"full T2 timeline, diagnostic only"}}' > "$OUT/summary.json"
