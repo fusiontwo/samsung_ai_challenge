@@ -113,6 +113,9 @@ def _merge_kernel(acc_ptr, lse_acc_ptr, seg_ptr, lse_seg_ptr, n_tok, s_lse_h, s_
         ws = tl.exp(ls - m)
         acc = tl.load(acc_ptr + off)
         tl.store(acc_ptr + off, (acc * wa + seg * ws) / (wa + ws))
+        # Different warps of this CTA use the same LSE entry. Complete their
+        # reads before the warp responsible for the scalar store overwrites it.
+        tl.debug_barrier()
         tl.store(lse_acc_ptr + h * s_lse_h + t, m + tl.log(wa + ws))
 
 

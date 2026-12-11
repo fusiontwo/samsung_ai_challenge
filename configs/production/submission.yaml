@@ -52,7 +52,7 @@
 # Functional evidence only (dev GPU RTX 5080, CUDA-graph mode, image without a source mount): EXP-070 / 071 / 072.
 # v1.3.0's A100 measurements (W03 0.2499 / 0.2529 / 0.2482 QPS, official sample 0.1082) are NOT measurements of
 # this config: its TPOT pacing is tighter (MODEL: about -4% QPS on the W03 burst).
-name: v1.3.5-rc1-prewarm
+name: v1.3.5-rc5-lse
 vllm_args:
   dtype: bfloat16                 # weights stay BF16 (rule)
   language_model_only: true
