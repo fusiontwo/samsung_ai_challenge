@@ -268,3 +268,16 @@ immediately, and verify that the Pod has stopped through the authenticated API. 
   prefill floor for conventional GEMM and QK/PV on one A100. Records: `docs/research/hx_1211/break_local_optimum.md`
   and `results/a100pod/20261211-rc5-final/`. The only Pod used for this validation was on for 42m24s and
   terminated at 14:58:23 KST. The authenticated API returned zero Pods under every connected credential.
+- 2026-12-11 16:00 KST: the separately approved 40-minute short-TPOT diagnosis used 33m03s on one A100 80GB PCIe
+  (~$1.15). Pod `u91oez39dxdrnv` was terminated at 16:00:43 KST. All three connected credential entries returned zero
+  Pods after termination. Original rc5's hidden stop-token forward was reproduced on the same public 4-token request:
+  7.09–8.06 ms of the existing CUDA copy-event wait occurred after first client text. CUDA events measured that
+  forward at 12.78–12.84 ms plus ~1.16 ms sampling. rc11 reproduced the same pattern, and five repeated uncapped
+  same-pod reference measurements were 3.76–4.32 ms/token. The historical 0.3 ms/token remains in the comparison.
+  The one-token same-request n-gram arm removed one target forward before stop, reduced first text to completion to
+  1.90–2.15 ms in four cases (worst 2.39x the historical reference), preserved all ten short outputs, peak 22.637 GiB,
+  Triton cache 269→269. Its long summary changed length. The separate rc6 image `sha256:28aca4bc…` (e953ca2 on
+  `research/hx-slo-candidate-1211`) retains rc5 startup warm-up; full release, accuracy and T2 gates are pending.
+  The diagnostic budget was separate from the remaining 67m36s of final validation. QPS-only GEMM screening is on
+  `research/hx-prefill-kernels-1211`. Evidence: `docs/research/hx_1211/short_response_forensics.md` and
+  `results/a100pod/20261211-tpot-clock/request_tpot_breakdown.csv`.

@@ -41,6 +41,10 @@ rc11의 이전 공개 샘플 세 실행에서 같은 요청의 4토큰 TPOT는 3
 
 서버 계측을 끈 동일 rc5와 client 진단의 네 실행은 13.713, 8.281, 12.159, 2.012ms였다. 서버 계측 유무와 관계없이 9.0ms 초과를 재현했고 유무에 따른 차이는 조건마다 방향이 달랐다. 같은 book 간격 재현에서 계측을 켠 rc5는 최초 CPU detokenizer가 단독 실행보다 약 6ms 길었으나 GPU 생성 span은 56.55ms로 약 0.24ms 범위에 있었다. API collector는 emitter가 아직 큐를 소비하지 않은 경우 이미 생성된 델타를 합친다. 첫 텍스트가 관찰될 때 더 많은 모델 연산이 끝나 있으면 같은 생성 span에서도 client TPOT는 작아진다. 과거 0.3ms/token이 나온 실행의 원래 phase별 계측은 없으므로 당시의 정확한 델타 집계 횟수와 CPU 시간을 역산할 수 없다.
 
+추가 rc5 단독 2회는 기존 copy-event 동기화와 device event를 분리했다. 최초 텍스트 이후 완료는 10.183–11.218ms다. 종료 forward의 CUDA event span은 12.779–12.840ms, 뒤따르는 LM head를 포함한 샘플링 span은 1.161–1.163ms다. 기존 CUDA copy-event 호출은 CPU에서 10.800–10.858ms를 기다렸고 최초 텍스트 후 남은 부분은 7.088–8.065ms였다. 이 CUDA 대기는 이미 진행 중인 GPU 실행 및 출력 복사에 종속되므로 GPU 시간과 합산할 수 없다. Readout에서 CUDA 대기를 제외한 CPU 비용은 7.9–8.7µs, 해당 step의 scheduler는 176–216µs, 확정은 266–297µs다. GPU event span은 해당 stream의 실행 구간을 측정하며 커널 전용 합집합과 CPU 스케줄링을 별도 하드웨어 trace로 나누지는 않았다. [Device event run](../../../results/a100pod/20261211-tpot-clock/rc5-device-clock/)
+
+같은 CUDA 계측의 BF16 단독 cold 추가 2회도 첫 엔진 출력부터 종료 확정까지 54.701–54.836ms, 종료 forward 12.526ms와 샘플링 1.165ms였다. Client TPOT는 4.198–4.276ms/token이었다. 계측을 추가한 뒤에도 앞선 BF16 세 반복과 범위가 겹친다. 원본 이벤트는 monotonic nanosecond 단위로 저장했고 공개 요청 기준 배율과 이번 반복의 최솟값에 대한 배율을 요청별 표에 기록했다. [요청별 µs 분해와 배율](../../../results/a100pod/20261211-tpot-clock/request_tpot_breakdown.csv)
+
 ## 종료 forward를 앞당긴 수정 후보
 
 | 조건 | rc5 첫 텍스트→완료 | 1토큰 검증 후보 | 절감 |
@@ -55,6 +59,8 @@ rc11의 이전 공개 샘플 세 실행에서 같은 요청의 4토큰 TPOT는 3
 같은 요청의 입력과 현재 생성 토큰에서 2–4그램으로 후보 한 토큰을 제안하고 BF16 Target이 검증한다. 4토큰 사례에서 두 토큰을 하나의 실행에서 확정해 출력 packet이 5→4개로 줄었다. 종료 토큰도 그대로 생성됐으며 최초 엔진 출력부터 종료 확정까지 56.297–56.790ms에서 42.437–43.827ms로 줄었다. 수정 후보의 네 번 모두 종료 토큰이 최초 텍스트보다 먼저 확정돼 이후 GPU 결과 대기가 0ms였다. 과거 0.3ms/token에 대한 7배 판정은 1/4→4/4, 최악 2.39배로 6.3ms 예산에서 4.15ms를 남겼다. 5토큰 사례는 절감 이후에도 마지막 토큰 확정 전 대기가 17.87–20.39ms였으며 합성한 0.3ms/token을 적용할 근거는 없다.
 
 같은 probe의 출력 128토큰 이하 10건은 클라이언트 텍스트와 재인코딩 토큰 ID가 대조군과 모두 같았다. 요약 하나는 990→1,056토큰으로 바뀌었다. 후보 arm의 peak는 22.637 GiB, Triton cache 항목은 269→269였다. Arm은 rc5 바이너리에 별도 설정을 적용했다. Production 후보 rc6는 rc5의 시작 시 예열을 보존했고, 동일 n-gram 검증과 graph 크기 제한을 이미지에 포함했다. 실제 rc6 이미지의 정확도, 최대 문맥, 모든 workload의 SLO 및 Valid QPS는 완전한 release 검증에서 판정한다. [실험 설정](../../../configs/experiments/a100/exp_v135_short_lookup_one.yaml) [진단 실행](../../../results/a100pod/20261211-tpot-clock/rc5-lookup-clock/)
+
+별도 승인된 40분 진단에서 A100 80GB PCIe Pod는 15:27:40–16:00:43 KST에 사용했다. 33분 3초, 시간당 $2.09 기준 약 $1.15다. 40GB PCIe는 재고를 확보하지 못했다. 별도의 최종 이미지 검증 잔여 67분 36초에서 이번 비용을 차감하지 않았다. [실행 원장](../../../results/a100pod/20261211-tpot-clock/ledger.tsv)
 
 ## T2 TTFT 위험
 
