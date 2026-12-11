@@ -281,3 +281,13 @@ immediately, and verify that the Pod has stopped through the authenticated API. 
   The diagnostic budget was separate from the remaining 67m36s of final validation. QPS-only GEMM screening is on
   `research/hx-prefill-kernels-1211`. Evidence: `docs/research/hx_1211/short_response_forensics.md` and
   `results/a100pod/20261211-tpot-clock/request_tpot_breakdown.csv`.
+- 2026-12-11 16:58 KST: rc6's immutable image completed public sample and T2 on one A100 80GB PCIe Pod against its
+  uncapped BF16/BF16 cold reference. Public sample 60/60 at 10x, 7x and reference 0.8x, 0.1082 VALID QPS,
+  worst TTFT 3.126x / TPOT 5.571x, accuracy 1.0028/0.9236, peak 23.117 GiB; the original failure was 0.7 ms/token
+  on the 4-token output. T2 60/60 at official thresholds, 0.2676 VALID QPS, 224.22 s, 9,086 tokens, peak 22.766
+  GiB, worst TTFT 8.266x / TPOT 3.857x, accuracy 1.0010/0.9316. T2 failed internal 7x (42/60) and 0.8x (54/60)
+  on TTFT. No repeated T2, mixed, low-reuse or holdout runs after the gate stopped. GHCR untouched. Logged zero
+  errors and zero runtime Triton cache growth on both. The final campaign's three Pods used 54m19s in total, with
+  the first two incurring 7m19s during provider boot failure. The working Pod `fo2zctiuqatc1t` terminated 16:58:14 KST;
+  the API returned zero Pods on every connected credential. Remaining approved final validation 13m17s. Evidence:
+  `results/a100pod/20261211-rc6-final/release_gate.json`.

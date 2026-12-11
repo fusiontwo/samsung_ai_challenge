@@ -1,0 +1,350 @@
+{
+  "candidate": "results/a100pod/20261211-rc6-final/release-burst",
+  "reference": "results/a100pod/20261211-rc6-final/release-ref",
+  "image": "sha256:28aca4bcb3d62530674c472ffa4a861d3cf00f2d71445d7397dbd654afecda1d",
+  "gpu": "NVIDIA A100 80GB PCIe, 81920 MiB, 595.112.07",
+  "checks": {
+    "reference": "PASS",
+    "artifact": "PASS",
+    "cold_start": "PASS",
+    "features": "PASS",
+    "errors": "PASS",
+    "accuracy_official": "PASS",
+    "accuracy_internal": "PASS",
+    "slo_official": "PASS",
+    "slo_internal_7x": "FAIL",
+    "sensitivity_0.8x": "FAIL",
+    "memory_official": "PASS",
+    "memory_internal": "PASS",
+    "runtime_triton_jit": "PASS"
+  },
+  "verdict": "FAIL",
+  "official": {
+    "candidate": "results/a100pod/20261211-rc6-final/release-burst",
+    "reference": "results/a100pod/20261211-rc6-final/release-ref",
+    "single_run": "results/a100pod/20261211-rc6-final/release-ref",
+    "thresholds": {
+      "mean_ratio": 0.95,
+      "min_ratio": 0.6,
+      "slo_factor": 10.0,
+      "mem_cap_gib": 24.0
+    },
+    "req_throughput": 0.2676,
+    "output_tok_throughput": 40.5,
+    "num_errors": 0,
+    "mean_ratio": 1.001,
+    "min_ratio": 0.9316,
+    "min_ratio_id": "en_sum/43/0",
+    "peak_gpu_GiB": 22.766,
+    "peak_gpu_excl_foreign_GiB": 22.766,
+    "foreign_events": 0,
+    "slo": {
+      "status": "PASS",
+      "violations": [],
+      "unchecked": []
+    },
+    "worst_ttft_ratio": [
+      8.266,
+      "en_sum_blank/147/1"
+    ],
+    "worst_tpot_ratio": [
+      3.857,
+      "en_sum_blank/14/1"
+    ],
+    "checks": {
+      "errors": true,
+      "mean_accuracy": true,
+      "min_accuracy": true,
+      "slo": true,
+      "memory": true
+    },
+    "features": {
+      "verdict": "ALL_ACTIVE",
+      "not_active": []
+    },
+    "measures_its_config": true,
+    "verdict": "VALID"
+  },
+  "internal": {
+    "candidate": "results/a100pod/20261211-rc6-final/release-burst",
+    "reference": "results/a100pod/20261211-rc6-final/release-ref",
+    "single_run": "results/a100pod/20261211-rc6-final/release-ref",
+    "thresholds": {
+      "mean_ratio": 0.98,
+      "min_ratio": 0.8,
+      "slo_factor": 7.0,
+      "mem_cap_gib": 23.5
+    },
+    "req_throughput": 0.2676,
+    "output_tok_throughput": 40.5,
+    "num_errors": 0,
+    "mean_ratio": 1.001,
+    "min_ratio": 0.9316,
+    "min_ratio_id": "en_sum/43/0",
+    "peak_gpu_GiB": 22.766,
+    "peak_gpu_excl_foreign_GiB": 22.766,
+    "foreign_events": 0,
+    "slo": {
+      "status": "FAIL",
+      "violations": [
+        {
+          "id": "en_sum/147/0",
+          "metric": "ttft",
+          "value": 136635.7,
+          "limit": 115913.0
+        },
+        {
+          "id": "en_sum/48/0",
+          "metric": "ttft",
+          "value": 97423.6,
+          "limit": 95424.0
+        },
+        {
+          "id": "en_sum/86/0",
+          "metric": "ttft",
+          "value": 113675.0,
+          "limit": 111608.0
+        },
+        {
+          "id": "en_sum_blank/147/0",
+          "metric": "ttft",
+          "value": 136626.6,
+          "limit": 116216.09999999999
+        },
+        {
+          "id": "en_sum_blank/147/1",
+          "metric": "ttft",
+          "value": 136624.6,
+          "limit": 115703.69999999998
+        },
+        {
+          "id": "en_sum_blank/48/0",
+          "metric": "ttft",
+          "value": 97415.5,
+          "limit": 95265.09999999999
+        },
+        {
+          "id": "en_sum_blank/48/1",
+          "metric": "ttft",
+          "value": 97413.9,
+          "limit": 95399.5
+        },
+        {
+          "id": "en_sum_blank/86/0",
+          "metric": "ttft",
+          "value": 113666.1,
+          "limit": 111917.40000000001
+        },
+        {
+          "id": "en_sum_blank/86/1",
+          "metric": "ttft",
+          "value": 113664.3,
+          "limit": 111951.7
+        },
+        {
+          "id": "en_sum_next/147/0",
+          "metric": "ttft",
+          "value": 136888.0,
+          "limit": 116464.59999999999
+        },
+        {
+          "id": "en_sum_next/147/1",
+          "metric": "ttft",
+          "value": 137503.4,
+          "limit": 116550.0
+        },
+        {
+          "id": "en_sum_next/147/2",
+          "metric": "ttft",
+          "value": 136883.2,
+          "limit": 116384.80000000002
+        },
+        {
+          "id": "en_sum_next/48/0",
+          "metric": "ttft",
+          "value": 97421.3,
+          "limit": 95393.2
+        },
+        {
+          "id": "en_sum_next/48/1",
+          "metric": "ttft",
+          "value": 97419.6,
+          "limit": 95565.40000000001
+        },
+        {
+          "id": "en_sum_next/48/2",
+          "metric": "ttft",
+          "value": 97417.9,
+          "limit": 95405.8
+        },
+        {
+          "id": "en_sum_next/86/0",
+          "metric": "ttft",
+          "value": 113673.0,
+          "limit": 112002.09999999999
+        },
+        {
+          "id": "en_sum_next/86/1",
+          "metric": "ttft",
+          "value": 113670.5,
+          "limit": 111787.90000000001
+        },
+        {
+          "id": "en_sum_next/86/2",
+          "metric": "ttft",
+          "value": 113668.5,
+          "limit": 111955.90000000001
+        }
+      ],
+      "unchecked": []
+    },
+    "worst_ttft_ratio": [
+      8.266,
+      "en_sum_blank/147/1"
+    ],
+    "worst_tpot_ratio": [
+      3.857,
+      "en_sum_blank/14/1"
+    ],
+    "checks": {
+      "errors": true,
+      "mean_accuracy": true,
+      "min_accuracy": true,
+      "slo": false,
+      "memory": true
+    },
+    "features": {
+      "verdict": "ALL_ACTIVE",
+      "not_active": []
+    },
+    "measures_its_config": true,
+    "verdict": "INVALID"
+  },
+  "artifact": {
+    "ok": true,
+    "problems": [],
+    "notes": [],
+    "facts": {
+      "mode": "image-overlay",
+      "image_id": "sha256:28aca4bcb3d62530674c472ffa4a861d3cf00f2d71445d7397dbd654afecda1d",
+      "startup_s": 112,
+      "trace": false,
+      "config_name": "v1.3.5-rc6-lookup",
+      "model_ro": "not enforceable as root",
+      "runas": "root",
+      "site_drift": 0
+    }
+  },
+  "peak_device_GiB": 22.766,
+  "sensitivity": {
+    "1.0": {
+      "ttft_multiplier": 1.0,
+      "tpot_multiplier": 1.0,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 8.266,
+      "tpot_max": 3.857,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 3.007,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.9": {
+      "ttft_multiplier": 0.9,
+      "tpot_multiplier": 0.9,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 9.184,
+      "tpot_max": 4.286,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 3.341,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.8": {
+      "ttft_multiplier": 0.8,
+      "tpot_multiplier": 0.8,
+      "num_requests": 60,
+      "ttft_pass": 54,
+      "tpot_pass": 60,
+      "joint_pass": 54,
+      "ttft_pct": 90.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 90.0,
+      "ttft_max": 10.332,
+      "tpot_max": 4.821,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 54,
+      "tpot_max_excl_tiny": 3.759,
+      "pass_excl_tiny_tpot": false
+    },
+    "0.7": {
+      "ttft_multiplier": 0.7,
+      "tpot_multiplier": 0.7,
+      "num_requests": 60,
+      "ttft_pass": 42,
+      "tpot_pass": 60,
+      "joint_pass": 42,
+      "ttft_pct": 70.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 70.0,
+      "ttft_max": 11.808,
+      "tpot_max": 5.51,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 42,
+      "tpot_max_excl_tiny": 4.296,
+      "pass_excl_tiny_tpot": false
+    },
+    "0.6": {
+      "ttft_multiplier": 0.6,
+      "tpot_multiplier": 0.6,
+      "num_requests": 60,
+      "ttft_pass": 31,
+      "tpot_pass": 60,
+      "joint_pass": 31,
+      "ttft_pct": 51.7,
+      "tpot_pct": 100.0,
+      "joint_pct": 51.7,
+      "ttft_max": 13.776,
+      "tpot_max": 6.429,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 31,
+      "tpot_max_excl_tiny": 5.012,
+      "pass_excl_tiny_tpot": false
+    },
+    "0.5": {
+      "ttft_multiplier": 0.5,
+      "tpot_multiplier": 0.5,
+      "num_requests": 60,
+      "ttft_pass": 12,
+      "tpot_pass": 60,
+      "joint_pass": 12,
+      "ttft_pct": 20.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 20.0,
+      "ttft_max": 16.531,
+      "tpot_max": 7.714,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 12,
+      "tpot_max_excl_tiny": 6.014,
+      "pass_excl_tiny_tpot": false
+    }
+  },
+  "request_identity": {
+    "basis": "prompt_sha256",
+    "compared": 60,
+    "different": 0,
+    "status": "same"
+  },
+  "same_checkpoint": true
+}

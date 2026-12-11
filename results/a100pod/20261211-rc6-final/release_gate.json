@@ -1,0 +1,114 @@
+{
+  "image": "sha256:28aca4bcb3d62530674c472ffa4a861d3cf00f2d71445d7397dbd654afecda1d",
+  "image_revision": "e953ca2c0adedb7fda3d8b2cc94298025292ff0e",
+  "gpu": "NVIDIA A100 80GB PCIe",
+  "reference": "same Pod uncapped BF16/BF16, isolated and cold with respect to prefix",
+  "verdict": "FAIL",
+  "public": {
+    "run_gate": "PASS",
+    "checks": {
+      "reference": "PASS",
+      "artifact": "PASS",
+      "cold_start": "PASS",
+      "features": "PASS",
+      "errors": "PASS",
+      "accuracy_official": "PASS",
+      "accuracy_internal": "PASS",
+      "slo_official": "PASS",
+      "slo_internal_7x": "PASS",
+      "sensitivity_0.8x": "PASS",
+      "memory_official": "PASS",
+      "memory_internal": "PASS",
+      "runtime_triton_jit": "PASS"
+    },
+    "competition_verdict": "VALID",
+    "raw_qps": 0.1082,
+    "valid_qps": 0.1082,
+    "request_counts": {
+      "1.0": 60,
+      "0.9": 60,
+      "0.8": 60,
+      "0.7": 60,
+      "0.6": 60,
+      "0.5": 59
+    },
+    "worst_ttft_ratio": [
+      3.126,
+      "en_sum/32/0"
+    ],
+    "worst_tpot_ratio": [
+      5.571,
+      "en_sum_blank/14/1"
+    ],
+    "accuracy_mean_ratio": 1.0028,
+    "accuracy_min_ratio": 0.9236,
+    "peak_physical_gpu_gib": 23.117,
+    "request_errors": 0,
+    "evidence": "release-official/final_gate.json"
+  },
+  "t2": {
+    "run_gate": "FAIL",
+    "checks": {
+      "reference": "PASS",
+      "artifact": "PASS",
+      "cold_start": "PASS",
+      "features": "PASS",
+      "errors": "PASS",
+      "accuracy_official": "PASS",
+      "accuracy_internal": "PASS",
+      "slo_official": "PASS",
+      "slo_internal_7x": "FAIL",
+      "sensitivity_0.8x": "FAIL",
+      "memory_official": "PASS",
+      "memory_internal": "PASS",
+      "runtime_triton_jit": "PASS"
+    },
+    "competition_verdict": "VALID",
+    "raw_qps": 0.2676,
+    "valid_qps": 0.2676,
+    "request_counts": {
+      "1.0": 60,
+      "0.9": 60,
+      "0.8": 54,
+      "0.7": 42,
+      "0.6": 31,
+      "0.5": 12
+    },
+    "worst_ttft_ratio": [
+      8.266,
+      "en_sum_blank/147/1"
+    ],
+    "worst_tpot_ratio": [
+      3.857,
+      "en_sum_blank/14/1"
+    ],
+    "accuracy_mean_ratio": 1.001,
+    "accuracy_min_ratio": 0.9316,
+    "peak_physical_gpu_gib": 22.766,
+    "request_errors": 0,
+    "evidence": "release-burst/final_gate.json"
+  },
+  "repeat_t2": "NOT MEASURED",
+  "short_long_interleave": "NOT MEASURED",
+  "low_prefix_reuse": "NOT MEASURED",
+  "independent_holdout": "NOT MEASURED",
+  "ghcr_submission": "NOT SUBMITTED",
+  "accelerator_budget": {
+    "approval_seconds": 4056,
+    "provider_boot_failure_seconds": [
+      217,
+      222
+    ],
+    "measured_campaign_seconds": 2820,
+    "spent_seconds": 3259,
+    "remaining_seconds": 797,
+    "hourly_gpu_usd": 2.09,
+    "estimated_total_gpu_usd": 1.89,
+    "terminated_kst": "2026-12-11 16:58:14",
+    "visible_pods_per_credential": [
+      0,
+      0,
+      0
+    ]
+  }
+}

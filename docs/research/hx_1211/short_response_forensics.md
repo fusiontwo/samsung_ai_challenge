@@ -60,6 +60,8 @@ rc11의 이전 공개 샘플 세 실행에서 같은 요청의 4토큰 TPOT는 3
 
 같은 probe의 출력 128토큰 이하 10건은 클라이언트 텍스트와 재인코딩 토큰 ID가 대조군과 모두 같았다. 요약 하나는 990→1,056토큰으로 바뀌었다. 후보 arm의 peak는 22.637 GiB, Triton cache 항목은 269→269였다. Arm은 rc5 바이너리에 별도 설정을 적용했다. Production 후보 rc6는 rc5의 시작 시 예열을 보존했고, 동일 n-gram 검증과 graph 크기 제한을 이미지에 포함했다. 실제 rc6 이미지의 정확도, 최대 문맥, 모든 workload의 SLO 및 Valid QPS는 완전한 release 검증에서 판정한다. [실험 설정](../../../configs/experiments/a100/exp_v135_short_lookup_one.yaml) [진단 실행](../../../results/a100pod/20261211-tpot-clock/rc5-lookup-clock/)
 
+rc5와 arm의 10개 짧은 응답에서 엔진이 확정한 전체 ID 순서도 종료 토큰을 포함해 10/10 일치했다. 계측을 끈 실제 rc6 이미지의 공개 샘플은 60건 오류 0, 554.35초, Raw QPS 0.1082, 장치 피크 23.117 GiB, 빈 캐시 기동 331초, 요청 중 Triton 항목 242→242였다. 이전 Pod의 전체 BF16 cold 기준으로는 10× 60/60이며 원래 실패 요청은 4토큰, 0.7ms/token, 2.33배였다. 별도의 208,571토큰 입력과 5토큰 응답은 3.9ms/token으로 이전 0.5ms/token 기준 7.8배였다. 이 교차 Pod 민감도는 release 판정에 사용하지 않으며, 동일 Pod의 60건 cold 기준과 T2가 필요하다. [실제 이미지 공개 샘플](../../../results/a100pod/20261211-rc6-final/release-official/)
+
 별도 승인된 40분 진단에서 A100 80GB PCIe Pod는 15:27:40–16:00:43 KST에 사용했다. 33분 3초, 시간당 $2.09 기준 약 $1.15다. 40GB PCIe는 재고를 확보하지 못했다. 별도의 최종 이미지 검증 잔여 67분 36초에서 이번 비용을 차감하지 않았다. [실행 원장](../../../results/a100pod/20261211-tpot-clock/ledger.tsv)
 
 ## T2 TTFT 위험
@@ -73,6 +75,30 @@ Rc5의 0.8× 민감도에서 실패한 6건은 모두 book 147이다. TTFT는 14
 고정 체크포인트의 248개 BF16 행렬을 vLLM의 packed projection에 대응했다. 내역은 32개 레이어의 MLP 2개씩, GDN 24개 레이어의 3개씩, Full Attention 8개 레이어의 2개씩 반영해 152개 operator다. 같은 T2 rc11 계열의 실제 scheduler step으로 `M`을 집계했다. Prefill을 포함한 191단계에서 padding 이전 `M=7,616/7,617/7,618`은 Dense의 논리 연산량 59.65%를 차지한다. 전체에서 MLP gate/up 7.979 PFLOP, down 3.990 PFLOP, GDN qkvz 2.992 PFLOP다. 이 표에는 packed operand size와 source 기준 호출 추정이 있으며, 실제 CUPTI 호출별 시간·workspace·HBM 바이트에는 추가 계측이 필요하다. [행렬과 operator 대응](../../../results/a100pod/20261211-architecture/dense_checkpoint_operator_map.csv) [스케줄러 형상과 논리 연산량](../../../results/a100pod/20261211-architecture/dense_scheduler_shapes.csv)
 
 보존된 A100 trace에서 Full Attention Prefill 61.412초는 주로 head-dim 256, Query tile 128, KV tile 64인 FA2 kernel 두 형태에서 관측됐다. Masking template이 다른 두 형태의 inclusive 시간은 57.940초와 3.472초였다. INT8 복원 0.833초와 LSE 병합 1.190초를 모두 제거해도 약 2.02초의 GPU 구간이다. 큰 절감에는 QK/PV를 수행하는 주 FA2 kernel의 실행 시간이나 실제 필수 작업을 줄여야 한다. 82.08초 조건부 하한은 exact trie, 마지막 레이어의 필요한 row만 계산, dense BF16 312 TFLOP/s를 적용한 값이다. [GPU trace 요약](../../../results/a100pod/20261211-exact/t2-timeline/gpu_timeline.json) [하한 및 연구용 대안](break_local_optimum.md)
+
+## rc6 실물 이미지의 같은 Pod 판정
+
+| Build | GPU | Workload | Raw QPS | Valid QPS | Joint SLO | Worst TTFT | Worst TPOT | Accuracy 평균 / 최저 | Peak Memory |
+|---|---|---|---:|---:|---:|---:|---:|---|---:|
+| rc6 | A100 80GB PCIe | 공개 샘플 | 0.1082 | 0.1082 | 60/60 | 3.126× | 5.571× | 1.0028 / 0.9236 | 23.117 GiB |
+| rc6 | A100 80GB PCIe | T2 | 0.2676 | 0.2676 | 60/60 | 8.266× | 3.857× | 1.0010 / 0.9316 | 22.766 GiB |
+
+표의 Valid QPS는 대회 기준의 로컬 실측 판정이다. 공개 샘플은 reference 0.8배에서 60/60이었다. 같은 Pod의 BF16 cold에서 원래 4토큰 요청은 2.6ms/token이었고 rc6는 0.7ms/token으로 0.269배였다. 208,571토큰을 입력한 별도 5토큰 요청은 BF16 0.7ms/token과 비교해 5.571배였다. [공개 샘플 판정](../../../results/a100pod/20261211-rc6-final/release-official/final_gate.json) [공개 샘플 요청별 결과](../../../results/a100pod/20261211-rc6-final/release-official/request_slo_breakdown.csv)
+
+T2는 224.22초, 출력 9,086토큰, 오류·preemption·런타임 JIT 0건이었다. 이전 rc5 T2의 242.17초와 9,638토큰에 비해 17.95초와 552토큰이 줄었다. 두 이미지의 clean T2는 같은 GPU SKU의 서로 다른 Pod에서 실행했다. `MODEL`에서 Prefill 포함 구간을 보존된 rc11 계열 측정치 154.55초로 놓고 rc6의 나머지 시간을 토큰 수에 비례시켰을 때 9,638토큰 기준 228.45초 및 0.2626 QPS다. Clean trace에서 이 구간의 실제 분해 및 Dense·Attention 가속은 미측정이다. [T2 요청별 결과](../../../results/a100pod/20261211-rc6-final/release-burst/request_slo_breakdown.csv) [T2 Release Gate](../../../results/a100pod/20261211-rc6-final/release-burst/final_gate.json)
+
+| Rank | Bottleneck | Before | After | Saved Time | Root Cause | Applied Solution |
+|---|---|---:|---:|---:|---|---|
+| 1 | T2 Prefill 포함 Dense | 74.163초 | 미측정 | 미측정 | 큰 M의 BF16 MLP와 projection | 별도 연구 브랜치에서 packed MLP의 Triton 경로 비교 |
+| 2 | T2 Full Attention Prefill | 61.412초 | 미측정 | 미측정 | head-dim 256 FA2 QK/PV | 기존 exact LSE 경쟁 수정 보존 |
+| 3 | T2 전체 wall clock | 242.17초 | 224.22초 | 17.95초 | 긴 Prefill 및 순차 Decode | 동일 요청 1토큰 제안 검증. 출력 길이 차이 포함 |
+| 4 | 공개 샘플 4토큰 응답의 첫 텍스트 이후 | 약 10.6ms | 약 2.0ms | 약 8.6ms | 마지막 EOS forward와 동기화 대기 | 1토큰 검증으로 EOS 전 실행 한 번 제거 |
+
+T2 내부 7×는 42/60, reference 0.8×에서 54/60이다. 7×를 실패한 18건은 book 48, 86, 147의 각각 6건이고 모두 TTFT다. 8×를 실패한 6건은 book 147이며 가장 큰 초과는 4.392초다. 7×에 도달하려면 해당 요청군에서 최대 20.953초를 추가로 줄여야 한다. 이번 clean 실행에서 producer의 공유 구간은 119,680토큰이었으며 이후 pin release는 1.0–2.3초가 기록됐다. 장치 KV 사용률 97% 이상이 관측된 구간이 있었고 호스트에서 GPU로 복원한 바이트는 0이었다. 이번 clean 구간에는 per-request launch trace가 없어 이전 trace의 118.34초 분해를 rc6 값으로 사용하지 않았다. [T2 요청별 결과](../../../results/a100pod/20261211-rc6-final/release-burst/request_slo_breakdown.csv)
+
+T2가 내부 필수 조건을 통과하지 못해 repeat, T5 short/long interleave, T8 low-reuse, T10 holdout은 실행하지 않았다. 공식 표본과 T2를 모두 측정한 가장 빠른 후보는 rc6이나 release suite 판정은 FAIL이며 GHCR 제출은 하지 않았다. 제출용 넘버의 0.8 Valid QPS는 미달이며 T2 75초까지 149.22초가 남는다. [최종 Release Gate](../../../results/a100pod/20261211-rc6-final/release_gate.json)
+
+최종 검증 첫 두 Pod는 제공자 컨테이너 기동 단계의 HTTP 409에서 멈춰 benchmark는 미실행이다. 두 Pod를 각각 3분 37초 및 3분 42초 만에 종료했다. 가용 데이터센터를 지정해 세 번째 A100 80GB PCIe에 고정 이미지를 적용했다. 해당 Pod는 16:11:14–16:58:14 KST의 47분을 사용했다. 세 시도의 합계는 54분 19초, 추정 약 $1.89이고 승인 잔여량은 13분 17초다. 종료 후 연결된 모든 인증 항목에서 Pod 0개를 확인했다. 실제 Docker 오프라인 기동·재기동은 로컬 RTX 5080에서 기능 검증했고 A100에서는 동일 OCI 레이어의 해시와 실행 설정을 확인했다. [최종 검증 원장](../../../results/a100pod/20261211-rc6-final/ledger.tsv) [로컬 기능 검증](../../../results/a100pod/20261211-tpot-clock/rc6_dev_validate.json)
 
 ## MTP-W reference 설정 감사
 
