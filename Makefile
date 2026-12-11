@@ -15,8 +15,8 @@ TS := $(shell date +%Y%m%d-%H%M%S)
 PROXY_ENV := $(if $(NET_PROXY),HTTPS_PROXY=$(NET_PROXY) HTTP_PROXY=$(NET_PROXY),)
 CFG_ENV := $(if $(CONFIG),HERMES_CONFIG=$(CONFIG),)
 
-.PHONY: setup doctor test build validate-image baseline-vllm baseline-sglang bench-official bench-single \
-        bench-stress profile compare release-check model analyze-workload memory-model
+.PHONY: setup doctor test test-regression build validate-image baseline-vllm baseline-sglang bench-official \
+        bench-single bench-stress profile compare release-check model analyze-workload memory-model
 
 setup:  ## host venv with the official client pins + dev tools
 	test -x $(PY) || python3 -m venv .venv
@@ -36,8 +36,11 @@ analyze-workload:
 	$(PROXY_ENV) $(PY) benchmarks/workloads/analyze_official.py --tokenizer $(MODEL_DIR) \
 	  --out results/workload_analysis/official_sample.json
 
-test:   ## unit + compliance tests (no GPU needed)
-	$(PY) -m pytest -q tests/unit tests/compliance
+test:   ## unit + compliance + failure-regression tests (no GPU needed)
+	$(PY) -m pytest -q tests/unit tests/compliance tests/regression
+
+test-regression:   ## one CPU test module per recorded failure (docs/slo_defense/FAILURE_REGISTRY.md); xfail = unprotected
+	$(PY) -m pytest -q -rxX tests/regression
 
 build:  ## build the submission image (local tag only; never pushes)
 	docker build -f docker/hermes/Dockerfile -t $(IMAGE) \
