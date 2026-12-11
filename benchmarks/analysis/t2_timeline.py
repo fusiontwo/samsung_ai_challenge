@@ -5,6 +5,7 @@ separately from single-purpose steps. A mixed GEMM has no intrinsic division
 between its prefill and decode rows, so the report preserves that category.
 """
 import argparse
+import bisect
 import collections
 import gzip
 import json
@@ -38,6 +39,45 @@ def gpu_family(name):
             "KV write": "other quantization", "GDN recurrence": "Gated DeltaNet"}.get(f, f)
 
 
+def step_class(match):
+    prefill, decode = int(match[1]), int(match[3])
+    return "mixed" if prefill and decode else ("prefill-only" if prefill else "decode-only")
+
+
+def steps_from_correlations(events):
+    """Fall back to the CPU step annotation containing each CUDA launch."""
+    threads = collections.defaultdict(list)
+    for e in events:
+        if (e.get("cat") == "user_annotation" and e.get("ph") == "X" and e.get("dur")
+                and (match := ANN.match(e.get("name", "")))):
+            threads[e.get("pid"), e.get("tid")].append((e["ts"], e["ts"] + e["dur"], step_class(match)))
+    indexed = {}
+    for thread, spans in threads.items():
+        spans.sort()
+        indexed[thread] = ([s for s, _, _ in spans], spans)
+    correlations = {}
+    for e in events:
+        info = indexed.get((e.get("pid"), e.get("tid")))
+        if info is None or e.get("cat") not in ("cuda_runtime", "cuda_driver"):
+            continue
+        starts, spans = info
+        pos = bisect.bisect_right(starts, e["ts"]) - 1
+        corr = e.get("args", {}).get("correlation")
+        if pos >= 0 and corr is not None and e["ts"] < spans[pos][1]:
+            correlations[corr] = (spans[pos][0], spans[pos][2])
+    step_spans = {}
+    for e in events:
+        if e.get("cat") not in ("kernel", "gpu_memcpy", "gpu_memset") or not e.get("dur"):
+            continue
+        step = correlations.get(e.get("args", {}).get("correlation"))
+        if step is None:
+            continue
+        start, end = round(e["ts"] * 1000), round((e["ts"] + e["dur"]) * 1000)
+        old = step_spans.get(step)
+        step_spans[step] = (start, end) if old is None else (min(start, old[0]), max(end, old[1]))
+    return step_spans
+
+
 def buckets(events):
     marks = []
     transfers = collections.Counter()
@@ -56,8 +96,7 @@ def buckets(events):
                 transfers[name] += e.get("args", {}).get("bytes", 0)
         elif cat == "gpu_user_annotation" and (match := ANN.match(name)):
             domain = "step"
-            prefill, decode = int(match[1]), int(match[3])
-            label = "mixed" if prefill and decode else ("prefill-only" if prefill else "decode-only")
+            label = step_class(match)
             steps[label] += 1
         elif cat in ("cuda_runtime", "cuda_driver"):
             domain, label = "cuda_api", "synchronization" if "synchroniz" in name.lower() else "CUDA API other"
@@ -68,6 +107,10 @@ def buckets(events):
         start = round(e["ts"] * 1000)
         marks.append((start, domain, label, 1))
         marks.append((start + round(dur * 1000), domain, label, -1))
+    if not steps:
+        for (_, label), (start, end) in steps_from_correlations(events).items():
+            steps[label] += 1
+            marks.extend(((start, "step", label, 1), (end, "step", label, -1)))
     return marks, transfers, top, steps
 
 
@@ -113,11 +156,15 @@ def main():
     args = ap.parse_args()
     with (gzip.open(args.trace) if args.trace.suffix == ".gz" else args.trace.open("rb")) as f:
         events = json.load(f)["traceEvents"]
+    direct_steps = any(e.get("cat") == "gpu_user_annotation" and e.get("ph") == "X" and e.get("dur")
+                       and ANN.match(e.get("name", "")) for e in events)
     marks, transfers, top, steps = buckets(events)
     del events
     if not any(domain == "gpu" for _, domain, _, _ in marks):
         ap.error("no recorded GPU activities")
     result = attribute(marks, steps)
+    result["step_attribution"] = ("GPU annotations" if direct_steps else
+                                  "CUDA launch correlation" if steps else "no step attribution")
     result["trace_memcpy_bytes"] = dict(transfers)
     result["top_kernels_inclusive_s"] = [
         {"family": fam, "kernel": name, "s": dur / 1e6} for (fam, name), dur in top.most_common(30)]
