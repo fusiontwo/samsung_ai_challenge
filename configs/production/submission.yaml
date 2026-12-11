@@ -52,7 +52,9 @@
 # Functional evidence only (dev GPU RTX 5080, CUDA-graph mode, image without a source mount): EXP-070 / 071 / 072.
 # v1.3.0's A100 measurements (W03 0.2499 / 0.2529 / 0.2482 QPS, official sample 0.1082) are NOT measurements of
 # this config: its TPOT pacing is tighter (MODEL: about -4% QPS on the W03 burst).
-name: v1.3.5-rc9-flush
+# v1.3.6-rc3-detok (2026-12-12) = v1.3.5 (golden, archived as configs/archive/v1.3.5_submission.yaml) + DETOK-TAIL
+# (HERMES_DETOK_TAIL=32, compliance row 12g): the only change. A100: NOT MEASURED when this line was written.
+name: v1.3.6-rc3-detok
 vllm_args:
   dtype: bfloat16                 # weights stay BF16 (rule)
   language_model_only: true
@@ -125,6 +127,7 @@ hermes:
     HERMES_PTH_SEG_CHECKS: "2"      # online agreement checks vs the stock Triton prefill (all A100 runs agreed)
     HERMES_SLO_OVERCOMMIT: "1"      # I-13 overcommit admission + prefill pacing
     HERMES_API_FLUSH: "1"           # rc9: queued tokens leave before another request's first detokenizer step (API process)
+    HERMES_DETOK_TAIL: "32"         # rc3: decode stream primed with the last 32 prompt tokens (no O(prompt) first step)
     HERMES_FE_TOK: "1"              # bundle
     HERMES_EMB_SO: "1"
     HERMES_GDN_BV8: "1"
