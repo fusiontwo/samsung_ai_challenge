@@ -9,6 +9,7 @@ vllm_args:
     torch_profiler_with_flops: false
     torch_profiler_record_shapes: false
     torch_profiler_use_gzip: false
+    torch_profiler_dump_cuda_time_total: false
     torch_profiler_activities: ["CPU", "CUDA"]
     ignore_frontend: true
 hermes:
