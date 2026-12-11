@@ -48,3 +48,17 @@ def test_compare_uses_the_reference_alone_phase(tmp_path):
     a = sr.join(_run(tmp_path, "a", b, h, lines))
     t = sr.compare("a", a, "b", a)
     assert "| 1.00 |" in t
+
+
+def test_wall_tpot_uses_client_tokens_when_recorded(tmp_path):
+    b = [[1100.0, 1100.5, 1101.0, 1, 0.5], [1110.0, 1110.5, 1110.6, 2, 0.0]]
+    h = [[1101.1, 1], [1110.7, 2]]
+    lines = [[101.2, "a b", None], [111.2, "[DONE]", None]]
+    d = _run(tmp_path, "client-tokens", b, h, lines)
+    p = d / "stream_probe.json"
+    capture = json.loads(p.read_text())
+    capture[0]["client_output_tokens"] = 2
+    p.write_text(json.dumps(capture))
+    r = sr.join(d)[0]
+    assert r["n"] == 3 and r["client_n"] == 2
+    assert r["tpot"] == 10.0 and r["gen_tpot"] == 5.0

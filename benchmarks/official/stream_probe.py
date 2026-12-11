@@ -27,7 +27,7 @@ async def drain(s, base_url, model, r):
                 r.setdefault("started", asyncio.Event()).set()
 
 
-async def probe(base_url, model, reqs, label="alone", background=None):
+async def probe(base_url, model, reqs, tokenizer, label="alone", background=None):
     out = []
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=3600)) as s:
         bg = None
@@ -41,6 +41,7 @@ async def probe(base_url, model, reqs, label="alone", background=None):
             t0 = time.perf_counter()
             lines = []
             response_id = None
+            first_text_ms = None
             async with s.post(f"{base_url}/v1/completions", json=payload) as resp:
                 async for line in resp.content:
                     t = time.perf_counter() - t0
@@ -55,12 +56,18 @@ async def probe(base_url, model, reqs, label="alone", background=None):
                     if response_id is None:
                         response_id = j.get("id")
                     ch = (j.get("choices") or [{}])[0]
+                    if ch.get("text") and first_text_ms is None:
+                        first_text_ms = (time.perf_counter() - t0) * 1000
                     lines.append([round(t * 1000, 2), ch.get("text"), ch.get("finish_reason")])
+            done_ms = (time.perf_counter() - t0) * 1000
             # t0_ms: CLOCK_MONOTONIC, as the server's stream trace (HERMES_STREAM_TRACE): absolute = t0_ms + line time
+            txt = [x for x in lines if x[1] not in (None, "", "[DONE]")]
+            n_client = len(tokenizer.encode("".join(line[1] for line in txt), add_special_tokens=False))
             out.append({"id": r["id"], "response_id": response_id, "label": label,
                         "input_tokens": r["input_tokens"], "t0_ms": round(1000 * t0, 2),
+                        "client_output_tokens": n_client,
+                        "first_text_ms": first_text_ms, "done_ms": done_ms,
                         "background_running": bool(bg) and not bg.done(), "lines": lines})
-            txt = [x for x in lines if x[1] not in (None, "", "[DONE]")]
             print(f"[probe] {label} {r['id']} chunks={len(lines)} text_chunks={len(txt)} first_text_ms="
                   f"{txt[0][0] if txt else None} done_ms={lines[-1][0] if lines else None}", flush=True)
         if bg is not None:
@@ -92,11 +99,12 @@ def main():
     async def all_phases():
         res = []
         if a.prime:
-            res += await probe(base, a.model, [reqs[i] for i in a.prime.split(",")], "prime")
+            res += await probe(base, a.model, [reqs[i] for i in a.prime.split(",")], tok, "prime")
         for _ in range(a.repeat):
-            res += await probe(base, a.model, [reqs[i] for i in keep], "alone")
+            res += await probe(base, a.model, [reqs[i] for i in keep], tok, "alone")
         if a.with_summary:
-            res += await probe(base, a.model, [reqs[i] for i in (a.with_ids.split(",") if a.with_ids else keep)], "with-summary", reqs[a.with_summary])
+            res += await probe(base, a.model, [reqs[i] for i in (a.with_ids.split(",") if a.with_ids else keep)],
+                               tok, "with-summary", reqs[a.with_summary])
         return res
     res = asyncio.run(all_phases())
     Path(a.out).mkdir(parents=True, exist_ok=True)

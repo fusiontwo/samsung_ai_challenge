@@ -45,7 +45,8 @@ def join(run: Path) -> list[dict]:
         text = [x for x in lines if x[1] not in (None, "", "[DONE]")]
         if not text:
             continue
-        done = t0 + lines[-1][0]
+        done = t0 + p.get("done_ms", lines[-1][0])
+        first_text = p.get("first_text_ms") or text[0][0]
         # one request at a time per client connection: the trace whose first output lies inside the request and whose
         # prompt length matches (the background summary is not traced: max_tokens > 128)
         c = [s for s in srv if t0 <= s["b"][0][0] <= done and abs(s["prompt"] - p["input_tokens"]) <= 8]
@@ -54,24 +55,28 @@ def join(run: Path) -> list[dict]:
             continue
         s = c[0]
         n = sum(b[3] for b in s["b"])
+        client_n = p.get("client_output_tokens")
+        denominator = n if client_n is None else client_n  # old captures only record engine tokens
         first, last = s["b"][0], s["b"][-1]
-        span = done - (t0 + text[0][0])
+        span = done - (t0 + first_text)
         frames = sse.get(p.get("response_id"), [])
         done_frame = next((frame for frame in reversed(frames) if frame[2]), None)
         rows.append({
-            "id": p["id"], "label": p["label"], "prompt": s["prompt"], "n": n, "batches": len(s["b"]),
+            "id": p["id"], "label": p["label"], "prompt": s["prompt"], "n": n, "client_n": client_n,
+            "batches": len(s["b"]),
             "handoffs": len(s["h"]), "merged": s["h"][0][1], "text_chunks": len(text),
-            "ttft": text[0][0], "gen": last[0] - first[0], "ipc1": first[1] - first[0], "detok1": first[4],
-            "lag1": t0 + text[0][0] - first[0], "lagN": done - last[0], "span": span,
+            "ttft": first_text, "gen": last[0] - first[0], "ipc1": first[1] - first[0], "detok1": first[4],
+            "lag1": t0 + first_text - first[0], "lagN": done - last[0], "span": span,
             "sse_done_after_engine_ms": None if not done_frame else done_frame[0] - last[0],
             "sse_done_send_ms": None if not done_frame else done_frame[1] - done_frame[0],
             "sse_done_to_client_ms": None if not done_frame else done - done_frame[0],
-            "tpot": span / (n - 1) if n > 1 else None, "gen_tpot": (last[0] - first[0]) / (n - 1) if n > 1 else None})
+            "tpot": span / (denominator - 1) if denominator > 1 else None,
+            "gen_tpot": (last[0] - first[0]) / (n - 1) if n > 1 else None})
     return rows
 
 
 def table(name: str, rows: list[dict]) -> str:
-    cols = ("prompt", "n", "merged", "text_chunks", "gen", "ipc1", "detok1", "lag1", "lagN", "span", "tpot", "gen_tpot",
+    cols = ("prompt", "n", "client_n", "merged", "text_chunks", "gen", "ipc1", "detok1", "lag1", "lagN", "span", "tpot", "gen_tpot",
             "sse_done_after_engine_ms", "sse_done_send_ms", "sse_done_to_client_ms")
     out = [f"## {name}", "", "| request | phase | " + " | ".join(cols) + " |", "|---|---|" + "---:|" * len(cols)]
     for r in rows:
@@ -80,6 +85,8 @@ def table(name: str, rows: list[dict]) -> str:
             continue
         out.append(f"| {r['id']} | {r['label']} | " + " | ".join(
             "-" if r[c] is None else (f"{r[c]:.2f}" if isinstance(r[c], float) else str(r[c])) for c in cols) + " |")
+    if any(r.get("client_n") is None and "unmatched" not in r for r in rows):
+        out += ["", "Earlier captures estimate TPOT with the last SSE timestamp and engine token count.", ""]
     return "\n".join(out) + "\n"
 
 
