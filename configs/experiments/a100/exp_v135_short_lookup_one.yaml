@@ -1,0 +1,15 @@
+extends: ../../production/submission.yaml
+name: exp-v135-short-lookup-one
+vllm_args:
+  max_num_seqs: 16
+  compilation_config:
+    cudagraph_capture_sizes: [1, 2, 4, 8, 12, 16, 24, 32, 48, 64]
+  speculative_config:
+    method: ngram
+    num_speculative_tokens: 1
+    prompt_lookup_min: 2
+    prompt_lookup_max: 4
+hermes:
+  env:
+    HERMES_PTH_DEC_SPEC: "2"
+    HERMES_PTH_DEC_RAGGED: "1"
