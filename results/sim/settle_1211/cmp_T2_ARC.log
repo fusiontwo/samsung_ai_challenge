@@ -1,0 +1,16 @@
+T2_ARCHIVE 0 makespan 254.6/250.9 worstTTFT 10.51/8.64 worstTPOT 3.61/3.57 joint0.8 42/48 joint0.7 22/30 newfail {'0.8': 6, '0.7': 6} dTTFT+ 7.093 en_sum/5/0 n>0.1x worse/better 6/54
+T2_ARCHIVE 1 makespan 264.6/260.3 worstTTFT 10.92/8.68 worstTPOT 3.14/3.00 joint0.8 36/48 joint0.7 12/30 newfail {'0.8': 6, '0.7': 6} dTTFT+ 7.243 en_sum/5/0 n>0.1x worse/better 6/54
+T2_ARCHIVE 2 makespan 255.0/255.7 worstTTFT 10.37/8.30 worstTPOT 3.35/3.78 joint0.8 37/48 joint0.7 18/30 newfail {'0.8': 6, '0.7': 6} dTTFT+ 7.129 en_sum/5/0 n>0.1x worse/better 6/42
+T2_ARCHIVE 3 makespan 261.2/261.4 worstTTFT 10.64/8.52 worstTPOT 3.33/3.43 joint0.8 36/48 joint0.7 12/30 newfail {'0.8': 6, '0.7': 6} dTTFT+ 7.032 en_sum/5/0 n>0.1x worse/better 6/42
+T2_REORDERED 0 makespan 257.3/259.9 worstTTFT 7.90/8.06 worstTPOT 3.67/3.10 joint0.8 60/56 joint0.7 31/36 newfail {'0.8': 4} dTTFT+ 3.733 en_sum/114/0 n>0.1x worse/better 30/18
+T2_REORDERED 1 makespan 254.0/251.9 worstTTFT 8.11/8.37 worstTPOT 3.23/3.45 joint0.8 54/54 joint0.7 30/30 newfail {'0.7': 6} dTTFT+ 6.116 en_sum/86/0 n>0.1x worse/better 12/36
+T2_REORDERED 2 makespan 250.5/251.0 worstTTFT 8.20/8.24 worstTPOT 3.38/3.38 joint0.8 54/54 joint0.7 28/26 newfail {'0.7': 2} dTTFT+ 0.069 en_sum/134/0 n>0.1x worse/better 0/0
+T2_REORDERED 3 makespan 253.8/256.0 worstTTFT 16.42/7.98 worstTPOT 3.75/3.57 joint0.8 12/60 joint0.7 12/36 newfail {'0.7': 6} dTTFT+ 6.556 en_sum/14/0 n>0.1x worse/better 6/54
+T1 0 makespan 554.5/554.5 worstTTFT 3.55/3.59 worstTPOT 1.99/1.99 joint0.8 60/60 joint0.7 60/60 newfail {} dTTFT+ 0.051 sum/134/0 n>0.1x worse/better 0/0
+T1 1 makespan 554.5/554.5 worstTTFT 3.89/3.93 worstTPOT 2.10/2.09 joint0.8 60/60 joint0.7 60/60 newfail {} dTTFT+ 0.039 sum/32/0 n>0.1x worse/better 0/0
+T1 2 makespan 554.5/554.5 worstTTFT 3.85/3.90 worstTPOT 2.02/2.02 joint0.8 60/60 joint0.7 60/60 newfail {} dTTFT+ 0.049 sum/32/0 n>0.1x worse/better 0/0
+T1 3 makespan 554.5/554.5 worstTTFT 3.97/4.03 worstTPOT 1.96/1.96 joint0.8 60/60 joint0.7 60/60 newfail {} dTTFT+ 0.056 sum/32/0 n>0.1x worse/better 0/0
+T5 0 makespan 76.7/76.5 worstTTFT 6.91/6.89 worstTPOT 3.25/3.21 joint0.8 60/60 joint0.7 60/60 newfail {} dTTFT+ 0.101 blank/134/1 n>0.1x worse/better 1/1
+T5 1 makespan 75.6/75.8 worstTTFT 6.49/6.52 worstTPOT 3.44/3.44 joint0.8 60/60 joint0.7 60/60 newfail {} dTTFT+ 0.194 next/134/1 n>0.1x worse/better 11/3
+T5 2 makespan 75.5/75.4 worstTTFT 6.43/6.42 worstTPOT 3.18/3.19 joint0.8 60/60 joint0.7 60/60 newfail {} dTTFT+ 0.124 next/65/2 n>0.1x worse/better 2/8
+T5 3 makespan 82.5/82.7 worstTTFT 6.80/6.82 worstTPOT 3.51/3.52 joint0.8 60/60 joint0.7 60/60 newfail {} dTTFT+ 0.308 next/32/5 n>0.1x worse/better 1/0
