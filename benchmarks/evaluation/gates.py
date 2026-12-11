@@ -9,6 +9,7 @@ Metric conventions (docs/evaluation_protocol.md):
   * ref_score == 0 and cand_score == 0 -> ratio 1.0 (nothing to lose); ref_score == 0 and cand_score > 0 -> 1.0.
   * a failed candidate request (error) -> ratio 0 and an error; failed requests are never dropped from denominators.
 - mean ratio = mean(cand scores) / mean(ref scores) (the rule compares workload means), mean(ref)==0 -> 1.0.
+  A reference request that failed (error / no score) has no baseline: both accuracy checks fail.
 - SLO proxy: per-request TTFT/TPOT thresholds = slo_factor x the *reference single-run* value of that request
   (official rule: 10x single-run). TPOT undefined (<=1 output token) -> not checked for that request.
   If no single-run reference is given, SLO is reported as UNKNOWN, never as PASS.
@@ -90,6 +91,9 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
     extra_errors = [i for i in extra if cand["reqs"][i]["error"]]
     n_errors = len(errors) + len(missing) + len(extra_errors)
     other_prompt = sorted(set(other_prompts(cand, ref)) | set(other_prompts(cand, single) if single else ()))
+    # a reference request that failed has NO baseline score; counting it as 0 would make its ratio 1.0 and lower the
+    # mean denominator, so both accuracy checks fail instead (the reference must be rerun)
+    ref_failed = [i for i in ids if ref["reqs"][i]["error"] or ref["reqs"][i]["score"] is None]
     ratios = {i: (0.0 if (i in missing or i in errors) else ratio(cand["reqs"][i]["score"], ref["reqs"][i]["score"]))
               for i in ids}
     c_scores = [0.0 if (i in missing or i in errors) else (cand["reqs"][i]["score"] or 0.0) for i in ids]
@@ -132,8 +136,8 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
     checks = {
         "errors": n_errors == 0,
         "request_set": not extra and not other_prompt,
-        "mean_accuracy": mean_ratio >= th["mean_ratio"],
-        "min_accuracy": worst[1] >= th["min_ratio"],
+        "mean_accuracy": not ref_failed and mean_ratio >= th["mean_ratio"],
+        "min_accuracy": not ref_failed and worst[1] >= th["min_ratio"],
         "slo": slo["status"] == "PASS",
         "memory": peak is not None and peak <= th["mem_cap_gib"],
     }
@@ -141,6 +145,7 @@ def evaluate(cand: dict, ref: dict, single: dict | None, th: dict) -> dict:
     return {"candidate": cand["dir"], "reference": ref["dir"], "single_run": single["dir"] if single else None,
             "thresholds": th, "req_throughput": s["req_throughput"], "output_tok_throughput": s["output_tok_throughput"],
             "num_errors": n_errors, "extra_in_candidate": extra, "other_prompt_ids": other_prompt,
+            "reference_failures": ref_failed,
             "mean_ratio": round(mean_ratio, 4),
             "min_ratio": round(worst[1], 4), "min_ratio_id": worst[0], "peak_gpu_GiB": peak,
             # informational only (the memory check uses peak_gpu_GiB): device peak outside foreign-memory events

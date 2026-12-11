@@ -123,3 +123,14 @@ def test_same_id_other_prompt_is_not_a_comparison(tmp_path):
     assert not r["checks"]["request_set"] and r["other_prompt_ids"] == ["k/0/0"]
     # no counts on one side (older files): not comparable, not a finding
     assert evaluate(run(tmp_path, "c3", [0.5, 0.4], peak=20.0), ref, single, OFFICIAL)["checks"]["request_set"]
+
+
+def test_a_failed_reference_request_is_not_a_zero_baseline(tmp_path):
+    """A reference request that failed has no baseline score. Counting it as 0 made its candidate ratio 1.0 and
+    lowered the mean denominator (a candidate scoring 0 there passed both accuracy rules)."""
+    ref = run(tmp_path, "ref", [0.5, 0.4], errors={1})
+    single = run(tmp_path, "single", [0.5, 0.4])
+    r = evaluate(run(tmp_path, "cand", [0.5, 0.0], peak=20.0), ref, single, OFFICIAL)
+    assert r["reference_failures"] == ["k/1/0"] and r["verdict"] == "INVALID"
+    assert not r["checks"]["mean_accuracy"] and not r["checks"]["min_accuracy"]
+    assert evaluate(run(tmp_path, "ok", [0.5, 0.4], peak=20.0), single, single, OFFICIAL)["reference_failures"] == []

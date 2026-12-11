@@ -357,3 +357,14 @@ def test_session_matrix_tables(tmp_path):
     assert "TPOT of tiny answers not checked" in slo_matrix.safety_md(rows, excl_tiny=True)
     wide = slo_matrix.md(rows).splitlines()                              # the earlier table is still there
     assert wide[0].startswith("| Version | Hardware | Workload | Run | Reference | Raw QPS |") and len(wide) == 6
+
+
+def test_accuracy_with_a_failed_reference_request_never_passes(tmp_path):
+    ref = _run(tmp_path, "acc", REF_COLD)
+    rows = [json.loads(x) for x in (ref / "requests.jsonl").read_text().splitlines()]
+    rows[1].update(error="HTTP 500", score=None)
+    (ref / "requests.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    cand = gates.load_run(_run(tmp_path, "cand", {**REF_COLD, "en_sum_next/1/0": (10.0, 12.0, 30, 0.0)}))
+    a = slo_eval.accuracy(cand, gates.load_run(ref))
+    assert a["reference_failures"] == ["en_sum_next/1/0"]
+    assert a["official_pass"] is False and a["internal_pass"] is False

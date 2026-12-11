@@ -285,7 +285,8 @@ def against(cand: dict, ref: dict, factor: float = OFFICIAL_FACTOR, internal: fl
 
 def accuracy(cand: dict, ref: dict) -> dict:
     """Official reading: mean(candidate scores) / mean(baseline scores) >= 0.95 and every request >= 0.60 of its
-    baseline score. A baseline score of 0 cannot be undercut (ratio 1); how the evaluator treats it is not published."""
+    baseline score. A baseline score of 0 cannot be undercut (ratio 1); how the evaluator treats it is not published.
+    A baseline request that failed has no score: neither pass is possible (`reference_failures`)."""
     ids = list(ref["reqs"])
     c = [0.0 if (i not in cand["reqs"] or cand["reqs"][i].get("error")) else (cand["reqs"][i].get("score") or 0.0)
          for i in ids]
@@ -294,10 +295,12 @@ def accuracy(cand: dict, ref: dict) -> dict:
     per = {i: (0.0 if (i not in cand["reqs"] or cand["reqs"][i].get("error")) else gates.ratio(cs, rs))
            for i, cs, rs in zip(ids, c, r)}
     worst = min(per.items(), key=lambda kv: kv[1])
+    # a failed baseline request has no score at all (not a score of 0): no accuracy verdict can pass
+    failed = [i for i in ids if ref["reqs"][i].get("error") or ref["reqs"][i].get("score") is None]
     return {"mean_ratio": round(mean_ratio, 4), "min_ratio": round(worst[1], 4), "min_ratio_id": worst[0],
-            "official_pass": mean_ratio >= 0.95 and worst[1] >= 0.60,
-            "internal_pass": mean_ratio >= 0.98 and worst[1] >= 0.80,
-            "zero_baseline_requests": sum(1 for x in r if x == 0)}
+            "official_pass": not failed and mean_ratio >= 0.95 and worst[1] >= 0.60,
+            "internal_pass": not failed and mean_ratio >= 0.98 and worst[1] >= 0.80,
+            "zero_baseline_requests": sum(1 for x in r if x == 0), "reference_failures": failed}
 
 
 def peak_memory(run: dict):
