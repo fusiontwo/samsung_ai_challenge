@@ -80,16 +80,20 @@ if ok_in_ledger release-holdout-ref; then
   checked measure release-holdout release-holdout-ref "$H10" --warm
 fi
 
+if [[ ${HERMES_FINAL_REMAINDER:-0} == 0 ]]; then
+  checked measure release-returning release-ref "stress:--scenario t5-interleave" --warm
+  checked measure release-burst-repeat release-ref "stress:--scenario t2-burst" --warm
+fi
+
+# The overload candidate can run long after its last scheduled arrival. Finish
+# the bounded burst and sibling evidence before starting it in a full suite.
 NR="stress:--scenario t8-overload"
 checked reference release-no-reuse-ref "$NR --arrival closed --concurrency 1"
 if ok_in_ledger release-no-reuse-ref; then
   checked measure release-no-reuse release-no-reuse-ref "$NR" --warm
 fi
 
-if [[ ${HERMES_FINAL_REMAINDER:-0} == 0 ]]; then
-  checked measure release-returning release-ref "stress:--scenario t5-interleave" --warm
-  checked measure release-burst-repeat release-ref "stress:--scenario t2-burst" --warm
-else
+if [[ ${HERMES_FINAL_REMAINDER:-0} != 0 ]]; then
   irun release-burst "$CAND" "stress:--scenario t2-burst" --warm
   if ok_in_ledger release-burst && reference release-ref single; then
     gate release-burst release-ref || suite_failed=1
