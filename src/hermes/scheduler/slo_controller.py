@@ -215,6 +215,20 @@ PARITY_DUTY = os.environ.get("HERMES_SLO_PARITY_DUTY", "1") == "1"
 # a long step is no longer overlapped with the previous one (a few ms per >= DEFER_S step).
 DEFER_S = float(os.environ.get("HERMES_SLO_DEFER_S", "0"))
 
+# S14 burst settle (2026-12-11 evening; default off). A100 80GB PCIe, rc6 T2 (results/a100pod/20261211-rc6-final/
+# release-burst): the first request of the 60-request burst that became visible (book 5, 144,726 tokens, cold
+# reference TTFT 21.5 s) found the engine idle, so its prefill started before the rest of the burst had been tokenized
+# (54 of 60 were waiting 2.0 s later). EDF orders only requests that have not started, so book 5 ran first (TTFT
+# 0.95x) and every book with a nearer bound waited ~20 s longer; book 147 (16.5 s reference) ended at 8.27x. With
+# SETTLE_QUIET_S > 0, an IDLE engine (nothing running) does not start new work while requests are still becoming
+# visible: it waits until no new request has appeared for SETTLE_QUIET_S, at most SETTLE_MAX_S after the oldest
+# waiting request became visible, so EDF sees the burst. An isolated arrival pays SETTLE_QUIET_S once; a busy engine
+# is never held. Empty steps, as S9 and the I-18 idle wait already produce. Scheduling only.
+SETTLE_QUIET_S = float(os.environ.get("HERMES_SLO_SETTLE_QUIET_S", "0"))
+SETTLE_MAX_S = float(os.environ.get("HERMES_SLO_SETTLE_MAX_S", "2.5"))
+# only a long cold prefill is held back (a cached follow-up or a short prompt costs little GPU time when it goes first)
+SETTLE_MIN_TOKENS = int(os.environ.get("HERMES_SLO_SETTLE_MIN_TOKENS", "32768"))
+
 STATS = collections.Counter()
 
 
@@ -369,6 +383,7 @@ class _State:
         self.oc_idle_t0 = None                      # I-18: first step a prefill could not advance with no decode
         self.bank_run = 0            # consecutive banking (decode-only) steps, I-19
         self.shed_shared: dict = {}  # S11: (request id, document leader id) -> shared prefix tokens
+        self.seen: dict[str, float] = {}             # S14: request id -> monotonic time it was first waiting
 
     def inflight_end(self, now):
         if not self.pending:
@@ -384,6 +399,35 @@ class _State:
         if not self.pending:
             return 0.0
         return max(0.0, max(self.pending[0][1], self.last_update) + sum(p[3] for p in self.pending) - now)
+
+
+def settle_note(st: _State, sched, now) -> None:
+    """S14: remember when each waiting request was first seen by the scheduler (frontend done)."""
+    seen = st.seen
+    for r in itertools.islice(sched.waiting, WINDOW):
+        if r.request_id not in seen:
+            seen[r.request_id] = now
+    if len(seen) > 4 * WINDOW + 256:
+        live = {r.request_id for r in sched.waiting} | {r.request_id for r in sched.running}
+        for k in [k for k in seen if k not in live]:
+            del seen[k]
+
+
+def settle_hold(st: _State, sched, now) -> bool:
+    """S14: True when the engine is idle and the waiting set is still growing (see SETTLE_QUIET_S)."""
+    if sched.running or not sched.waiting:
+        return False
+    head = list(itertools.islice(sched.waiting, WINDOW))
+    times = [st.seen.get(r.request_id, now) for r in head]
+    if now - min(times) >= SETTLE_MAX_S or now - max(times) >= SETTLE_QUIET_S:
+        return False
+    if EDF:
+        edf_reorder(st, sched, now, time.time())
+        head = list(itertools.islice(sched.waiting, 1))
+    # the request the stock scheduler would start now (EDF / cache-aware order already applied): hold only when it
+    # would commit the GPU to a long cold prefill
+    r = head[0]
+    return r.num_prompt_tokens - expected_hit(sched, r) >= SETTLE_MIN_TOKENS
 
 
 def defer_next_step(st: _State, now) -> bool:
@@ -1170,9 +1214,21 @@ def install() -> None:
         st = state(self)
         now = time.monotonic()
         _DEC_TOK[0] = 1 + int(getattr(self, "num_spec_tokens", 0) or 0)
-        if DEFER_S > 0 and not st.failed:
+        settle = False
+        if SETTLE_QUIET_S > 0 and not st.failed:
             try:
-                defer = defer_next_step(st, now)
+                settle_note(st, self, now)
+                settle = settle_hold(st, self, now)
+            except Exception as e:  # noqa: BLE001
+                settle = False
+                if not STATS["settle_errors"]:
+                    _log(f"settle check error (ignored): {type(e).__name__}: {e}")
+                STATS["settle_errors"] += 1
+            if settle:
+                STATS["settle_steps"] += 1
+        if (DEFER_S > 0 or settle) and not st.failed:
+            try:
+                defer = settle or defer_next_step(st, now)
             except Exception as e:  # noqa: BLE001
                 defer = False
                 if not STATS["defer_errors"]:
@@ -1336,4 +1392,5 @@ def install() -> None:
          f"kappa_parity={KAPPA_PARITY}, parity_gain={PARITY_GAIN}, parity_duty={PARITY_DUTY}, defer={DEFER_S}, "
          f"dec_ref_q={DEC_REF_Q}, sprint_guard_next={SPRINT_GUARD_NEXT}, edf_shed={EDF_SHED}, "
          f"shed_factor={SHED_FACTOR}, shed_max_wait={SHED_MAX_WAIT_S}, shed_slack={SHED_SLACK}, ref_dec0={REF_DEC0}, ref_dec_ctx={REF_DEC_CTX}, "
-         f"own_cal0={OWN_CAL0}, own_cal_ctx={OWN_CAL_CTX}, ref_pf_ratio={REF_PF_RATIO}, ref_abs={REF_ABS})")
+         f"own_cal0={OWN_CAL0}, own_cal_ctx={OWN_CAL_CTX}, ref_pf_ratio={REF_PF_RATIO}, ref_abs={REF_ABS}, "
+         f"settle_quiet={SETTLE_QUIET_S}, settle_max={SETTLE_MAX_S}, settle_min_tokens={SETTLE_MIN_TOKENS})")

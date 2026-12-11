@@ -52,7 +52,7 @@
 # Functional evidence only (dev GPU RTX 5080, CUDA-graph mode, image without a source mount): EXP-070 / 071 / 072.
 # v1.3.0's A100 measurements (W03 0.2499 / 0.2529 / 0.2482 QPS, official sample 0.1082) are NOT measurements of
 # this config: its TPOT pacing is tighter (MODEL: about -4% QPS on the W03 burst).
-name: v1.3.5-rc6-lookup
+name: v1.3.5-rc7-settle
 vllm_args:
   dtype: bfloat16                 # weights stay BF16 (rule)
   language_model_only: true
@@ -109,6 +109,9 @@ hermes:
     HERMES_SLO_DEC_REF_Q: "0.25"       # S10: TPOT target from the lower quartile of the decode-only steps
     HERMES_SLO_EDF_SHED: "1"           # S11: overload order (Moore-Hodgson); identical to EDF while every bound is reachable
     HERMES_SLO_SHED_SLACK: "0.03"      # S13: a document is moved back only beyond 1.03x its bound (rc8: 0)
+    HERMES_SLO_SETTLE_QUIET_S: "0.3"   # S14 (rc7): an idle engine waits until a burst has settled (no new request for
+    HERMES_SLO_SETTLE_MAX_S: "2.5"     #   0.3 s, at most 2.5 s) before a long cold prefill (>= 32K uncached tokens)
+    HERMES_SLO_SETTLE_MIN_TOKENS: "32768"  # starts, so EDF orders the burst. ctrl_sim (MODEL): T2 worst 9.1-9.6x -> 7.3-7.6x
     HERMES_SLO_SPRINT: "128"        # whole short answer (was 32 tokens / 1.0 s)
     HERMES_SLO_SPRINT_T: "2.5"
     HERMES_KERNEL_WARM: "1"

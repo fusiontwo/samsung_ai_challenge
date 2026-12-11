@@ -1348,3 +1348,52 @@ def test_decode_rows_take_one_plus_k_budget_tokens_with_speculative_decoding(mon
     assert slo.dec_budget(rows) == 3
     monkeypatch.setattr(slo, "_DEC_TOK", [3])                        # k = 2 draft tokens
     assert slo.dec_budget(rows) == 9 and slo.dec_budget([]) == 0
+
+
+def _settle_world(monkeypatch, reqs, running=()):
+    monkeypatch.setattr(slo, "SETTLE_QUIET_S", 0.3)
+    monkeypatch.setattr(slo, "SETTLE_MAX_S", 2.5)
+    monkeypatch.setattr(slo, "SETTLE_MIN_TOKENS", 32_768)
+    monkeypatch.setattr(slo, "EDF_SHED", False)
+    monkeypatch.setattr(slo, "EDF_FACTOR", 10.0)
+    monkeypatch.setattr(slo, "expected_hit", lambda sched, r: getattr(r, "hit", 0))
+    st = slo._State()
+    st.model = types.SimpleNamespace(prefill_time=lambda start, n, b: n / 1000.0)
+    sched = types.SimpleNamespace(waiting=_WQ(reqs), running=list(running), max_num_scheduled_tokens=8192,
+                                  hash_block_size=1000, kv_cache_manager=None)
+    return st, sched
+
+
+def test_settle_holds_an_idle_engine_while_a_burst_is_still_arriving(monkeypatch):
+    """S14: a long cold prefill does not start on an idle engine while requests are still becoming visible; once the
+    burst has settled EDF has ordered it (the short document goes first) and the hold ends."""
+    long_doc, short_doc = _doc("long", 144_000, 1440), _doc("short", 71_000, 710)
+    st, sched = _settle_world(monkeypatch, [long_doc])
+    slo.settle_note(st, sched, 10.0)
+    assert slo.settle_hold(st, sched, 10.0)                     # first request visible: wait for the burst
+    sched.waiting.append(short_doc)
+    slo.settle_note(st, sched, 10.2)
+    assert slo.settle_hold(st, sched, 10.2)                     # still arriving
+    assert sched.waiting[0].request_id == "short"               # EDF already put the nearer bound first
+    assert not slo.settle_hold(st, sched, 10.55)                # quiet for 0.35 s: start
+
+
+def test_settle_is_bounded_and_never_holds_a_busy_engine_or_a_short_head(monkeypatch):
+    st, sched = _settle_world(monkeypatch, [_doc("a", 100_000, 1000)])
+    for i in range(30):                                         # a request appears every 0.1 s for 3 s
+        sched.waiting.append(_doc(f"x{i}", 100_000 + i, 1000 + i))
+        slo.settle_note(st, sched, 10.0 + 0.1 * i)
+    assert not slo.settle_hold(st, sched, 12.95)                # SETTLE_MAX_S after the first: no more waiting
+    st, sched = _settle_world(monkeypatch, [_doc("a", 100_000, 1000)], running=[object()])
+    slo.settle_note(st, sched, 10.0)
+    assert not slo.settle_hold(st, sched, 10.0)                 # busy engine: never held
+    cached = _doc("c", 100_000, 1000)
+    cached.hit = 90_000                                         # 10K tokens left to compute
+    st, sched = _settle_world(monkeypatch, [cached])
+    slo.settle_note(st, sched, 10.0)
+    assert not slo.settle_hold(st, sched, 10.0)                 # short head: start at once
+    monkeypatch.setattr(slo, "SETTLE_QUIET_S", 0.0)
+    st, sched = _settle_world(monkeypatch, [_doc("a", 100_000, 1000)])
+    monkeypatch.setattr(slo, "SETTLE_QUIET_S", 0.0)
+    slo.settle_note(st, sched, 10.0)
+    assert not slo.settle_hold(st, sched, 10.0)                 # off

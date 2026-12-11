@@ -1324,6 +1324,14 @@ class Sim:
                     # everything is blocked on a timer (restore) or an arrival: skip the idle spinning
                     nxt = [r.restore_at for r in sch.waiting if r.restore_at is not None and r.restore_at > t]
                     nxt += [pending[0].ready_at] if pending else []
+                    if slo.SETTLE_QUIET_S > 0 and sch.waiting:
+                        # S14 holds an idle engine on a timer, re-checked by the engine loop (vLLM spins): wake when
+                        # the quiet window or the settle limit of the waiting set ends, whichever is first
+                        st = getattr(sch, "_hermes_slo_state", None)
+                        seen = [st.seen.get(r.request_id) for r in sch.waiting] if st is not None else []
+                        seen = [x for x in seen if x is not None]
+                        if seen:
+                            nxt.append(min(max(seen) + slo.SETTLE_QUIET_S, min(seen) + slo.SETTLE_MAX_S) + 1e-6)
                     if nxt:
                         t = max(t, min(nxt))
             if t - progress_t > 600.0 or t > self.cfg.max_sim_s:
