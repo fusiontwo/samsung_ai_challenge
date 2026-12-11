@@ -609,7 +609,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/prewarm.py:136",
+     "at": "src/hermes/server/prewarm.py:139",
      "in": "_jit_prewarm_serve"
     }
    ],
@@ -1065,11 +1065,11 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/prewarm.py:55",
+     "at": "src/hermes/server/prewarm.py:57",
      "in": "_jit_prewarm"
     },
     {
-     "at": "src/hermes/server/prewarm.py:136",
+     "at": "src/hermes/server/prewarm.py:139",
      "in": "_jit_prewarm_serve"
     }
    ],
@@ -1094,7 +1094,7 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/prewarm.py:137",
+     "at": "src/hermes/server/prewarm.py:140",
      "in": "_jit_prewarm_serve"
     },
     {
@@ -2071,13 +2071,13 @@
    "kind": "launcher",
    "reads": [
     {
-     "at": "src/hermes/server/resources.py:135",
+     "at": "src/hermes/server/resources.py:136",
      "in": "device_used_before_us",
      "default": "0",
      "parser": "int(os.environ.get('HERMES_NVML_INDEX', '0'))"
     },
     {
-     "at": "src/hermes/server/resources.py:119",
+     "at": "src/hermes/server/resources.py:120",
      "in": "nvml_total_bytes",
      "default": "0",
      "parser": "int(os.environ.get('HERMES_NVML_INDEX', '0'))"
@@ -2252,7 +2252,7 @@
    "kind": "launcher",
    "reads": [
     {
-     "at": "src/hermes/server/prewarm.py:133",
+     "at": "src/hermes/server/prewarm.py:136",
      "in": "_jit_prewarm_serve",
      "default": "18731",
      "parser": "int(env.get('HERMES_PREWARM_PORT', '18731'))"

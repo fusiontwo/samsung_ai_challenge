@@ -29,7 +29,7 @@ from hermes.server.resources import (GiB, _read_int, device_used_before_us, host
                                      host_memory_bytes, memory_plan, nvml_total_bytes)
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=os.environ.get("HERMES_CONFIG", "/opt/hermes/configs/production/submission.yaml"))
     ap.add_argument("--dry-run", action="store_true", help="print the command and exit (no GPU needed)")

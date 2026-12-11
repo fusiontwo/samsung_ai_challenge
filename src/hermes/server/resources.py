@@ -52,7 +52,7 @@ def memory_plan(cfg: dict) -> dict:
             "gpu_memory_utilization": round(util - 0.0005, 3)}
 
 
-def _read_int(path):
+def _read_int(path: str) -> int | None:
     try:
         v = open(path).read().strip().split()[0]
         return None if v in ("max", "") else int(v)
@@ -60,7 +60,8 @@ def _read_int(path):
         return None
 
 
-def host_memory_bytes(cgroup_root="/sys/fs/cgroup", meminfo="/proc/meminfo", shm_path="/dev/shm") -> dict:
+def host_memory_bytes(cgroup_root: str = "/sys/fs/cgroup", meminfo: str = "/proc/meminfo",
+                      shm_path: str = "/dev/shm") -> dict:
     """Memory this container may still use: min(cgroup limit - cgroup usage, MemAvailable). None = unknown."""
     lim = _read_int(f"{cgroup_root}/memory.max") or _read_int(f"{cgroup_root}/memory/memory.limit_in_bytes")
     use = _read_int(f"{cgroup_root}/memory.current") or _read_int(f"{cgroup_root}/memory/memory.usage_in_bytes") or 0

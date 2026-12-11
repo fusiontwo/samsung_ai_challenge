@@ -23,7 +23,7 @@ SPEC_METHODS_ALLOWED = {
 }
 
 
-def check_speculative(sc) -> list[str]:
+def check_speculative(sc: object) -> list[str]:
     if not isinstance(sc, dict):
         return ["speculative_config: must be a mapping with an allowed method"]
     errs = []

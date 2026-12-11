@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from hermes.server.resources import device_used_before_us
 
 
-def _jit_caches_empty(env) -> bool:
+def _jit_caches_empty(env: Mapping[str, str]) -> bool:
     d = Path(env.get("TRITON_CACHE_DIR") or Path(env.get("HOME", str(Path.home()))) / ".triton" / "cache")
     try:
         return not any(d.iterdir())
@@ -20,7 +22,7 @@ def _jit_caches_empty(env) -> bool:
         return False
 
 
-def _jit_prewarm_marker(env, cfg) -> Path:
+def _jit_prewarm_marker(env: Mapping[str, str], cfg: dict) -> Path:
     """Marker written by the prewarm engine after a successful profiling pass of this exact build (config incl. the
     feature env, hermes and vLLM versions) into the Triton cache dir; its absence means the server's kernels may not
     be in the cache, whatever else the cache holds."""
@@ -38,7 +40,7 @@ def _jit_prewarm_marker(env, cfg) -> Path:
     return d / (".hermes_prewarm_" + key[:16])
 
 
-def _jit_prewarm(cmd, env, timeout_s: float) -> None:
+def _jit_prewarm(cmd: list[str], env: Mapping[str, str], timeout_s: float) -> None:
     """Fresh container (empty Triton cache): the first vLLM start compiles its kernels inside the memory profiling
     pass and then reports ~2.2 GiB more consumed memory (A100 2026-12-09, v1.0.5 and v1.2.0: 17.2-17.5 vs 15.0-15.3
     GiB), which leaves less KV than one 262144-token request needs, and the start fails. So a fresh container runs
@@ -69,7 +71,7 @@ def _jit_prewarm(cmd, env, timeout_s: float) -> None:
     print("[hermes] jit prewarm: done in %.0f s (rc %s)" % (time.time() - t0, rc), flush=True)
 
 
-def _http_json(url: str, body: dict | None = None, timeout: float = 600.0):
+def _http_json(url: str, body: dict | None = None, timeout: float = 600.0) -> tuple[int, Any]:
     import urllib.request
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"} if data else {})
@@ -86,7 +88,7 @@ def _prewarm_text(n_words: int, seed: int) -> str:
     return " ".join(rnd.choice(vocab) for _ in range(n_words))
 
 
-def _prewarm_requests(base: str, model: str, long_words: int = 40000) -> list:
+def _prewarm_requests(base: str, model: str, long_words: int = 40000) -> list[tuple[str, bool, Any]]:
     """Drive the real serving paths once so every kernel they JIT-compile lands in the on-disk caches: a long
     multi-chunk prefill while a short request decodes (mixed steps), a prefix hit on it with a new suffix (block-aligned
     recompute + hybrid-state reuse), a burst of short requests (decode batches). Returns [(name, ok, detail)]."""
@@ -119,7 +121,8 @@ def _prewarm_requests(base: str, model: str, long_words: int = 40000) -> list:
     return res
 
 
-def _jit_prewarm_serve(cmd, env, marker: Path, timeout_s: float, max_model_len: int = 262144) -> None:
+def _jit_prewarm_serve(cmd: list[str], env: Mapping[str, str], marker: Path, timeout_s: float,
+                       max_model_len: int = 262144) -> None:
     """Second prewarm phase (`jit_prewarm_mode: full`). The profiling-pass prewarm leaves kernels that are first
     compiled while serving (A100 2026-12-09, every run: _merge_kernel and kernel_unified_attention on the first long
     prefill chunk, _fused_gdn_gated_rms_norm_kernel on a later mixed step); in a fresh container each is a multi-second
