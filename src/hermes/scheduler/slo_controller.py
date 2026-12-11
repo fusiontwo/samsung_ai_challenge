@@ -384,6 +384,7 @@ class _State:
         self.bank_run = 0            # consecutive banking (decode-only) steps, I-19
         self.shed_shared: dict = {}  # S11: (request id, document leader id) -> shared prefix tokens
         self.seen: dict[str, float] = {}             # S14: request id -> monotonic time it was first waiting
+        self.settle_t0 = None                        # S14: start of the current idle period with waiting work
 
     def inflight_end(self, now):
         if not self.pending:
@@ -416,10 +417,13 @@ def settle_note(st: _State, sched, now) -> None:
 def settle_hold(st: _State, sched, now) -> bool:
     """S14: True when the engine is idle and the waiting set is still growing (see SETTLE_QUIET_S)."""
     if sched.running or not sched.waiting:
+        st.settle_t0 = None
         return False
     head = list(itertools.islice(sched.waiting, WINDOW))
     times = [st.seen.get(r.request_id, now) for r in head]
-    if now - min(times) >= SETTLE_MAX_S or now - max(times) >= SETTLE_QUIET_S:
+    if st.settle_t0 is None:
+        st.settle_t0 = min(times)               # the idle period with waiting work began (bound for this hold)
+    if now - min(st.settle_t0, min(times)) >= SETTLE_MAX_S or now - max(times) >= SETTLE_QUIET_S:
         return False
     if EDF:
         edf_reorder(st, sched, now, time.time())

@@ -1397,3 +1397,15 @@ def test_settle_is_bounded_and_never_holds_a_busy_engine_or_a_short_head(monkeyp
     monkeypatch.setattr(slo, "SETTLE_QUIET_S", 0.0)
     slo.settle_note(st, sched, 10.0)
     assert not slo.settle_hold(st, sched, 10.0)                 # off
+
+
+def test_settle_bound_holds_when_new_requests_take_the_head(monkeypatch):
+    """The SETTLE_MAX_S bound counts from the start of the idle period, not from the oldest request at the head."""
+    st, sched = _settle_world(monkeypatch, [_doc("a", 100_000, 5000)])
+    slo.settle_note(st, sched, 10.0)
+    assert slo.settle_hold(st, sched, 10.0)
+    for i in range(80):                                         # nearer bounds keep arriving and go to the head
+        sched.waiting.append(_doc(f"n{i}", 100_000, 100 - i))
+        slo.settle_note(st, sched, 10.0 + 0.05 * i)
+        held = slo.settle_hold(st, sched, 10.0 + 0.05 * i)
+        assert held == (0.05 * i < 2.5)
