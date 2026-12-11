@@ -22,6 +22,37 @@ def read_server(run):
     return records
 
 
+def server_tail(client, events, api_events, frames):
+    """Partition first text through completion using the final token's ordered handoffs."""
+    if not events or not api_events or not frames:
+        return None
+    engine, api, frame = events[-1], api_events[-1], frames[-1]
+    if engine['engine_output_ns'] != api['engine_output_ns'] or not frame[3]:
+        return None
+    ipc_out, ipc_in = engine.get('ipc_out_ns'), api['ipc_receive_ns']
+    checkpoints = [
+        ('engine_token_pending_ms', engine['engine_output_ns']),
+        ('engine_to_ipc_send_ms', ipc_out[-1] if ipc_out else None),
+        ('ipc_delivery_and_decode_ms', ipc_in[-1] if ipc_in else None),
+        ('api_process_ms', api['processor_ns'][-1]),
+        ('api_to_done_frame_ms', frame[1]),
+        ('asgi_send_ms', frame[2]),
+        ('socket_and_client_eof_ms', client['eof_ns']),
+        ('eof_to_completion_ms', client['done_ns']),
+    ]
+    first = client['first_text_ns']
+    if first is None or any(stamp is None for _, stamp in checkpoints):
+        return None
+    result = {}
+    prev = first
+    for key, stamp in checkpoints:
+        # A receiver can start before the sender's call returns. Assign any overlap once.
+        end = max(prev, stamp)
+        result[key] = milliseconds(end, prev)
+        prev = end
+    return result
+
+
 def report(run):
     server = read_server(run)
     output = []
@@ -33,7 +64,9 @@ def report(run):
         row = {"id": client["id"], "phase": client["label"], "response_id": id_,
                "client_output_tokens": n, "ttft_ms": milliseconds(first, client["sent_ns"]),
                "client_span_ms": span, "tpot_ms": span / (n - 1) if span is not None and n > 1 else None,
-               "client_eof_to_done_ms": milliseconds(done, client["eof_ns"])}
+               "client_eof_to_done_ms": milliseconds(done, client["eof_ns"]),
+               "client_chunk_count": len(client["lines"]),
+               "background_running": client.get("background_running")}
         if id_:
             cores = [r for k, r in server["core"].items() if k == id_ or k.startswith(id_ + "-")]
             apis = [r for k, r in server["api"].items() if k == id_ or k.startswith(id_ + "-")]
@@ -51,6 +84,8 @@ def report(run):
                 row["sse_frames"] = frames
                 row["last_asgi_send_ms"] = milliseconds(frames[-1][2], frames[-1][1])
                 row["last_asgi_to_client_eof_ms"] = milliseconds(client["eof_ns"], frames[-1][2])
+                row["after_first_text_ms"] = server_tail(client, row.get("core_events"),
+                                                        row.get("api_events"), frames)
         output.append(row)
     return output
 
