@@ -782,16 +782,16 @@
    "kind": "switch",
    "reads": [
     {
-     "at": "src/hermes/engine/host_embeddings.py:87",
-     "in": "_patch_mtp_embed_on_cpu.embed_input_ids",
-     "default": "0",
-     "parser": "so is None and 'so' not in _HOST_EMBED and (os.environ.get('HERMES_EMB_SO', '0') == '1')"
-    },
-    {
      "at": "src/hermes/engine/host_embeddings.py:159",
      "in": "_patch_embed_class.load_weights",
      "default": "0",
      "parser": "os.environ.get('HERMES_EMB_SO', '0') == '1'"
+    },
+    {
+     "at": "src/hermes/engine/host_embeddings.py:87",
+     "in": "_patch_mtp_embed_on_cpu.embed_input_ids",
+     "default": "0",
+     "parser": "so is None and 'so' not in _HOST_EMBED and (os.environ.get('HERMES_EMB_SO', '0') == '1')"
     }
    ],
    "sets": [],
@@ -1051,16 +1051,16 @@
    "kind": "launcher",
    "reads": [
     {
-     "at": "src/hermes/engine/vllm_plugin.py:78",
-     "in": "register",
-     "default": null,
-     "parser": "os.environ.get('HERMES_JIT_PREWARM') == '1'"
-    },
-    {
      "at": "src/hermes/server/launch.py:46",
      "in": "main",
      "default": null,
      "parser": "not args.dry_run and h0.get('jit_prewarm') and (not os.environ.get('HERMES_JIT_PREWARM')) and (_jit_caches_empty(os.environ) or not marker.exists())"
+    },
+    {
+     "at": "src/hermes/engine/vllm_plugin.py:78",
+     "in": "register",
+     "default": null,
+     "parser": "os.environ.get('HERMES_JIT_PREWARM') == '1'"
     }
    ],
    "sets": [
@@ -1094,12 +1094,12 @@
    ],
    "sets": [
     {
-     "at": "src/hermes/server/launch.py:55",
-     "in": "main"
-    },
-    {
      "at": "src/hermes/server/prewarm.py:137",
      "in": "_jit_prewarm_serve"
+    },
+    {
+     "at": "src/hermes/server/launch.py:55",
+     "in": "main"
     }
    ],
    "mentions": [],
@@ -1154,16 +1154,16 @@
    "kind": "switch",
    "reads": [
     {
-     "at": "src/hermes/engine/vllm_plugin.py:145",
-     "in": "register",
-     "default": "0",
-     "parser": "os.environ.get('HERMES_PTH_SEG', '0') == '1' and os.environ.get('HERMES_KVC', '0') == '1'"
-    },
-    {
      "at": "src/hermes/engine/vllm_plugin.py:157",
      "in": "register",
      "default": "0",
      "parser": "os.environ.get('HERMES_KVC', '0') == '1'"
+    },
+    {
+     "at": "src/hermes/engine/vllm_plugin.py:145",
+     "in": "register",
+     "default": "0",
+     "parser": "os.environ.get('HERMES_PTH_SEG', '0') == '1' and os.environ.get('HERMES_KVC', '0') == '1'"
     }
    ],
    "sets": [
@@ -2071,14 +2071,14 @@
    "kind": "launcher",
    "reads": [
     {
-     "at": "src/hermes/server/resources.py:119",
-     "in": "nvml_total_bytes",
+     "at": "src/hermes/server/resources.py:135",
+     "in": "device_used_before_us",
      "default": "0",
      "parser": "int(os.environ.get('HERMES_NVML_INDEX', '0'))"
     },
     {
-     "at": "src/hermes/server/resources.py:135",
-     "in": "device_used_before_us",
+     "at": "src/hermes/server/resources.py:119",
+     "in": "nvml_total_bytes",
      "default": "0",
      "parser": "int(os.environ.get('HERMES_NVML_INDEX', '0'))"
     }
@@ -2549,18 +2549,6 @@
    "kind": "switch",
    "reads": [
     {
-     "at": "src/hermes/engine/vllm_plugin.py:116",
-     "in": "register",
-     "default": "0",
-     "parser": "os.environ.get('HERMES_PTH_SEG', '0') == '1'"
-    },
-    {
-     "at": "src/hermes/engine/vllm_plugin.py:122",
-     "in": "register",
-     "default": "0",
-     "parser": "os.environ.get('HERMES_PTH_SEG', '0') == '1' and os.environ.get('HERMES_PTH_LLDCE', '0') == '1'"
-    },
-    {
      "at": "src/hermes/engine/vllm_plugin.py:134",
      "in": "register",
      "default": "0",
@@ -2571,6 +2559,18 @@
      "in": "register",
      "default": "0",
      "parser": "os.environ.get('HERMES_PTH_SEG', '0') == '1' and os.environ.get('HERMES_KVC', '0') == '1'"
+    },
+    {
+     "at": "src/hermes/engine/vllm_plugin.py:122",
+     "in": "register",
+     "default": "0",
+     "parser": "os.environ.get('HERMES_PTH_SEG', '0') == '1' and os.environ.get('HERMES_PTH_LLDCE', '0') == '1'"
+    },
+    {
+     "at": "src/hermes/engine/vllm_plugin.py:116",
+     "in": "register",
+     "default": "0",
+     "parser": "os.environ.get('HERMES_PTH_SEG', '0') == '1'"
     }
    ],
    "sets": [
@@ -2994,16 +2994,16 @@
    "kind": "option",
    "reads": [
     {
-     "at": "src/hermes/engine/seg_fa2_patch.py:42",
-     "in": "scratch_bytes",
-     "default": "2048",
-     "parser": "2 * int(os.environ.get('HERMES_SEG_FA2_PACK_ROWS', '2048')) * hq * d * 2"
-    },
-    {
      "at": "src/hermes/kernels/seg_fa2.py:160",
      "in": "SegFA2.__init__",
      "default": "2048",
      "parser": "int(os.environ.get('HERMES_SEG_FA2_PACK_ROWS', '2048'))"
+    },
+    {
+     "at": "src/hermes/engine/seg_fa2_patch.py:42",
+     "in": "scratch_bytes",
+     "default": "2048",
+     "parser": "2 * int(os.environ.get('HERMES_SEG_FA2_PACK_ROWS', '2048')) * hq * d * 2"
     }
    ],
    "sets": [],
@@ -4900,16 +4900,16 @@
    "kind": "observation",
    "reads": [
     {
-     "at": "src/hermes/engine/trace.py:264",
-     "in": "_patch_step_trace",
-     "default": null,
-     "parser": "os.environ.get('HERMES_STEP_TRACE') == '2'"
-    },
-    {
      "at": "src/hermes/engine/vllm_plugin.py:70",
      "in": "register",
      "default": "0",
      "parser": "os.environ.get('HERMES_STEP_TRACE', '0') in ('1', '2')"
+    },
+    {
+     "at": "src/hermes/engine/trace.py:264",
+     "in": "_patch_step_trace",
+     "default": null,
+     "parser": "os.environ.get('HERMES_STEP_TRACE') == '2'"
     }
    ],
    "sets": [],

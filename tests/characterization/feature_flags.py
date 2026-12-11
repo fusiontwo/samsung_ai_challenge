@@ -258,6 +258,8 @@ def build() -> dict:
                 rec["sets"].append({"at": at, "in": o["scope"]})
             else:
                 rec["mentions"].append({"at": at, "in": o["scope"]})
+        for k in ("reads", "sets", "mentions"):          # order independent of the file a definition lives in
+            rec[k].sort(key=lambda r: json.dumps({a: b for a, b in r.items() if a != "at"}, sort_keys=True))
         if n in yaml_env:
             src = "%s: hermes.env.%s" % (PRODUCTION, n)
         elif n in derived:
