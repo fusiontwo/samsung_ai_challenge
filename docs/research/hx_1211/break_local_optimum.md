@@ -41,3 +41,9 @@ Prompt lookup 진단은 262,144토큰에 필요한 KV 4.32 GiB 중 3.95 GiB만 �
 호스트 페이지 staging의 대표 195,840문맥·7,616행은 A100에서 131.28→131.47ms였고 KV 할당은 423.19→160.68 MB였다. 256행에서는 6.57→16.89ms여서 짧은 chunk에는 적합하지 않았다. 6개 형상 중 3개에서 attention bit 비교가 실패했고 같은 resident FA2를 반복했을 때도 결과가 달랐다. 이 세 형상 모두 staging으로 복원된 K·V는 해당 resident K·V와 segment별로 일치했다. 195,840·7,616 형상의 최대 출력 오차는 0.01062였다. FA2 반복 차이의 원인과 전체 모델 품질은 추가 검증 대상이며 host-backed 경로는 제출 이미지에 넣지 않았다. [A100 대표 형상 측정](../../../results/a100pod/20261211-architecture/a100_pcie_host_prefill.json)
 
 첫 진단 Pod에서 Hugging Face manifest 조회가 일시 실패했다. 재시도 후 원래 체크포인트의 shard 해시를 확인했다. 모델 준비 스크립트는 조회를 제한적으로 재시도하고 기존 manifest에는 성공한 결과만 설치하도록 수정했다. q43 Pod는 15분 1초 사용 후 종료했으며 GPU 비용은 시간당 $2.09 기준 약 $0.52다.
+
+### 최대 문맥을 유지한 Prompt lookup
+
+rc3은 `max_num_seqs` 16과 CUDA Graph capture size 상한 64로 262,144토큰을 지원하는 조건에서 기동했다. A100 기동 시간은 355초, Graph pool 0.17 GiB, KV 4.52 GiB였다. 7개 진단 응답은 이전 BF16과 모두 일치했고 Triton 항목 266→266, GPU peak 22.557 GiB였다. 동일 SKU의 별도 Pod에서 엔진 생성 구간 중앙값은 rc1 54.33ms, rc3 43.09ms였다. 공개 샘플의 이전 0.5ms proxy를 대입한 5.0ms 한도는 7/7이었다. 0.8×의 4.0ms는 5/7, 0.7×의 3.5ms는 1/7이었고 최악 TPOT는 4.333ms였다. 따라서 rc3은 전체 release suite에 들어가지 않았다. 측정된 개선은 GPU 생성 구간의 11.24ms이며 T2 QPS는 미측정이다. [타임스탬프](../../../results/a100pod/20261211-architecture/short_path_timing.csv) [짧은 요청 판정](../../../results/a100pod/20261211-architecture/short_path_screen.json)
+
+rc3의 진단 당시 집계는 draft 1,713개 중 65개를 채택했으며 위치별 채택률은 8.1%, 2.5%, 0.9%였다. 이 분포에 근거해 한 개만 제안하는 rc4를 준비했다. 공개 T2 응답에 대한 offline token replay에서는 한 개 제안의 target forward 감소 여지가 약 14.1%였으며, 이 값에는 GPU 비용·runtime acceptance·스케줄링이 들어 있지 않다.

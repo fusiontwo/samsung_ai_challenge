@@ -6,7 +6,7 @@ source /root/hermes/scripts/runpod/lib_image.sh
 source /root/hermes/scripts/runpod/lib_session.sh
 T0=$(date +%s)
 IO=/root/hermes/artifacts/image_overlay
-CAND=$IO/$(cat "$IO/HX_FINAL" 2>/dev/null || echo MISSING)
+CAND=$IO/${HERMES_FINAL_BUNDLE:-$(cat "$IO/HX_FINAL" 2>/dev/null || echo MISSING)}
 BFC=$(cfg baseline/ref_bf16_uncapped_cold.yaml)
 [[ -f $CAND/manifest.json ]] || { _l note q42 - - BLOCKED "final image bundle is missing"; exit 3; }
 ID=$(bundle_id "$CAND")
@@ -52,37 +52,43 @@ reference() {
 
 # A resumed campaign uses its own cold references for every measurement on the new pod.
 suite_failed=0
+checked() {
+  if "$@"; then return 0; fi
+  suite_failed=1
+  if [[ ${HERMES_FINAL_STOP_ON_FAILURE:-0} == 1 ]]; then
+    _l note q42 - - STOP "required check failed: $*"
+    exit 1
+  fi
+}
 if [[ ${HERMES_FINAL_REMAINDER:-0} == 0 ]]; then
   # Start with empty caches before the BF16 reference.
   irun release-official "$CAND" official
   ok_in_ledger release-official || exit 3
   reference release-ref single || exit 3
-  gate release-official release-ref --cold || suite_failed=1
+  checked gate release-official release-ref --cold
   if [[ $(.venv/bin/python -c 'import json,sys; a=json.load(open(sys.argv[1])); print(a.get("checks", {}).get("memory_official"))' \
          "$OUT/release-official/final_gate.json") != PASS ]]; then
     _l note q42 - - STOP "official image memory gate failed or is missing"
     exit 4
   fi
-  measure release-burst release-ref "stress:--scenario t2-burst" --warm || suite_failed=1
+  checked measure release-burst release-ref "stress:--scenario t2-burst" --warm
 fi
 
 H10="stress:--scenario t10-holdout"
-if reference release-holdout-ref "$H10 --arrival closed --concurrency 1"; then
-  measure release-holdout release-holdout-ref "$H10" --warm || suite_failed=1
-else
-  suite_failed=1
+checked reference release-holdout-ref "$H10 --arrival closed --concurrency 1"
+if ok_in_ledger release-holdout-ref; then
+  checked measure release-holdout release-holdout-ref "$H10" --warm
 fi
 
 NR="stress:--scenario t8-overload"
-if reference release-no-reuse-ref "$NR --arrival closed --concurrency 1"; then
-  measure release-no-reuse release-no-reuse-ref "$NR" --warm || suite_failed=1
-else
-  suite_failed=1
+checked reference release-no-reuse-ref "$NR --arrival closed --concurrency 1"
+if ok_in_ledger release-no-reuse-ref; then
+  checked measure release-no-reuse release-no-reuse-ref "$NR" --warm
 fi
 
 if [[ ${HERMES_FINAL_REMAINDER:-0} == 0 ]]; then
-  measure release-returning release-ref "stress:--scenario t5-interleave" --warm || suite_failed=1
-  measure release-burst-repeat release-ref "stress:--scenario t2-burst" --warm || suite_failed=1
+  checked measure release-returning release-ref "stress:--scenario t5-interleave" --warm
+  checked measure release-burst-repeat release-ref "stress:--scenario t2-burst" --warm
 else
   irun release-burst "$CAND" "stress:--scenario t2-burst" --warm
   if ok_in_ledger release-burst && reference release-ref single; then
