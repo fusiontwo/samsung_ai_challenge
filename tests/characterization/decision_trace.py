@@ -40,6 +40,7 @@ Python environment:
   python tests/characterization/decision_trace.py --check                      this tree against the fixtures
   python tests/characterization/decision_trace.py --write                      rewrite the fixtures (golden only)
   python tests/characterization/decision_trace.py --root DIR --fixtures OUT --write   traces of another checkout
+  python tests/characterization/decision_trace.py --coverage                   controller lines the cases execute
 """
 from __future__ import annotations
 
@@ -292,11 +293,67 @@ def run_case(cs, root: Path, case: str) -> tuple[str, dict]:
     return trace(cs, root, scenario, seed, speed, spec)
 
 
+def coverage(cs, root: Path, names: list[str]) -> str:
+    """Lines of slo_controller / prefix_defer functions the cases execute (sys.monitoring, Python >= 3.12): what the
+    traces can and cannot see. Module-level lines (run at import) are not counted."""
+    import ast
+    import collections
+    import types
+    mon = sys.monitoring
+    files = {str(Path(m.__file__).resolve()): m for m in (cs.slo, cs.prefix_defer)}
+    hit = collections.defaultdict(set)
+
+    def on_line(code, line):
+        if code.co_filename in files:
+            hit[code.co_filename].add(line)
+        return mon.DISABLE
+
+    tool = mon.PROFILER_ID
+    mon.use_tool_id(tool, "decision_trace coverage")
+    try:
+        mon.register_callback(tool, mon.events.LINE, on_line)
+        mon.set_events(tool, mon.events.LINE)
+        for name in names:
+            run_case(cs, root, name)
+    finally:
+        mon.set_events(tool, 0)
+        mon.free_tool_id(tool)
+
+    def lines_of(code):
+        out = {ln for _, _, ln in code.co_lines() if ln}
+        for c in code.co_consts:
+            if isinstance(c, types.CodeType):
+                out |= lines_of(c)
+        return out
+    report = []
+    for f in sorted(files):
+        text = Path(f).read_text()
+        tree = ast.parse(text)
+        top, funcs = set(), []
+        for n in tree.body:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                top.add(n.lineno)
+            else:
+                top |= set(range(n.lineno, n.end_lineno + 1))
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                funcs.append((n.lineno, n.end_lineno, n.name))
+        body = lines_of(compile(text, f, "exec")) - top
+        missed = collections.Counter()
+        for ln in sorted(body - hit[f]):
+            inner = [fn for fn in funcs if fn[0] <= ln <= fn[1]]
+            missed[min(inner, key=lambda x: x[1] - x[0])[2] if inner else "?"] += 1
+        report.append(f"{Path(f).name}: {len(body & hit[f])} of {len(body)} function lines executed; not executed, "
+                      f"by innermost function: " + ", ".join(f"{k} {v}" for k, v in missed.most_common()))
+    return "\n".join(report)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--check", action="store_true")
     g.add_argument("--write", action="store_true")
+    g.add_argument("--coverage", action="store_true", help="which controller lines the cases execute (no check)")
     ap.add_argument("--root", type=Path, default=ROOT, help="checkout whose src/ and benchmarks/sim are driven")
     ap.add_argument("--fixtures", type=Path, default=FIXTURES)
     ap.add_argument("--cases", nargs="*", default=None)
@@ -307,6 +364,9 @@ def main(argv=None) -> int:
         print("the simulator does NOT run the production option set:\n  " + "\n  ".join(parity))
         return 1
     names = args.cases or [c[0] for c in CASES]
+    if args.coverage:
+        print(coverage(cs, args.root, names))
+        return 0
     index = {"what": "controller decision traces, see tests/characterization/decision_trace.py",
              "label": "MODEL (ctrl_sim): fixtures of code behaviour, not measurements",
              "policy_config": PRODUCTION, "environment": environment(),
