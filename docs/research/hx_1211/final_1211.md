@@ -79,3 +79,11 @@ MTP-W 전체 T2 profile의 gzip export가 중단되어 83.49초의 GPU 타임라
 - 마지막 레이어는 모든 KV를 만들고 샘플러가 읽는 행에서 O projection과 FFN을 수행한다. RTX 5080으로 실제 이미지 기반 CUDA Graph 서버의 13개 요청에서 오류 0건, 반복 응답 동일을 확인했다. A100 절감량은 q41에서 대조군과 비교한다.
 - rc11의 옛 release 증거를 재감사했다. 공개 샘플 cold startup에서 Triton cache가 182→187로 증가했고, 일부 실행에서 7× 기준이 실패했다. 새 reference는 39 GiB 고정값을 제거하고 공개 예제의 90% 최대 GPU 사용률과 cold 조건을 사용한다. 최종 검증 도구는 같은 pod·프롬프트 집합·이미지 ID, 짧은 응답을 포함한 latency, 메모리와 JIT를 확인한다.
 - 실행 중인 prefill을 KV eviction 없이 양보시키는 정책은 시뮬레이션에서 탈락했다. T2의 0.8× 공동 통과는 204/300→184/300, raw QPS는 0.2345→0.2328이었다. 실제 후보 코드에서 제거했다.
+
+### 최종 레이어 행 생략과 공유 KV A/B
+
+동일 A100 80GB PCIe Pod의 T2에서 rc11 대조군은 231.78초, 0.2589 QPS였다. 두 정확 연산 경로를 켠 실험군은 244.84초, 0.2451 QPS로 13.06초 늘었다. Client 생성 토큰은 약 9,109개에서 9,255개로 늘었다. 실제 prefill 토큰은 양쪽 모두 1,238,317개였다. 다른 A100 80GB PCIe Pod에서 측정한 cold proxy에 대한 진단에서는 60/60→54/60, 최악 TTFT는 8.25×→13.90×였다. 6건 모두 동일한 Prefix family였다. GPU 전체 peak는 22.785→23.175 GiB였고 실험군의 요청 중 Triton cache 증가는 0이었다.
+
+실험군은 131개 decode 단계에 잘못 귀속된 다음 prefill의 launch 시간이 90.2초였고, 대조군은 102개에서 8.6초였다. 최종 레이어 O projection 앞의 GPU 인덱스를 CPU tensor에서 blocking copy한 지점을 찾아 기존 device offset으로 계산하도록 바꿨다. 이 변경은 A100에서 재측정해야 하며, 두 기능과 prewarm을 함께 켠 A/B로 GPU 시간 차이 전체를 하나의 원인에 귀속할 수 없다. 최종 검증은 별도 이미지 `hermes:v1.3.5-rc1`로 진행한다. 검증 이미지에는 rc11 정책과 시작 시 커널 예열이 들어 있다. [대조군 Phase 시간](../../../results/a100pod/20261211-exact/burst-control/critical_path/critical_path.md), [실험군 Phase 시간](../../../results/a100pod/20261211-exact/burst-exact/critical_path/critical_path.md)
+
+rc11의 실측 컨트롤러 예측과 실행 시간에서 Prefill 전용 단계 p95 오차는 +293ms였고 43단계 중 7개가 예측보다 30% 넘게 걸렸다. Mixed-full p95 오차는 −62ms였으나 최대 부족분은 +235ms였다. 실험군에서는 Prefill 전용 p95 오차 +688ms, Decode 전용의 p99 상대 과소예측 +47.93으로 악화됐다. 엔진의 비동기 단계 귀속 변경이 포함된 수치다. [rc11 예측 오차](../../../results/a100pod/20261211-exact/burst-control/controller_prediction.md), [실험군 예측 오차](../../../results/a100pod/20261211-exact/burst-exact/controller_prediction.md)
