@@ -1,0 +1,192 @@
+{
+  "gpu_span_s": 83.488096519,
+  "gpu_active_s": 81.068146253,
+  "gpu_idle_s": 2.419950266,
+  "gpu_exclusive_s": {
+    "unannotated | Dense GEMM": 45.972751413,
+    "unannotated | Full attention prefill": 21.856572184,
+    "unannotated | Full attention decode": 3.858100004,
+    "unannotated | norm / activation / elementwise": 3.14881141,
+    "unannotated | Gated DeltaNet": 2.803023602,
+    "unannotated | other": 1.87753973,
+    "unannotated | attention merge/pack": 0.444521451,
+    "unannotated | concurrent different GPU families": 0.436311618,
+    "unannotated | gpu_memcpy": 0.330682069,
+    "unannotated | KV dequantization": 0.306015139,
+    "unannotated | GDN checkpoints": 0.015172643,
+    "unannotated | state/checkpoint copy": 0.013512447,
+    "unannotated | gpu_memset": 0.003649839,
+    "unannotated | memcpy / memset": 0.001482704
+  },
+  "gpu_idle_by_step_s": {
+    "unannotated": 2.419950266
+  },
+  "host_union_s": {
+    "synchronization | overlaps GPU": 43.94329808,
+    "PyTorch CPU operations | overlaps GPU": 42.406589984,
+    "CUDA API other | overlaps GPU": 14.807215549,
+    "PyTorch CPU operations | GPU idle": 0.808328405,
+    "CUDA API other | GPU idle": 0.465159019,
+    "synchronization | GPU idle": 0.229484179
+  },
+  "annotated_steps": {},
+  "trace_memcpy_bytes": {
+    "Memcpy HtoD (Pinned -> Device)": 5235490937,
+    "Memcpy DtoD (Device -> Device)": 41557095080,
+    "Memcpy DtoH (Device -> Pinned)": 10040402704,
+    "Memcpy HtoD (Pageable -> Device)": 1992
+  },
+  "trace_state": "partial; full trace gzip export timed out",
+  "top_kernels_inclusive_s": [
+    {
+      "family": "Dense GEMM",
+      "kernel": "ampere_bf16_s16816gemm_bf16_128x256_ldg8_f2f_stages_64x3_tn",
+      "s": 26.220119263999976
+    },
+    {
+      "family": "Full attention prefill",
+      "kernel": "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 128, 64, 8, false, false, cutlass::bfloat16_t, Flash_kernel_traits<256, 128, 64, 8, cutlass::bfloat16_t> >, false, false, false, false, false, true, false, false>(flash::Flash_fwd_params)",
+      "s": 20.20328873599996
+    },
+    {
+      "family": "Dense GEMM",
+      "kernel": "ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_64x3_tn",
+      "s": 8.434679477999998
+    },
+    {
+      "family": "Dense GEMM",
+      "kernel": "ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_64x3_tn",
+      "s": 5.8756683319999805
+    },
+    {
+      "family": "Full attention decode",
+      "kernel": "_pth_decode_split_mq",
+      "s": 3.6425468110000003
+    },
+    {
+      "family": "Dense GEMM",
+      "kernel": "ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_64x6_tn",
+      "s": 3.298292035999939
+    },
+    {
+      "family": "Dense GEMM",
+      "kernel": "ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_64x5_tn",
+      "s": 2.2522606350000145
+    },
+    {
+      "family": "Full attention prefill",
+      "kernel": "void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<256, 128, 64, 8, false, false, cutlass::bfloat16_t, Flash_kernel_traits<256, 128, 64, 8, cutlass::bfloat16_t> >, false, true, false, false, false, true, false, false>(flash::Flash_fwd_params)",
+      "s": 1.6533292280000025
+    },
+    {
+      "family": "norm / activation / elementwise",
+      "kernel": "kernel_cutlass_kernel_flashinfernormkernelsfused_add_rmsnormFusedAddRMSNormKernel_object_at__tensorptrbf16gmemalign128oi64409640961_tensorptrbf16gmemalign128oi64409640961_tensorptrbf16gme_0",
+      "s": 1.009504428000094
+    },
+    {
+      "family": "norm / activation / elementwise",
+      "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloat16 const&, float)), &(__nv_bfloat162 vllm::packed_silu_kernel<__nv_bfloat162>(__nv_bfloat162 const&, float)), true, true, false, false>(c10::BFloat16*, c10::BFloat16 const*, int, float, float, float)",
+      "s": 0.9944880299997462
+    },
+    {
+      "family": "Gated DeltaNet",
+      "kernel": "chunk_gated_delta_rule_fwd_kernel_h_blockdim64",
+      "s": 0.7462162220000002
+    },
+    {
+      "family": "other",
+      "kernel": "merge_16x16_to_64x64_inverse_kernel",
+      "s": 0.6904958599999989
+    },
+    {
+      "family": "Gated DeltaNet",
+      "kernel": "chunk_fwd_kernel_o",
+      "s": 0.5989259719999984
+    },
+    {
+      "family": "attention merge/pack",
+      "kernel": "_merge_kernel",
+      "s": 0.4445214509999987
+    },
+    {
+      "family": "Dense GEMM",
+      "kernel": "void cublasLt::splitKreduce_kernel<32, 16, int, float, __nv_bfloat16, float, __nv_bfloat16, false, __nv_bfloat16, __nv_bfloat16, __nv_bfloat16, true, false, false, false>(cublasLt::cublasSplitKParams<float>, float const*, __nv_bfloat16 const*, __nv_bfloat16*, __nv_bfloat16*, float const*, float const*, __nv_bfloat16 const*, float const*, __nv_bfloat16*, void*, long, float*, int*, float*, float*, float const*, float const*, float const*, float const*, float const*)",
+      "s": 0.44007454900000825
+    },
+    {
+      "family": "gpu_memcpy",
+      "kernel": "Memcpy DtoH (Device -> Pinned)",
+      "s": 0.43094131199998487
+    },
+    {
+      "family": "Gated DeltaNet",
+      "kernel": "_causal_conv1d_fwd_kernel",
+      "s": 0.4224284410000002
+    },
+    {
+      "family": "Gated DeltaNet",
+      "kernel": "void (anonymous namespace)::gdn_decode_post_conv_mtp_kernel<float, 2, false, 1>(__nv_bfloat16 const*, __nv_bfloat16 const*, __nv_bfloat16 const*, float const*, void const*, int const*, int const*, int const*, float*, __nv_bfloat16 const*, void const*, __nv_bfloat16*, int, int, int, int, bool, float, float, (anonymous namespace)::GdnDecodeStrides)",
+      "s": 0.3828882840000044
+    },
+    {
+      "family": "norm / activation / elementwise",
+      "kernel": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1} const&)::{lambda(int)#1})",
+      "s": 0.33044265999999983
+    },
+    {
+      "family": "Gated DeltaNet",
+      "kernel": "recompute_w_u_fwd_kernel",
+      "s": 0.3248948109999997
+    },
+    {
+      "family": "KV dequantization",
+      "kernel": "_gather_dequant_kernel",
+      "s": 0.30606091900000115
+    },
+    {
+      "family": "other",
+      "kernel": "_fused_post_conv_kernel",
+      "s": 0.2912513290000002
+    },
+    {
+      "family": "norm / activation / elementwise",
+      "kernel": "void at::native::index_elementwise_kernel<128, 4, at::native::index_copy_kernel_impl<at::native::OpaqueType<2> >(at::TensorIterator&, long, long, long)::{lambda(int)#1}>(long, at::native::index_copy_kernel_impl<at::native::OpaqueType<2> >(at::TensorIterator&, long, long, long)::{lambda(int)#1})",
+      "s": 0.27595598800000054
+    },
+    {
+      "family": "other",
+      "kernel": "void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, long, long, long, long, bool)",
+      "s": 0.2542536159999988
+    },
+    {
+      "family": "norm / activation / elementwise",
+      "kernel": "_fused_qk_rmsnorm_rope_gate_kernel",
+      "s": 0.25332864999999966
+    },
+    {
+      "family": "gpu_memcpy",
+      "kernel": "Memcpy HtoD (Pinned -> Device)",
+      "s": 0.2307752679999792
+    },
+    {
+      "family": "Full attention decode",
+      "kernel": "_pth_decode_merge",
+      "s": 0.21682779699999893
+    },
+    {
+      "family": "other",
+      "kernel": "layer_norm_fwd_kernel",
+      "s": 0.20675478199999994
+    },
+    {
+      "family": "Gated DeltaNet",
+      "kernel": "chunk_scaled_dot_kkt_fwd_kernel",
+      "s": 0.20485506100000023
+    },
+    {
+      "family": "Dense GEMM",
+      "kernel": "ampere_s16816gemm_bf16_64x64_ldg8_stages_64x5_tn",
+      "s": 0.14655370600000162
+    }
+  ]
+}

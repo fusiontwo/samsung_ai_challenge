@@ -1,0 +1,63 @@
+# HERMES-X 12월 11일 검증 기록
+
+| Build | GPU | Workload | Raw QPS | Valid QPS | Joint SLO | Worst TTFT | Worst TPOT | Accuracy 평균 / 최저 | Peak Memory |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| rc11 | A100 80GB PCIe | T2, 60건 동시 도착 | 0.2537 | 0.2537 | 60/60 | 8.32× | 7.75× | 1.001 / 0.941 | 22.75 GiB |
+| MTP-W 설정의 대조군 | A100 80GB PCIe | 같은 T2 | 0.2497 | 0.2497¹ | 60/60 | 8.380× | 3.358× | 1.0023 / 0.9090 | 22.785 GiB |
+| MTP-W | A100 80GB PCIe | 같은 T2 | 0.2844 | 0.2844¹ | 60/60 | 7.697× | 3.143× | 1.0019 / 0.8547 | 23.277 GiB |
+
+¹ 각 요청을 단독 cold 실행한 동일 Pod BF16/BF16 Official-like Proxy Reference로 평가했다. 이 실험의 Reference에는 24 GiB 상한을 적용하지 않았으며 실험 당시 legacy 구성의 39 GiB 예산이 남아 있었다. 이후 검증 구성에서 이 예산을 제거했다. v1.3.0의 공식 57%를 일으킨 상세 실행 조건은 확인되지 않았다.
+
+## 동일 pod에서 비교한 실행 시간
+
+| 구간 | rc11 설정 | MTP-W | 실측 차이 |
+|---|---:|---:|---:|
+| Client makespan | 240.26초 | 210.99초 | −29.27초 |
+| Prefill 포함 단계 | 154.54초 | 154.57초 | +0.03초 |
+| Decode만 수행한 단계 | 85.21초 / 5,403회 | 55.24초 / 3,011회 | −29.97초 / −2,392회 |
+| 실제 prompt 계산 | 1,238,318토큰 | 1,238,318토큰 | 0 |
+| GPU prefix 재사용 | 5,951,360토큰 | 5,951,360토큰 | 0 |
+| Preemption / 재계산 | 0 / 0 | 0 / 0 | 0 |
+| KV GPU→CPU 전송 | 21,156,626,432바이트 | 21,173,927,936바이트 | +17,301,504바이트 |
+| KV CPU→GPU 복원 | 0바이트 | 0바이트 | 0 |
+| 생성 토큰, 엔진 기준 | 9,851 | 9,853 | +2 |
+
+Prefill 포함 단계는 Target Prefill과 Draft Prefill을 모두 포함한다. MTP-W에서는 기존 엔진 trace상 이 단계에 별도 decode 요청이 없었다. 우선 두 실행의 공동 SLO는 10×에서 60/60이다. 0.8×에서 대조군 54/60, MTP-W 60/60이며 0.7×에서 42/60, 54/60이다. 나머지 6건은 같은 책의 Burst TTFT다. 6토큰 이하 응답 20개 모두 0.7×에서도 TPOT를 충족했다. MTP-W는 9,274개 draft 중 5,235개를 채택했으며 신규 Triton cache 엔트리는 0개, 런타임 JIT 로그는 0건이었다. 실제 응답은 짧은 50건이 일치했고 요약 10건은 차이가 있었다. Target의 GDN·Conv rollback은 별도의 RTX 5080 GPU 검사에서 3개 케이스를 통과했다. MTP-W는 규정 4c 확인이 필요한 연구 전용이다.
+
+각 60건의 TTFT, TPOT, ROUGE-Lsum F1, 10×·8×·7× 판정을 CSV에 보존했다. GPU peak는 배치 전체의 NVML 측정값이다. [대조군 요청별 결과](../../../results/a100pod/20261211-mtpw/w03s-base/request_slo.csv), [MTP-W 요청별 결과](../../../results/a100pod/20261211-mtpw/w03s-mtpw/request_slo.csv)
+
+MTP-W 전체 T2 profile의 gzip export가 중단되어 83.49초의 GPU 타임라인을 복구했다. 복구된 구간은 GPU 활동이 81.07초이고 비활동이 2.42초였다. Dense GEMM 45.97초, Full Attention Prefill 21.86초, Full Attention Decode 3.86초, GDN 2.80초를 포함한다. 이 수치를 전체 154.57초에 외삽하지 않았다. [복구 구간 GPU 타임라인](../../../results/a100pod/20261211-exact/mtpw-timeline/partial_gpu_timeline.json)
+
+## 연산량 하한과 병목
+
+원본 60개 프롬프트를 고정 체크포인트 tokenizer로 다시 인코딩했다. 모든 프롬프트를 안다고 가정한 exact prefix trie에 1,204,793개 고유 토큰과 82,172,505,736개의 causal query-key pair가 있었다. 현재 런타임은 prefix 페이지 경계 등의 비용을 포함해 1,238,318개를 계산했다. 차이 33,525개는 이상적인 재사용 대비 여유의 상한이다.
+
+| 가정 | Dense BF16 | Full attention | 312 TFLOP/s 조건부 하한 |
+|---|---:|---:|---:|
+| Prefix trie, 모든 마지막 레이어 행 계산 | 16.671 PFLOP | 10.771 PFLOP | 87.95초 |
+| Prefix trie, 필요한 마지막 레이어 행만 계산 | 16.186 PFLOP | 9.424 PFLOP | 82.08초 |
+
+82.08초에는 GDN, softmax, 캐시 이동, decode, CPU 처리가 빠져 있다. 이 계산 구조의 순수 GPU 상한은 0.731 QPS다. 목표 75초에는 decode를 제외한 현재 필수 행렬 연산부터 최소 2.21 PFLOP가 더 줄어야 한다. 페이지 재사용 확대와 커널 가속은 실제 실행을 이 하한으로 당길 수 있다. 두 PCIe SKU의 BF16 이론 피크는 같고 HBM 대역폭은 40GB 1,555 GB/s, 80GB 1,935 GB/s다. [NVIDIA A100 데이터시트](https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/a100/pdf/nvidia-a100-datasheet-us-nvidia-1758950-r4-web.pdf)
+
+대조군은 Prefill 포함 단계에 154.5초, 별도 decode에 85.2초를 썼다. GPU 메모리 압박으로 prefill을 함께 제출하지 못한 decode는 후자의 51.5초다. 진단 수치는 각 실행의 [MTP-W trace](../../../results/a100pod/20261211-mtpw/w03s-mtpw/critical_path/critical_path.md)와 [대조군 trace](../../../results/a100pod/20261211-mtpw/w03s-base/critical_path/critical_path.md)에 있다.
+
+이전 80GB PCIe 측정에서 7,616행 BF16 GEMM은 주요 형태에서 219–240 TFLOP/s, head dim 256의 SEG-FA2는 165–178 TFLOP/s였다. HBM read microbenchmark는 1,784 GB/s, pinned H2D / D2H는 15.43 / 16.31 GB/s였다. 40GB PCIe에는 이 지속 성능을 외삽하지 않았다. 별도 CUDA stream으로 실행한 합성 prefill·decode는 직렬 합산 713.0ms를 652.3ms로 줄였다. 개별 prefill은 496.2→652.3ms, decode는 9.86→28.71ms로 늘었다. 실제 serving과 POD-style 조합은 미측정이다. [하드웨어 측정](../../../results/a100pod/20261210/hw_ceiling_pcie.json), [멀티스트림 측정](../../../results/a100pod/20261210/overlap_bench_pcie_b4.json), [POD-Attention](https://arxiv.org/abs/2410.18038)
+
+### 연산 구조 비교
+
+| 접근 | T2 시간 예산 및 검증 결과 |
+|---|---|
+| 실제 체크포인트의 정확한 희소성 및 행 공유 | Prefill의 BF16 행렬 248개에서 69.19억 값을 읽었다. INT8로 바꾸거나 가지치기하지 않고 SM80의 2:4 sparse Tensor Core에 전달할 수 있는 행렬과 행렬 내부 중복 행은 각각 0개였다. |
+| 필수 Dense 연산 | 마지막 레이어의 불필요한 행을 모두 생략할 때 MLP 11.28 PFLOP, GDN projection 3.90 PFLOP, Full Attention projection 1.01 PFLOP다. QK·PV 9.42 PFLOP가 추가된다. 이전 동일 SKU의 실측 microbenchmark 범위를 각 연산군에 적용하면 약 120.4–131.0초이며 실제 serving 예측 범위다. |
+| 비인과 prefix의 GQA lane 공유 | BF16 query를 KV head별로 묶어 한 타일에 실었고 partial LSE를 직접 읽어 병합했다. RTX 5080에서 4개 형상 모두 기준과 비트 단위로 일치했다. 대표 7,616×195,840은 268.31→269.32 ms, 7,616×65,280은 93.45→94.33 ms였다. 가장 큰 형상에서 이득이 없어 채택하지 않았다. |
+| CPU와 GPU의 Prefill 분담 | 이상적인 동시 실행으로도 75초를 맞추려면 CPU가 최소 29.47 TFLOP/s를 추가해야 한다. 7543 두 소켓에 FP32 FMA 2개/코어·사이클과 2.8 GHz를 가정한 수치는 5.73 TFLOP/s다. 통신과 모든 다른 연산을 제외한 동시 실행 조건부 하한은 80.60초다. CPU decode attention을 통해 GPU KV 동시성을 늘리는 별도의 경로는 이 계산에 포함하지 않았다. [AMD EPYC 7543 사양](https://www.amd.com/en/products/processors/server/epyc/7003-series/amd-epyc-7543.html) |
+| Layer-sliced Prefill와 공동 실행 | 현재 7,616행 chunk를 더 작게 잘라 비용을 되풀이하는 대신, 독립 요청의 decode를 layer 구간 사이에 배치할 수 있다. 안정성 평가에는 최장 layer 구간과 같이 제출한 GPU 커널 간 간섭이 필요하다. 표준 연산량 하한은 유지된다. 두 CUDA 스트림에서 계측한 위 간섭 결과로는 그대로 배포할 근거가 없다. [PipeAxes](https://arxiv.org/abs/2611.34615), [Layered Prefill](https://arxiv.org/abs/2510.08055) |
+
+체크포인트 헤더에서 decoder와 LM head의 BF16 합계는 15,873,361,408바이트이며 체크포인트 원본 FP32 파라미터는 15,360바이트다. CPU embedding은 2,034,237,440바이트다. INT8 KV는 토큰당 데이터 16,384바이트와 scale 256바이트가 필요하다. 한 요청의 FP32 recurrent state는 50,331,648바이트, BF16 Conv state는 1,179,648바이트다. rc11 서버 로그의 반올림 수치는 model load 15.07 GiB, peak activations 0.75 GiB, CUDA Graph pool 0.26 GiB, 사용 가능한 KV 메모리 5.47 GiB, driver 예약 0.749 GiB다. Model load에는 scratch 등이 포함된다. Transfer staging과 전체 workspace를 각각 센 피크는 미측정이다.
+
+## 검증용 구현
+
+- 같은 물리 페이지가 실제로 두 요청 이상에서 읽힐 때만 split-KV decode 타일을 공유한다. CUDA Graph에서 block table과 길이가 바뀌는 경우까지 비교했고, RTX 5080 마이크로벤치의 5개 형상에서 결과가 비트 단위로 일치했다. 208K 두 요청의 한 레이어는 0.678→0.546ms, 71K 네 요청은 0.439→0.214ms였다. 계산한 중복 tile load 감소량은 각각 429 MB와 431 MB이며 HBM 하드웨어 카운터 실측값은 아니다. [Cascade Inference](https://flashinfer.ai/2024/02/02/cascade-inference.html)
+- 마지막 레이어는 모든 KV를 만들고 샘플러가 읽는 행에서 O projection과 FFN을 수행한다. RTX 5080으로 실제 이미지 기반 CUDA Graph 서버의 13개 요청에서 오류 0건, 반복 응답 동일을 확인했다. A100 절감량은 q41에서 대조군과 비교한다.
+- rc11의 옛 release 증거를 재감사했다. 공개 샘플 cold startup에서 Triton cache가 182→187로 증가했고, 일부 실행에서 7× 기준이 실패했다. 새 reference는 39 GiB 고정값을 제거하고 공개 예제의 90% 최대 GPU 사용률과 cold 조건을 사용한다. 최종 검증 도구는 같은 pod·프롬프트 집합·이미지 ID, 짧은 응답을 포함한 latency, 메모리와 JIT를 확인한다.
+- 실행 중인 prefill을 KV eviction 없이 양보시키는 정책은 시뮬레이션에서 탈락했다. T2의 0.8× 공동 통과는 204/300→184/300, raw QPS는 0.2345→0.2328이었다. 실제 후보 코드에서 제거했다.
