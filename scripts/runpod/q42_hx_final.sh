@@ -51,6 +51,28 @@ reference() {
   if ! ok_in_ledger "$name"; then _l note "$name" - - BLOCKED "cold uncapped reference failed"; return 3; fi
 }
 
+# Reuse the completed same-pod reference for one saturated measurement when an
+# earlier latency failure prevented the regular suite from reaching the burst.
+if [[ ${HERMES_FINAL_PENDING_BURST:-0} == 1 ]]; then
+  ok_in_ledger release-burst && exit 0
+  pod_within 95 release-burst || exit 0
+  if ! .venv/bin/python - "$OUT/release-official/final_gate.json" <<'PY'
+import json
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+if not path.is_file():
+    sys.exit(1)
+checks = json.loads(path.read_text())["checks"]
+failed = {key for key, verdict in checks.items() if verdict != "PASS"}
+sys.exit(0 if failed and failed <= {"slo_official", "slo_internal_7x", "sensitivity_0.8x"} else 1)
+PY
+  then exit 0; fi
+  measure release-burst release-ref "stress:--scenario t2-burst" --warm
+  exit $?
+fi
+
 # A resumed campaign uses its own cold references for every measurement on the new pod.
 suite_failed=0
 checked() {

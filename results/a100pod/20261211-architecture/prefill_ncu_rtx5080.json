@@ -1,0 +1,71 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "scope": "isolated Nsight Compute kernel replay at context=65280, chunk=7616; cache and clock controls disabled",
+  "segments_compared": "causal 7616, noncausal 32768 and noncausal 32512 versus a single fused full causal launch",
+  "segmented": [
+    {
+      "Kernel Name": "void flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64, 64, 4, 0, 0, bfloat16_t, Flash_kernel_traits<256, 64, 64, 4, bfloat16_t>>, 0, 1, 0, 0, 0, 1, 0, 0>(Flash_fwd_params)",
+      "Grid Size": "(119, 1, 16)",
+      "Block Size": "(128, 1, 1)",
+      "gpu__time_duration.sum": "4860832",
+      "dram__bytes_op_read.sum": "93720320",
+      "dram__bytes_op_write.sum": "63360512",
+      "lts__t_sector_hit_rate.pct": "97.95",
+      "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_active": "88.64",
+      "smsp__warps_eligible.avg.per_cycle_active": "0.11",
+      "launch__registers_per_thread": "252",
+      "launch__shared_mem_per_block": "99328"
+    },
+    {
+      "Kernel Name": "void flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64, 64, 4, 0, 0, bfloat16_t, Flash_kernel_traits<256, 64, 64, 4, bfloat16_t>>, 0, 0, 0, 0, 0, 1, 0, 0>(Flash_fwd_params)",
+      "Grid Size": "(119, 1, 16)",
+      "Block Size": "(128, 1, 1)",
+      "gpu__time_duration.sum": "39361920",
+      "dram__bytes_op_read.sum": "231862272",
+      "dram__bytes_op_write.sum": "71314688",
+      "lts__t_sector_hit_rate.pct": "99.52",
+      "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_active": "89.65",
+      "smsp__warps_eligible.avg.per_cycle_active": "0.11",
+      "launch__registers_per_thread": "252",
+      "launch__shared_mem_per_block": "99328"
+    },
+    {
+      "Kernel Name": "void flash_fwd_kernel<Flash_fwd_kernel_traits<256, 64, 64, 4, 0, 0, bfloat16_t, Flash_kernel_traits<256, 64, 64, 4, bfloat16_t>>, 0, 0, 0, 0, 0, 1, 0, 0>(Flash_fwd_params)",
+      "Grid Size": "(119, 1, 16)",
+      "Block Size": "(128, 1, 1)",
+      "gpu__time_duration.sum": "39072864",
+      "dram__bytes_op_read.sum": "239083264",
+      "dram__bytes_op_write.sum": "71825152",
+      "lts__t_sector_hit_rate.pct": "99.53",
+      "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_active": "89.64",
+      "smsp__warps_eligible.avg.per_cycle_active": "0.11",
+      "launch__registers_per_thread": "252",
+      "launch__shared_mem_per_block": "99328"
+    }
+  ],
+  "metric_units": {
+    "gpu__time_duration.sum": "ns",
+    "dram__bytes_op_read.sum": "byte",
+    "dram__bytes_op_write.sum": "byte",
+    "lts__t_sector_hit_rate.pct": "%",
+    "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_active": "%",
+    "smsp__warps_eligible.avg.per_cycle_active": "warp",
+    "launch__registers_per_thread": "register/thread",
+    "launch__shared_mem_per_block": "byte/block"
+  },
+  "fused_tile_32x32": [
+    {
+      "Kernel Name": "_fused_prefill",
+      "Grid Size": "(238, 16, 1)",
+      "Block Size": "(128, 1, 1)",
+      "gpu__time_duration.sum": "124046592",
+      "dram__bytes_op_read.sum": "319833088",
+      "dram__bytes_op_write.sum": "76860672",
+      "lts__t_sector_hit_rate.pct": "99.77",
+      "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_active": "65.10",
+      "smsp__warps_eligible.avg.per_cycle_active": "0.44",
+      "launch__registers_per_thread": "214",
+      "launch__shared_mem_per_block": "25600"
+    }
+  ]
+}
