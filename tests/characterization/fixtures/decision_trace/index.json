@@ -1,0 +1,904 @@
+{
+ "what": "controller decision traces, see tests/characterization/decision_trace.py",
+ "label": "MODEL (ctrl_sim): fixtures of code behaviour, not measurements",
+ "policy_config": "configs/production/submission.yaml",
+ "environment": {
+  "python": "3.13.12",
+  "numpy": "2.5.5",
+  "machine": "x86_64",
+  "blas": "scipy-openblas 0.3.34.237.2",
+  "lapack": "scipy-openblas 0.3.34.237.2"
+ },
+ "production_scheduler": {
+  "max_num_running_reqs": 16,
+  "num_spec_tokens": 1
+ },
+ "cases": {
+  "burst_reuse_s0": {
+   "scenario": "T2",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 5780,
+   "executed_steps": 5742,
+   "empty_steps": 38,
+   "makespan_s": "252.69831135930752",
+   "settle": {
+    "hold_steps": 38,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 37,
+    "shed_reorders": 0,
+    "bank_steps": 560,
+    "sprint_steps": 443,
+    "sprint_shared_steps": 6,
+    "ready_first_steps": 0,
+    "sib_steps": 5,
+    "oc_admits": 8,
+    "oc_paced": 3082,
+    "tmax_capped_steps": 14,
+    "parity_steps": 4806
+   },
+   "prefix_defer": {
+    "held_steps": 18995,
+    "holds": 50,
+    "junctions_set": 10,
+    "pins": 50,
+    "released_passed": 50,
+    "unpin_scheduled": 50
+   },
+   "sha256": "3f6b3759145300043d59998c30c97ff63588a0aa831f4ec4b7739be7056e7e79"
+  },
+  "burst_reuse_s1": {
+   "scenario": "T2",
+   "seed": 1,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 5937,
+   "executed_steps": 5899,
+   "empty_steps": 38,
+   "makespan_s": "254.48535925479234",
+   "settle": {
+    "hold_steps": 38,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 37,
+    "shed_reorders": 0,
+    "bank_steps": 734,
+    "sprint_steps": 597,
+    "sprint_shared_steps": 26,
+    "ready_first_steps": 3,
+    "sib_steps": 6,
+    "oc_admits": 7,
+    "oc_paced": 3251,
+    "tmax_capped_steps": 13,
+    "parity_steps": 4764
+   },
+   "prefix_defer": {
+    "held_steps": 20715,
+    "holds": 50,
+    "junctions_set": 10,
+    "pins": 50,
+    "released_passed": 50,
+    "unpin_scheduled": 50
+   },
+   "sha256": "0913e4a2fdd60680a24433bb6b1fdfe823757f5bb739c56c9e5a92c5266b5b6b"
+  },
+  "burst_reuse_s2": {
+   "scenario": "T2",
+   "seed": 2,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 5996,
+   "executed_steps": 5958,
+   "empty_steps": 38,
+   "makespan_s": "255.79028612424054",
+   "settle": {
+    "hold_steps": 38,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 37,
+    "shed_reorders": 0,
+    "bank_steps": 899,
+    "sprint_steps": 567,
+    "sprint_shared_steps": 31,
+    "ready_first_steps": 2,
+    "sib_steps": 4,
+    "oc_admits": 7,
+    "oc_paced": 3142,
+    "tmax_capped_steps": 11,
+    "parity_steps": 4778
+   },
+   "prefix_defer": {
+    "held_steps": 20625,
+    "holds": 50,
+    "junctions_set": 10,
+    "pins": 50,
+    "released_passed": 50,
+    "unpin_scheduled": 50
+   },
+   "sha256": "f43ad436fc9e9fd7e46a722dc8a294e5adb4d49ece2474ad2fccdef15f1a387e"
+  },
+  "burst_reuse_slow_gpu_s0": {
+   "scenario": "T2",
+   "seed": 0,
+   "gpu_speed_factor": 1.3,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 5808,
+   "executed_steps": 5770,
+   "empty_steps": 38,
+   "makespan_s": "328.98619746061985",
+   "settle": {
+    "hold_steps": 38,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 37,
+    "shed_reorders": 0,
+    "bank_steps": 581,
+    "sprint_steps": 467,
+    "sprint_shared_steps": 22,
+    "ready_first_steps": 1,
+    "sib_steps": 6,
+    "oc_admits": 8,
+    "oc_paced": 3034,
+    "tmax_capped_steps": 1023,
+    "parity_steps": 4834
+   },
+   "prefix_defer": {
+    "held_steps": 18800,
+    "holds": 50,
+    "junctions_set": 10,
+    "pins": 50,
+    "released_passed": 50,
+    "unpin_scheduled": 50
+   },
+   "sha256": "ca4500ae61f80f3278a4ee954bc95f2fd2de3397a5efc3ec0ce16eda7622c95d"
+  },
+  "no_reuse_r0.05_s0": {
+   "scenario": "T8",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 10624,
+   "executed_steps": 10604,
+   "empty_steps": 20,
+   "makespan_s": "1306.9028727036186",
+   "settle": {
+    "hold_steps": 3,
+    "episodes": 3
+   },
+   "decisions": {
+    "edf_reorders": 44,
+    "shed_reorders": 3838,
+    "bank_steps": 2708,
+    "sprint_steps": 1279,
+    "sprint_shared_steps": 0,
+    "ready_first_steps": 0,
+    "sib_steps": 0,
+    "oc_admits": 11,
+    "oc_paced": 3910,
+    "tmax_capped_steps": 230,
+    "parity_steps": 8648
+   },
+   "prefix_defer": {},
+   "sha256": "3c910774e3b54c847f581fa598d50f33d14a518b1020a840df821b7878830e8c"
+  },
+  "no_reuse_r0.05_s1": {
+   "scenario": "T8",
+   "seed": 1,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 11335,
+   "executed_steps": 11312,
+   "empty_steps": 23,
+   "makespan_s": "1301.114094736905",
+   "settle": {
+    "hold_steps": 6,
+    "episodes": 6
+   },
+   "decisions": {
+    "edf_reorders": 28,
+    "shed_reorders": 0,
+    "bank_steps": 4056,
+    "sprint_steps": 1156,
+    "sprint_shared_steps": 4,
+    "ready_first_steps": 0,
+    "sib_steps": 0,
+    "oc_admits": 7,
+    "oc_paced": 2475,
+    "tmax_capped_steps": 540,
+    "parity_steps": 6865
+   },
+   "prefix_defer": {},
+   "sha256": "afe8d407b9331534b4954a59e9539c7475c05063626b66728f414e662d38bf81"
+  },
+  "no_reuse_overload_r0.07_s0": {
+   "scenario": "PN@0.07",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 10059,
+   "executed_steps": 10039,
+   "empty_steps": 20,
+   "makespan_s": "1253.790878233114",
+   "settle": {
+    "hold_steps": 1,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 65,
+    "shed_reorders": 6453,
+    "bank_steps": 3342,
+    "sprint_steps": 1063,
+    "sprint_shared_steps": 0,
+    "ready_first_steps": 0,
+    "sib_steps": 0,
+    "oc_admits": 14,
+    "oc_paced": 4426,
+    "tmax_capped_steps": 841,
+    "parity_steps": 9990
+   },
+   "prefix_defer": {},
+   "sha256": "a4b87ebfeeec942ca81e109bbb67693b51c0490bee8ded17361f83612110ecb9"
+  },
+  "no_reuse_overload_r0.07_s1": {
+   "scenario": "PN@0.07",
+   "seed": 1,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 11293,
+   "executed_steps": 11279,
+   "empty_steps": 14,
+   "makespan_s": "1280.0940779054247",
+   "settle": {
+    "hold_steps": 1,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 69,
+    "shed_reorders": 6433,
+    "bank_steps": 2531,
+    "sprint_steps": 1025,
+    "sprint_shared_steps": 0,
+    "ready_first_steps": 0,
+    "sib_steps": 0,
+    "oc_admits": 15,
+    "oc_paced": 6287,
+    "tmax_capped_steps": 157,
+    "parity_steps": 10437
+   },
+   "prefix_defer": {},
+   "sha256": "9618ef488eec68e67a7a5d424da4abd4b10c5d998360c7d62d76053f20fa6534"
+  },
+  "public_sample_s0": {
+   "scenario": "T1",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 9093,
+   "executed_steps": 9084,
+   "empty_steps": 9,
+   "makespan_s": "554.5007843257871",
+   "settle": {
+    "hold_steps": 9,
+    "episodes": 9
+   },
+   "decisions": {
+    "edf_reorders": 2,
+    "shed_reorders": 0,
+    "bank_steps": 196,
+    "sprint_steps": 852,
+    "sprint_shared_steps": 135,
+    "ready_first_steps": 0,
+    "sib_steps": 0,
+    "oc_admits": 1,
+    "oc_paced": 607,
+    "tmax_capped_steps": 920,
+    "parity_steps": 260
+   },
+   "prefix_defer": {
+    "held_steps": 1051,
+    "holds": 12,
+    "junctions_set": 6,
+    "pins": 12,
+    "released_passed": 12,
+    "unpin_scheduled": 12
+   },
+   "sha256": "3cb3bb667cc81aa5faf7fd15dafd55dfb718c6abea260e80b928b64db868cbee"
+  },
+  "mixed_poisson_r0.2_s0": {
+   "scenario": "P@0.2",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 7781,
+   "executed_steps": 7780,
+   "empty_steps": 1,
+   "makespan_s": "352.72538778751647",
+   "settle": {
+    "hold_steps": 1,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 37,
+    "shed_reorders": 0,
+    "bank_steps": 2020,
+    "sprint_steps": 360,
+    "sprint_shared_steps": 315,
+    "ready_first_steps": 0,
+    "sib_steps": 1,
+    "oc_admits": 7,
+    "oc_paced": 2579,
+    "tmax_capped_steps": 41,
+    "parity_steps": 2040
+   },
+   "prefix_defer": {
+    "held_steps": 15321,
+    "holds": 47,
+    "junctions_set": 10,
+    "pins": 47,
+    "released_passed": 47,
+    "unpin_scheduled": 47
+   },
+   "sha256": "db8b8ddbce3f8f3d4fed66d9720aa34620b584fe38315910ae01a60df9240c46"
+  },
+  "mixed_bursts_s0": {
+   "scenario": "T6",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 8476,
+   "executed_steps": 8471,
+   "empty_steps": 5,
+   "makespan_s": "484.2336205965314",
+   "settle": {
+    "hold_steps": 4,
+    "episodes": 4
+   },
+   "decisions": {
+    "edf_reorders": 5,
+    "shed_reorders": 0,
+    "bank_steps": 808,
+    "sprint_steps": 634,
+    "sprint_shared_steps": 133,
+    "ready_first_steps": 0,
+    "sib_steps": 2,
+    "oc_admits": 3,
+    "oc_paced": 2034,
+    "tmax_capped_steps": 505,
+    "parity_steps": 1902
+   },
+   "prefix_defer": {
+    "held_steps": 7115,
+    "holds": 26,
+    "junctions_set": 8,
+    "pins": 26,
+    "released_passed": 26,
+    "unpin_scheduled": 26
+   },
+   "sha256": "7017accab3d532af1d66160fc51f32c2259e1d1545029956b5f11e346ce271a1"
+  },
+  "mixed_bursts_s1": {
+   "scenario": "T6",
+   "seed": 1,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 7550,
+   "executed_steps": 7548,
+   "empty_steps": 2,
+   "makespan_s": "388.31507507555375",
+   "settle": {
+    "hold_steps": 2,
+    "episodes": 2
+   },
+   "decisions": {
+    "edf_reorders": 465,
+    "shed_reorders": 0,
+    "bank_steps": 2323,
+    "sprint_steps": 450,
+    "sprint_shared_steps": 238,
+    "ready_first_steps": 1,
+    "sib_steps": 4,
+    "oc_admits": 129,
+    "oc_paced": 2104,
+    "tmax_capped_steps": 483,
+    "parity_steps": 4225
+   },
+   "prefix_defer": {
+    "held_steps": 12253,
+    "holds": 36,
+    "junctions_set": 9,
+    "pins": 36,
+    "released_passed": 36,
+    "unpin_scheduled": 35,
+    "unpin_timeout": 1
+   },
+   "sha256": "7ceadbfd87c5525c1226177bb0d43e0fd1419aa93617760e85006dbe3faeadaf"
+  },
+  "interleaved_r0.1_s0": {
+   "scenario": "ILV@0.1",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 14651,
+   "executed_steps": 7270,
+   "empty_steps": 7381,
+   "makespan_s": "618.6669770239321",
+   "settle": {
+    "hold_steps": 468,
+    "episodes": 30
+   },
+   "decisions": {
+    "edf_reorders": 59,
+    "shed_reorders": 0,
+    "bank_steps": 765,
+    "sprint_steps": 1100,
+    "sprint_shared_steps": 20,
+    "ready_first_steps": 2,
+    "sib_steps": 5,
+    "oc_admits": 8,
+    "oc_paced": 3969,
+    "tmax_capped_steps": 629,
+    "parity_steps": 6562
+   },
+   "prefix_defer": {
+    "held_steps": 211,
+    "holds": 1,
+    "junctions_set": 1,
+    "pins": 1,
+    "released_passed": 1,
+    "unpin_scheduled": 1
+   },
+   "sha256": "57bf96bb5c8f97f109e6fc30cba856c30915ff409b8d3d6879508e6845f6a685"
+  },
+  "short_answers_s0": {
+   "scenario": "T5",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 2408,
+   "executed_steps": 2405,
+   "empty_steps": 3,
+   "makespan_s": "87.79216346127522",
+   "settle": {
+    "hold_steps": 3,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 161,
+    "shed_reorders": 0,
+    "bank_steps": 444,
+    "sprint_steps": 436,
+    "sprint_shared_steps": 89,
+    "ready_first_steps": 12,
+    "sib_steps": 14,
+    "oc_admits": 0,
+    "oc_paced": 360,
+    "tmax_capped_steps": 0,
+    "parity_steps": 1428
+   },
+   "prefix_defer": {
+    "held_steps": 3676,
+    "holds": 19,
+    "junctions_set": 1,
+    "pins": 19,
+    "released_passed": 19,
+    "unpin_scheduled": 19
+   },
+   "sha256": "fbfc3d61e680eb44a02e4f30591b188e203c463e32949a2c87b3e2c7cc94ef78"
+  },
+  "short_answers_s1": {
+   "scenario": "T5",
+   "seed": 1,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 2466,
+   "executed_steps": 2463,
+   "empty_steps": 3,
+   "makespan_s": "91.14877518345935",
+   "settle": {
+    "hold_steps": 3,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 187,
+    "shed_reorders": 0,
+    "bank_steps": 455,
+    "sprint_steps": 377,
+    "sprint_shared_steps": 209,
+    "ready_first_steps": 13,
+    "sib_steps": 13,
+    "oc_admits": 0,
+    "oc_paced": 407,
+    "tmax_capped_steps": 0,
+    "parity_steps": 1505
+   },
+   "prefix_defer": {
+    "held_steps": 4271,
+    "holds": 23,
+    "junctions_set": 2,
+    "pins": 23,
+    "released_passed": 23,
+    "unpin_scheduled": 23
+   },
+   "sha256": "e1b2f03e719dda49787e74d9c12eaa8852165df2fb39b50accc7ddb4e61b8c9e"
+  },
+  "short_answers_s2": {
+   "scenario": "T5",
+   "seed": 2,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 2481,
+   "executed_steps": 2478,
+   "empty_steps": 3,
+   "makespan_s": "88.02741093203926",
+   "settle": {
+    "hold_steps": 3,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 224,
+    "shed_reorders": 0,
+    "bank_steps": 427,
+    "sprint_steps": 455,
+    "sprint_shared_steps": 146,
+    "ready_first_steps": 13,
+    "sib_steps": 13,
+    "oc_admits": 0,
+    "oc_paced": 327,
+    "tmax_capped_steps": 0,
+    "parity_steps": 1417
+   },
+   "prefix_defer": {
+    "held_steps": 3276,
+    "holds": 22,
+    "junctions_set": 2,
+    "pins": 22,
+    "released_passed": 22,
+    "unpin_scheduled": 22
+   },
+   "sha256": "10c817516f460002eb25d43a5f4731aeb0ef41aae69e5b05acfe7789d1c6eca5"
+  },
+  "high_reuse_r0.3_s0": {
+   "scenario": "T9",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 68,
+   "schedule_calls": 3949,
+   "executed_steps": 3947,
+   "empty_steps": 2,
+   "makespan_s": "253.08227818818008",
+   "settle": {
+    "hold_steps": 2,
+    "episodes": 2
+   },
+   "decisions": {
+    "edf_reorders": 211,
+    "shed_reorders": 0,
+    "bank_steps": 286,
+    "sprint_steps": 760,
+    "sprint_shared_steps": 174,
+    "ready_first_steps": 0,
+    "sib_steps": 0,
+    "oc_admits": 1,
+    "oc_paced": 0,
+    "tmax_capped_steps": 275,
+    "parity_steps": 145
+   },
+   "prefix_defer": {
+    "held_steps": 2151,
+    "holds": 18,
+    "junctions_set": 4,
+    "pins": 18,
+    "released_passed": 18,
+    "unpin_scheduled": 18
+   },
+   "sha256": "a9716311f7bbbf8af845229f33b0cab3619f287504b7ccef240468bcbc70ce95"
+  },
+  "staggered_siblings_s0": {
+   "scenario": "T3",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 9581,
+   "executed_steps": 9176,
+   "empty_steps": 405,
+   "makespan_s": "395.3454171750132",
+   "settle": {
+    "hold_steps": 1,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 327,
+    "shed_reorders": 0,
+    "bank_steps": 2292,
+    "sprint_steps": 446,
+    "sprint_shared_steps": 125,
+    "ready_first_steps": 2,
+    "sib_steps": 5,
+    "oc_admits": 6,
+    "oc_paced": 3196,
+    "tmax_capped_steps": 1269,
+    "parity_steps": 4941
+   },
+   "prefix_defer": {
+    "held_steps": 15298,
+    "holds": 41,
+    "junctions_set": 10,
+    "pins": 41,
+    "released_passed": 41,
+    "unpin_scheduled": 41
+   },
+   "sha256": "42ebd0f39a06b2430815714bc2582d9763814e77a941976dd0b4a5d3f61897fd"
+  },
+  "warm_suffix_s0": {
+   "scenario": "T4",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 6581,
+   "executed_steps": 6580,
+   "empty_steps": 1,
+   "makespan_s": "253.73618365651768",
+   "settle": {
+    "hold_steps": 1,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 92,
+    "shed_reorders": 0,
+    "bank_steps": 1636,
+    "sprint_steps": 688,
+    "sprint_shared_steps": 172,
+    "ready_first_steps": 0,
+    "sib_steps": 21,
+    "oc_admits": 5,
+    "oc_paced": 258,
+    "tmax_capped_steps": 0,
+    "parity_steps": 1201
+   },
+   "prefix_defer": {
+    "held_steps": 2549,
+    "holds": 12,
+    "junctions_set": 3,
+    "pins": 12,
+    "released_passed": 12,
+    "unpin_scheduled": 12
+   },
+   "sha256": "a02a0b6e70a429e375af4b0b3c86cc956c518087b281acaff98f090c19cf1e62"
+  },
+  "cache_pressure_s0": {
+   "scenario": "T7",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 1
+   },
+   "requests": 60,
+   "schedule_calls": 13211,
+   "executed_steps": 10371,
+   "empty_steps": 2840,
+   "makespan_s": "506.2121129899843",
+   "settle": {
+    "hold_steps": 1,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 100,
+    "shed_reorders": 8401,
+    "bank_steps": 665,
+    "sprint_steps": 690,
+    "sprint_shared_steps": 2,
+    "ready_first_steps": 0,
+    "sib_steps": 4,
+    "oc_admits": 7,
+    "oc_paced": 5116,
+    "tmax_capped_steps": 80,
+    "parity_steps": 10309
+   },
+   "prefix_defer": {
+    "held_steps": 545,
+    "holds": 4,
+    "junctions_set": 2,
+    "pins": 4,
+    "released_passed": 4,
+    "unpin_scheduled": 4
+   },
+   "sha256": "e363e6ad1d1da8f924b9a4388f3cbe9d42f058d97d7696c9aefd9c145b2eaaf2"
+  },
+  "burst_reuse_s0_k0": {
+   "scenario": "T2",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 0
+   },
+   "requests": 60,
+   "schedule_calls": 6103,
+   "executed_steps": 6065,
+   "empty_steps": 38,
+   "makespan_s": "254.34263940906695",
+   "settle": {
+    "hold_steps": 38,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 37,
+    "shed_reorders": 0,
+    "bank_steps": 800,
+    "sprint_steps": 384,
+    "sprint_shared_steps": 91,
+    "ready_first_steps": 2,
+    "sib_steps": 7,
+    "oc_admits": 8,
+    "oc_paced": 3070,
+    "tmax_capped_steps": 23,
+    "parity_steps": 5118
+   },
+   "prefix_defer": {
+    "held_steps": 820,
+    "holds": 50,
+    "junctions_set": 10,
+    "pins": 50,
+    "released_passed": 50,
+    "unpin_scheduled": 50
+   },
+   "sha256": "e3c1da12352c81ba17b26d41aeb39fbcb38c09e05d0cb30afacb6733408d8949"
+  },
+  "no_reuse_r0.05_s0_k0": {
+   "scenario": "T8",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 0
+   },
+   "requests": 60,
+   "schedule_calls": 10893,
+   "executed_steps": 10872,
+   "empty_steps": 21,
+   "makespan_s": "1311.562425993396",
+   "settle": {
+    "hold_steps": 3,
+    "episodes": 3
+   },
+   "decisions": {
+    "edf_reorders": 44,
+    "shed_reorders": 4072,
+    "bank_steps": 2824,
+    "sprint_steps": 1249,
+    "sprint_shared_steps": 30,
+    "ready_first_steps": 0,
+    "sib_steps": 0,
+    "oc_admits": 7,
+    "oc_paced": 4052,
+    "tmax_capped_steps": 374,
+    "parity_steps": 8938
+   },
+   "prefix_defer": {},
+   "sha256": "b0601ce429077c3f7813f8c0c07d025f8d2519bac0ef12c64e92c495cec144ef"
+  },
+  "short_answers_s0_k0": {
+   "scenario": "T5",
+   "seed": 0,
+   "gpu_speed_factor": 1.0,
+   "scheduler": {
+    "max_num_running_reqs": 16,
+    "num_spec_tokens": 0
+   },
+   "requests": 60,
+   "schedule_calls": 2770,
+   "executed_steps": 2767,
+   "empty_steps": 3,
+   "makespan_s": "76.71766654905066",
+   "settle": {
+    "hold_steps": 3,
+    "episodes": 1
+   },
+   "decisions": {
+    "edf_reorders": 349,
+    "shed_reorders": 0,
+    "bank_steps": 346,
+    "sprint_steps": 456,
+    "sprint_shared_steps": 105,
+    "ready_first_steps": 15,
+    "sib_steps": 16,
+    "oc_admits": 0,
+    "oc_paced": 592,
+    "tmax_capped_steps": 0,
+    "parity_steps": 1631
+   },
+   "prefix_defer": {
+    "held_steps": 339,
+    "holds": 19,
+    "junctions_set": 1,
+    "pins": 19,
+    "released_passed": 19,
+    "unpin_scheduled": 19
+   },
+   "sha256": "2fa1cae2166540298e99d8f35b38b31b09cab77542f3173f99f08ded1f4f48c5"
+  }
+ }
+}
