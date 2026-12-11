@@ -21,6 +21,8 @@ ignored, so moving it to another file is not a difference). Reported, one line e
              an attribute of it, or the attribute is not the object of the module that defines it (vLLM, torch,
              triton, FlashInfer and NVML are replaced by stubs, as in tests/characterization/plugin_inventory.py)
   DOCSTRING  the module docstring changed (informational)
+  NOFUTURE   `--ignore-annotations`: a definition whose annotations changed lives in a module without
+             `from __future__ import annotations` (there they are evaluated at import: not neutral)
 
 Moved definitions are listed with -v. Exit status 1 if anything but DOCSTRING / NEW is reported.
 
@@ -30,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import copy
 import difflib
 import hashlib
 import json
@@ -64,7 +67,25 @@ def _modname(path: str) -> str:
     return mod[: -len(".__init__")] if mod.endswith(".__init__") else mod
 
 
+_IGNORE_ANN = [False]
+
+
+class _StripAnnotations(ast.NodeTransformer):
+    def visit_FunctionDef(self, node):
+        node.returns = None
+        self.generic_visit(node)
+        return node
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_arg(self, node):
+        node.annotation = None
+        return node
+
+
 def _dump(node) -> str:
+    if _IGNORE_ANN[0]:
+        node = _StripAnnotations().visit(copy.deepcopy(node))
     return ast.dump(node, include_attributes=False)
 
 
@@ -87,6 +108,8 @@ class Module:
         self.binds: dict[str, list] = {}       # name -> [("def"|"assign"|"import", payload), ...]
         self.other: list[str] = []             # dumps of other module-level statements
         self.doc = ast.get_docstring(self.tree)
+        self.future_annotations = any(isinstance(n, ast.ImportFrom) and n.module == "__future__"
+                                      and any(a.name == "annotations" for a in n.names) for n in self.tree.body)
         for i, node in enumerate(_top_statements(self.tree)):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 self.defs.setdefault(node.name, []).append(node)
@@ -221,6 +244,16 @@ def compare(base: Tree, new: Tree, only: list[str] | None, verbose: bool) -> lis
                                                               f"{bm.path}:{name}", f"{m2.path}:{name}", lineterm=""))
                         rep.append(("CHANGED", f"{bm.path}: {name} -> {m2.path}\n{diff}"))
                     continue
+                if _IGNORE_ANN[0]:
+                    _IGNORE_ANN[0] = False
+                    raw_same = any(_dump(n) == _dump(node) for m, n in same)
+                    _IGNORE_ANN[0] = True
+                    if not raw_same:
+                        if not all(m.future_annotations for m, n in same) or not bm.future_annotations:
+                            rep.append(("NOFUTURE", f"{bm.path}: {name}: annotations changed in a module without "
+                                                    "`from __future__ import annotations` (evaluated at import)"))
+                        elif verbose:
+                            rep.append(("annotated", f"{bm.name}.{name}"))
                 where = new.home(bm.name, name)
                 home = next(((m, n) for m, n in same if m.name == bm.name), None) \
                     or next(((m, n) for m, n in same if m.name == where), None) or same[0]
@@ -301,15 +334,19 @@ def main(argv=None) -> int:
     ap.add_argument("--base", default="golden/v1.3.5")
     ap.add_argument("--import", dest="do_import", action="store_true")
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--ignore-annotations", action="store_true",
+                    help="compare function signatures without their type annotations (neutral where the module has "
+                         "`from __future__ import annotations`: annotations stay unevaluated strings)")
     ap.add_argument("paths", nargs="*")
     args = ap.parse_args(argv)
+    _IGNORE_ANN[0] = args.ignore_annotations
     base, new = Tree(_git_files(args.base)), Tree(_tree_files())
     rep = compare(base, new, args.paths or None, args.verbose)
     if args.do_import:
         rep += import_check(base, new, args.paths or None)
     for kind, text in rep:
         print(f"{kind:9s} {text}")
-    return 1 if any(k not in INFO + ("moved",) for k, _ in rep) else 0
+    return 1 if any(k not in INFO + ("moved", "annotated") for k, _ in rep) else 0
 
 
 if __name__ == "__main__":
