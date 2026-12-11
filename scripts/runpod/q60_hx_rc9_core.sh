@@ -76,14 +76,14 @@ reference() {
 irun release-official "$CAND" official
 ok_in_ledger release-official || { _l note q60 - - STOP "official run failed"; exit 3; }
 art release-official "$ID"; jitstall release-official; kvsrc release-official; shed release-official
-if pod_within 40 release-ref && reference release-ref single; then
+if pod_within 26 release-ref && reference release-ref single; then
   gate release-official release-ref --cold
 fi
-pod_within 56 release-burst-shuffled && cand release-burst-shuffled release-ref \
+# window to 23:10 KST: the order that failed rc6 at the official threshold first, then T2 and its repeat
+pod_within 48 release-burst-shuffled && cand release-burst-shuffled release-ref \
   "stress:--scenario t2-burst --order shuffle --seed 4242" 420 --warm
-pod_within 62 release-burst && cand release-burst release-ref "stress:--scenario t2-burst" 420 --warm
-pod_within 66 mix-family-next-s11 && cand mix-family-next-s11 release-ref "stress:--tasks official-sample --arrival family --book-rate 0.034 --within-gap 0 --class capacity --first-kind next --seed 11" 480 --warm
-pod_within 58 release-returning && cand release-returning release-ref "stress:--scenario t5-interleave" 780 --warm
+pod_within 54 release-burst && cand release-burst release-ref "stress:--scenario t2-burst" 420 --warm
+pod_within 56 release-burst-repeat && cand release-burst-repeat release-ref "stress:--scenario t2-burst" 420 --warm
 
 _l note q60_hx_rc9_core - - DONE "queue finished after $(elapsed_min) min"
 exit 0

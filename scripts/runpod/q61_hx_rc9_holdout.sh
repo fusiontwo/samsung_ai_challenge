@@ -73,12 +73,12 @@ reference() {
 
 H10="stress:--scenario t10-holdout"
 if pod_within 14 release-holdout-ref && reference release-holdout-ref "$H10 --arrival closed --concurrency 1"; then
-  pod_within 44 release-holdout && cand release-holdout release-holdout-ref "$H10" 900 --warm
+  pod_within 46 release-holdout && cand release-holdout release-holdout-ref "$H10" 900 --warm
 fi
 NR="stress:--scenario t8-overload"
-if pod_within 54 release-no-reuse; then
+if pod_within 56 release-no-reuse; then
   cand release-no-reuse release-no-reuse-ref "$NR" 720 --warm
-  pod_within 64 release-no-reuse-ref && reference release-no-reuse-ref "$NR --arrival closed --concurrency 1" \
+  pod_within 62 release-no-reuse-ref && reference release-no-reuse-ref "$NR --arrival closed --concurrency 1" \
     && ok_in_ledger release-no-reuse && gate release-no-reuse release-no-reuse-ref
 fi
 
