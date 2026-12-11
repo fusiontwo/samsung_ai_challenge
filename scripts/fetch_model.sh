@@ -7,10 +7,15 @@ REV="${QWEN_REV:-c202236235762e1c871ad0ccb60c8ee5ba337b9a}"
 IFACE_ARGS=(); [[ -n "${NET_IFACE:-}" ]] && IFACE_ARGS=(--interface "$NET_IFACE")
 mkdir -p "$MODEL_DIR"; cd "$MODEL_DIR"
 echo "$REV" > REVISION
-curl "${IFACE_ARGS[@]}" -sf "https://huggingface.co/api/models/Qwen/Qwen3.5-9B/tree/$REV" | python3 -c '
+manifest_tmp=$(mktemp .manifest.XXXXXX)
+trap 'rm -f -- "$manifest_tmp"' EXIT
+curl "${IFACE_ARGS[@]}" --fail --silent --show-error --retry 4 --retry-delay 2 --max-time 20 \
+  "https://huggingface.co/api/models/Qwen/Qwen3.5-9B/tree/$REV" | python3 -c '
 import json,sys
 for f in json.load(sys.stdin):
-    print(f["path"], f["size"], (f.get("lfs") or {}).get("oid", "-"))' > MANIFEST.txt
+    print(f["path"], f["size"], (f.get("lfs") or {}).get("oid", "-"))' > "$manifest_tmp"
+test -s "$manifest_tmp"
+mv -- "$manifest_tmp" MANIFEST.txt
 
 fetch() {
   local path="$1" size="$2" oid="$3"
@@ -32,5 +37,7 @@ python3 - <<'EOF'
 import json, os
 m = [l.split() for l in open("MANIFEST.txt")]
 bad = [p for p, s, _ in m if not os.path.exists(p) or os.path.getsize(p) != int(s)]
-print("MODEL OK" if not bad else f"MODEL INCOMPLETE: {bad}")
+if bad:
+    raise SystemExit(f"MODEL INCOMPLETE: {bad}")
+print("MODEL OK")
 EOF

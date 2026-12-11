@@ -178,7 +178,14 @@ _DEC_TOK = [1]
 
 def dec_budget(decodes) -> int:
     """Budget tokens of these decode rows for one step."""
-    return _DEC_TOK[0] * len(decodes)
+    cap = _DEC_TOK[0]
+    if cap == 1:
+        return len(decodes)
+    # The scheduler charges only proposals that actually exist. In a sprint,
+    # reserving k+1 for a row with no lookup hit would leave room for an
+    # unrelated prefill or decode after the protected rows have run.
+    return sum(min(cap, max(0, r.num_tokens_with_spec + r.num_output_placeholders - r.num_computed_tokens))
+               for r in decodes)
 
 
 def ref_ratio(c_mtok: float) -> float:

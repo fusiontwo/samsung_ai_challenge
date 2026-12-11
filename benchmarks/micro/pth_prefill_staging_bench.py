@@ -9,7 +9,7 @@ from statistics import median
 import torch
 
 from hermes.kernels.pth_prefill_staging import PinnedPthPrefill
-from hermes.kernels.seg_fa2 import SegFA2
+from hermes.kernels.seg_fa2 import SegFA2, gather_dequant
 
 
 def measure(call, repeats, annotation):
@@ -26,8 +26,8 @@ def measure(call, repeats, annotation):
     return median(times)
 
 
-def measure_shape(ctx, chunk, segment, repeats):
-    page, heads, dim = 1024, 4, 256
+def measure_shape(ctx, chunk, page, segment, repeats):
+    heads, dim = 4, 256
     count = (ctx + chunk + page - 1) // page
     values = (count, heads, page, dim)
     scales = (count, page, heads)
@@ -67,8 +67,8 @@ def measure_shape(ctx, chunk, segment, repeats):
     staged()
     torch.cuda.synchronize()
     equal = torch.equal(baseline_out, staged_out)
-    if not equal:
-        raise RuntimeError(f"staged attention differs at context {ctx} and chunk {chunk}")
+    diagnostics = {} if equal else inspect_mismatch(
+        source, seg, q, host, ctx, chunk, baseline_out, staged_out, device)
     moved_before = source.bytes_transferred
     staged_ms = measure(staged, repeats, f"FULL_ATTN_PREFILL|staged|{ctx}|{chunk}")
     return {
@@ -81,26 +81,52 @@ def measure_shape(ctx, chunk, segment, repeats):
         "resident_suffix_gpu_bytes": (count - suffix_page) * source.page_bytes,
         "resident_allocated_kv_bytes": resident_bytes,
         "staged_allocated_kv_bytes": staged_bytes,
+        **diagnostics,
     }
+
+
+def inspect_mismatch(source, seg, q, host, ctx, chunk, baseline_out, staged_out, device):
+    """Distinguish DMA corruption, upstream repeatability and changed attention results."""
+    k, v, ks, vs = (t.to(device) for t in host)
+    ids = torch.arange(k.shape[0], device=device, dtype=torch.int32)
+    bounds = [(ctx, ctx + chunk, True)] + [(a, min(a + seg.S, ctx), False) for a in range(0, ctx, seg.S)]
+    kbuf, vbuf = seg._scratch(max(seg.S, chunk))
+    failures = []
+    source.begin(bounds)
+    for a, b, _ in bounds:
+        expected_k = gather_dequant(k, ids, a, b - a, ks, torch.empty_like(kbuf))
+        expected_v = gather_dequant(v, ids, a, b - a, vs, torch.empty_like(vbuf))
+        staged_k, staged_v = source.gather(a, b - a, kbuf, vbuf)
+        if not (torch.equal(expected_k, staged_k) and torch.equal(expected_v, staged_v)):
+            failures.append(a)
+    redo = torch.empty_like(q)
+    seg.run_one(q, k, v, ids, ctx, chunk, q.shape[-1] ** -0.5, ks, vs, redo)
+    difference = (baseline_out.float() - staged_out.float()).abs()
+    return {"different_elements": (baseline_out != staged_out).sum().item(),
+            "max_absolute_error": difference.max().item(), "nonfinite_elements": (~difference.isfinite()).sum().item(),
+            "resident_repeat_equal": torch.equal(baseline_out, redo), "gather_failed_segment_starts": failures}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shape", action="append", default=[], help="cached tokens:new rows")
+    parser.add_argument("--page", type=int, default=1088)
     parser.add_argument("--segment", type=int, default=32768)
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--json", type=Path)
     args = parser.parse_args()
     torch.manual_seed(123)
     shapes = args.shape or ["0:64", "1029:65", "65280:7616", "195840:7616", "195840:1024", "195840:256"]
-    record = {"gpu": torch.cuda.get_device_name(), "segment_tokens": args.segment, "shapes": []}
+    record = {"gpu": torch.cuda.get_device_name(), "page_tokens": args.page, "segment_tokens": args.segment, "shapes": []}
     for shape in shapes:
         context, chunk = map(int, shape.split(":"))
-        row = measure_shape(context, chunk, args.segment, args.repeats)
+        row = measure_shape(context, chunk, args.page, args.segment, args.repeats)
         record["shapes"].append(row)
         print(json.dumps(row), flush=True)
     if args.json:
         args.json.write_text(json.dumps(record, indent=2) + "\n")
+    if not all(row["bitwise_equal"] for row in record["shapes"]):
+        raise SystemExit("at least one shape failed bitwise comparison")
 
 
 if __name__ == "__main__":

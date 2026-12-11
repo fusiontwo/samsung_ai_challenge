@@ -19,6 +19,7 @@
 #                   image's baked-in config; everything else unchanged; provenance mode "image-overlay-arm"
 #   --trace         add ONLY HERMES_STEP_TRACE=2 and HERMES_SCHED_PROF=1 (diagnostics for critical_path.py /
 #                   slo_forensics.py); never for a release-deciding run
+#   --nsys PATH     wrap a timeline run in Nsight Systems; capture is bounded by vLLM's CUDA profiler endpoints
 # Environment (of this script, not of the server): MODEL_DIR (default /root/models/Qwen3.5-9B).
 #
 # The server gets, from `env -i`: the image ENV (manifest.json) + what docker adds (HOME, HOSTNAME) + the evaluator's
@@ -31,13 +32,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STARTUP_LIMIT_S=900   # the evaluator waits 15 minutes for readiness
 
 usage() { sed -n '10,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
-WARM=0; TRACE=0; SRV_UID=0; CONFIG=""; POS=()
+WARM=0; TRACE=0; SRV_UID=0; CONFIG=""; NSYS=""; POS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --warm) WARM=1 ;;
     --trace) TRACE=1 ;;
     --uid) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; SRV_UID="$2"; shift ;;
     --config) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; CONFIG="$2"; shift ;;
+    --nsys) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; NSYS="$2"; shift ;;
     -h|--help) usage; exit 0 ;;
     --*) echo "IMAGE BENCH FAIL unknown option $1" >&2; usage >&2; exit 2 ;;
     *) POS+=("$1") ;;
@@ -56,6 +58,10 @@ case "$CLIENT" in
   timeline:*) [[ -n "$CONFIG" && $TRACE -eq 1 ]] || { usage >&2; exit 2; } ;;
   *) echo "IMAGE BENCH FAIL unknown client $CLIENT" >&2; exit 2 ;;
 esac
+if [[ -n "$NSYS" && ( "$CLIENT" != timeline:* || "$NSYS" != /* || ! -x "$NSYS" ) ]]; then
+  echo "IMAGE BENCH FAIL --nsys requires a timeline client and an absolute executable path" >&2
+  exit 2
+fi
 DIR="$(cd "$DIR" && pwd)"
 latest_reference_start="$(dirname "$OUT")/latest_reference_start_epoch"
 if [[ "$(basename "$OUT")" == release-ref && -r "$latest_reference_start" ]]; then
@@ -99,6 +105,10 @@ rm -f "$OUT/image_env.0" "$OUT/image_cmd.0"
 SRV_HOME="$(printf '%s\n' "${ENVV[@]}" | sed -n 's/^HOME=//p' | head -1)"
 if [[ -n "$CONFIG" ]]; then echo "ARM: config override $CONFIG (not the release configuration)"; fi
 [[ $TRACE -eq 1 ]] && echo "TRACE: HERMES_STEP_TRACE=2 HERMES_SCHED_PROF=1 added (diagnostic run)"
+if [[ -n "$NSYS" ]]; then
+  CMDV=("$NSYS" profile -t cuda,nvtx,osrt --sample=none --cpuctxsw=none --cuda-graph-trace=node
+        --capture-range=cudaProfilerApi --capture-range-end=stop -f true -o "$OUT/serving" "${CMDV[@]}")
+fi
 
 # 3. /model as the evaluator provides it: read-only bind mount when the pod allows mounts, else a symlink with the
 #    write bits cleared for the duration of the run

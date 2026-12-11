@@ -167,6 +167,9 @@ def register() -> None:
         # execute_model + sample_tokens, wait for the step output; mode 2 adds cProfile of schedule()
         from hermes.engine import sched_prof
         sched_prof.install(lambda m: _log("%s", m))
+    if os.environ.get("HERMES_NVTX") == "1":
+        from hermes.engine import nvtx_profile
+        nvtx_profile.install(_log)
 
 
 def _enable_expandable_segments() -> None:

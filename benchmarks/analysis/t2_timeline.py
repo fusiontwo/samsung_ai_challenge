@@ -23,8 +23,6 @@ def gpu_family(name):
     n = name.lower()
     if any(k in n for k in ("_gather_dequant", "dequantize")):
         return "KV dequantization"
-    if any(k in n for k in ("_merge_kernel", "mergestates", "_pack", "qtail")):
-        return "attention merge/pack"
     if any(k in n for k in ("reshape_and_cache", "_kv_write", "quant_to_cache")):
         return "KV quantization/write"
     if any(k in n for k in ("copy_blocks", "state_copy", "initial_state", "checkpoint", "copy_state")):
@@ -33,6 +31,8 @@ def gpu_family(name):
                             "chunk_local_cumsum", "solve_tril", "recompute_w", "kkt", "l2norm",
                             "gdn", "fused_post_conv_prep", "gated_rms_norm")):
         return "Gated DeltaNet"
+    if any(k in n for k in ("_merge_kernel", "mergestates", "_pack", "qtail")):
+        return "attention merge/pack"
     f = family(name)
     return {"attention prefill (FA2)": "Full attention prefill",
             "attention decode": "Full attention decode", "GEMM (cuBLAS/cutlass)": "Dense GEMM",

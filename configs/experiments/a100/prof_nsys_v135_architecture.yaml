@@ -1,0 +1,10 @@
+extends: /opt/hermes/configs/production/submission.yaml
+name: prof-nsys-v135-architecture
+vllm_args:
+  profiler_config:
+    profiler: cuda
+hermes:
+  dev_only: true
+  env:
+    HERMES_NVTX: "1"
+    HERMES_STREAM_TRACE: "1"

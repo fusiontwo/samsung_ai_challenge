@@ -111,6 +111,8 @@ def check_compliance(cfg: dict) -> list[str]:
     if (h.get("env") or {}).get("HERMES_STEP_PROF") and not h.get("dev_only"):
         errs.append("HERMES_STEP_PROF: the step profiler is an observation tool (environment of a diagnostic run or "
                     "dev_only configs only)")
+    if str((h.get("env") or {}).get("HERMES_NVTX", "0")) == "1" and not h.get("dev_only"):
+        errs.append("HERMES_NVTX tracing requires a diagnostics-only configuration")
     if int((h.get("env") or {}).get("HERMES_SCHED_PROF", 0) or 0) >= 2 and not h.get("dev_only"):
         errs.append("HERMES_SCHED_PROF=2: cProfile of the scheduler is an observation tool (environment of a "
                     "diagnostic run or dev_only configs only)")

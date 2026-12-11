@@ -46,9 +46,8 @@ pod_within 27 short-lookup && compare_probe short-lookup "$RUN" exp_v135_short_l
 if pod_within 33 host-prefill-micro; then
   # The server has exited and released its allocations before this kernel benchmark.
   export PYTHONPATH=/root/hermes/src
-  env MODEL_PATH=/root/models/Qwen3.5-9B python3 benchmarks/micro/pth_prefill_staging_bench.py \
-    --repeats 5 --json "$OUT/host_prefill_micro.json" > "$OUT/host_prefill_micro.log" 2>&1
-  if [[ -s $OUT/host_prefill_micro.json ]]; then
+  if env MODEL_PATH=/root/models/Qwen3.5-9B python3 benchmarks/micro/pth_prefill_staging_bench.py \
+    --repeats 5 --json "$OUT/host_prefill_micro.json" > "$OUT/host_prefill_micro.log" 2>&1; then
     _l analyse host-prefill-micro - - OK "INT8 staging latency, byte counts and exactness"
   else
     _l analyse host-prefill-micro - - FAIL "check host_prefill_micro.log"

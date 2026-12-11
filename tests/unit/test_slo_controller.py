@@ -1341,10 +1341,11 @@ def test_s12_ref_abs_paces_at_the_reference_line_whatever_the_own_step(monkeypat
         assert abs(tau - 6.0 * (0.01186 + 0.01986 * 0.1)) < 1e-9
 
 
-def test_decode_rows_take_one_plus_k_budget_tokens_with_speculative_decoding(monkeypatch):
-    """vLLM schedules a decoding request's k draft tokens next to its last token: a step budget counted in rows would
-    cut the drafts or leave rows out. Every budget the controller returns counts 1 + k tokens per decode row."""
-    rows = [object(), object(), object()]
+def test_decode_budget_counts_present_drafts_without_reserving_misses(monkeypatch):
+    """Keep room for verified drafts and close the sprint budget after lookup misses."""
+    rows = [types.SimpleNamespace(num_tokens_with_spec=105, num_output_placeholders=0, num_computed_tokens=102),
+            types.SimpleNamespace(num_tokens_with_spec=102, num_output_placeholders=2, num_computed_tokens=102),
+            types.SimpleNamespace(num_tokens_with_spec=103, num_output_placeholders=0, num_computed_tokens=102)]
     assert slo.dec_budget(rows) == 3
     monkeypatch.setattr(slo, "_DEC_TOK", [3])                        # k = 2 draft tokens
-    assert slo.dec_budget(rows) == 9 and slo.dec_budget([]) == 0
+    assert slo.dec_budget(rows) == 6 and slo.dec_budget([]) == 0
