@@ -333,3 +333,48 @@ scalar (B) was NOT MEASURED end to end** (only in the micro sweep). All three on
 6. Tiled merge vs page scalar: C's 0.8 ms per step is the merge + CONV; the bit-identical CONV + page scalar was 1.21x
    vs 1.26x in the micro, i.e. ~85 % of C's gain without a numerical difference. **Adopt CONV + page scalar (exact) for
    the next candidate; keep the tiled merge off** (its extra ~0.1 ms per step does not pay for an accuracy question).
+
+## 11. Work amplification audit: required work vs executed work (golden v1.3.5, T8, q70 pod, 12-12)
+
+Required work = what this model must compute for this workload with exact semantics: every prompt token through all 32
+layers except the last layer's query / attention / o_proj / MLP for rows whose output is never read (LL-DCE: only k/v
+of layer 31 are needed for non-final rows), causal attention over every (query, earlier key) pair, one LM-head row per
+request at the end of its prompt and one per committed output token. Sources: safetensors headers of the checkpoint
+(exact parameter counts), the 22 prompt lengths of the run, vLLM counters, the step trace, nvidia-smi samples (5 s).
+
+| Quantity | Required | Executed | Amplification |
+|---|---:|---:|---:|
+| Prefill tokens | 2,756,743 unique | 2,756,744 computed (+1 warm-up token); prefix hits 0, preemptions 0, recomputed 0 | **1.000** |
+| Dense GEMM | 6,717 M params/token (6,918.5 M linear minus LL-DCE's 201.3 M) -> 37.04 PFLOP | the same GEMMs (no padding: chunks of 7,616 rows > the largest CUDA-graph size 64) | **1.00** |
+| LM head | 22 rows + decode rows | + 1 row per scheduled partial prefill (398 x 2 GFLOP = 0.8 TFLOP) | ~1.00 |
+| Attention pairs (7 layers on all rows) | 1.9343e11 causal pairs -> 22.18 PFLOP | 1.9537e11 pairs in 128 x 64 tiles (diagonal + segment ends) | **1.010** |
+| KV staging (SEG-FA2) | 0 (an int8-direct kernel needs none) | gather + dequant ~5.0 ms and LSE merge ~5.1 ms per 7,616-row chunk (q68) -> ~4 s on T8 | removable ~2-4 s |
+| Decode query tokens | 6,719 committed | 6,001 target row-forwards + 5,978 n-gram draft tokens verified (718 accepted, 12 %) | 1.78 tokens per committed |
+| Decode weight passes | - | 4,540 decode-only steps (1.27 rows mean), ~96 % of the row-forwards; ~4 % ride on prefill chunks | 0.68 passes per committed token |
+
+Time at the clock the card actually sustains (median 1,147 MHz at 299 W of 300 W, 248 busy samples; power is the limit;
+peak at that clock 108 x 2,048 x f = 254 TF/s):
+
+| Component | Time | Achieved | Of clock-adjusted peak | At 100 % of it | Of nominal 1,410 MHz (312 TF/s) |
+|---|---:|---:|---:|---:|---:|
+| Dense GEMM | 169 s | 219 TF/s | 86.3 % | 146 s | 70.2 % |
+| Full attention | 131 s | 169 TF/s | 66.7 % | 87 s | 54.3 % |
+
+**Answer to "why ~300 s and no tens of seconds removed":** there is no redundant prefill work to eliminate: tokens,
+GEMM FLOPs and attention pairs are executed 1.000 / 1.00 / 1.010 times what the model requires. The 300 s are
+mandatory FLOPs at a clock the 300 W cap holds at 1,147 MHz. What can be removed is efficiency, not work:
+
+| Bottleneck | Actual cost | Mandatory cost (100 % of clock peak) | Redundant cost | Efficiency gap | Removable time (estimate) | Root cause | Proposed architecture |
+|---|---:|---:|---:|---:|---:|---|---|
+| Full attention | 131 s | 87 s | ~1.3 s (tiles) | 44 s | 9-25 s (MODEL) | FA2 hd256 shared-memory bound: 5,120 smem vs 4,096 tensor cycles per KV block (every warp reads all of K and V) | HX-PV2 (PV on 4 x 2 warps, ceiling 91 %; A100 micro in q72), then QK + PV split (ceiling 100 %) |
+| Dense GEMM | 169 s | 146 s | 0 | 23 s | <= 5 s | cuBLAS at 86 % of the power-capped clock; FLOPs per joule fixed by BF16 tensor cores | none today (precision changes are forbidden); fusion only around it |
+| GDN + memory-bound prefill ops | ~26 s | not FLOP-bound | 0 | - | 5-10 s (MODEL) | ~40 small kernels per chunk (chunk_h 10.2, solve_tril 9.3, chunk_o 8.0, norm 9.2, act 10.8 ms ...) | fusion of conv / gate / norm; GDN-TRIL (~1 s, A100 in q72) |
+| KV staging + LSE merge | ~4 s | 0 | ~4 s | - | 2-4 s | int8 -> bf16 scratch per segment, pairwise merges | direct int8 tile loads in the attention kernel |
+| Decode-only steps | 69 s | weight read 8.3 ms/step at HBM peak (16.2 GB) | n-gram drafts: 5,260 rejected verify tokens | step 15.2 ms vs 8.3 ms | CONV + PS -4 s (measured per step); more tokens per forward needs MTP (row 4; draft prefill cost) | TPOT pacing makes ~1 forward per output token with 1.27 rows; long chunks cannot carry the decodes | decode kernels (done), allowed native MTP with its prefill cost measured |
+| Before the first arrival | 26.5 s | 26.5 s | 0 | - | 0 | the client's schedule | - |
+
+The largest removable cost is the attention efficiency gap (44 s at 100 %), then GEMM efficiency (power-bound) and the
+GDN / memory-bound tail. A 40 s critical-path saving therefore needs a much better attention kernel AND the GDN /
+memory-bound tail AND decode; no single redundant-work item of that size exists. Power note: at the cap, less
+energy per FLOP (fewer shared-memory and register-file accesses per MMA) also raises the clock; HX-PV2 cuts
+shared-memory reads per KV block by 12.5 % (640 -> 560 KB).
