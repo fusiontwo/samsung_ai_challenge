@@ -145,3 +145,17 @@ compile; C4 alone on the FLA call (HV 32, K = V = 128): outputs and final states
 call 421.0 -> 325.0 MiB (one 8192-token sequence) and 431.0 -> 335.0 MiB (varlen 7000 + 1100 + 92): -96 MiB, as the
 MODEL says. C1 / C2 and the step-level "allocated at peak" on the A100 Triton/FLA path: NOT MEASURED. Not in any
 candidate (research branch `research/hx-gdn-lifetime-1212`, flag `HERMES_GDN_LIFETIME`, default off).
+
+## 7. Server A/B on the dev GPU with the A100 path forced (RTX 5080, FUNCTIONAL, 2026-12-12 21:06 KST)
+`scripts/dev/gl_mem_compare.sh hermes:v1.3.6-rc11-ws` with this branch's plugin source (PYTHONPATH), configs
+`dev_gl_{a,b}` (11 GiB cap, 131K context, `additional_config.gdn_prefill_backend: triton`), another project's
+process (2.7 GB) on the card. Results in `results/dev/20261212-gl-mem/`.
+
+| arm | transient kept (allocated at peak / reserve growth) | KV blocks | tokens | outputs |
+|---|---|---:|---:|---|
+| a: rc11-workspace | 1.1 GiB (1.1 / 1.1) | 172 | 173,418 | reference |
+| b: + GDN-LIFETIME (C1 C2 C4) | 0.83 GiB (**0.76** / 0.83) | **189** | 190,558 | long x2 and short identical |
+
+Arm a reproduces the A100 sizing line exactly (1.1 GiB at peak), so the forced FLA path is the A100's; arm b lands on
+the MODEL's 0.76 GiB. Serving NVML peak 10,478 -> 10,606 MiB (+128 MiB; the pool grew by 17 blocks): under the cap.
+A100: q81 (pod 5m3kblw5crw7p1, created 21:06:58 KST).
