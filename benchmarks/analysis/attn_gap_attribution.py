@@ -89,8 +89,9 @@ def main():
     # interactions
     if all(k in s16 for k in ("fa2_noexp", "fa2_nogmem", "fa2_noexp_nogmem")):
         d = lambda k: base16["cycles_per_block_per_sm"] - s16[k]["cycles_per_block_per_sm"]  # noqa: E731
-        print(f"\ninteraction seg16k: noexp {d('fa2_noexp'):.0f} + nogmem {d('fa2_nogmem'):.0f} vs both "
-              f"{d('fa2_noexp_nogmem'):.0f} cycles/blk (both < sum: they hide behind each other)")
+        a, b, ab = d("fa2_noexp"), d("fa2_nogmem"), d("fa2_noexp_nogmem")
+        kind = "super-additive: each hides the other" if ab > a + b else "sub-additive: they overlap"
+        print(f"\ninteraction seg16k: noexp {a:.0f} + nogmem {b:.0f} = {a + b:.0f} vs both {ab:.0f} cycles/blk ({kind})")
 
 
 if __name__ == "__main__":
