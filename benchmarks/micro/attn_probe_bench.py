@@ -65,8 +65,8 @@ def kv_blocks(causal, seqs, h=16, bm=128, bn=64):
 
 def lazy_counts(rec, n_cta):
     """COUNT record: per warp [calls, warp-uniform skips, lanes with all factors 1.0]"""
-    r = rec[: n_cta].cpu().view(n_cta, KH + NW * NP)
-    r = r[r[:, 3] > 0][:, KH:].view(-1, NW, NP)
+    r = rec.view(-1, KH + NW * NP)[:n_cta].cpu()
+    r = r[r[:, 3] > 0][:, KH:].reshape(-1, NW, NP)
     calls, skips, lanes = (int(r[:, :, c].sum()) for c in range(3))
     return {"rescale_calls_per_warp": calls, "warp_uniform_skips": skips, "skip_rate": round(skips / max(calls, 1), 4),
             "lane_all_one_rate": round(lanes / max(32 * calls, 1), 4)}
