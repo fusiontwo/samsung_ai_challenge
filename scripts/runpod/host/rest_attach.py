@@ -132,11 +132,9 @@ try:
         # silently, so the pod started a queue without its candidate. The campaign manifest names the images; every
         # one of them must travel, and a missing bundle stops the session before any upload.
         _man = out / "campaign_manifest.json"
-        if _man.exists():
+        if _man.exists():     # the manifest is the source of truth: exactly its images travel
             _imgs = json.loads(_man.read_text()).get("images", {})
-            for _b in (_imgs.get("candidate"), _imgs.get("fallback"), _imgs.get("arm")):
-                if _b and _b not in bundles:
-                    bundles = bundles + [_b]
+            bundles = [b for b in (_imgs.get("candidate"), _imgs.get("fallback"), _imgs.get("arm")) if b]
         _missing = [b for b in bundles if not (Path("artifacts/image_overlay") / b / "MANIFEST.sha256").exists()]
         if _missing:
             raise SystemExit(f"bundle(s) missing locally: {_missing}; refusing to start the queue")
