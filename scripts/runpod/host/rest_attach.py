@@ -114,6 +114,9 @@ try:
             bundles = ["v1.3.6-rc4-dec", "v1.3.5-rc9"]
         if name.endswith("-exact-ab"):
             bundles = ["v1.3.6-rc5-exact", "v1.3.5-rc9"]
+        if name.endswith("-v136-rc6"):
+            bundles = ["v1.3.6-rc6-hx", "v1.3.6-rc6-exact"]
+            tracked = tracked + ["build/hx_attn/hx_attn_a100.so", "build/hx_attn/provenance.json"]
         paths = [p for p in tracked+[f"artifacts/image_overlay/{b}" for b in bundles] if Path(p).exists()]
         blob = subprocess.check_output(["tar","--exclude=.git","--exclude=__pycache__","-czf","-",*paths])
         upload(blob)
@@ -146,6 +149,20 @@ try:
                            f"(cd tests/correctness && timeout 300 {pe} python3 -m pytest -q -p no:cacheprovider "
                            f"test_pth_decode_conv.py) > {mb}/dec_tests.log 2>&1; "
                            f"timeout 400 {pe} python3 benchmarks/micro/gdn_tril_bench.py --lens '7616;6530' "
+                           f"--out {mb}/gdn_tril_bench.json > {mb}/gdn_tril_bench.log 2>&1; ")
+        if name.endswith("-v136-rc6"):
+            # no model needed: HX-PV2 bit identity (a100 tile vs unmodified FA2 2.7.4) + micro vs vLLM FA2, GDN-TRIL
+            mb = f"{out}/micro"
+            pe = "env PYTHONPATH=/root/hermes/src PYTHONDONTWRITEBYTECODE=1"
+            so = "/root/hermes/build/hx_attn/hx_attn_a100.so"
+            early_micro = (f"mkdir -p {mb}; python3 -m pip install -q pytest >/dev/null 2>&1; "
+                           f"(cd tests/correctness && timeout 300 {pe} HX_TEST_TILE=a100 HX_ATTN_SO={so} python3 -m pytest "
+                           f"-q -p no:cacheprovider test_hx_attn.py) > {mb}/hx_tests.log 2>&1; "
+                           f"timeout 420 {pe} python3 benchmarks/micro/hx_attn_bench.py --so {so} "
+                           f"--json {mb}/hx_attn.json > {mb}/hx_attn.log 2>&1; "
+                           f"(cd tests/correctness && timeout 400 {pe} python3 -m pytest -q -p no:cacheprovider "
+                           f"test_gdn_tril.py) > {mb}/tril_tests.log 2>&1; "
+                           f"timeout 300 {pe} python3 benchmarks/micro/gdn_tril_bench.py --lens '7616;6530' "
                            f"--out {mb}/gdn_tril_bench.json > {mb}/gdn_tril_bench.log 2>&1; ")
         if name.endswith("-dec-ab"):
             mb = f"{out}/micro"
