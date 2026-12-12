@@ -484,3 +484,53 @@ PV phase is +500 cycles per block, which matches the P store plus the rescale.
 - A 15-20 % attention cut is therefore at or beyond the shared-memory floor of hd256 on SM80 for exact BF16 attention:
   it would need both a byte cut of >= 20 % AND overheads below ~1 %. MODEL, to be tested only with a design whose
   measured overheads are known (P store, rescale) before it is built.
+
+## 14. REDESIGN candidates for hd256 SM80 attention (MODEL; nothing built; decided by the q76 premise probe)
+
+Constraint set, all measured: exact BF16 (bit-identical to FA2 is the bar, so serving output stays as today); 1 CTA x 8
+warps per SM is forced by registers (acc_o of 16 rows x 256 dims = 128 fp32 per thread; FA2 uses 254 registers);
+the 164 KB of shared memory holds Q (64 KB) + one K and one V tile (32 KB each), so the K/V copy pipeline is one tile deep;
+shared memory moves 640 KB per 64-key block (5,000 cycles at 128 B/clk) against 4,096 tensor cycles; FA2 takes ~5,950.
+Two levers follow from section 13, and the probes show they are coupled (removing every ldmatrix made FA2 SLOWER: the
+copies' latency then sits on the critical path):
+
+**A. Cut shared-memory operand bytes, same MMA count: key-split QK + dim-split PV warp pairs ("KS-DS").**
+Each pair of warps owns 32 query rows. For QK, warp A computes S for the 32 rows over keys 0-31 and warp B over keys 32-63
+(K read once per pair instead of twice). For PV, warp A accumulates output dims 0-127 and warp B dims 128-255 (V read once
+per pair). Per block: Q 128 KB (doubled), K 128, V 128, copies 64, P exchange 16 + 16 = **480 KB (-25 %)**. That is
+3,750 cycles, below the 4,096-cycle MMA floor, so shared memory would stop being the binding resource. HMMA count per warp
+is unchanged (128 + 128), and so are acc_s (32 fp32) and acc_o (128 fp32) per thread.
+- Exactness argument (to be proven by the bit-identity tests, as for HX-PV2):
+  - every S element uses FA2's k-step order over d;
+  - the row max is order-independent;
+  - the row sum must keep FA2's sequential chain (old x scale, then n-tiles 0..7), so warp B continues from warp A's
+    partial sum (4 floats per thread per block through shared memory);
+  - PV must keep FA2's key k-step order (keys 0-15 ... 48-63), so the warp holding the later keys waits for the earlier
+    half of P.
+- Risks:
+  - P needs 32 registers instead of 16 per thread, at 254 registers today (spill risk; mitigations: PV in two key halves,
+    or one P half staged through shared memory);
+  - per-block pair synchronisation (max, row-sum handoff, P halves) puts latency on the softmax path;
+  - the P round trip cost +3.7-6.3 % in FA2's probe.
+- Ceiling (MODEL): MMA-bound at ~4,300-4,600 cycles per block, i.e. -23 to -28 % of attention, only if those latencies
+  hide. HX-PV2 (-12.5 % of bytes, P store + rescale overheads) shows how quickly the overheads eat it.
+
+**B. Hide the copies: a deeper K/V pipeline with FA2's per-block math unchanged (bit-identical by construction).**
+- Copies at 32-key granularity into a 3-slot ring (Q 64 KB + 3 x 32 KB = 160 KB), so K(j+1) and V(j+1) are in flight
+  during block j's QK, softmax and PV, not just one phase.
+- Optionally two 4-warp groups in ping-pong with SM80 named barriers, so one group's softmax runs under the other's MMA.
+- Targets the copies + softmax interaction (no copies + no softmax: -9 to -16 %).
+- Leaves the 640 KB of smem traffic in place, so its floor stays at 5,000 cycles (-16 %).
+- Ceiling (MODEL): -8 to -16 % of attention.
+
+**Decision rule (q76, A/B pairs against the FA2 copy at equal power history):**
+- FA2 with half of the K fragment loads (-128 KB/block, no spill) and with half of K + V (-256 KB, 52 B spill) measure
+  the time-vs-bytes slope with the copies and the softmax intact.
+- If -20 % of bytes buys >= ~8 %, A is the structure to build: it is the only exact lever with a 15-20 %+ ceiling.
+- If it buys < ~3 %, bytes are not the lever while the copy pipeline is one tile deep: build B first, then re-probe A on
+  top of B.
+- Both candidates, if built, are measured against FA2 at the same shape, work and power: interleaved A/B pairs, with
+  cycles at the sampled clock.
+
+**T8 translation:** attention (SEG-FA2) 120 s. -10 % = 12 s; -20 % = 24 s. At T8's ~430 s makespan, 24 s would be ~5.9 %
+of valid QPS (MODEL, linear in the attention share; prefill-carrying time is 98 % GPU-busy).
