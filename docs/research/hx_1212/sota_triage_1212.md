@@ -111,3 +111,18 @@ num_speculative_tokens; 3 groups) -> k = 3 holds 6 more pages per running reques
 and rows of mixed lengths leave the multi-query PthDecode route (uniform 1 + k only) for the stock kernel. ReplaySSM
 (frees those blocks) is Mamba2-only in vLLM 0.34, not GDN. **Decision: no-go** (below the 5 s threshold before costs;
 k > 1 likely net negative under KV pressure).
+
+## Addendum 20:25 KST: remaining system bubbles (directive "REMOVE THE REMAINING SYSTEM-LEVEL BUBBLES")
+Evidence: golden traced T8 (`results/a100pod/20261212-dec-ab/golden-t8`, HERMES_STEP_TRACE=2: free blocks, partial-prefill
+outstanding blocks, waiting set from the per-request lines; need = ceil(prompt / 1088) + 6 GDN pages).
+
+| Bottleneck | Existing cost (MEASURED) | Actually removable | Required change | Validation |
+|---|---:|---|---|---|
+| P0 memory-fit joint selection in KV-paced decode-only | 38.6 s | **0 s**: at no KV-paced step does any waiting request fit whole in the free blocks (free median 5, max 146; smallest waiting prompt 72+ pages); still 0 s with +16 / +22 / +30 pages, 1.1 s with +60. A chunk of another request fits in 8.5 s, but starting it makes a second stalled partial prefill (the first still needs 29-49+ pages) | none | rejected by trace |
+| P1 multi-step planner (policy decode-only, I-19 banking) | 21.1 s | cause is the TPOT allowance, not memory (a request would fit whole in 12.1 s of it). Removing it needs shorter or re-planned chunks, which add a weight pass per step and move TPOT; I-19 replaced partial chunks after measurement (12-10). MODEL <= ~5 s, SLO-sensitive | new planner in slo_controller | >= 2 A100 sessions with SLO margins: not today |
+| P0-B checkpoint-backed parking of a stalled partial prefill | 38.6 s (upper bound) | unknown: needs preemption with exact restore of attention pages AND the GDN state at the park boundary (I-18 removed self-preemption after 171K recomputed tokens); parked requests are the ones already at 7.1-7.6x TTFT | vLLM preemption + host restore for hybrid align mode | >= 1 day + A100 |
+| P1-B selective GDN (BV8 for draft-less rows) | GDN decode share NOT MEASURED in release runs | MODEL <= 2-3 s | split of the spec GDN path in mamba_hybrid | A100 micro + E2E |
+| P2 LM head per decode step | 1.89 GiB weight read = ~1.05 ms / step (required) | ~0.1 s (fp32 logits are 2 rows x 248,320 = 2 MB per step) | none | rejected by arithmetic |
+| Workspace reclamation (rc11) | KV pages | dev: 168 -> 190 pages (+13 %), transient reserve unchanged; A100 in q80 | done (`HERMES_SEG_TRANSIENT`) | q80 running |
+
+Decision: no new scheduler candidate today; rc11-workspace is the only integration candidate.

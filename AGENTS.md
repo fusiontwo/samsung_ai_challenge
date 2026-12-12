@@ -361,3 +361,53 @@ immediately, and verify that the Pod has stopped through the authenticated API. 
   capacity: 0.0499-0.052), so the official workload is NOT the public sample's rate/reuse mix. User directive: commit and
   push the submitted state, then go for rank 1: find every bubble and remove it. GPU spend and every GHCR tag still need
   the user's explicit approval.
+- 2026-12-12 19:55 KST: **rc10 A100 validation done (q79, pod `i6bdhfg0n3qp5d`, A100 80GB PCIe, 18:36:45-19:52:57, terminated,
+  API 404).** `hermes:v1.3.6-rc10-chunk` (sha256:e3542003..., 4b9f511, `cand/hx-top8b-1212`) against same-pod cold uncapped
+  references: T8 22/22, 0.0518, official VALID, internal 7x FAIL on 6 TTFTs 7.11-7.62x (golden v1.3.5 on the same pod:
+  0.0511, the same 6 requests at 7.27-7.78x); public 60/60 0.1082 all gates PASS (TTFT 3.26x, TPOT 1.17x); T2 shuffled
+  60/60 0.2641 all gates PASS (6.63x / 3.40x); raw peaks 22.705-22.783 GiB; 0 errors, 0 runtime compiles. Same-pod A/B:
+  makespan -5.9 s (-1.4%), decode forwards -5.4%. Proposer-ranking replay (`lookup_oracle.py`): best k=1 ranker -2.5% of
+  summary forwards (~1.9 s), below the 5 s bar: not built. User at ~19:57: no GHCR push now, ask again at 22:30; commit and
+  push the rc10 work (done: `cand/hx-top8b-1212`, `val/rc10-1212`, `research/hx-final-1211`, branches only).
+- 2026-12-12 20:08 KST: user directive "BREAK THE MEMORY WALL: WORKSPACE RECLAMATION" -> candidate **rc11-workspace** =
+  rc10 + SEG-TRANSIENT (`HERMES_SEG_TRANSIENT`, compliance row 13i): the SEG-FA2 prefill scratch (~0.29 GiB resident in
+  rc10: fp32 accumulator, segment output, K/V staging, packing copies) is taken per attention call so vLLM's post-warm-up
+  sizing can give it to the KV pool (expandable segments on). GPU bit-identity test 7/7. `hermes:v1.3.6-rc11-ws` =
+  sha256:9f0cc307..., 3a93fb8 (`cand/hx-rc11ws-1212`); queue q80 (val/rc10-1212 285bce3). User approved +$3.5 (today's total
+  $17.2) for one q80 pod, hard cap 95 min, on condition that the dev comparison shows more KV blocks and equal outputs.
+  Online LSE merge and a shared scratch were already in rc10 (directive items B / A: nothing to do). GHCR: ask first.
+- 2026-12-12 22:35 KST: **rc11 / rc12 A100 validation done; GHCR decision deferred by the user to 23:20 KST.**
+  - **q80** (pod `oo1c84udhwm05h`, A100 80GB PCIe, 20:21:23–21:33:05, about 71.7 min; API 404 afterwards): `hermes:v1.3.6-rc11-ws` (sha256:9f0cc307…, 3a93fb8).
+    - T8 22/22 0.0507, official VALID, internal 7x FAIL (worst TTFT 7.62x).
+    - public 60/60 0.1082, all gates PASS.
+    - T2 shuffled 60/60 0.2595, all gates PASS.
+    - KV 290 blocks vs rc10 273; transient 1.1 GiB.
+    - Same-pod rc10 arm: 0.0499, so rc11 is +1.6%. But rc11 wrote 11% fewer output tokens, so the pair is confounded.
+  - **q81** (pod `5m3kblw5crw7p1`, 21:06:58–22:23:12, about 76 min; API 404, 0 hermes pods): `hermes:v1.3.7-rc12-gl` (sha256:978e5e69…, 496f586) = rc11 + GDN-LIFETIME package A (compliance row 13j, exact).
+    - T8 22/22 0.0516 (internal 7x FAIL as before).
+    - public 0.1082, all gates PASS.
+    - T2 shuffled 0.2641, all gates PASS.
+    - KV 306 blocks; transient 0.83 GiB (reserve growth binds).
+    - Same-pod rc11 arm: 0.0516, i.e. **0.0% difference**.
+  - Peaks: own peak ≤ 22.80 GiB on all runs; 0 errors and 0 runtime compiles everywhere.
+  - Conclusion: 273 → 306 blocks bought no T8 QPS.
+  - Spend: blocked attempt 0.07 $ + q80 ~2.50 $ + q81 ~2.65 $. The day's total is ~18.5 $ of the approved 20.4 $.
+  - **Tooling fix after the q80 block:**
+    - `rest_attach.py` takes bundles from the campaign manifest and fails hard on a missing one.
+    - The launcher lives in the repo.
+    - `scripts/runpod/host/preflight.py` runs before every allocation (val/rc10-1212 75d6123, e23ed54).
+  - At 22:24 the user was asked rc10 / rc11 / rc12 / no push. My rule picked rc11. The user answered: "develop more, talk again at 23:20". No push yet.
+  - Research: from 21:40 KST the eight HERMES-X next-generation tracks A–H run in `hx-wt/ng-*` (branches `research/ng-*-1212`; rules in `hx-wt/NG_RULES.md`; contracts and ledger in `hx-wt/ng-integ/docs/research/ng_1213/`).
+    - Track D: the engine stays vLLM/HERMES, because "the expected gain of a switch is unclear and the cost is large, at this time". D now ports SGLang structures.
+    - Disk audit: `docs/research/hx_1212/disk_audit_1212.md`.
+- 2026-12-12 22:40 KST: **v1.3.6 = rc10 pushed as GHCR tag v1.3.6** after the user's explicit approval (~22:38 KST, AskUserQuestion "Push rc10 as v1.3.6").
+  - **Identity.** `hermes:v1.3.6-rc10-chunk` = sha256:e35420036d05… (label 4b9f511, `cand/hx-top8b-1212`), the image of every q79 A100 run. Push 22:39:33–22:39:41 KST. GHCR index digest = image id; linux/amd64 manifest sha256:a1491c8b869c…
+  - **Checks.** `verify_pushed_identity.sh` 23/23 PASS. Submission workflow run 48980924807 success; release v1.3.6 published 22:39:52 KST. Log: `artifacts/submissions/v1.3.6/push.log`. The 12-12 slot is used.
+  - **Why rc10.** I recommended rc10 over rc11/rc12 (that changes my earlier pre-run rule, which picked rc11):
+    - All three builds are within run-to-run noise.
+    - rc11's +1.6% over rc10 is confounded by 11% fewer output tokens.
+    - The KV gain of rc11/rc12 bought no same-pod QPS.
+    - rc10 has the fewest changes and the only validate-image at the standard 262K config.
+  - **Exception approved by the user for this submission only.** T8 internal 7x gate FAIL: 6 requests at 7.11–7.62x; golden v1.3.5 fails the same requests at 7.27–7.78x; official 10x PASS. No A100 40GB run (80GB PCIe proxy only). All other release conditions are kept.
+  - **Evidence vs v1.3.5.** Same-pod T8 makespan -1.4%, decode forwards -5.4%, accuracy equal. This is within noise, NOT a confirmed official gain.
+  - **Next.** From now on the work goes to the A+B+C integrated prototype and track G prefill acceleration, aiming at a double-digit QPS gain.

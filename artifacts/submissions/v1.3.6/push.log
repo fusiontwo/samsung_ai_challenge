@@ -1,0 +1,222 @@
+2026-12-12 22:39:33 KST push start: image sha256:e35420036d051e77ab5a23f7b3ee58b4d47e9058fc329c45c3391b323dd8604b (hermes:v1.3.6-rc10-chunk, label 4b9f5114833bea368e9fd0b9ff3140459a806464) -> ghcr.io/fusiontwo/fusiontwo1ssai:v1.3.6
+The push refers to repository [ghcr.io/fusiontwo/fusiontwo1ssai]
+ff003603e4e7: Waiting
+44136fa355b3: Waiting
+c567a87f21d2: Waiting
+cf57d2112d89: Waiting
+ff003603e4e7: Waiting
+44136fa355b3: Waiting
+c567a87f21d2: Waiting
+cf57d2112d89: Waiting
+c567a87f21d2: Waiting
+cf57d2112d89: Waiting
+ff003603e4e7: Waiting
+44136fa355b3: Waiting
+ff003603e4e7: Waiting
+44136fa355b3: Waiting
+c567a87f21d2: Waiting
+cf57d2112d89: Waiting
+c567a87f21d2: Waiting
+cf57d2112d89: Waiting
+ff003603e4e7: Waiting
+44136fa355b3: Waiting
+ff003603e4e7: Waiting
+44136fa355b3: Waiting
+c567a87f21d2: Waiting
+cf57d2112d89: Waiting
+ff003603e4e7: Waiting
+44136fa355b3: Waiting
+c567a87f21d2: Waiting
+cf57d2112d89: Waiting
+cf57d2112d89: Waiting
+ff003603e4e7: Waiting
+44136fa355b3: Waiting
+c567a87f21d2: Waiting
+ff003603e4e7: Waiting
+44136fa355b3: Already exists
+c567a87f21d2: Layer already exists
+cf57d2112d89: Layer already exists
+0b3b5bd92824: Waiting
+70f87b6ed43e: Waiting
+526d5438c009: Waiting
+ff003603e4e7: Waiting
+0b3b5bd92824: Waiting
+70f87b6ed43e: Waiting
+526d5438c009: Waiting
+e46565c51c48: Waiting
+b1dceeafcd5e: Waiting
+0b3b5bd92824: Layer already exists
+70f87b6ed43e: Layer already exists
+526d5438c009: Layer already exists
+ff003603e4e7: Waiting
+297a3e32e3eb: Waiting
+e46565c51c48: Waiting
+b1dceeafcd5e: Waiting
+5b7b6b349d38: Waiting
+297a3e32e3eb: Layer already exists
+4b9fc4331be5: Waiting
+e46565c51c48: Layer already exists
+b1dceeafcd5e: Layer already exists
+5b7b6b349d38: Waiting
+69811b3f6ebf: Waiting
+69811b3f6ebf: Layer already exists
+4b9fc4331be5: Layer already exists
+eb24958619d0: Waiting
+2626ec1d2684: Waiting
+5b7b6b349d38: Waiting
+119e6df9fc6a: Waiting
+eb24958619d0: Waiting
+2626ec1d2684: Waiting
+5b7b6b349d38: Layer already exists
+119e6df9fc6a: Layer already exists
+eb24958619d0: Layer already exists
+2626ec1d2684: Layer already exists
+168bdf077e38: Waiting
+41eaa41e205a: Waiting
+168bdf077e38: Waiting
+41eaa41e205a: Waiting
+d10ed876b90b: Waiting
+fa1765b09db3: Waiting
+648f7856342e: Waiting
+168bdf077e38: Layer already exists
+41eaa41e205a: Layer already exists
+d10ed876b90b: Waiting
+fa1765b09db3: Waiting
+648f7856342e: Waiting
+648f7856342e: Layer already exists
+754032b1d08d: Waiting
+13eb87ac616f: Waiting
+2b27998691cb: Waiting
+d10ed876b90b: Layer already exists
+fa1765b09db3: Layer already exists
+2b27998691cb: Waiting
+754032b1d08d: Waiting
+13eb87ac616f: Waiting
+0215040ad1a4: Waiting
+33f5f07e9320: Waiting
+1dbd05959586: Waiting
+754032b1d08d: Layer already exists
+13eb87ac616f: Layer already exists
+2b27998691cb: Layer already exists
+0215040ad1a4: Waiting
+33f5f07e9320: Waiting
+1dbd05959586: Waiting
+1dbd05959586: Layer already exists
+31fbb8600117: Waiting
+bf6b8a95892c: Waiting
+4f4fb700ef54: Waiting
+cfc02c41139a: Waiting
+ff003603e4e7: Pushed
+0215040ad1a4: Layer already exists
+33f5f07e9320: Layer already exists
+bf6b8a95892c: Layer already exists
+4f4fb700ef54: Layer already exists
+cfc02c41139a: Waiting
+8edf1342a332: Waiting
+e41e886af3cd: Waiting
+d121b786a087: Waiting
+89d5aef3362f: Waiting
+31fbb8600117: Layer already exists
+cfc02c41139a: Layer already exists
+8edf1342a332: Waiting
+e41e886af3cd: Waiting
+d121b786a087: Waiting
+89d5aef3362f: Waiting
+2dcfbc348cde: Waiting
+68c7c8dcdcbd: Waiting
+8edf1342a332: Layer already exists
+d121b786a087: Layer already exists
+0c17c37cb133: Waiting
+b14564de6d7c: Waiting
+e41e886af3cd: Layer already exists
+89d5aef3362f: Layer already exists
+2dcfbc348cde: Layer already exists
+9c6151e68671: Waiting
+b14564de6d7c: Waiting
+f007a2d20660: Waiting
+9c6151e68671: Waiting
+68c7c8dcdcbd: Waiting
+0c17c37cb133: Waiting
+599c149436ce: Waiting
+af36d1f66a95: Waiting
+210a41e31bbb: Waiting
+9c6151e68671: Layer already exists
+68c7c8dcdcbd: Layer already exists
+980b6e320fe8: Waiting
+e442ed52e389: Waiting
+0c17c37cb133: Layer already exists
+b14564de6d7c: Layer already exists
+f007a2d20660: Layer already exists
+599c149436ce: Waiting
+af36d1f66a95: Waiting
+210a41e31bbb: Waiting
+980b6e320fe8: Waiting
+e442ed52e389: Waiting
+980b6e320fe8: Waiting
+e442ed52e389: Waiting
+599c149436ce: Layer already exists
+af36d1f66a95: Waiting
+210a41e31bbb: Waiting
+50dc6291343f: Waiting
+af36d1f66a95: Waiting
+210a41e31bbb: Waiting
+50dc6291343f: Waiting
+980b6e320fe8: Waiting
+e442ed52e389: Waiting
+e442ed52e389: Waiting
+af36d1f66a95: Waiting
+210a41e31bbb: Waiting
+50dc6291343f: Waiting
+980b6e320fe8: Waiting
+50dc6291343f: Waiting
+50dc6291343f: Waiting
+980b6e320fe8: Pushed
+782ab18d3eae: Waiting
+af36d1f66a95: Pushed
+e442ed52e389: Pushed
+782ab18d3eae: Waiting
+52f7da2837a3: Waiting
+782ab18d3eae: Waiting
+52f7da2837a3: Waiting
+50dc6291343f: Pushed
+782ab18d3eae: Waiting
+52f7da2837a3: Waiting
+782ab18d3eae: Waiting
+52f7da2837a3: Waiting
+52f7da2837a3: Waiting
+210a41e31bbb: Pushed
+52f7da2837a3: Waiting
+52f7da2837a3: Waiting
+52f7da2837a3: Waiting
+782ab18d3eae: Pushed
+52f7da2837a3: Pushed
+v1.3.6: digest: sha256:e35420036d051e77ab5a23f7b3ee58b4d47e9058fc329c45c3391b323dd8604b size: 856
+exit 0
+2026-12-12 22:39:41 KST push end
+# asking the registry (read-only): ghcr.io/fusiontwo/fusiontwo1ssai:v1.3.6
+PASS  bundle is the image named on the command line (manifest.json image.id)  sha256:e35420036d051e77ab5a23f7b3ee58b4d47e9058fc329c45c3391b323dd8604b
+PASS  local docker image id  sha256:e35420036d051e77ab5a23f7b3ee58b4d47e9058fc329c45c3391b323dd8604b
+PASS  local diff_ids == bundle diff_ids  48 layers
+PASS  local image carries a tag :v1.3.6  ghcr.io/fusiontwo/fusiontwo1ssai:v1.3.6
+PASS  served bytes hash to the digest the registry reported  sha256:e35420036d051e77ab5a23f7b3ee58b4d47e9058fc329c45c3391b323dd8604b
+PASS  registry index digest of :v1.3.6 == image id  sha256:e35420036d051e77ab5a23f7b3ee58b4d47e9058fc329c45c3391b323dd8604b
+PASS  registry index is byte-identical to the validated one  856 bytes
+PASS  index has exactly one linux/amd64 manifest  1 found
+PASS  linux/amd64 manifest digest  sha256:a1491c8b869c681a06e782917025e05466ce8eae2be1ecefcf71e2d58a0b584f
+PASS  other manifests of the index (attestation)  1: sha256:6ada5f043b91
+PASS  served manifest bytes hash to the digest in the index  sha256:a1491c8b869c681a06e782917025e05466ce8eae2be1ecefcf71e2d58a0b584f
+PASS  registry manifest is byte-identical to the validated one  9415 bytes
+PASS  config digest  sha256:fdd6439731082595c50554b78c46f43158002563daf7bb8e06ccb0498c512a04
+PASS  layer digests, all, in order  48 layers
+PASS  base layer digests  40 layers
+PASS  own layer digests  8 layers: 599c149436ce af36d1f66a95 210a41e31bbb 980b6e320fe8 e442ed52e389 50dc6291343f 782ab18d3eae 52f7da2837a3
+PASS  served config diff_ids  48 layers
+PASS  served config Entrypoint  ['/opt/hermes/entrypoint.sh']
+PASS  served config Cmd  None
+PASS  served config Env  33 variables
+PASS  served config WorkingDir  /vllm-workspace
+PASS  served config User
+PASS  served label org.opencontainers.image.revision  4b9f5114833bea368e9fd0b9ff3140459a806464
+IDENTITY PASS items=23 failed=0 skipped=0 image=sha256:e35420036d051e77ab5a23f7b3ee58b4d47e9058fc329c45c3391b323dd8604b tag=v1.3.6
+2026-12-12 22:39:46 KST verify exit 0
+2026-12-12 22:40:13 KST workflow: run 48980924807 success (registry_package; 48980925072 / 48980929241 skipped); release v1.3.6 published 2026-12-12 22:39:52 KST
