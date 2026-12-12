@@ -244,3 +244,18 @@ summary's decode by 20-32 s right after its first token, as the section 4 estima
 request a huge TPOT. A TPOT-safe hold needs banked slack first; with chunks interleaved, slack accrues at ~30 ms per token
 at kappa 6, so a 20 s hold needs ~630 tokens decoded first (summaries have 633-1,107). **SLO-safe pairing: ~0-2 s.
 Not built.** (Section 4's -5.6 s is withdrawn.)
+
+### 8.5 Exact kernel items built this afternoon (flags, default off)
+
+| Item | Flag | Exactness | Micro | T8 expectation (MODEL) |
+|---|---|---|---|---|
+| CONV (int8 -> bf16 by PRMT + packed FMA) | `HERMES_PTH_DEC_CONV=1` | bit-identical (SM80 18/18) | decode attn 1.11x (A100) | with page scalar ~-2.3 s |
+| Page-scalar block table | `HERMES_PTH_DEC_PAGE_SCALAR=1` (existed, off) | bit-identical | with CONV 1.21x (A100) | (in the line above) |
+| Split-KV merge tiled over D | `HERMES_PTH_DEC_MERGE_DB=64` | within 1 bf16 ulp | with CONV 1.26x (A100) | ~-0.3 s more than the line above; accuracy-gated |
+| GDN solve_tril, 4 substitutions interleaved | `HERMES_GDN_TRIL_ILP=1` | bit-identical per launch config (36/36 dev; whole chunk_gated_delta_rule_fwd equal) | dev RTX 5080 1.37x; A100 stock 9.3 ms per 7,616-token chunk | ~-0.9 s |
+
+A100 per-kernel breakdown of a profiled 7,616-token chunk (q68, 5 steps, ms): GEMM 128x256 361.0 + 256x128 106.3, FA2
+hd256 122.7 (16 calls), act_and_mul 10.8, GDN chunk_h 10.2, solve_tril 9.3, fused add-RMSNorm 9.2, chunk_o 8.0,
+causal_conv1d 5.7, pth_seg merge 5.1 (32 calls), index_elementwise 5.0, elementwise 4.4, recompute_w_u 4.3, post-conv
+4.0. GEMM at M = 7,616 runs at ~225 TF/s over ~6.9 B linear parameters: ~88 % of the bf16 peak at the power-capped
+1,155 MHz (255 TF/s); GEMM time falls only with less energy per FLOP, not with a better schedule.

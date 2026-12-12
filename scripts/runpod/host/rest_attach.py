@@ -112,6 +112,8 @@ try:
             bundles = ["v1.3.5-rc9"]
         if name.endswith("-dec-ab"):
             bundles = ["v1.3.6-rc4-dec", "v1.3.5-rc9"]
+        if name.endswith("-exact-ab"):
+            bundles = ["v1.3.6-rc5-exact", "v1.3.5-rc9"]
         paths = [p for p in tracked+[f"artifacts/image_overlay/{b}" for b in bundles] if Path(p).exists()]
         blob = subprocess.check_output(["tar","--exclude=.git","--exclude=__pycache__","-czf","-",*paths])
         upload(blob)
@@ -135,6 +137,16 @@ try:
                            f"timeout 600 env PYTHONPATH=/root/hermes/src PYTHONDONTWRITEBYTECODE=1 python3 "
                            f"benchmarks/micro/pth_decode_conv_bench.py --min-s 1.0 --out {mb}/pth_decode_conv.json "
                            f"> {mb}/pth_decode_conv.log 2>&1; ")
+        if name.endswith("-exact-ab"):
+            mb = f"{out}/micro"
+            pe = "env PYTHONPATH=/root/hermes/src PYTHONDONTWRITEBYTECODE=1"
+            early_micro = (f"mkdir -p {mb}; python3 -m pip install -q pytest >/dev/null 2>&1; "
+                           f"(cd tests/correctness && timeout 400 {pe} python3 -m pytest -q -p no:cacheprovider "
+                           f"test_gdn_tril.py) > {mb}/tril_tests.log 2>&1; "
+                           f"(cd tests/correctness && timeout 300 {pe} python3 -m pytest -q -p no:cacheprovider "
+                           f"test_pth_decode_conv.py) > {mb}/dec_tests.log 2>&1; "
+                           f"timeout 400 {pe} python3 benchmarks/micro/gdn_tril_bench.py --lens '7616;6530' "
+                           f"--out {mb}/gdn_tril_bench.json > {mb}/gdn_tril_bench.log 2>&1; ")
         if name.endswith("-dec-ab"):
             mb = f"{out}/micro"
             early_micro = (f"mkdir -p {mb}; (python3 -m pip install -q pytest >/dev/null 2>&1; cd tests/correctness && "
