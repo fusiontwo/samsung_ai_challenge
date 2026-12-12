@@ -1,0 +1,21 @@
+arm a ready=1 startup_s=156 startup_peak_MiB=9812
+arm a serving_peak_MiB=10734
+a: (EngineCore pid=182) INFO 12-12 11:12:41 [gpu_worker.py:795] Available KV cache memory: 5.79 GiB
+a: (EngineCore pid=356) INFO 12-12 11:13:28 [gpu_worker.py:795] Available KV cache memory: 3.07 GiB
+a: [hermes] (pid 356) kernel_warm: done in 26.9 s (3 norm variants, segmented vs stock attention rel_l2 5.73e-03)
+a: (EngineCore pid=356) INFO 12-12 11:14:06 [gpu_worker.py:1175] Free memory on device (14.44/15.44 GiB) on startup. Desired GPU memory utilization is (0.655, 10.11 GiB). Actual usage is 6.29 GiB for consumed memory (weights + non-torch), 0.75 GiB for peak activation, and 0.0 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=3144382464` (2.93 GiB) to fit into 
+a: (EngineCore pid=356) INFO 12-12 11:14:06 [extensible_kv_cache.py:693] Memory after warmup: 7.26 GiB free, 0.73 GiB committed to the KV cache, 0.82 GiB kept for transient activations (0.76 GiB allocated at peak, 0.82 GiB of torch reservation growth); 168 KV cache blocks (2.83 GiB) fit within the requested 10.11 GiB. Torch may reserve up to 10.88 GiB.
+a: (EngineCore pid=356) INFO 12-12 11:14:06 [kv_cache_utils.py:1168] GPU KV cache size: 165,564 tokens, Maximum concurrency for 131,072 tokens per request: 1.26x
+arm b ready=1 startup_s=142 startup_peak_MiB=9856
+arm b serving_peak_MiB=10636
+b: [hermes] (pid 181) pth_seg: transient SEG-FA2 scratch (per attention call; 288.5 MiB no longer resident)
+b: (EngineCore pid=181) INFO 12-12 11:15:32 [gpu_worker.py:795] Available KV cache memory: 3.3 GiB
+b: [hermes] (pid 355) pth_seg: transient SEG-FA2 scratch (per attention call; 288.5 MiB no longer resident)
+b: (EngineCore pid=355) INFO 12-12 11:16:14 [gpu_worker.py:795] Available KV cache memory: 3.4 GiB
+b: [hermes] (pid 355) kernel_warm: done in 26.8 s (3 norm variants, segmented vs stock attention rel_l2 5.73e-03)
+b: (EngineCore pid=355) INFO 12-12 11:16:53 [gpu_worker.py:1175] Free memory on device (11.76/15.44 GiB) on startup. Desired GPU memory utilization is (0.655, 10.11 GiB). Actual usage is 5.96 GiB for consumed memory (weights + non-torch), 0.75 GiB for peak activation, and 0.0 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=3493820416` (3.25 GiB) to fit into 
+b: (EngineCore pid=355) INFO 12-12 11:16:54 [extensible_kv_cache.py:693] Memory after warmup: 4.97 GiB free, 0.73 GiB committed to the KV cache, 0.82 GiB kept for transient activations (0.76 GiB allocated at peak, 0.82 GiB of torch reservation growth); 190 KV cache blocks (3.2 GiB) fit within the requested 10.11 GiB. Torch may reserve up to 7.87 GiB.
+b: (EngineCore pid=355) INFO 12-12 11:16:54 [kv_cache_utils.py:1168] GPU KV cache size: 187,245 tokens, Maximum concurrency for 131,072 tokens per request: 1.43x
+long1 identical '\n\nThe passage consists of the exact same sentence repeated hundreds of times, de' | '\n\nThe passage consists of the exact same sentence repeated hundreds of times, de'
+long2 identical '\n\nThe passage consists of the exact same sentence repeated hundreds of times, de' | '\n\nThe passage consists of the exact same sentence repeated hundreds of times, de'
+short identical ' Paris.\nThe capital of France is' | ' Paris.\nThe capital of France is'
