@@ -378,3 +378,27 @@ GDN / memory-bound tail. A 40 s critical-path saving therefore needs a much bett
 memory-bound tail AND decode; no single redundant-work item of that size exists. Power note: at the cap, less
 energy per FLOP (fewer shared-memory and register-file accesses per MMA) also raises the clock; HX-PV2 cuts
 shared-memory reads per KV block by 12.5 % (640 -> 560 KB).
+
+## 12. q72 early micro (A100 80GB PCIe, pod tdw5zvcqhy1gzr, 15:43 KST): HX-PV2 refutes the shared-memory-bound model
+
+| Shape (HQ 16 / HKV 4 / d 256) | vLLM FA2 | HX-PV2 | FA2 2.7.4 own build | Bit identity |
+|---|---:|---:|---:|---|
+| 7,616 x 16,384 segment | 11.025 ms, 185 TF/s at 1,230 MHz (68 %) | 11.932 ms (x0.924) | 11.043 ms | HX = vLLM = FA2 2.7.4 |
+| 7,616 x 6,000 segment | 4.061 ms (68 %) | 4.503 ms (x0.902) | 4.079 ms | yes |
+| 7,616 causal chunk | 2.905 ms (58 %) | 3.211 ms (x0.905) | 2.904 ms | yes |
+| 7,616 x 23,232 causal | 13.974 ms (65 %) | 15.204 ms (x0.919) | 13.981 ms | yes |
+| 2,048 x 16,384 | 3.467 ms (55 %) | 3.811 ms (x0.910) | 3.453 ms | yes |
+| 4 x (512 x 4,096) packed | 0.903 ms (54 %) | 0.987 ms (x0.915) | 0.898 ms | yes |
+| T8-weighted SEG-FA2 attention (7 layers, model) | 120.6 s | 130.9 s (x0.921) | - | - |
+
+- HX-PV2 is exact (bit-identical to vLLM's FA2 on SM80 at every shape, 13/13 tests vs FA2 2.7.4 with the a100 tile) and
+  8-10 % slower everywhere: reducing shared-memory reads by 12.5 % does not pay for one more CTA barrier per KV block
+  and the P round trip. The 5,120-vs-4,096-cycle shared-memory model is therefore not the binding limit. Working
+  hypothesis (to be measured, not yet a finding): with one CTA (8 warps) per SM, FA2 hides softmax only through warps
+  drifting apart between its two barriers; a third barrier between softmax and PV phase-locks all warps. Next: ablation
+  probes (extra barrier only, no exp, no PV, no QK, no reload) and tiles with two CTAs per SM, then intra-CTA ping-pong
+  of two 64-row warp groups with SM80 named barriers (bit-identical by construction: only the issue order changes).
+- vLLM's FA2 is the stock 2.7.x kernel: our FA2 2.7.4 build is bit-identical and as fast (+-0.6 %).
+- GDN-TRIL (A100): 37/37 bit-identical; solve_tril 0.220 -> 0.175 ms at 6,530 tokens (1.26x, 4 warps; 8-warp configs
+  0.67x, the autotuner avoids them); 1.09 ms per chunk of 24 layers ~ 0.4 s on T8: below the 1 s bar, NOT adopted.
+- Candidate for the release core of this session: rc6-exact (CONV + page scalar), chosen by hx_decide.py.
