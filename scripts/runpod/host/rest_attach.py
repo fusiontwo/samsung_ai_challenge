@@ -118,6 +118,8 @@ try:
             bundles = ["v1.3.6-rc4-dec", "v1.3.5-rc9"]
         if name.endswith("-exact-ab"):
             bundles = ["v1.3.6-rc5-exact", "v1.3.5-rc9"]
+        if name.endswith("-rc10-val"):
+            bundles = ["v1.3.6-rc10-chunk", "v1.3.5-rc9"]
         if name.endswith("-v136-rc6x"):
             bundles = ["v1.3.6-rc6-exact"]
             tracked = tracked + ["build/attn_probe/attn_probe.so", "build/attn_probe/attn_probe.so.sha256"]
