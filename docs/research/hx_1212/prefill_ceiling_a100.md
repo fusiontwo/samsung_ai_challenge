@@ -534,3 +534,73 @@ is unchanged (128 + 128), and so are acc_s (32 fp32) and acc_o (128 fp32) per th
 
 **T8 translation:** attention (SEG-FA2) 120 s. -10 % = 12 s; -20 % = 24 s. At T8's ~430 s makespan, 24 s would be ~5.9 %
 of valid QPS (MODEL, linear in the attention share; prefill-carrying time is 98 % GPU-busy).
+
+## 15. q76: the deciding probe (A100 80GB PCIe, 12-12 16:57-17:01 KST, A/B pairs at equal power history)
+
+Method: every variant alternated only with the FA2 copy, 6 rounds of ~250 ms windows, NVML clock sampled during each window
+(`attn_probe_bench.py --pairs`). The FA2 copy equals vLLM's FA2 within -0.8 to +0.8 %. Static metrics are from the
+same cubins (`results/a100pod/20261212-p2-attn-probe/probe_static_sass.json`: main-loop instruction classes, registers,
+spills). Probe outputs are wrong by design except the copy, the timers and the lazy rescale: cost analysis only.
+
+| Probe (vs FA2 copy) | seg16k ms / cycles | seg6k ms / cycles | loop LDSM / HMMA | regs / spill B | T8 s (segments) |
+|---|---:|---:|---|---|---:|
+| FA2 copy | 10.96-11.16 ms | 4.12-4.18 ms | 144 / 256 | 254 / 0 | - |
+| **half K loads (-128 KB / block)** | **-8.6 % / -10.9 %** | **-8.8 % / -11.0 %** | 112 / 256 | 252 / 0 | **+9.7** |
+| half V loads (-128 KB) | +2.8 % / +4.1 % | +2.2 % / +3.5 % | 112 / 256 | 255 / 32 | -3.2 |
+| half K + V (-256 KB) | -6.8 % / -6.8 % | -7.4 % / -6.3 % | 80 / 256 | 255 / 52 | +7.7 |
+| lazy rescale (exact on normal data) | -1.2 % / -1.2 % | -1.3 % / -1.3 % | 144 / 256 | 250 / 0 | +1.3 (+0.1 causal) |
+| no softmax | -4.0 % / -2.9 % | -7.4 % / -2.8 % | 144 / 256 | 246 / 0 | +4.6 |
+| no in-loop copies | -8.3 % / -5.0 % | -8.5 % / -5.1 % | 144 / 256 | 255 / 0 | +9.4 |
+| no softmax + no copies | -12.2 % / -9.0 % | -16.0 % / -8.7 % | 144 / 256 | 242 / 0 | +13.7 |
+| MMA only | -28.9 % / -25.5 % | -31.5 % / -24.7 % | 21 / 256 | 253 / 0 | +32.6 |
+| extra CTA barrier | +1.2 % | +0.4 % | 144 / 256 | 254 / 0 | -1.3 |
+| HX-PV2 | +7.2 % / +9.8 % | +6.0 % / +8.7 % | 120 / 256 | 255 / 4 | -8.1 |
+| HX without the rescale | +0.6 % / +3.0 % | +0.4 % / +1.7 % | 120 / 256 | 255 / 0 | |
+| FA2 + P store + barrier | +5.0 % / +7.6 % | +5.2 % / +6.5 % | 144 / 256 (+16 STS) | 255 / 0 | |
+| FA2 64 x 64 x 4 | +13.6 % | +12.8 % | 144 / 256 | 254 / 0 | -15.4 |
+| timer build (instrumentation) | +13.1 % / +17.2 % | +13.1 % / +18.7 % | 144 / 256 (+69 instr.) | 255 / 24 | phase laps = shares only |
+
+Occupancy is 1 CTA x 8 warps per SM for every variant: smem (FA2 128 KB, HX 144 KB) and registers allow no second CTA.
+Shared-memory traffic per 64-key block per SM (computed from the loop's LDSM / LDGSTS counts and widths): FA2 640 KB,
+half K 512 KB, half V 512 KB, half K + V 384 KB, HX 576 KB + 16 KB of STS.
+
+**What this shows (EXPLAIN):** per warp and block, QK reads Q 8 KB + K 32 KB for 128 HMMA (320 B per HMMA), while PV reads
+V 32 KB for 128 HMMA (256 B per HMMA). At 128 B/clk of shared memory and 0.5 HMMA m16n8k16 per clock per SM, the budget is
+256 B per HMMA, so QK is shared-memory-bound and PV is balanced. Per block per SM, QK needs 2,560 smem cycles vs 2,048 tensor
+cycles, and PV needs 2,048 vs 2,048. That matches the phase laps (QK 2,916 = 2,560 + K/V copies; PV 2,136). It also explains
+why fewer K bytes pay (-8.6 to -8.8 %) and fewer V bytes do not (+2-3 %, with a small spill). So shared-memory bandwidth IS
+a dominant bottleneck, but **only in the QK phase**. The second one is the copies + softmax interaction (-12 to -16 % when
+both are removed).
+
+**Lazy rescale:**
+- Skip rate (counted in the kernel, random inputs): seg16k 0.80, seg6k 0.62, causal chunk 0.55. Edge inputs:
+  - scores rising with the key index: 1.00 (FA2 walks the key blocks backwards, so its first block holds the max);
+  - attention sink at key 0: 0.68;
+  - causal: 0.49-0.50.
+- Lanes whose own factors were all 1.0: 0.83-0.96, so the warp-uniform condition costs ~10-30 % of the possible skips.
+- Bit-identical to vLLM's FA2 on every input EXCEPT V near 1e-38 (76 % subnormal in bf16). There FA2's x * 1.0f under FTZ
+  flushes subnormal accumulators to zero and the skip keeps them. Real V never comes near that, but "bit-identical on
+  every input" is FALSE: it is exact attention whose bit identity is conditional on no subnormal accumulator.
+- Gain -1.2 to -1.4 % (~1.4 s on T8). Kept as an add-on; it needs the E2E accuracy gate.
+
+**Decision (per the rule: -20 % bytes bought >= 8 %): Design A, refined to its QK half, "KSQ".**
+- The PV half of Design A is dropped: halving V reads does not pay.
+- KSQ = key-split QK pairs, with FA2's PV and softmax ownership kept:
+  - QK TiledMMA with warps 4 (M) x 2 (N) over the 128 x 64 tile. Warp w = m + 4n computes S for rows {16m, 16m + 64} x keys
+    [32n, 32n + 32): Q 16 KB + K 16 KB per 128 HMMA = 256 B per HMMA, so QK becomes balanced (2,000 smem cycles per block).
+  - PV TiledMMA is FA2's (8 warps along M). Warp w owns rows 16w..16w+15, which is exactly one of its two QK row atoms. It
+    keeps that atom's P (keys of its half) and receives the other key half of the same rows from its partner w ^ 4 through
+    shared memory: 1 KB per warp per block, 8 KB per CTA, half of HX's P store. PV keeps FA2's key order, so the warp with
+    keys 0-31 starts PV at once and its partner starts after the exchange.
+  - Row max: each warp's quad-reduced max over its 32 keys, swapped with the partner (4 floats per lane), then max(a, b).
+    Order-independent, so the result equals FA2's.
+  - Row sum: FA2's per-lane chain covers n-atoms 0-7 in order. Warp n = 0 holds atoms 0-3 and warp n = 1 holds atoms 4-7 for
+    the same lane and rows. So warp 0 computes (old x scale + its 8 values) and hands the partial to warp 1, which finishes
+    the chain and returns the new sum. The return is not needed before the next block's softmax: off the critical path.
+  - The acc_o rescale stays in the owning warp's softmax phase (HX's +6 % failure mode avoided). Registers per thread:
+    acc_s 32, acc_o 128, P 16, as FA2.
+- Expected (MODEL): QK -560 cycles minus ~16 KB of exchange traffic and pair syncs, about -5 to -8 % of attention (6-10 s on
+  T8). Success = >= 5 % faster than FA2 in A/B pairs and bit-identical on the test set; failure = < 3 % or not
+  bit-identical, and then stop.
+- Next on top of KSQ (Design B, bit-identical): a 3-slot K/V ring (Q 64 KB + 3 x 32 KB = 160 KB) and two-group ping-pong for
+  the copies + softmax interaction, bounded by shared memory at 592 KB per block (4,625 cycles, -22 % vs today).
