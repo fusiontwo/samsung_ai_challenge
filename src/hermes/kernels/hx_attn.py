@@ -24,10 +24,8 @@ NVCC_FLAGS = [  # FA2 2.7.4 setup.py, C++20 (torch 2.14 headers require it)
 ]
 
 
-def build(tile: str = "a100", build_dir: str | None = None, verbose: bool = False):
-    """JIT-build with torch.utils.cpp_extension (arch from TORCH_CUDA_ARCH_LIST)."""
-    from torch.utils.cpp_extension import load
-
+def _toolchain(tile: str):
+    """(nvcc flags, include dirs, host flags) shared by the HX extension and the attention probes."""
     bm, bn, w, wm = TILES[tile]
     fa2 = os.environ.get("HX_FA2_SRC", str(ROOT.parent / "ext/src/flash-attention-2.7.4.post1/csrc/flash_attn/src"))
     cutlass = os.environ.get("HX_CUTLASS_INC", str(ROOT.parent / "ext/src/cutlass-3.6.0/include"))
@@ -48,10 +46,33 @@ def build(tile: str = "a100", build_dir: str | None = None, verbose: bool = Fals
                 cflags += [f"-idirafter{p}"]
     except ImportError:
         pass
+    return flags, incs, cflags
+
+
+def build(tile: str = "a100", build_dir: str | None = None, verbose: bool = False):
+    """JIT-build with torch.utils.cpp_extension (arch from TORCH_CUDA_ARCH_LIST)."""
+    from torch.utils.cpp_extension import load
+
+    flags, incs, cflags = _toolchain(tile)
     name = f"hx_attn_{tile}"
     bdir = build_dir or str(ROOT / "build" / name)
     Path(bdir).mkdir(parents=True, exist_ok=True)
     return load(name=name, sources=[str(CSRC / "hx_api.cu")], extra_include_paths=incs,
+                extra_cuda_cflags=flags, extra_cflags=cflags, build_directory=bdir, verbose=verbose)
+
+
+PROBE_SOURCES = ("probe_api.cu", "probe_fa2_a.cu", "probe_fa2_b.cu", "probe_hx.cu")
+
+
+def build_probe(build_dir: str | None = None, verbose: bool = False):
+    """Attention probes (csrc/hx_attn/attn_probe.h; diagnostic only, A100 tile, sm_80): FA2 2.7.4's loop and HX-PV2
+    with phase timers and ablation bits. Never loaded by serving."""
+    from torch.utils.cpp_extension import load
+
+    flags, incs, cflags = _toolchain("a100")
+    bdir = build_dir or str(ROOT / "build" / "attn_probe")
+    Path(bdir).mkdir(parents=True, exist_ok=True)
+    return load(name="attn_probe", sources=[str(CSRC / s) for s in PROBE_SOURCES], extra_include_paths=incs,
                 extra_cuda_cflags=flags, extra_cflags=cflags, build_directory=bdir, verbose=verbose)
 
 

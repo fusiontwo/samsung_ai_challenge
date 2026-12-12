@@ -76,11 +76,15 @@ try:
                     raise
                 print(f"Waiting for the provider container to come up: HTTP {e.code}",flush=True)
                 time.sleep(12)
-        no_model = name.endswith(("-seg-stages", "-seg-fix", "-overlap-micro"))
+        no_model = name.endswith(("-seg-stages", "-seg-fix", "-overlap-micro", "-attn-probe"))
         tracked = ["src","configs","tests","third_party","benchmarks","scripts","requirements-dev.txt","pyproject.toml"]
         bundles = ["MTPW","HX_EXACT","HX_FINAL","v1.3.4-mtpw2","v1.3.2-rc11","v1.3.5-exact2","v1.3.5-rc1","v1.3.5-rc3","v1.3.5-rc4"]
         if no_model:
             tracked, bundles = ["src", "benchmarks/micro/pth_prefill_stage_repeat.py", "benchmarks/micro/pth_prefill_staging_bench.py", queue], []
+            if name.endswith("-attn-probe"):
+                tracked = ["src", "benchmarks/micro/attn_probe_bench.py", "benchmarks/micro/attn_probe_ncu_driver.py",
+                           "benchmarks/micro/hx_attn_bench.py", "build/attn_probe/attn_probe.so",
+                           "build/attn_probe/attn_probe.so.sha256", queue]
             if name.endswith("-overlap-micro"):
                 tracked = ["src", "benchmarks/micro/overlap_power_bench.py", "benchmarks/micro/pth_decode_conv_bench.py",
                            "tests/correctness", queue]

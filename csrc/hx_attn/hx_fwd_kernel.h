@@ -28,6 +28,7 @@
 #include "utils.h"
 #include "softmax.h"
 #include "mask.h"
+#include "attn_probe.h"   // probe bits (Probe = 0 in serving: no timer, no change)
 
 namespace hx {
 
@@ -104,7 +105,7 @@ struct SoftmaxRows {
     }
 };
 
-template <typename Kernel_traits, bool Is_causal, bool Is_even_MN, bool Is_even_K, typename Params>
+template <typename Kernel_traits, bool Is_causal, bool Is_even_MN, bool Is_even_K, int Probe = 0, typename Params>
 inline __device__ void compute_attn_1rowblock_pv2(const Params &params, const int bidb, const int bidh, const int m_block) {
     using Element = typename Kernel_traits::Element;
     using ElementAccum = typename Kernel_traits::ElementAccum;
@@ -115,6 +116,14 @@ inline __device__ void compute_attn_1rowblock_pv2(const Params &params, const in
     constexpr int kBlockN = Kernel_traits::kBlockN;
     constexpr int kHeadDim = Kernel_traits::kHeadDim;
     constexpr int kNWarps = Kernel_traits::kNWarps;
+
+    unsigned long long t_start = 0;
+    probe::Rec<Probe, kNWarps> rec;
+    if constexpr (Probe & probe::TIMER) {
+        __shared__ unsigned s_tim[kNWarps * probe::kPhases];
+        if (tidx == 0) { t_start = probe::gtime(); }
+        rec.init(s_tim);
+    }
 
     const F::BlockInfo</*Varlen=*/!Is_even_MN> binfo(params, bidb);
     if (m_block * kBlockM >= binfo.actual_seqlen_q) return;
@@ -274,6 +283,7 @@ inline __device__ void compute_attn_1rowblock_pv2(const Params &params, const in
         clear(acc_s);
         F::cp_async_wait<0>();
         __syncthreads();   // K(n) landed; every warp is past PV(n+1): sV, sP, sRow are free
+        rec.lap(0);
         if (kMasking && kFirst) {
             F::copy<Is_even_MN, Is_even_K, /*Clear_OOB_MN=*/true>(gmem_tiled_copy_QKV, tVgV(_, _, _, n_block), tVsV,
                                                                  tKVcKV, tKVpKV, binfo.actual_seqlen_k - n_block * kBlockN);
@@ -287,8 +297,10 @@ inline __device__ void compute_attn_1rowblock_pv2(const Params &params, const in
             mask.template apply_mask<kCausalMask, Is_even_MN>(acc_s, n_block * kBlockN, m_block * kBlockM + warp_row0,
                                                               kNWarps * 16);
         }
+        rec.lap(1);
         F::cp_async_wait<0>();
         __syncthreads();   // V(n) landed; every warp is past QK(n): sK is free
+        rec.lap(2);
         if (n_block > n_block_min) {
             F::copy</*Is_even_MN=*/true, Is_even_K>(gmem_tiled_copy_QKV, tKgK(_, _, _, n_block - 1), tKsK, tKVcKV, tKVpKV);
             cute::cp_async_fence();
@@ -300,10 +312,15 @@ inline __device__ void compute_attn_1rowblock_pv2(const Params &params, const in
         // FA2: Check_inf = Is_causal in the masking steps, Is_local (false) afterwards
         softmax.template step<kFirst, /*Check_inf=*/kMasking && Is_causal>(acc_s, params.scale_softmax_log2, rscale);
         Tensor rP = F::convert_type<Element>(acc_s);
+        rec.lap(3);
         Tensor tPrP = smem_thr_copy_Pw.retile_S(rP);
         cute::copy(smem_tiled_copy_Pw, tPrP, tPsP);
         if (!kFirst) { write_rows(rscale); }
-        __syncthreads();   // sP and the rescale factors are visible to the PV warps
+        rec.lap(5);
+        if constexpr (!(Probe & probe::NOBAR3)) {
+            __syncthreads();   // sP and the rescale factors are visible to the PV warps
+        }
+        rec.lap(6);
         if (!kFirst) {
             #pragma unroll
             for (int mi = 0; mi < kORows; ++mi) {
@@ -314,6 +331,7 @@ inline __device__ void compute_attn_1rowblock_pv2(const Params &params, const in
         }
         F::gemm</*A_in_regs=*/false>(acc_o, tOrP, tOrVt, tOsP, tOsVt, tiled_mma_pv, smem_tiled_copy_P, smem_tiled_copy_V,
                                      smem_thr_copy_P, smem_thr_copy_V);
+        rec.lap(4);
     };
 
     #pragma unroll
@@ -389,14 +407,27 @@ inline __device__ void compute_attn_1rowblock_pv2(const Params &params, const in
     }
     F::copy<Is_even_MN, Is_even_K, /*Clear_OOB_MN=*/false, /*Clear_OOB_K=*/false>(
         gmem_tiled_copy_O, tOrO, tOgO, tOcO, tOpO, binfo.actual_seqlen_q - m_block * kBlockM);
+    rec.lap(7);
+    if constexpr (Probe & probe::TIMER) {
+        __syncthreads();
+        long long *out = reinterpret_cast<long long *>(params.p_ptr)
+                         + probe::cta_linear() * (probe::kHdr + kNWarps * probe::kPhases);
+        if (tidx == 0) {
+            out[0] = probe::smid();
+            out[1] = (long long)t_start;
+            out[2] = (long long)probe::gtime();
+            out[3] = n_block_max - n_block_min;
+        }
+        if (tidx < kNWarps * probe::kPhases) { out[probe::kHdr + tidx] = rec.base[tidx]; }
+    }
 }
 
-template <typename Kernel_traits, bool Is_causal, bool Is_even_MN, bool Is_even_K>
+template <typename Kernel_traits, bool Is_causal, bool Is_even_MN, bool Is_even_K, int Probe = 0>
 __global__ void __launch_bounds__(Kernel_traits::kNWarps * 32, 1) hx_fwd_kernel(F::Flash_fwd_params params) {
     const int m_block = blockIdx.x;
     const int bidb = blockIdx.y;
     const int bidh = blockIdx.z;
-    compute_attn_1rowblock_pv2<Kernel_traits, Is_causal, Is_even_MN, Is_even_K>(params, bidb, bidh, m_block);
+    compute_attn_1rowblock_pv2<Kernel_traits, Is_causal, Is_even_MN, Is_even_K, Probe>(params, bidb, bidh, m_block);
 }
 
 }  // namespace hx
