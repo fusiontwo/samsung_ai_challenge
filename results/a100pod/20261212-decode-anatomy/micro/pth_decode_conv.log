@@ -1,0 +1,11 @@
+W1212 04:17:50.963000 1462 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1212 04:17:50.964000 1462 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1212 04:17:50.964000 1462 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+{"lens": [125000], "qt": 1, "prod_ms": 0.3653, "rec0": [0.3653, 1.0, 711.7, true], "rec1": [0.3365, 1.086, 772.7, true], "soa0": [0.3756, 0.973, 692.1, true], "soa1": [0.3374, 1.083, 770.5, true]}
+{"lens": [125000], "qt": 2, "prod_ms": 0.3885, "rec0": [0.3885, 1.0, 669.3, true], "rec1": [0.3567, 1.089, 728.9, true], "soa0": [0.387, 1.004, 671.9, true], "soa1": [0.3525, 1.102, 737.5, true]}
+{"lens": [70000], "qt": 2, "prod_ms": 0.2675, "rec0": [0.2675, 1.0, 544.3, true], "rec1": [0.2415, 1.108, 603.0, true], "soa0": [0.26, 1.029, 560.0, true], "soa1": [0.2405, 1.112, 605.4, true]}
+{"lens": [200000], "qt": 2, "prod_ms": 0.553, "rec0": [0.553, 1.0, 752.3, true], "rec1": [0.511, 1.082, 814.1, true], "soa0": [0.5488, 1.008, 758.0, true], "soa1": [0.4952, 1.117, 840.0, true]}
+{"lens": [150000, 120000], "qt": 2, "prod_ms": 0.6703, "rec0": [0.6703, 1.0, 837.9, true], "rec1": [0.5969, 1.123, 940.8, true], "soa0": [0.6693, 1.001, 839.1, true], "soa1": [0.595, 1.127, 943.8, true]}
+{"lens": [150000, 120000], "qt": 1, "prod_ms": 0.6409, "rec0": [0.6409, 1.0, 876.2, true], "rec1": [0.5666, 1.131, 991.1, true], "soa0": [0.6588, 0.973, 852.4, true], "soa1": [0.5766, 1.112, 974.0, true]}
+{"lens": [90000, 3000], "qt": 2, "prod_ms": 0.2677, "rec0": [0.2677, 1.0, 722.6, true], "rec1": [0.2436, 1.099, 794.0, true], "soa0": [0.2666, 1.004, 725.7, true], "soa1": [0.2411, 1.11, 802.3, true]}
+{"lens": [2000], "qt": 2, "prod_ms": 0.0874, "rec0": [0.0874, 1.0, 47.6, true], "rec1": [0.0864, 1.012, 48.1, true], "soa0": [0.0784, 1.115, 53.1, true], "soa1": [0.0778, 1.123, 53.4, true]}

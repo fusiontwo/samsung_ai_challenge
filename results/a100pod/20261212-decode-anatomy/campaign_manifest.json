@@ -1,0 +1,106 @@
+{
+ "campaign_id": "hx-decode-anatomy-20261212",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100-PCIE-40GB",
+   "request_files": [
+    "40-community.json",
+    "40-secure.json"
+   ],
+   "note": "evaluator card type"
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe",
+   "request_files": [
+    "80-community.json",
+    "80-secure.json"
+   ],
+   "note": "proxy"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 164,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "2026-12-12 directive (<= $12 that day; $6.27 used incl. q67); 'turn on when needed'"
+ },
+ "maximum_runtime": {
+  "cap_min": 42,
+  "deadman_min": 50
+ },
+ "images": {
+  "candidate": "v1.3.5-rc9",
+  "fallback": null,
+  "arm": null
+ },
+ "runtime_configs": [
+  "experiments/a100/exp_v135_t8_anatomy.yaml"
+ ],
+ "reference_ids": {},
+ "workload_ids": {
+  "T8": "stress:--scenario t8-overload"
+ },
+ "queues": [
+  "scripts/runpod/q68_hx_decode_anatomy.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "setup+micro",
+   "queue": "scripts/runpod/q68_hx_decode_anatomy.sh",
+   "what": "CONV bit-identity on SM80; decode attention rec vs aligned SoA layout x I2F vs byte-permute, during model download",
+   "est_min": 15,
+   "decides": "KV layout redesign / conversion E2E build or not"
+  },
+  {
+   "run": "base-anatomy",
+   "queue": "scripts/runpod/q68_hx_decode_anatomy.sh",
+   "what": "golden T8 with kernel-level step profiler (observation)",
+   "est_min": 16,
+   "decides": "which part of the 14.6 ms decode step and of the prefill step is removable"
+  }
+ ],
+ "expected_measurements": [
+  "decode attention ms/GB/s per layout and conversion",
+  "bit-identity CONV on A100",
+  "profiled decode and prefill steps of golden on T8: kernels, idle, host syncs"
+ ],
+ "stop_conditions": [
+  "queue prints done",
+  "deadman 50 min after creation",
+  "watcher cap 42 min"
+ ],
+ "fallback_conditions": [
+  "40GB not in stock -> 80GB PCIe",
+  "ncu not permitted -> skipped"
+ ],
+ "artifact_output_path": "results/a100pod/20261212-decode-anatomy",
+ "watchdog_configuration": {
+  "watcher": "rest_attach.py",
+  "deadman": "pod_deadman.sh 50 min",
+  "marks": "pod_within 45"
+ },
+ "derived": {
+  "git_commits": {
+   "head": "3bc4fb81c3373e7e075ad0d98b841a509d471f7d",
+   "branch": "hx/prefill-1212",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.5-rc9",
+    "image_id": "sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb",
+    "revision": "35de7caa046d20f328b28ffcdb9b0416fcb4aa04",
+    "manifest_sha256": "d2ecf0a36cb55c3c0ffe24fa2d3540a56af39a00f0953de7bee07143f6f924eb"
+   },
+   "fallback": null,
+   "arm": null
+  },
+  "config_sha256": {
+   "experiments/a100/exp_v135_t8_anatomy.yaml": "29af374fd5df0f24193f6be3503342c28dbc171c1027ec3f78e55af2e1ac0bde"
+  },
+  "reference_sha256": {},
+  "queue_sha256": {
+   "scripts/runpod/q68_hx_decode_anatomy.sh": "bc920ba9d78f9880198df84f0e820f07127cb4fa0ede7642972ecbd156afcf33"
+  }
+ }
+}
