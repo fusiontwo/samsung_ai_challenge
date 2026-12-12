@@ -21,6 +21,8 @@
  *   HALFK   (FA2) QK loads K fragments only on even k steps and reuses them on odd steps: -128 KB of ldmatrix per block
  *           (-20 % of the shared-memory traffic) with the copies and the softmax intact; timing only, wrong output
  *   HALFV   (FA2) the same for V in PV (-128 KB)
+ *   COUNT   (with LAZYRS) per warp: rescale calls, warp-uniform skips, lanes whose own factors were all 1.0 (summed
+ *           over the 32 lanes): written to the record as [warp][0..2] instead of phase times
  *   LAZYRS  (FA2) exact candidate, output kept: FA2's softmax_rescale_o, but the acc_o multiply is skipped when every
  *           row factor of the warp is exactly 1.0 (row max unchanged): x * 1.0f == x except for a denormal accumulator
  *           under FTZ, so the result is meant to stay bit-identical (checked against vLLM's FA2)
@@ -47,7 +49,7 @@ using namespace cute;
 namespace F = FLASH_NAMESPACE;
 
 enum : int { TIMER = 1, NOEXP = 2, NOQK = 4, NOPV = 8, NOGMEM = 16, BAR3 = 32, NOLDSM = 64, NOBAR3 = 128, NORESCALE = 256,
-             PSTORE = 512, LAZYRS = 1024, HALFK = 2048, HALFV = 4096 };
+             PSTORE = 512, LAZYRS = 1024, HALFK = 2048, HALFV = 4096, COUNT = 8192 };
 constexpr int kPhases = 8;
 constexpr int kHdr = 4;   // per CTA: smid, globaltimer start, globaltimer end, KV blocks
 
@@ -144,8 +146,9 @@ __forceinline__ __device__ void gemm_rs_halfb(Tensor0 &acc, Tensor1 &tCrA, Tenso
 }
 
 // FA2 2.7.4 Softmax::softmax_rescale_o (Is_first = false) with the acc_o rescale skipped when all factors are 1.0
-template <bool Check_inf, typename SoftmaxT, typename Tensor0, typename Tensor1>
-__forceinline__ __device__ void lazy_rescale_o(SoftmaxT &sm, Tensor0 &acc_s, Tensor1 &acc_o, float softmax_scale_log2) {
+template <bool Check_inf, bool kCount, typename SoftmaxT, typename Tensor0, typename Tensor1>
+__forceinline__ __device__ void lazy_rescale_o(SoftmaxT &sm, Tensor0 &acc_s, Tensor1 &acc_o, float softmax_scale_log2,
+                                               unsigned (&cnt)[3]) {
     Tensor scores = make_tensor(acc_s.data(), F::convert_layout_acc_rowcol(acc_s.layout()));
     Tensor scores_max_prev = make_fragment_like(sm.row_max);
     cute::copy(sm.row_max, scores_max_prev);
@@ -160,7 +163,12 @@ __forceinline__ __device__ void lazy_rescale_o(SoftmaxT &sm, Tensor0 &acc_s, Ten
         sm.row_sum(mi) *= sc[mi];
         all_one &= (sc[mi] == 1.0f);
     }
-    if (!__all_sync(0xffffffffu, all_one)) {
+    const bool skip = __all_sync(0xffffffffu, all_one);
+    if constexpr (kCount) {
+        const unsigned lanes = __popc(__ballot_sync(0xffffffffu, all_one));
+        cnt[0] += 1; cnt[1] += skip ? 1u : 0u; cnt[2] += lanes;
+    }
+    if (!skip) {
         #pragma unroll
         for (int mi = 0; mi < size(sm.row_max); ++mi) {
             #pragma unroll
@@ -188,6 +196,7 @@ inline __device__ void fa2_1rowblock(const Params &params, const int bidb, const
     if constexpr (P & TIMER) { if (tidx == 0) { t_start = gtime(); } }
     Rec<P, kNWarps> rec;
     rec.init(s_tim);
+    unsigned lzc[3] = {0u, 0u, 0u};   // COUNT: lazy-rescale calls, warp skips, all-one lanes
 
     const F::BlockInfo</*Varlen=*/!Is_even_MN> binfo(params, bidb);
     if (m_block * kBlockM >= binfo.actual_seqlen_q) return;
@@ -320,7 +329,8 @@ inline __device__ void fa2_1rowblock(const Params &params, const int bidb, const
             #pragma unroll
             for (int i = 0; i < size(acc_s); ++i) { acc_s(i) *= noexp_scale; }
         } else if constexpr ((P & LAZYRS) && !kFirst) {
-            lazy_rescale_o</*Check_inf=*/kMasking && Is_causal>(softmax, acc_s, acc_o, params.scale_softmax_log2);
+            lazy_rescale_o</*Check_inf=*/kMasking && Is_causal, (P & COUNT) != 0>(softmax, acc_s, acc_o,
+                                                                                    params.scale_softmax_log2, lzc);
         } else {
             softmax.template softmax_rescale_o</*Is_first=*/kFirst, /*Check_inf=*/kMasking && Is_causal>(
                 acc_s, acc_o, params.scale_softmax_log2);
@@ -416,6 +426,14 @@ inline __device__ void fa2_1rowblock(const Params &params, const int bidb, const
             out[3] = n_blocks_cta;
         }
         if (tidx < kNWarps * kPhases) { out[kHdr + tidx] = s_tim[tidx]; }
+    }
+    if constexpr (P & COUNT) {
+        long long *out = reinterpret_cast<long long *>(params.p_ptr) + cta_linear() * (kHdr + kNWarps * kPhases);
+        if (tidx == 0) { out[0] = smid(); out[3] = n_blocks_cta; }
+        if ((tidx & 31) == 0) {
+            #pragma unroll
+            for (int c = 0; c < 3; ++c) { out[kHdr + (tidx / 32) * kPhases + c] = lzc[c]; }
+        }
     }
 }
 

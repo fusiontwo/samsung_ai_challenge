@@ -24,8 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hermes.kernels import hx_attn  # noqa: E402
 from hx_attn_bench import Sampler, flops, make  # noqa: E402
 
-TIMER, NOEXP, NOQK, NOPV, NOGMEM, BAR3, NOLDSM, NOBAR3, NORESCALE, PSTORE, LAZYRS, HALFK, HALFV = (
-    1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096)
+TIMER, NOEXP, NOQK, NOPV, NOGMEM, BAR3, NOLDSM, NOBAR3, NORESCALE, PSTORE, LAZYRS, HALFK, HALFV, COUNT = (
+    1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192)
 PHASES = ["top_barrier", "v_issue_qk", "second_barrier", "k_issue_softmax", "pv", "hx_p_store", "third_barrier",
           "epilogue"]
 VARIANTS = [  # label, kind, bits, causal allowed
@@ -40,7 +40,7 @@ VARIANTS = [  # label, kind, bits, causal allowed
     ("fa2_pstore", "fa2p", PSTORE, False), ("hx_norescale", "hx", NORESCALE, False),
     ("fa2_64x64_2cta", "fa2s2", 0, True), ("fa2_64x64_1cta", "fa2s1", 0, True),
     # round 3 (q75): exact lazy acc_o rescale (skip when every factor of the warp is 1.0)
-    ("fa2_lazyrs", "fa2", LAZYRS, True),
+    ("fa2_lazyrs", "fa2", LAZYRS, True), ("fa2_lazyrs_count", "fa2", LAZYRS | COUNT, True),
     # round 4: shared-memory byte sensitivity with copies and softmax intact (-20 % / -40 % of the smem traffic)
     ("fa2_halfk", "fa2", HALFK, False), ("fa2_halfv", "fa2", HALFV, False), ("fa2_halfkv", "fa2", HALFK | HALFV, False),
 ]
@@ -61,6 +61,71 @@ def kv_blocks(causal, seqs, h=16, bm=128, bn=64):
                 nb = min(nb, math.ceil(((m + 1) * bm + lk - lq) / bn))
             n += max(nb, 0) * h
     return n
+
+
+def lazy_counts(rec, n_cta):
+    """COUNT record: per warp [calls, warp-uniform skips, lanes with all factors 1.0]"""
+    r = rec[: n_cta].cpu().view(n_cta, KH + NW * NP)
+    r = r[r[:, 3] > 0][:, KH:].view(-1, NW, NP)
+    calls, skips, lanes = (int(r[:, :, c].sum()) for c in range(3))
+    return {"rescale_calls_per_warp": calls, "warp_uniform_skips": skips, "skip_rate": round(skips / max(calls, 1), 4),
+            "lane_all_one_rate": round(lanes / max(32 * calls, 1), 4)}
+
+
+EDGE = (   # name, causal, seqs: lazy-rescale bit identity and skip rate on inputs built to stress its condition
+    ("rand_seg", False, [(2048, 8192)]), ("sink_seg", False, [(2048, 8192)]), ("rising_seg", False, [(2048, 8192)]),
+    ("tinyv_seg", False, [(2048, 8192)]), ("rand_causal", True, [(2048, 2048), (1024, 6144)]),
+    ("sink_causal", True, [(2048, 2048), (1024, 6144)]),
+)
+
+
+def edge_data(kind, seqs, dev):
+    q, k, v, cu_q, cu_k, mq, mk = make(seqs, dev, seed=7)
+    g = torch.Generator(device=dev).manual_seed(11)
+    u = torch.randn(256, device=dev, generator=g)
+    u = u / u.norm()
+    if kind.startswith(("sink", "rising")):   # every query shares a direction u (q.u ~ 3): scores along u are positive
+        q = (0.5 * q.float() + 3.0 * u).to(q.dtype)
+    if kind.startswith("sink"):        # the first key of each sequence scores ~12 (scaled) vs ~0 +- 0.5 for the rest
+        for i in range(len(seqs)):
+            k[int(cu_k[i])] = (64.0 * u).to(k.dtype)
+    elif kind.startswith("rising"):    # scores grow ~0.16 per 64-key block: the row max changes in every block
+        idx = torch.cat([torch.arange(b, device=dev, dtype=torch.float32) for _, b in seqs]).view(-1, 1, 1)
+        k = (0.1 * k.float() + (0.2 + idx * (30.0 / 8192)) * 4.0 * u).to(k.dtype)
+    elif kind.startswith("tinyv"):     # V near the bottom of the fp32/bf16 exponent range: subnormal accumulators
+        v = (v.float() * 1e-38).to(v.dtype)
+    return q, k, v, cu_q, cu_k, mq, mk
+
+
+def run_edge(mod, fa2, dev):
+    out = []
+    for name, causal, seqs in EDGE:
+        q, k, v, cu_q, cu_k, mq, mk = edge_data(name, seqs, dev)
+        scale = 0.0625
+        n_cta = math.ceil(mq / 128) * len(seqs) * 16
+        o_v = torch.empty_like(q)
+        _, l_v = fa2(q, k, v, max_seqlen_q=mq, cu_seqlens_q=cu_q, max_seqlen_k=mk, cu_seqlens_k=cu_k, causal=causal,
+                     softmax_scale=scale, out=o_v, return_softmax_lse=True, fa_version=2)
+        row = {"name": name, "causal": causal, "seqs": seqs,
+               "v_subnormal_frac": round(float((v.float().abs() < 1.1754944e-38).float().mean()), 4)}
+        for lab, bits in (("fa2_copy", 0), ("fa2_lazyrs", LAZYRS), ("fa2_lazyrs_count", LAZYRS | COUNT)):
+            o = torch.empty_like(q)
+            l = torch.empty(16, q.shape[0], dtype=torch.float32, device=dev)
+            rec = torch.full((n_cta * (KH + NW * NP),), -1, dtype=torch.int64, device=dev)
+            mod.run("fa2", bits, q, k, v, o, l, cu_q, cu_k, mq, mk, scale, causal, rec)
+            torch.cuda.synchronize()
+            row[lab] = {"bit_identical_vs_vllm": bool(torch.equal(o.view(torch.int16), o_v.view(torch.int16))
+                                                      and torch.equal(l.view(torch.int32), l_v.view(torch.int32))),
+                        "out_subnormal_frac": round(float(((o.float().abs() < 1.1754944e-38) & (o != 0)).float().mean()), 6)}
+            if bits & COUNT:
+                row[lab].update(lazy_counts(rec, n_cta))
+        out.append(row)
+        print("edge %-12s bit fa2_copy %s lazyrs %s count-variant %s | skip %.3f lane %.3f | V subnormal %.3f" % (
+            name, row["fa2_copy"]["bit_identical_vs_vllm"], row["fa2_lazyrs"]["bit_identical_vs_vllm"],
+            row["fa2_lazyrs_count"]["bit_identical_vs_vllm"], row["fa2_lazyrs_count"]["skip_rate"],
+            row["fa2_lazyrs_count"]["lane_all_one_rate"], row["v_subnormal_frac"]), flush=True)
+        del q, k, v, o_v
+    return out
 
 
 def analyse_rec(rec, n_cta):
@@ -108,6 +173,7 @@ def main():
                     "fa2_copy only: removes the power-cap neighbour bias of the many-variant interleave")
     ap.add_argument("--pair-ms", type=float, default=250.0, help="target length of one A or B window")
     ap.add_argument("--pair-rounds", type=int, default=6)
+    ap.add_argument("--edge", action="store_true", help="lazy-rescale bit identity + skip rate on stress inputs")
     a = ap.parse_args()
     from vllm.vllm_flash_attn import flash_attn_varlen_func as fa2
 
@@ -147,7 +213,8 @@ def main():
             fns[lab]()
         torch.cuda.synchronize()
         bit = {}
-        for lab in ("fa2_copy", "fa2_timer", "hx", "hx_timer", "fa2_64x64_2cta", "fa2_64x64_1cta", "fa2_lazyrs"):
+        for lab in ("fa2_copy", "fa2_timer", "hx", "hx_timer", "fa2_64x64_2cta", "fa2_64x64_1cta", "fa2_lazyrs",
+                    "fa2_lazyrs_count"):
             if lab in outs:
                 o, l, _ = outs[lab]
                 bit[lab] = bool(torch.equal(o.view(torch.int16), o_v.view(torch.int16))
@@ -156,6 +223,8 @@ def main():
         for lab, kind, bits, _ in vars_:
             if bits & TIMER:
                 recs[lab] = analyse_rec(outs[lab][2].view(-1, KH + NW * NP), n_cta)
+            if bits & COUNT:
+                recs[lab] = lazy_counts(outs[lab][2], n_cta)
         for f in fns.values():
             for _ in range(2):
                 f()
@@ -195,8 +264,8 @@ def main():
         for key, d in row["variants"].items():
             if base:
                 d["delta_cycles_vs_fa2_copy"] = round(d["cycles_per_block_per_sm"] - base["cycles_per_block_per_sm"], 1)
-        pair_keys = [k for k in keys if k != "fa2_copy" and not k.endswith("timer") and "timer_" not in k
-                     and (a.pairs == "all" or k in a.pairs.split(","))]
+        pair_keys = [k for k in keys if k != "fa2_copy" and (k in a.pairs.split(",") or (
+            a.pairs == "all" and "timer" not in k and not k.endswith("_count")))]
         if pair_keys and "fa2_copy" in fns:
             row["pairs"] = {}
             for key in pair_keys:
@@ -226,7 +295,9 @@ def main():
               flush=True)
         for key, d in row["variants"].items():
             extra = ""
-            if "timer" in d:
+            if "timer" in d and "skip_rate" in d["timer"]:
+                extra = " | lazy rescale skip %.3f, lanes all-one %.3f" % (d["timer"]["skip_rate"], d["timer"]["lane_all_one_rate"])
+            elif "timer" in d:
                 t = d["timer"]
                 extra = " | laps %s sum %.0f, SM busy %.3f (min %.3f), skew %.0f" % (
                     {k2: round(v2) for k2, v2 in t["phase_cycles_per_block"].items() if v2},
@@ -240,6 +311,8 @@ def main():
                 key, d["ms"], d["ms_copy"], d["ratio_ms"], d["ratio_cycles"], d["mhz"], d["mhz_copy"]), flush=True)
         del q, k, v, o_v, outs
         torch.cuda.empty_cache()
+    if a.edge:
+        res["edge"] = run_edge(mod, fa2, dev)
     smp.stop = True
     if a.json:
         Path(a.json).write_text(json.dumps(res, indent=1))
