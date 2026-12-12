@@ -61,7 +61,7 @@ def build(tile: str = "a100", build_dir: str | None = None, verbose: bool = Fals
                 extra_cuda_cflags=flags, extra_cflags=cflags, build_directory=bdir, verbose=verbose)
 
 
-PROBE_SOURCES = ("probe_api.cu", "probe_fa2_a.cu", "probe_fa2_b.cu", "probe_fa2_c.cu", "probe_hx.cu")
+PROBE_SOURCES = ("probe_api.cu", "probe_fa2_a.cu", "probe_fa2_b.cu", "probe_fa2_c.cu", "probe_hx.cu", "probe_ksq.cu")
 
 
 def build_probe(build_dir: str | None = None, verbose: bool = False):

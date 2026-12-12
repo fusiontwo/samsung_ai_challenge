@@ -604,3 +604,33 @@ both are removed).
   bit-identical, and then stop.
 - Next on top of KSQ (Design B, bit-identical): a 3-slot K/V ring (Q 64 KB + 3 x 32 KB = 160 KB) and two-group ping-pong for
   the copies + softmax interaction, bounded by shared memory at 592 KB per block (4,625 cycles, -22 % vs today).
+
+## 16. KSQ implemented (12-12 evening): what it is, static facts, prediction BEFORE the A100 run
+
+`csrc/hx_attn/ksq_fwd.h`, probe kinds `ksq`, `ksq_lazyrs` (exact) and `ksq_noxchg` (diagnostic, wrong output).
+Simplified relative to section 15. The partner's row atom is exchanged as raw fp32 scores, 2 KB per warp, written
+before and read after FA2's existing post-QK barrier: no new barrier, no named barriers. After the exchange every
+warp holds FA2's S fragment of its own 16 rows and runs FA2's softmax, P conversion, PV and epilogue verbatim.
+There is no row-sum handoff and no P round trip, so it is bit-identical by construction.
+
+| Check (no GPU) | Result |
+|---|---|
+| host CuTe check `tests/cpu_harness/ksq_layout_check.cu` (golden image headers) | PASS: half-tile views = FA2 addresses (also through both ldmatrix copy partitions vs CuTe's `local_tile`), 8,192 register coordinates after the exchange = FA2's, mask offsets reproduce every element |
+| ptxas sm_80 | 0 spills in all 5 builds; registers 247 (ksq), 242 (ksq_lazyrs), 254-255 (causal), 254 (noxchg); 1 barrier; smem 147,456 B (1 CTA / SM, as FA2) |
+| main loop SASS (`benchmarks/analysis/sass_loop_stats.py`) | 755 instr. vs FA2 731: HMMA 256 = 256, LDSM 128 vs 144, + 4 STS.128 + 4 LDS.128 (exchange), + 32 FSEL (lo / hi key-half select by warp) |
+| CPU harness of the bench (`tests/cpu_harness/attn_probe_bench_cpu.py`, q77 call) | PASS (code paths only) |
+
+Shared-memory model per CTA and 64-key block:
+- QK: FA2 has Q 64 + K 256 + V copy 32 = 352 KB (2,750 cycles); KSQ has Q 128 + K 128 + V copy 32 + exchange write 16
+  = 304 KB (2,375 cycles). The tensor floor is 2,048.
+- Softmax phase: + 16 KB exchange read (~125 cycles) + 32 FSEL per warp.
+- PV: unchanged.
+
+**Prediction (MODEL, registered before q77): -2 to -5 % vs the FA2 copy at equal power history (seg16k / seg6k).**
+That is below section 15's first estimate (-5 to -8 %), which had not counted the exchange read and the selects.
+`ksq_noxchg - ksq` measures the exchange directly.
+
+Decision rule:
+- `ksq` >= 3 % faster in pairs AND bit-identical on every exact / edge input: keep it, add lazy rescale and E2E-validate.
+- < 3 %: KSQ alone does not pay. The exchange numbers then decide between the KS-QK + DS-PV form (section 15) and
+  Design B.

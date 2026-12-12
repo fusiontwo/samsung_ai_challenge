@@ -2,6 +2,7 @@
 // HX-PV2 ("hx") with the probe bits of attn_probe.h. Parameter setup as hx_api.cu (FA2 2.7.4 flash_api.cpp).
 #include <cmath>
 #include "probe_common.h"
+#include "ksq_fwd.h"
 
 void probe_run(std::string kind, int64_t p, at::Tensor q, at::Tensor k, at::Tensor v, at::Tensor out, at::Tensor lse,
          at::Tensor cu_q, at::Tensor cu_k, int64_t max_q, int64_t max_k, double softmax_scale, bool causal,
@@ -45,13 +46,14 @@ void probe_run(std::string kind, int64_t p, at::Tensor q, at::Tensor k, at::Tens
     bool ok = false;
     if (kind == "fa2") { ok = launch_fa2_a(p, causal, params, stream) || launch_fa2_b(p, causal, params, stream); }
     else if (kind == "hx") { ok = launch_hx(p, causal, params, stream); }
+    else if (kind.rfind("ksq", 0) == 0) { ok = p == 0 && launch_ksq(kind, causal, params, stream); }
     else { ok = launch_fa2_c(kind, p, causal, params, stream); }
     TORCH_CHECK(ok, "probe not built: ", kind, " bits ", p, causal ? " causal" : " non-causal");
 }
 
 std::vector<int64_t> probe_layout() {
     return {probe::kHdr, 8, probe::kPhases, (int64_t)PKTRef::kSmemSize, (int64_t)PKT::kSmemSize, (int64_t)PKT64::kSmemSize,
-            (int64_t)PKT64Q2::kSmemSize};
+            (int64_t)PKT64Q2::kSmemSize, (int64_t)ksq::Traits<PKTRef>::kSmemSize};
 }
 
 PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {

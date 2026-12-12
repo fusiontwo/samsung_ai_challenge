@@ -18,6 +18,7 @@ _dev = torch.device
 torch.device = lambda s: _dev("cpu")
 import attn_probe_bench as apb
 apb.SHAPES = [("seg_small", False, [(256, 512)]), ("causal_small", True, [(256, 256)])]
+apb.EXACT = [(n, c, [(min(a, 300), min(b, 600)) for a, b in seqs]) for n, c, seqs in apb.EXACT]
 apb.EDGE = tuple((n, c, [(256, 512)] if not c else [(256, 256), (128, 384)]) for n, c, _ in apb.EDGE)
 def fake_fa2(q, k, v, max_seqlen_q, cu_seqlens_q, max_seqlen_k, cu_seqlens_k, causal, softmax_scale, out, return_softmax_lse, fa_version):
     out.zero_(); return out, torch.zeros(16, q.shape[0])
@@ -36,6 +37,14 @@ sys.modules["vllm"] = types.ModuleType("vllm"); sys.modules["vllm.vllm_flash_att
 sys.argv = ["x", "--so", "fake", "--json", "/out/h.json", "--iters", "1", "--rounds", "2", "--pairs",
             "vllm,fa2_timer,hx_timer,fa2_noexp,fa2_lazyrs,fa2_halfk,fa2_halfkv,fa2_64x64_1cta", "--pair-ms", "1", "--pair-rounds", "2", "--edge"]
 apb.main()
+# the q77 call (KSQ): exact sweep, variant filter, KSQ pairs
+sys.argv = ["x", "--so", "fake", "--json", "/out/k.json", "--iters", "1", "--rounds", "2", "--exact", "--edge",
+            "--variants", "fa2_lazyrs,fa2_halfk,ksq,ksq_lazyrs,ksq_noxchg",
+            "--pairs", "vllm,fa2_lazyrs,fa2_halfk,ksq,ksq_lazyrs,ksq_noxchg", "--pair-ms", "1", "--pair-rounds", "2"]
+apb.main()
+import json; k = json.load(open("/out/k.json"))
+print("ksq run: exact rows", len(k["exact"]), "variants", list(k["shapes"][0]["variants"]), "pairs", list(k["shapes"][0]["pairs"]),
+      "causal variants", list(k["shapes"][1]["variants"]), "edge ksq", [e["ksq"]["bit_identical_vs_vllm"] for e in k["edge"]])
 import json; d = json.load(open("/out/h.json"))
 s0 = d["shapes"][0]
 print("shapes", [s["name"] for s in d["shapes"]], "pairs", list(s0["pairs"])[:4], "count", s0["variants"]["fa2_lazyrs_count"].get("timer"))
