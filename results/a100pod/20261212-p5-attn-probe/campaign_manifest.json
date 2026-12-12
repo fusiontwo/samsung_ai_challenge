@@ -1,0 +1,95 @@
+{
+ "campaign_id": "hx-ppg-probe-20261212",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100-PCIE-40GB",
+   "request_files": [
+    "40-community.json",
+    "40-secure.json"
+   ],
+   "note": "evaluator card type"
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe",
+   "request_files": [
+    "80-community.json",
+    "80-secure.json"
+   ],
+   "note": "proxy"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 9,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "2026-12-12 <= $12 GPU; before q78: billing API $9.673 (11 billed pods, through 17:00 KST) + unbilled q76 / q76b / q77 (~$0.25) = ~$9.92; q78 cap 9 min = $0.31"
+ },
+ "maximum_runtime": {
+  "cap_min": 8,
+  "deadman_min": 9
+ },
+ "images": {
+  "candidate": "v1.3.6-rc6-exact",
+  "fallback": null,
+  "arm": null
+ },
+ "runtime_configs": [],
+ "reference_ids": {},
+ "workload_ids": {
+  "seg16k": "7,616 x 16,384 non-causal",
+  "seg6k": "7,616 x 6,000 non-causal",
+  "chunk": "7,616 causal"
+ },
+ "queues": [
+  "scripts/runpod/q78_ppg_probe.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "ppg-probe",
+   "queue": "scripts/runpod/q78_ppg_probe.sh",
+   "what": "PPG exact sweep + edge inputs; A/B pairs vs FA2 copy: ppg, ppg_free, ksq, fa2_lazyrs",
+   "est_min": 4,
+   "decides": "PPG integrated (>= 5 % and bit-identical) or turn-wait analysis (< 3 %)"
+  }
+ ],
+ "expected_measurements": [
+  "PPG bit identity vs vLLM FA2 on 12 exact + 6 edge inputs",
+  "pair ratios vs FA2 copy"
+ ],
+ "stop_conditions": [
+  "queue exits",
+  "deadman 9 min",
+  "watcher cap 8 min"
+ ],
+ "fallback_conditions": [
+  "40GB not in stock -> 80GB PCIe (same SM80, different power limit: recorded)"
+ ],
+ "artifact_output_path": "results/a100pod/20261212-p5-attn-probe",
+ "watchdog_configuration": {
+  "watcher": "rest_attach.py",
+  "deadman": "pod_deadman.sh 9 min"
+ },
+ "notes": "q78: PPG (ping-pong warp groups, csrc/hx_attn/ppg_fwd.h); prediction -5..-15 % registered in prefill_ceiling_a100.md s17; bench timeout 300 s (named-barrier deadlock guard)",
+ "derived": {
+  "git_commits": {
+   "head": "ce12a8a30e52f7782c64ee3e85fed90eb99daf2a",
+   "branch": "hx/prefill-1212",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.6-rc6-exact",
+    "image_id": "sha256:9cbc9b3db07200a6ad8863563cce0d36dc4954334d2555af6b2e6bbafcf4f111",
+    "revision": "3ffbd7c06faeb8fb5206ddd86bca40537d6dca43",
+    "manifest_sha256": "d50565c6f9dd05d664d01f104fea0f4ff4ca2aebf9b6015834ac687d5e2f53bc"
+   },
+   "fallback": null,
+   "arm": null
+  },
+  "config_sha256": {},
+  "reference_sha256": {},
+  "queue_sha256": {
+   "scripts/runpod/q78_ppg_probe.sh": "ac9c1c4dc157b8b832627b394deb97bf8d6542be3443edf84ac427c3f9106939"
+  }
+ }
+}

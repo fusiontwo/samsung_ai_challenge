@@ -688,3 +688,47 @@ probe kinds `ppg` and `ppg_free`).
   the shared-memory pipe nearly busy.
 - Decision: >= 5 % and bit-identical, then integrate behind a flag, E2E-validate, then lazy rescale on top. < 3 %,
   then analyse the turn waits. Not exact, then stop.
+
+## 18. q78 result: PPG is exact and not faster; hd256 attention on this card is power-capped (energy-bound)
+
+q78: A100 80GB PCIe, pod m9kyhfxsl49w5f, 17:43:06-17:45:10 KST (~2 min). Results in `results/a100pod/20261212-p5-attn-probe`.
+
+- **Exact:** `ppg` and `ppg_free` are bit-identical to vLLM's FA2 on all 12 irregular inputs, the 3 timing shapes and
+  all 6 edge inputs (subnormal V included). No deadlock in any shape.
+- **Timing (A/B pairs vs the FA2 copy):**
+  - `ppg` (turn order): +2.23 % ms / +6.0 % cycles (seg16k), +3.39 % / +4.7 % (seg6k), +2.44 % / +3.7 % (causal).
+  - `ppg_free`: -0.68 % / +0.07 % / -1.27 %.
+  - KSQ again: -0.17 % / +0.65 % / -0.05 %.
+  - FA2 + lazy rescale: -0.80 % / -0.50 % / -1.01 %. (q77 gave -1.43 / -1.16 / -1.20 %: the lazy gain is ~1 %, with
+    ~0.4 % run-to-run spread.)
+- **The registered prediction (-5 to -15 %) is refuted.**
+
+**EXPLAIN: the kernel runs at the board power limit, so time follows energy, not idle cycles.**
+- Every variant of q76-q78 draws 290-315 W against the 300 W limit, with clocks of 1,215-1,320 MHz and throttle reason
+  0x4 (software power cap) in `clock_power.csv`.
+- Under the cap the clock settles where power = 300 W, so time ≈ energy per block / 300 W.
+- Variants that remove energy got faster:
+  - half the K loads -9 %;
+  - KSQ without the exchange -5 %;
+  - MMA only -29 %;
+  - lazy rescale ~-1 %.
+- Variants that only rearrange the same work did not:
+  - KSQ: the same bytes moved elsewhere, 0 %.
+  - PPG: the turn order made the HMMA/ldmatrix stream of one warp per sub-partition wait on its partner group. Cycles
+    rose 4-6 %, but each cycle drew less power, so the clock rose 2-3 % (1,260 vs 1,230 MHz) and time rose only 2-3 %.
+  - `ppg_free`, which lets the groups drift, is within noise of FA2.
+- q73's `noldsm` fits the same picture: cycles +7 %, time 0 %. Section 1 found the same for dense GEMM.
+- So the idle-time and overlap reasoning of sections 13-14 (softmax phase "not overlapped", ~900 cycles, -16 %
+  bound) does not hold on this card. The softmax phase's low power lets the clock run higher; it is not lost time.
+- The evaluator's A100 40GB PCIe has a 250 W limit, so this applies there at least as strongly (NOT MEASURED on 40GB).
+
+**Consequences for exact attention on SM80 hd256 (power-capped):**
+- The only levers are energy per useful FLOP: fewer shared-memory bytes, fewer instructions, fewer L2/DRAM bytes. HMMA
+  energy is fixed by the FLOPs; lower precision is forbidden.
+- FA2's per-warp tile is already the byte-optimal one for the register file (section 15 derivation). Cooperative reuse
+  pays its savings back in exchange bytes (q77). Overlap does not pay (q78).
+- Remaining exact headroom found: lazy rescale ~1 % (bit-identical except for subnormal accumulators, so E2E-gated),
+  and the SEG-FA2 staging / merge kernels (~2-4 s on T8, section 11) via an int8-direct kernel. Its K/V smem bytes
+  would halve, but each element then needs a conversion instruction: energy NOT MEASURED.
+- In T8 seconds: attention ~120 s. Kernel-level exact gain demonstrated today: ~1 % (≈ 1.2 s, lazy rescale, in
+  micro). KSQ and PPG: 0.
