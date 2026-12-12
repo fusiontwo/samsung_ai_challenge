@@ -191,3 +191,56 @@ Joint estimate of 1-4 (the decode items share the decode-only steps, so they are
 ~-20 s -> ~0.0527 QPS (+5 %); with 5 and 6, ~0.055. Next: build 1 + 2 (+ 3 behind a flag) as one candidate and
 compare it with golden on T8 and the release workloads on the same pod; continue the prefill-structure research
 (attention kernel, GDN chunk kernels, memory-bound fusion), since prefill stays ~82 % of the engine time.
+
+## 8. Afternoon cycle (12-12, after the critical-path directive): P1-P4 root causes and corrections
+
+### 8.1 P1 prefill host synchronization: smaller than estimated
+
+- What "24 host syncs per step" counted: `step_prof` summed `aten::item`, `aten::_local_scalar_dense` and
+  `cudaStreamSynchronize` events, so one `.item()` counts up to three times (now split: `stream_syncs`). GPU gaps in
+  a profiled 6,532-token chunk: 16 gaps > 100 us = 4.05 ms (largest 1.25 ms: Device->Pinned then Pinned->Device, the
+  pattern of EMB-SO's host round trip of the input ids: D2H ids, CPU gather of the embedding rows, H2D; others
+  0.3-0.4 ms index / elementwise -> H2D metadata copies), all gaps 7.9 ms (the rest: < 100 us launch gaps of ~1,240
+  eager kernels). Profiled steps add the profiler's own overhead and two device syncs.
+- Scope difference: the 0.3 s engine idle counts time with no step scheduled; the 8-15 ms are gaps inside a step's
+  wall time and are part of the 336.3 s of prefill-carrying steps.
+- vLLM 0.34 already precomputes FLA's chunk indices (gdn_attn.py "avoids GPU->CPU sync in prepare_chunk_indices"),
+  and pth_seg uses host-side `query_start_loc_cpu` / `seq_lens_cpu_upper_bound` (no sync per attention layer).
+- **Estimate: ~1 s on T8 removable** (398 chunks x ~2-3 ms), below the 1 s experiment threshold; source attribution
+  by stack is now in `step_prof` (`HERMES_STEP_PROF_STACK=1`), to be read in the next profiled run before any change.
+
+### 8.2 P2 decode attention (A100 sweep, q70 micro, 180 rows, T8-weighted 55 % 1 x 125K / 30 % 150K + 120K / 15 % 70K)
+
+| Configuration | ms / layer 125K / 150+120K / 70K | Weighted speedup | Bit-identical |
+|---|---|---:|---|
+| production (tile 64, warps 4, stages 2, waves 8) | 0.386 / 0.663 / 0.265 | 1.00 | - |
+| + CONV | 0.351 / 0.586 / 0.241 | 1.11 | yes |
+| + CONV + page-scalar block table | 0.322 / 0.530 / 0.220 | 1.21 | **yes** |
+| + CONV + merge tiled over D (DB 32 / 64 / 128) | 0.296 / 0.587 / 0.189 | 1.26 | no (<= 7.6e-6) |
+| tile 128, waves 4 / 16, stages 3-4, warps 8 | | <= 1.10 | mostly no |
+
+SM80 correctness: 18/18 (`test_pth_decode_conv.py`: all 256 int8 values, CONV in both kernels, page scalar, early V,
+tiled merge within one bf16 ulp). The combination page-scalar + tiled merge was not in the sweep. The merge is the
+spill / low-parallelism kernel described in section 3; page-scalar reads the block table once per KV tile.
+
+### 8.3 P3 I-19 banking (19.8 s): mandatory decode work, not a removable bubble
+
+- The 1,401 policy steps produce output tokens at the TPOT pace; a request's token t+1 needs token t, so at most one
+  token per request rides a chunk (golden rides all 219 eligible chunks). Banking decides when decode work runs, not
+  how much: the decode-only time falls only with more rides, more rows per step, or fewer forwards.
+- Slower pacing gives more rides per decode window: decode-only steps per chunk k = (chunk / tau - 1) / (1 - step / tau)
+  (chunk 0.85 s, step 14.5 ms): ~28 at tau = 3 x 14.3 ms, ~14 at 5 x. Over the policy phases only (the KV-paced phases
+  have no chunk to ride) this is <= 1-3 s, and longer decode windows hold KV longer (more KV-paced time). Measured in
+  q70 arm `dec-k45-t8` (kappa floor 4.5) instead of modelled; on W03 (12-09) uniform kappa 6/4 was worse.
+- Q2 (misprediction): over-banking produces tokens earlier, which shortens the window (slightly fewer rides): second
+  order. Q3 (full-chunk policy blocks mid-size chunks): by design; section 5 shows finer chunks lose. Q4: no (one token
+  per request per chunk). Q5: see the arm.
+
+### 8.4 P4 decode pairing: the -5.6 s estimate violated the TPOT guarantee
+
+The controller keeps every request's mean TPOT within tau at every possible stopping point, because the output length is
+unknown at runtime (max_tokens 1,200 vs 128 separates summaries from short answers, but not their length). Deferring a
+summary's decode by 20-32 s right after its first token, as the section 4 estimate assumed, would give an early-EOS
+request a huge TPOT. A TPOT-safe hold needs banked slack first; with chunks interleaved, slack accrues at ~30 ms per token
+at kappa 6, so a 20 s hold needs ~630 tokens decoded first (summaries have 633-1,107). **SLO-safe pairing: ~0-2 s.
+Not built.** (Section 4's -5.6 s is withdrawn.)

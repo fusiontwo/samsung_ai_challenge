@@ -1,0 +1,13 @@
+# Instrumentation only (2026-12-12): step profiler with Python stacks on T8 (HERMES_STEP_PROF_STACK=1): source of every
+# synchronizing op and of every generic elementwise / index / copy kernel in real prefill and decode steps (P1 / P6
+# root cause). Profiled steps are slower: an observation, never a QPS or gate number.
+extends: ../../production/submission.yaml
+name: exp-v136-t8-stacks
+hermes:
+  dev_only: true
+  env:
+    HERMES_STEP_PROF: "24"
+    HERMES_STEP_PROF_EVERY: "80"
+    HERMES_STEP_PROF_SKIP: "30"
+    HERMES_STEP_PROF_CPU: "1"
+    HERMES_STEP_PROF_STACK: "1"

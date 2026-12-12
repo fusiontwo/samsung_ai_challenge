@@ -1,0 +1,10 @@
+# Decode attention arm 2 (2026-12-12, after the q70 A100 sweep): exp_v136_dec + page-scalar block-table reads
+# (HERMES_PTH_DEC_PAGE_SCALAR: one block-table read per KV tile; bit-identical, CONV + page scalar 1.21x weighted on
+# the A100). With the tiled merge (DB 64: 1.26x with CONV, within one bf16 ulp) the combination was not swept.
+# Flags only: every kernel option is in hermes:v1.3.6-rc4-dec (and page scalar / CONV-free variants in v1.3.5).
+extends: exp_v136_dec.yaml
+name: exp-v136-dec2
+hermes:
+  dev_only: true
+  env:
+    HERMES_PTH_DEC_PAGE_SCALAR: "1"
