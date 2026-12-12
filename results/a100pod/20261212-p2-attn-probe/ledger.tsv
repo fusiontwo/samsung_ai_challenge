@@ -1,0 +1,2 @@
+2026-12-12T07:15:34Z	attn-probe	OK	3 shapes; bit-identical vs vLLM: {'fa2_copy': True, 'fa2_timer': True, 'hx': True, 'hx_timer': True, 'fa2_64x64_2cta': True, 'fa2_64x64_1cta': True}
+2026-12-12T07:15:34Z	ncu	BLOCKED	ncu not installable: E: Unable to lock directory /var/lib/apt/lists/

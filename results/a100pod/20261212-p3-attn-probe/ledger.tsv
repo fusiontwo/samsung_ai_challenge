@@ -1,0 +1,2 @@
+2026-12-12T08:00:43Z	attn-probe	OK	3 shapes; bit-identical vs vLLM: {'fa2_copy': True, 'fa2_timer': True, 'hx': True, 'hx_timer': True, 'fa2_64x64_2cta': True, 'fa2_64x64_1cta': True, 'fa2_lazyrs': True, 'fa2_lazyrs_count': True}
+2026-12-12T08:00:43Z	ncu	SKIPPED	provider denies counters (q73: ERR_NVGPUCTRPERM)

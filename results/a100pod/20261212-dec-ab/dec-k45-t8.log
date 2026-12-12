@@ -1,0 +1,13 @@
+OVERLAY OK image=sha256:859f328a769333079a6ce92922aae9a68674ff65d84430db18de80ed1684b9cc files=172
+ARM: config override /root/hermes/configs/experiments/a100/exp_v136_dec_k45.yaml (not the release configuration)
+TRACE: HERMES_STEP_TRACE=2 HERMES_SCHED_PROF=1 added (diagnostic run)
+model_ro: not enforceable as root
+caches: warm (kept)
+startup_s=121
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] scenario t8-overload (T8, capacity): --books ids:5,14,32,39,43,48,86,114,134,147,12,22,28,29,52,82,83,95,112,123,140,142 --one-per-book mixed --order shuffle --arrival poisson --rate 0.1
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147, 12, 22, 28, 29, 52, 82, 83, 95, 112, 123, 140, 142] requests=22 input_tokens_sum=2756743
+[loadgen] offered: poisson 0.1 req/s | arrival window 158.697 s | class capacity
+{"num_requests": 22, "num_errors": 0, "duration_s": 437.19, "req_throughput": 0.0503, "output_tok_throughput": 16.9, "accuracy": 0.7728}
+/root/hermes/results/a100pod/20261212-dec-ab/dec-k45-t8: features ALL_ACTIVE (43/43 requested features active)
+IMAGE BENCH DONE mode=image-overlay-arm image=sha256:859f328a769333079a6ce92922aae9a68674ff65d84430db18de80ed1684b9cc client=stress:--scenario t8-overload startup_s=121 jit_cache=274->274 features=ALL_ACTIVE(rc=0) out=/root/hermes/results/a100pod/20261212-dec-ab/dec-k45-t8

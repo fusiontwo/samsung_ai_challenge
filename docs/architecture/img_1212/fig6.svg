@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 232" width="100%" role="img" aria-label="Figure 6: timeline of submissions" font-family="'Times New Roman', Times, 'Liberation Serif', serif" style="max-width:1000px;display:block;margin:0 auto"><title>Figure 6: timeline of submissions</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#000"/></marker><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#9E9E9E"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern><pattern id="hatchl" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#C8C8C8"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern></defs>
+<polyline points="30,172 975,172" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<line x1="40.0" y1="168" x2="40.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="40.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 4</text>
+<line x1="140.0" y1="168" x2="140.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="140.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 5</text>
+<line x1="240.0" y1="168" x2="240.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="240.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 6</text>
+<line x1="340.0" y1="168" x2="340.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="340.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 7</text>
+<line x1="440.0" y1="168" x2="440.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="440.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 8</text>
+<line x1="540.0" y1="168" x2="540.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="540.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 9</text>
+<line x1="640.0" y1="168" x2="640.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="640.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 10</text>
+<line x1="740.0" y1="168" x2="740.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="740.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 11</text>
+<line x1="840.0" y1="168" x2="840.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="840.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 12</text>
+<line x1="940.0" y1="168" x2="940.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="940.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 13</text>
+<text x="507" y="212" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#000">Date (KST, December 2026): pushed GHCR tags and today's candidate</text>
+<text x="51.125" y="22" font-size="11.5" text-anchor="start" font-weight="bold" fill="#000">v1.0.0</text>
+<text x="51.125" y="36" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">12-04 01:57</text>
+<text x="51.125" y="50" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">placeholder</text>
+<polyline points="48.125,56 48.125,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="48.1" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="140.0" y="98" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">v1.0.2</text>
+<text x="140.0" y="112" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">12-05 00:00</text>
+<text x="140.0" y="126" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">no result on record</text>
+<polyline points="140.0,132 140.0,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="140.0" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="335.7638888888889" y="22" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">v1.0.3</text>
+<text x="335.7638888888889" y="36" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">12-06 22:59</text>
+<text x="335.7638888888889" y="50" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">no result on record</text>
+<text x="335.7638888888889" y="64" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#C62828">A100: fails to start</text>
+<polyline points="335.7638888888889,70 335.7638888888889,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="335.8" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="526.0416666666667" y="98" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">v1.0.4</text>
+<text x="526.0416666666667" y="112" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">12-08 20:39</text>
+<text x="526.0416666666667" y="126" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">no result on record</text>
+<text x="526.0416666666667" y="140" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#C62828">A100: fails to start</text>
+<polyline points="526.0416666666667,146 526.0416666666667,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="526.0" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="635.4861111111111" y="22" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">v1.2.2</text>
+<text x="635.4861111111111" y="36" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">12-09 22:55</text>
+<text x="635.4861111111111" y="50" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">no result on record</text>
+<polyline points="635.4861111111111,56 635.4861111111111,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="635.5" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="690.5" y="98" font-size="11.5" text-anchor="start" font-weight="bold" fill="#000">v1.3.0</text>
+<text x="690.5" y="112" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">12-10 11:24</text>
+<text x="690.5" y="126" font-size="11.5" text-anchor="start" font-weight="bold" fill="#C62828">FAILED 0.0383 req/s</text>
+<text x="690.5" y="140" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">~57% within SLO</text>
+<polyline points="687.5,146 687.5,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="687.5" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="836.9444444444445" y="22" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">v1.3.5 (golden)</text>
+<text x="836.9444444444445" y="36" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">12-11 23:16</text>
+<text x="836.9444444444445" y="50" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">PASSED 0.045 req/s</text>
+<text x="836.9444444444445" y="64" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">rank 10</text>
+<polyline points="836.9444444444445,70 836.9444444444445,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="836.9" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="916.6666666666665" y="98" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">rc10 (candidate)</text>
+<text x="916.6666666666665" y="112" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">12-12 18:24</text>
+<text x="916.6666666666665" y="126" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">T8 0.0518 (80GB)</text>
+<polyline points="916.6666666666665,132 916.6666666666665,166" fill="none" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<circle cx="916.7" cy="172" r="5" fill="#fff" stroke="#000" stroke-width="1.07" stroke-dasharray="2 2"/>
+</svg>

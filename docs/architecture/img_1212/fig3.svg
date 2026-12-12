@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 272" width="100%" role="img" aria-label="Figure 3: the SLO controller inside one schedule() call" font-family="'Times New Roman', Times, 'Liberation Serif', serif" style="max-width:1000px;display:block;margin:0 auto"><title>Figure 3: the SLO controller inside one schedule() call</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#000"/></marker><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#9E9E9E"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern><pattern id="hatchl" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#C8C8C8"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern></defs>
+<text x="10" y="20" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">One Scheduler.schedule() call of golden, outer wrapper to inner (EngineCore process)</text>
+<rect x="10" y="40" width="128" height="70" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="74.0" y="65.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">S14 settle</text>
+<text x="74.0" y="79.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">idle engine and</text>
+<text x="74.0" y="93.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">cold head &gt;= 32K tok</text>
+<rect x="188" y="40" width="142" height="70" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="259.0" y="65.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">EDF reorder</text>
+<text x="259.0" y="79.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">+ S11 shed (Moore-</text>
+<text x="259.0" y="93.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Hodgson), S13 slack 0.03</text>
+<rect x="346" y="34" width="356" height="82" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="524.0" y="58.8" font-size="11" text-anchor="middle" font-weight="bold" fill="#000">plan_step</text>
+<text x="524.0" y="72.2" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">S8 kappa = clamp(projected TTFT ratio, 3, 6); S12 tau_i</text>
+<text x="524.0" y="85.7" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">a_i = tau_i max(n_i-1, 1) - (t_start - f_i); I-12 sprint + guard</text>
+<text x="524.0" y="99.1" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">step cap 1.5 s (S7-A3, S13); I-19 banking, S7-A2 ready-first</text>
+<rect x="726" y="40" width="118" height="70" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="785.0" y="72.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">I-17</text>
+<text x="785.0" y="86.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">sibling step</text>
+<rect x="868" y="40" width="122" height="70" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="929.0" y="65.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">I-13 / I-18</text>
+<text x="929.0" y="79.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">overcommit</text>
+<text x="929.0" y="93.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">pacing</text>
+<polyline points="138,75 188,75" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="330,75 346,75" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="702,75 726,75" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="844,75 868,75" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="162" y="68" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#000">no hold</text>
+<rect x="10" y="170" width="86" height="60" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="53.0" y="197.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">empty step</text>
+<text x="53.0" y="211.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">(budget 0)</text>
+<polyline points="50,110 50,170" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="56" y="146" font-size="10.5" text-anchor="start" font-weight="normal" fill="#000">hold</text>
+<rect x="610" y="166" width="380" height="70" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="800.0" y="191.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">stock vLLM schedule (inside the prefix_defer wrapper):</text>
+<text x="800.0" y="205.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">running first; waiting: cache-aware reorder (64) -&gt; S3 hold</text>
+<text x="800.0" y="219.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">-&gt; allocate_slots (+ I-13 credit)</text>
+<polyline points="929,110 929,166" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<rect x="458" y="176" width="128" height="50" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="522.0" y="198.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">I-16</text>
+<text x="522.0" y="212.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">unpin_due</text>
+<polyline points="610,201 586,201" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<rect x="322" y="176" width="112" height="50" rx="3" fill="#EEF7EB" stroke="#000" stroke-width="1.07"/>
+<text x="378.0" y="198.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">GPU step</text>
+<text x="378.0" y="212.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">(one forward)</text>
+<polyline points="458,201 434,201" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<rect x="120" y="170" width="178" height="60" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="209.0" y="197.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">update_from_output</text>
+<text x="209.0" y="211.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">StepModel.observe (S6)</text>
+<polyline points="322,201 298,201" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="209,170 209,142 524,142 524,116" fill="none" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3" marker-end="url(#ah)"/>
+<text x="366" y="136" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">observed step time -&gt; step model (next step)</text>
+<text x="10" y="262" font-size="11" text-anchor="start" font-weight="normal" fill="#000">tinted = HERMES; white = stock vLLM; solid = order of execution inside one call; dashed = control signal to the next step</text>
+</svg>

@@ -1,0 +1,1 @@
+{"bit_identical_all": true, "bit": {"seg16k_q7616": true, "seg6k_q7616": true, "chunk_causal_7616": true, "ctx_causal_q7616_k23232": true, "seg16k_q2048": true, "packed_4x_q512_k4096": true}, "t8_attention_s_vllm": 120.61, "t8_attention_s_hx": 130.91, "t8_weighted_speedup": 0.9213, "t8_attention_saving_s_model": -10.3, "choice": "exact"}

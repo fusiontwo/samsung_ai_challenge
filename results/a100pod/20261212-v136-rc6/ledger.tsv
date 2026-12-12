@@ -1,0 +1,15 @@
+2026-12-12T06:43:27Z	note	src	-	-	OK	q72_hx_rc6_release.sh: 
+2026-12-12T06:43:27Z	analyse	micro-hx_tests	-	-	OK	13 passed in 3.54s 0 shapes
+2026-12-12T06:43:27Z	analyse	micro-hx_attn	-	-	OK	 6 shapes
+2026-12-12T06:43:27Z	analyse	micro-tril_tests	-	-	OK	37 passed in 38.43s 0 shapes
+2026-12-12T06:43:27Z	analyse	micro-gdn_tril_bench	-	-	OK	 0 shapes
+2026-12-12T06:43:28Z	note	q72_hx_rc6_release	-	-	OK	candidate v1.3.6-rc6-exact: {"bit_identical_all": true, "bit": {"seg16k_q7616": true, "seg6k_q7616": true, "chunk_causal_7616": true, "ctx_causal_q7616_k23232": true, "seg16k_q2048": true, "packed_4x_q512_k4096": true}, "t8_attention_s_vllm": 120.61, "t8_attention_s_hx": 130.91, "t8_weighted_speedup": 0.9213, "t8_attention_saving_s_model": -10.3, "choice": "exact"}
+2026-12-12T06:58:19Z	run	release-official	image:v1.3.6-rc6-exact	official	OK	requests=60 lines=60 errors=0 qps=0.1082 mode=image-overlay startup_s=298 image=sha256:9cbc9b3db072
+2026-12-12T06:58:19Z	analyse	release-official-artifact	-	-	OK	ARTIFACT OK results/a100pod/20261212-v136-rc6/release-official: mode image-overlay image sha256:9cbc9b3db072 startup_s 298 config v1.3.6-rc6-exact 
+2026-12-12T06:58:19Z	analyse	release-official-jit	-	-	OK	compiled while serving: 0 () cache {"dir": "/tmp/.cache/triton", "at_ready": 242, "at_end": 242}
+2026-12-12T06:58:19Z	analyse	release-official-kv	-	-	OK	kv_offload_total_bytes_total{transfer_type="CPU_to_GPU"} 0.0 kv_offload_total_bytes_total{transfer_type="GPU_to_CPU"} 2.1165277184e+010 kv_offload_total_time_total{transfer_type="CPU_to_GPU"} 0.0 kv_offload_total_time_total{transfer_type="GPU_to_CPU"} 1.781487103700638 prompt_tokens_total 7.189678e+06 prompt_tokens_cached_by_source_total{source="device"} 5.95136e+06 prompt_tokens_cached_by_source_total{source="host"} 0.0 prompt_tokens_cached_by_source_total{source="p2p"} 0.0 prompt_tokens_cached | preempt lines 0
+2026-12-12T06:58:19Z	analyse	release-official-order	-	-	OK	preemptions 0; 'tmax_capped_steps': 28 'edf_reorders': 3 
+2026-12-12T06:58:21Z	note	overlay-drift	image:v1.3.6-rc6-exact	-	RECORDED	site_drift=2 
+2026-12-12T07:19:48Z	run	release-ref	image:v1.3.6-rc6-exact --warm --config /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml	single	OK	requests=60 lines=60 errors=0 qps=0.0498 mode=image-overlay-arm startup_s=61 image=sha256:9cbc9b3db072
+2026-12-12T07:19:48Z	analyse	release-official-gate	-	release-ref	FAIL	
+2026-12-12T07:19:48Z	note	q72_hx_rc6_release	-	-	STOP	release-official failed a hard check (errors / memory / accuracy / features / artifact)

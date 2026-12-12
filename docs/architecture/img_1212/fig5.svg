@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 322" width="100%" role="img" aria-label="Figure 5: where the time of golden T8 goes" font-family="'Times New Roman', Times, 'Liberation Serif', serif" style="max-width:1000px;display:block;margin:0 auto"><title>Figure 5: where the time of golden T8 goes</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#000"/></marker><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#9E9E9E"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern><pattern id="hatchl" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#C8C8C8"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern></defs>
+<rect x="262" y="12" width="698" height="260" rx="0" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<line x1="378.3" y1="12" x2="378.3" y2="272" stroke="#D0D0D0" stroke-width="0.6" stroke-dasharray="2 3"/>
+<line x1="494.7" y1="12" x2="494.7" y2="272" stroke="#D0D0D0" stroke-width="0.6" stroke-dasharray="2 3"/>
+<line x1="611.0" y1="12" x2="611.0" y2="272" stroke="#D0D0D0" stroke-width="0.6" stroke-dasharray="2 3"/>
+<line x1="727.3" y1="12" x2="727.3" y2="272" stroke="#D0D0D0" stroke-width="0.6" stroke-dasharray="2 3"/>
+<line x1="843.7" y1="12" x2="843.7" y2="272" stroke="#D0D0D0" stroke-width="0.6" stroke-dasharray="2 3"/>
+<text x="254" y="40.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Dense GEMM (prefill)</text>
+<rect x="262" y="27.0" width="655.3" height="18" fill="#3E8E3A" stroke="#000" stroke-width="1.07"/>
+<text x="923.3444444444444" y="40.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">~169</text>
+<text x="254" y="71.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Full attention (prefill)</text>
+<rect x="262" y="58.0" width="508.0" height="18" fill="#6CB462" stroke="#000" stroke-width="1.07"/>
+<text x="775.9888888888888" y="71.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">~131</text>
+<text x="254" y="102.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Other prefill kernels + idle</text>
+<rect x="262" y="89.0" width="140.8" height="18" fill="#AAD9A0" stroke="#000" stroke-width="1.07"/>
+<text x="408.7633333333333" y="102.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">~36.3</text>
+<text x="254" y="133.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Decode-only, KV-paced</text>
+<rect x="262" y="120.0" width="177.6" height="18" fill="#7A5C34" stroke="#000" stroke-width="1.07"/>
+<text x="445.6022222222222" y="133.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">45.8</text>
+<text x="254" y="164.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Decode-only, policy (banking)</text>
+<rect x="262" y="151.0" width="76.8" height="18" fill="#B08E5E" stroke="#000" stroke-width="1.07"/>
+<text x="344.78" y="164.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">19.8</text>
+<text x="254" y="195.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Decode-only, nothing waiting</text>
+<rect x="262" y="182.0" width="35.7" height="18" fill="#D9C49E" stroke="#000" stroke-width="1.07"/>
+<text x="303.67555555555555" y="195.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">9.2</text>
+<text x="254" y="226.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Before first send (workload)</text>
+<rect x="262" y="213.0" width="102.8" height="18" fill="url(#hatch)" stroke="#000" stroke-width="1.07"/>
+<text x="370.7611111111111" y="226.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">26.5</text>
+<text x="254" y="257.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Engine idle</text>
+<rect x="262" y="244.0" width="1.2" height="18" fill="#C8C8C8" stroke="#000" stroke-width="1.07"/>
+<text x="269.2" y="257.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">0.3</text>
+<rect x="690" y="120" width="22" height="13" fill="#6CB462" stroke="#000" stroke-width="1.07"/>
+<text x="720" y="131" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">prefill-carrying steps: 336.3 s</text>
+<rect x="690" y="142" width="22" height="13" fill="#B08E5E" stroke="#000" stroke-width="1.07"/>
+<text x="720" y="153" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">decode-only steps: 74.8 s</text>
+<rect x="690" y="164" width="22" height="13" fill="url(#hatch)" stroke="#000" stroke-width="1.07"/>
+<text x="720" y="175" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">not engine time (first Poisson arrival)</text>
+<rect x="690" y="186" width="22" height="13" fill="#C8C8C8" stroke="#000" stroke-width="1.07"/>
+<text x="720" y="197" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">no step scheduled</text>
+<line x1="262.0" y1="272" x2="262.0" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="262.0" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">0</text>
+<line x1="378.3" y1="272" x2="378.3" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="378.3333333333333" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">30</text>
+<line x1="494.7" y1="272" x2="494.7" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="494.66666666666663" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">60</text>
+<line x1="611.0" y1="272" x2="611.0" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="611.0" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">90</text>
+<line x1="727.3" y1="272" x2="727.3" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="727.3333333333333" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">120</text>
+<line x1="843.7" y1="272" x2="843.7" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="843.6666666666666" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">150</text>
+<line x1="960.0" y1="272" x2="960.0" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="960.0" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">180</text>
+<text x="611.0" y="312" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#000">Time on the golden T8 critical path (s)</text>
+</svg>

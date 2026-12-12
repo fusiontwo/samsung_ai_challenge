@@ -1,0 +1,128 @@
+{
+ "campaign_id": "hx-dec-ab-20261212",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100-PCIE-40GB",
+   "request_files": [
+    "40-community.json",
+    "40-secure.json"
+   ],
+   "note": "evaluator card type"
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe",
+   "request_files": [
+    "80-community.json",
+    "80-secure.json"
+   ],
+   "note": "proxy"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 164,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "2026-12-12 directives (<= $12 that day; ~$6.86 used incl. q67-q69); 'turn on when needed'; 14:15 directive: A100 measurement now"
+ },
+ "maximum_runtime": {
+  "cap_min": 62,
+  "deadman_min": 70
+ },
+ "images": {
+  "candidate": "v1.3.6-rc4-dec",
+  "fallback": "v1.3.5-rc9",
+  "arm": null
+ },
+ "runtime_configs": [
+  "experiments/a100/exp_v136_dec.yaml",
+  "experiments/a100/exp_v136_dec_k45.yaml"
+ ],
+ "reference_ids": {},
+ "workload_ids": {
+  "T8": "stress:--scenario t8-overload"
+ },
+ "queues": [
+  "scripts/runpod/q70_hx_dec_ab.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "micro",
+   "queue": "scripts/runpod/q70_hx_dec_ab.sh",
+   "what": "SM80 tests CONV + tiled merge; decode launch sweep",
+   "est_min": 12,
+   "decides": "decode attention dispatch"
+  },
+  {
+   "run": "golden-t8",
+   "queue": "scripts/runpod/q70_hx_dec_ab.sh",
+   "what": "golden v1.3.5 T8 baseline, same pod",
+   "est_min": 12,
+   "decides": "baseline"
+  },
+  {
+   "run": "dec-t8",
+   "queue": "scripts/runpod/q70_hx_dec_ab.sh",
+   "what": "CONV + merge DB 64",
+   "est_min": 12,
+   "decides": "decode step saving E2E, accuracy, SLO"
+  },
+  {
+   "run": "dec-k45-t8",
+   "queue": "scripts/runpod/q70_hx_dec_ab.sh",
+   "what": "+ kappa floor 4.5",
+   "est_min": 12,
+   "decides": "P3 pacing"
+  }
+ ],
+ "expected_measurements": [
+  "decode-only step p50 by rows per arm",
+  "makespan, TTFT/TPOT ratios, accuracy per arm",
+  "sweep table"
+ ],
+ "stop_conditions": [
+  "queue prints done",
+  "deadman 70 min after creation",
+  "watcher cap 62 min",
+  "pod_within marks 30/43/56"
+ ],
+ "fallback_conditions": [
+  "40GB not in stock -> 80GB PCIe",
+  "ncu not permitted -> skipped"
+ ],
+ "artifact_output_path": "results/a100pod/20261212-dec-ab",
+ "watchdog_configuration": {
+  "watcher": "rest_attach.py",
+  "deadman": "pod_deadman.sh 70 min",
+  "marks": "pod_within 30 / 43 / 56"
+ },
+ "derived": {
+  "git_commits": {
+   "head": "bb0bf268a4f92b031d3bd93cdea5711bd8669d81",
+   "branch": "hx/prefill-1212",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.6-rc4-dec",
+    "image_id": "sha256:859f328a769333079a6ce92922aae9a68674ff65d84430db18de80ed1684b9cc",
+    "revision": "e3593217821697ef97c144c0b5ee843dc61378c2",
+    "manifest_sha256": "1208fda2db1791f24da3f16fb67c996adff03280d80ffa0b3b4643dca747b881"
+   },
+   "fallback": {
+    "bundle": "v1.3.5-rc9",
+    "image_id": "sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb",
+    "revision": "35de7caa046d20f328b28ffcdb9b0416fcb4aa04",
+    "manifest_sha256": "d2ecf0a36cb55c3c0ffe24fa2d3540a56af39a00f0953de7bee07143f6f924eb"
+   },
+   "arm": null
+  },
+  "config_sha256": {
+   "experiments/a100/exp_v136_dec.yaml": "9c30c262ea4d9893d958f26586341a01e57f2c6c91928c14ac8dcd7ab9d8308c",
+   "experiments/a100/exp_v136_dec_k45.yaml": "76273e2e5f211d1e0a50c49c23c3b40171f12b5ec8bc8a18cc44979208630b8f"
+  },
+  "reference_sha256": {},
+  "queue_sha256": {
+   "scripts/runpod/q70_hx_dec_ab.sh": "f8a53901e2f21c1acdf405650f19bbc80915a088944b3aff2c33236b099b2b58"
+  }
+ }
+}

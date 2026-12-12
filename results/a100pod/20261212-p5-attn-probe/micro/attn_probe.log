@@ -1,0 +1,56 @@
+gpu NVIDIA A100 80GB PCIe, 108 SMs, layout [4, 8, 8, 131072, 147968, 98304, 65536, 147456]
+exact one_block      seed 0 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True ppg True (max |d| 0) ppg_free True
+exact one_block      seed 1 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True ppg True (max |d| 0) ppg_free True
+exact tiny_causal    seed 0 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True ppg True (max |d| 0) ppg_free True
+exact tiny_causal    seed 1 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True ppg True (max |d| 0) ppg_free True
+exact ragged         seed 0 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True ppg True (max |d| 0) ppg_free True
+exact ragged         seed 1 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True ppg True (max |d| 0) ppg_free True
+exact ragged_causal  seed 0 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True ppg True (max |d| 0) ppg_free True
+exact ragged_causal  seed 1 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True ppg True (max |d| 0) ppg_free True
+exact tail_rows      seed 0 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True ppg True (max |d| 0) ppg_free True
+exact tail_rows      seed 1 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True ppg True (max |d| 0) ppg_free True
+exact prefix_causal  seed 0 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True ppg True (max |d| 0) ppg_free True
+exact prefix_causal  seed 1 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True ppg True (max |d| 0) ppg_free True
+KSQ EXACT PASS
+== seg16k_q7616 (causal False, 960 CTAs, 245760 KV blocks) bit-identical vs vLLM: {'fa2_copy': True, 'fa2_lazyrs': True, 'ksq': True, 'ppg': True, 'ppg_free': True}
+  vllm                 10.884 ms 1230.0 MHz 299.20799999999997 W     5883 cyc/blk  d    -76  eff 0.690
+  fa2_copy             10.892 ms   1245 MHz 297.496 W     5959 cyc/blk  d     +0  eff 0.682
+  fa2_lazyrs           10.808 ms   1245 MHz 303.155 W     5914 cyc/blk  d    -46  eff 0.687
+  ksq                  10.963 ms 1245.0 MHz 302.566 W     5998 cyc/blk  d    +39  eff 0.677
+  ppg                  11.346 ms 1230.0 MHz 300.512 W     6133 cyc/blk  d   +174  eff 0.662
+  ppg_free             10.884 ms 1260.0 MHz 299.36 W     6026 cyc/blk  d    +67  eff 0.674
+  pair vllm               11.001 ms vs copy   10.974 ms  ratio 1.0025 (cycles 1.0025)  1230.0 / 1230.0 MHz
+  pair fa2_lazyrs         10.890 ms vs copy   10.979 ms  ratio 0.9920 (cycles 0.9920)  1230.0 / 1230.0 MHz
+  pair ksq                11.034 ms vs copy   11.052 ms  ratio 0.9983 (cycles 0.9983)  1230 / 1230.0 MHz
+  pair ppg                11.300 ms vs copy   11.053 ms  ratio 1.0223 (cycles 1.0602)  1260 / 1215 MHz
+  pair ppg_free           10.994 ms vs copy   11.070 ms  ratio 0.9932 (cycles 0.9932)  1230.0 / 1230.0 MHz
+== seg6k_q7616 (causal False, 960 CTAs, 90240 KV blocks) bit-identical vs vLLM: {'fa2_copy': True, 'fa2_lazyrs': True, 'ksq': True, 'ppg': True, 'ppg_free': True}
+  vllm                  4.093 ms   1245 MHz 295.049 W     6099 cyc/blk  d    -26  eff 0.664
+  fa2_copy              4.111 ms   1245 MHz 295.049 W     6125 cyc/blk  d     +0  eff 0.661
+  fa2_lazyrs            4.080 ms   1245 MHz 295.049 W     6079 cyc/blk  d    -46  eff 0.666
+  ksq                   4.102 ms   1230 MHz 295.248 W     6039 cyc/blk  d    -86  eff 0.671
+  ppg                   4.254 ms 1230.0 MHz 299.84 W     6263 cyc/blk  d   +138  eff 0.647
+  ppg_free              4.025 ms   1230 MHz 304.623 W     5924 cyc/blk  d   -200  eff 0.684
+  pair vllm                4.093 ms vs copy    4.090 ms  ratio 1.0009 (cycles 1.0009)  1230.0 / 1230.0 MHz
+  pair fa2_lazyrs          4.058 ms vs copy    4.078 ms  ratio 0.9950 (cycles 0.9950)  1230 / 1230 MHz
+  pair ksq                 4.105 ms vs copy    4.079 ms  ratio 1.0065 (cycles 1.0065)  1230 / 1230.0 MHz
+  pair ppg                 4.234 ms vs copy    4.095 ms  ratio 1.0339 (cycles 1.0466)  1245 / 1230.0 MHz
+  pair ppg_free            4.100 ms vs copy    4.097 ms  ratio 1.0007 (cycles 0.9885)  1215.0 / 1230.0 MHz
+== chunk_causal_7616 (causal True, 960 CTAs, 58544 KV blocks) bit-identical vs vLLM: {'fa2_copy': True, 'fa2_lazyrs': True, 'ksq': True, 'ppg': True, 'ppg_free': True}
+  vllm                  2.917 ms 1275.0 MHz 302.869 W     6862 cyc/blk  d    +23  eff 0.578
+  fa2_copy              2.908 ms 1275.0 MHz 303.1145 W     6839 cyc/blk  d     +0  eff 0.580
+  fa2_lazyrs            2.880 ms   1275 MHz 303.36 W     6775 cyc/blk  d    -64  eff 0.585
+  ksq                   2.905 ms 1275.0 MHz 304.831 W     6833 cyc/blk  d     -6  eff 0.580
+  ppg                   3.014 ms 1275.0 MHz 306.302 W     7089 cyc/blk  d   +250  eff 0.559
+  ppg_free              2.859 ms   1275 MHz 306.302 W     6725 cyc/blk  d   -114  eff 0.589
+  pair vllm                2.928 ms vs copy    2.937 ms  ratio 0.9970 (cycles 0.9970)  1260.0 / 1260.0 MHz
+  pair fa2_lazyrs          2.910 ms vs copy    2.940 ms  ratio 0.9899 (cycles 0.9899)  1260 / 1260.0 MHz
+  pair ksq                 2.941 ms vs copy    2.943 ms  ratio 0.9995 (cycles 0.9995)  1260.0 / 1260.0 MHz
+  pair ppg                 3.014 ms vs copy    2.942 ms  ratio 1.0244 (cycles 1.0366)  1275.0 / 1260.0 MHz
+  pair ppg_free            2.913 ms vs copy    2.950 ms  ratio 0.9873 (cycles 0.9873)  1260 / 1260.0 MHz
+edge rand_seg     bit fa2_copy True lazyrs True ksq True ksq_lazyrs True ppg True ppg_free True count-variant True | skip 0.684 lane 0.935 | V subnormal 0.000
+edge sink_seg     bit fa2_copy True lazyrs True ksq True ksq_lazyrs True ppg True ppg_free True count-variant True | skip 0.677 lane 0.927 | V subnormal 0.000
+edge rising_seg   bit fa2_copy True lazyrs True ksq True ksq_lazyrs True ppg True ppg_free True count-variant True | skip 1.000 lane 1.000 | V subnormal 0.000
+edge tinyv_seg    bit fa2_copy True lazyrs False ksq True ksq_lazyrs False ppg True ppg_free True count-variant False | skip 0.684 lane 0.935 | V subnormal 0.757
+edge rand_causal  bit fa2_copy True lazyrs True ksq True ksq_lazyrs True ppg True ppg_free True count-variant True | skip 0.495 lane 0.851 | V subnormal 0.000
+edge sink_causal  bit fa2_copy True lazyrs True ksq True ksq_lazyrs True ppg True ppg_free True count-variant True | skip 0.485 lane 0.830 | V subnormal 0.000

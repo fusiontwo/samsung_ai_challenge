@@ -1,0 +1,42 @@
+gpu NVIDIA A100 80GB PCIe, 108 SMs, layout [4, 8, 8, 131072, 147968]
+== seg16k_q7616 (causal False, 960 CTAs, 245760 KV blocks) bit-identical vs vLLM: {'fa2_copy': True, 'fa2_timer': True, 'hx': True, 'hx_timer': True}
+  vllm                 11.002 ms   1230 MHz 308.736 W     5947 cyc/blk  d    +14  eff 0.683
+  fa2_copy             10.977 ms 1230.0 MHz 291.84 W     5934 cyc/blk  d     +0  eff 0.685
+  fa2_timer            12.713 ms 1230.0 MHz 298.027 W     6872 cyc/blk  d   +938  eff 0.591 | laps {'top_barrier': 477, 'v_issue_qk': 2916, 'second_barrier': 199, 'k_issue_softmax': 1134, 'pv': 2136, 'epilogue': 14} sum 6875, SM busy 0.984 (min 0.889), skew 2
+  fa2_noexp            10.330 ms 1275.0 MHz 288.065 W     5788 cyc/blk  d   -146  eff 0.702
+  fa2_noqk              7.515 ms 1267.5 MHz 288.645 W     4186 cyc/blk  d  -1748  eff 0.970
+  fa2_nopv              7.263 ms   1275 MHz 288.645 W     4070 cyc/blk  d  -1864  eff 0.998
+  fa2_nogmem            9.999 ms   1305 MHz 288.645 W     5734 cyc/blk  d   -199  eff 0.708
+  fa2_bar3             10.951 ms 1290.0 MHz 291.853 W     6208 cyc/blk  d   +275  eff 0.654
+  fa2_noldsm           11.332 ms 1275.0 MHz 264.901 W     6350 cyc/blk  d   +416  eff 0.640
+  fa2_mma_only          7.699 ms 1275.0 MHz 266.317 W     4314 cyc/blk  d  -1620  eff 0.942
+  fa2_no_mma            4.712 ms 1290.0 MHz 266.694 W     2671 cyc/blk  d  -3262  eff 1.521
+  fa2_noexp_nogmem      9.275 ms   1305 MHz 266.694 W     5319 cyc/blk  d   -614  eff 0.764
+  fa2_timer_bar3       13.220 ms   1275 MHz 284.143 W     7407 cyc/blk  d  +1474  eff 0.548 | laps {'top_barrier': 130, 'v_issue_qk': 3093, 'second_barrier': 83, 'k_issue_softmax': 1247, 'pv': 2710, 'third_barrier': 81, 'epilogue': 13} sum 7358, SM busy 0.986 (min 0.889), skew 2
+  hx                   11.569 ms   1275 MHz 284.143 W     6482 cyc/blk  d   +548  eff 0.627
+  hx_timer             13.337 ms 1267.5 MHz 297.049 W     7429 cyc/blk  d  +1495  eff 0.547 | laps {'top_barrier': 234, 'v_issue_qk': 2999, 'second_barrier': 168, 'k_issue_softmax': 1020, 'pv': 2638, 'hx_p_store': 154, 'third_barrier': 163, 'epilogue': 14} sum 7392, SM busy 0.987 (min 0.889), skew 2
+  hx_nobar3            11.418 ms 1305.0 MHz 304.8465 W     6548 cyc/blk  d   +615  eff 0.620
+  hx_timer_nobar3      13.109 ms 1275.0 MHz 289.15700000000004 W     7345 cyc/blk  d  +1412  eff 0.553 | laps {'top_barrier': 292, 'v_issue_qk': 2971, 'second_barrier': 172, 'k_issue_softmax': 1020, 'pv': 2556, 'hx_p_store': 155, 'third_barrier': 74, 'epilogue': 14} sum 7254, SM busy 0.987 (min 0.889), skew 2
+== seg6k_q7616 (causal False, 960 CTAs, 90240 KV blocks) bit-identical vs vLLM: {'fa2_copy': True, 'fa2_timer': True, 'hx': True, 'hx_timer': True}
+  vllm                  4.082 ms   1275 MHz 312.929 W     6228 cyc/blk  d   +118  eff 0.650
+  fa2_copy              4.052 ms   1260 MHz 306.707 W     6111 cyc/blk  d     +0  eff 0.663
+  fa2_timer             4.793 ms   1260 MHz 306.707 W     7227 cyc/blk  d  +1116  eff 0.561 | laps {'top_barrier': 504, 'v_issue_qk': 2918, 'second_barrier': 198, 'k_issue_softmax': 1135, 'pv': 2140, 'epilogue': 38} sum 6933, SM busy 0.984 (min 0.888), skew 5
+  fa2_noexp             3.879 ms   1260 MHz 303.096 W     5850 cyc/blk  d   -261  eff 0.692
+  fa2_noqk              2.717 ms   1260 MHz 302.809 W     4098 cyc/blk  d  -2013  eff 0.989
+  fa2_nopv              2.758 ms 1260.0 MHz 302.8045 W     4159 cyc/blk  d  -1952  eff 0.974
+  fa2_nogmem            3.691 ms 1260.0 MHz  302.8 W     5566 cyc/blk  d   -545  eff 0.728
+  fa2_bar3              3.946 ms 1275.0 MHz 300.56100000000004 W     6021 cyc/blk  d    -90  eff 0.673
+  fa2_noldsm            4.199 ms 1282.5 MHz 298.1175 W     6445 cyc/blk  d   +334  eff 0.629
+  fa2_mma_only          2.944 ms   1275 MHz 297.913 W     4493 cyc/blk  d  -1618  eff 0.902
+  fa2_no_mma            1.764 ms   1275 MHz 292.545 W     2691 cyc/blk  d  -3420  eff 1.505
+  fa2_noexp_nogmem      3.462 ms 1275.0 MHz 292.545 W     5282 cyc/blk  d   -828  eff 0.767
+  fa2_timer_bar3        4.701 ms   1275 MHz 292.545 W     7173 cyc/blk  d  +1062  eff 0.565 | laps {'top_barrier': 162, 'v_issue_qk': 3095, 'second_barrier': 83, 'k_issue_softmax': 1248, 'pv': 2708, 'third_barrier': 82, 'epilogue': 36} sum 7414, SM busy 0.983 (min 0.888), skew 5
+  hx                    4.199 ms 1282.5 MHz 298.6975 W     6445 cyc/blk  d   +334  eff 0.629
+  hx_timer              4.968 ms   1290 MHz 299.482 W     7670 cyc/blk  d  +1559  eff 0.528 | laps {'top_barrier': 265, 'v_issue_qk': 3000, 'second_barrier': 168, 'k_issue_softmax': 1023, 'pv': 2636, 'hx_p_store': 155, 'third_barrier': 162, 'epilogue': 39} sum 7448, SM busy 0.982 (min 0.889), skew 6
+  hx_nobar3             4.201 ms 1290.0 MHz 299.482 W     6486 cyc/blk  d   +376  eff 0.625
+  hx_timer_nobar3       4.862 ms   1290 MHz 299.482 W     7506 cyc/blk  d  +1395  eff 0.540 | laps {'top_barrier': 323, 'v_issue_qk': 2973, 'second_barrier': 171, 'k_issue_softmax': 1023, 'pv': 2554, 'hx_p_store': 156, 'third_barrier': 74, 'epilogue': 40} sum 7312, SM busy 0.982 (min 0.889), skew 6
+== chunk_causal_7616 (causal True, 960 CTAs, 58544 KV blocks) bit-identical vs vLLM: {'fa2_copy': True, 'fa2_timer': True, 'hx_timer': True}
+  vllm                  2.897 ms   1320 MHz 321.261 W     7055 cyc/blk  d   +149  eff 0.562
+  fa2_copy              2.836 ms   1320 MHz 321.261 W     6906 cyc/blk  d     +0  eff 0.574
+  fa2_timer             3.340 ms 1320.0 MHz 298.491 W     8134 cyc/blk  d  +1228  eff 0.487 | laps {'top_barrier': 541, 'v_issue_qk': 3026, 'second_barrier': 191, 'k_issue_softmax': 1119, 'pv': 2116, 'epilogue': 54} sum 7047, SM busy 0.881 (min 0.810), skew 6
+  hx_timer              3.542 ms 1275.0 MHz 275.721 W     8331 cyc/blk  d  +1425  eff 0.476 | laps {'top_barrier': 264, 'v_issue_qk': 2897, 'second_barrier': 160, 'k_issue_softmax': 1042, 'pv': 2663, 'hx_p_store': 148, 'third_barrier': 164, 'epilogue': 58} sum 7394, SM busy 0.882 (min 0.812), skew 8

@@ -1,0 +1,2 @@
+2026-12-12T07:04:17Z	attn-probe	OK	3 shapes; bit-identical vs vLLM: {'fa2_copy': True, 'fa2_timer': True, 'hx': True, 'hx_timer': True}
+2026-12-12T07:04:30Z	ncu	BLOCKED	==ERROR== ERR_NVGPUCTRPERM - The user does not have permission to access NVIDIA GPU Performance Counters on the target device 0. For instructions on enabling pe

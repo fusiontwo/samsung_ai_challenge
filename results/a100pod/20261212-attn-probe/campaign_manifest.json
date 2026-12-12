@@ -1,0 +1,104 @@
+{
+ "campaign_id": "hx-attn-probe-20261212",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100-PCIE-40GB",
+   "request_files": [
+    "40-community.json",
+    "40-secure.json"
+   ],
+   "note": "evaluator card type"
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe",
+   "request_files": [
+    "80-community.json",
+    "80-secure.json"
+   ],
+   "note": "proxy"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 30,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "2026-12-12 GPU cap $12 for the day (~$8.13 before q72, q72 <= ~$3.0); directive 'PROFILE -> ISOLATE' for the attention gap"
+ },
+ "maximum_runtime": {
+  "cap_min": 22,
+  "deadman_min": 30
+ },
+ "images": {
+  "candidate": "v1.3.6-rc6-exact",
+  "fallback": null,
+  "arm": null
+ },
+ "runtime_configs": [],
+ "reference_ids": {},
+ "workload_ids": {
+  "seg16k": "7,616 x 16,384 non-causal",
+  "seg6k": "7,616 x 6,000 non-causal",
+  "chunk": "7,616 causal"
+ },
+ "queues": [
+  "scripts/runpod/q73_attn_probe.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "attn-probe",
+   "queue": "scripts/runpod/q73_attn_probe.sh",
+   "what": "FA2 copy bit identity; phase timers; ablations; HX timers / no barrier 3",
+   "est_min": 6,
+   "decides": "which cost dominates the attention gap"
+  },
+  {
+   "run": "ncu",
+   "queue": "scripts/runpod/q73_attn_probe.sh",
+   "what": "Nsight Compute full set on 3 kernels if counters are allowed",
+   "est_min": 6,
+   "decides": "stall reasons per SASS instruction"
+  }
+ ],
+ "expected_measurements": [
+  "cycles per KV block per variant",
+  "phase shares",
+  "SM busy fraction",
+  "ncu stall reasons or BLOCKED"
+ ],
+ "stop_conditions": [
+  "queue exits",
+  "deadman 30 min",
+  "watcher cap 22 min"
+ ],
+ "fallback_conditions": [
+  "40GB not in stock -> 80GB PCIe (same SM80, different power limit: recorded)"
+ ],
+ "artifact_output_path": "results/a100pod/20261212-attn-probe",
+ "watchdog_configuration": {
+  "watcher": "rest_attach.py",
+  "deadman": "pod_deadman.sh 30 min"
+ },
+ "notes": "micro-only session: no image runs (as q69); the candidate entry only satisfies the manifest schema",
+ "derived": {
+  "git_commits": {
+   "head": "af71fddb71e25f399880b970add87291a81e30ff",
+   "branch": "hx/prefill-1212",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.6-rc6-exact",
+    "image_id": "sha256:9cbc9b3db07200a6ad8863563cce0d36dc4954334d2555af6b2e6bbafcf4f111",
+    "revision": "3ffbd7c06faeb8fb5206ddd86bca40537d6dca43",
+    "manifest_sha256": "d50565c6f9dd05d664d01f104fea0f4ff4ca2aebf9b6015834ac687d5e2f53bc"
+   },
+   "fallback": null,
+   "arm": null
+  },
+  "config_sha256": {},
+  "reference_sha256": {},
+  "queue_sha256": {
+   "scripts/runpod/q73_attn_probe.sh": "33d9dddf8396486a33da5370ebafe1c07254f8671b696c8d5f04059318752198"
+  }
+ }
+}

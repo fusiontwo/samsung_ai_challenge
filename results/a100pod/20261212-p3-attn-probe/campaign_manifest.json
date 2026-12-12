@@ -1,0 +1,97 @@
+{
+ "campaign_id": "hx-attn-probe-pairs-20261212",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100-PCIE-40GB",
+   "request_files": [
+    "40-community.json",
+    "40-secure.json"
+   ],
+   "note": "evaluator card type"
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe",
+   "request_files": [
+    "80-community.json",
+    "80-secure.json"
+   ],
+   "note": "proxy"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 9,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "2026-12-12 <= $12 GPU; before q76 ~$10.52 (billing API through 16:00 KST + logs); q76 cap 9 min = $0.31"
+ },
+ "maximum_runtime": {
+  "cap_min": 8,
+  "deadman_min": 9
+ },
+ "images": {
+  "candidate": "v1.3.6-rc6-exact",
+  "fallback": null,
+  "arm": null
+ },
+ "runtime_configs": [],
+ "reference_ids": {},
+ "workload_ids": {
+  "seg16k": "7,616 x 16,384 non-causal",
+  "seg6k": "7,616 x 6,000 non-causal",
+  "chunk": "7,616 causal"
+ },
+ "queues": [
+  "scripts/runpod/q73_attn_probe.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "attn-probe",
+   "queue": "scripts/runpod/q73_attn_probe.sh",
+   "what": "interleave + A/B pairs vs FA2 copy (half-K/V loads, lazy rescale, timers, HX ablations); lazy-rescale edge inputs + skip counters",
+   "est_min": 5,
+   "decides": "Design A (smem bytes) vs Design B (copy pipeline); lazy rescale adoption"
+  }
+ ],
+ "expected_measurements": [
+  "cycles per KV block per variant",
+  "phase shares",
+  "SM busy fraction",
+  "ncu stall reasons or BLOCKED"
+ ],
+ "stop_conditions": [
+  "queue exits",
+  "deadman 30 min",
+  "watcher cap 22 min"
+ ],
+ "fallback_conditions": [
+  "40GB not in stock -> 80GB PCIe (same SM80, different power limit: recorded)"
+ ],
+ "artifact_output_path": "results/a100pod/20261212-p3-attn-probe",
+ "watchdog_configuration": {
+  "watcher": "rest_attach.py",
+  "deadman": "pod_deadman.sh 30 min"
+ },
+ "notes": "q76: A/B pairs vs the FA2 copy (power-cap neighbour bias); smem-byte sensitivity (HALFK/HALFV); ncu skipped (blocked)",
+ "derived": {
+  "git_commits": {
+   "head": "30891356f32e37eba5f90339921a2aecbbd6cfc2",
+   "branch": "hx/prefill-1212",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.6-rc6-exact",
+    "image_id": "sha256:9cbc9b3db07200a6ad8863563cce0d36dc4954334d2555af6b2e6bbafcf4f111",
+    "revision": "3ffbd7c06faeb8fb5206ddd86bca40537d6dca43",
+    "manifest_sha256": "d50565c6f9dd05d664d01f104fea0f4ff4ca2aebf9b6015834ac687d5e2f53bc"
+   },
+   "fallback": null,
+   "arm": null
+  },
+  "config_sha256": {},
+  "reference_sha256": {},
+  "queue_sha256": {
+   "scripts/runpod/q73_attn_probe.sh": "88ff5f4a6b3808ab573f5bb2f12576386484c4d7c79c38a48301773c50c2d95a"
+  }
+ }
+}

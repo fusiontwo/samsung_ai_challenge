@@ -1,0 +1,7 @@
+gpu NVIDIA A100 80GB PCIe, 108 SMs, HX config [128, 64, 8, 4, 147968, 131072]
+seg16k_q7616               bit hx=vllm True ref=vllm True | vllm 11.025 ms 185 TF/s (1230.0 MHz, 300.527 W, eff 0.68) | hx 11.932 ms 171 TF/s (1215 MHz, eff 0.64) x0.924 | fa2ref 11.043 ms x0.998
+seg6k_q7616                bit hx=vllm True ref=vllm True | vllm 4.061 ms 184 TF/s (1230 MHz, 293.073 W, eff 0.68) | hx 4.503 ms 166 TF/s (1230 MHz, eff 0.61) x0.902 | fa2ref 4.079 ms x0.996
+chunk_causal_7616          bit hx=vllm True ref=vllm True | vllm 2.905 ms 164 TF/s (1275.0 MHz, 296.988 W, eff 0.58) | hx 3.211 ms 148 TF/s (1275.0 MHz, eff 0.53) x0.905 | fa2ref 2.904 ms x1.000
+ctx_causal_q7616_k23232    bit hx=vllm True ref=vllm True | vllm 13.974 ms 174 TF/s (1215 MHz, 301.018 W, eff 0.65) | hx 15.204 ms 159 TF/s (1230.0 MHz, eff 0.59) x0.919 | fa2ref 13.981 ms x1.000
+seg16k_q2048               bit hx=vllm True ref=vllm True | vllm 3.467 ms 158 TF/s (1305.0 MHz, 294.474 W, eff 0.55) | hx 3.811 ms 144 TF/s (1305 MHz, eff 0.50) x0.910 | fa2ref 3.453 ms x1.004
+packed_4x_q512_k4096       bit hx=vllm True ref=vllm True | vllm 0.903 ms 152 TF/s (1275 MHz, 331.32 W, eff 0.54) | hx 0.987 ms 139 TF/s (1275.0 MHz, eff 0.49) x0.915 | fa2ref 0.898 ms x1.006

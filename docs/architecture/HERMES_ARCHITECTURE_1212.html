@@ -1,0 +1,2478 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HERMES 아키텍처 (2026-12-12)</title>
+<meta name="claude:search" content="Technical architecture document of HERMES, a vLLM-based serving system for one model on one GPU under a memory cap, written in Korean. Readers scroll through sections with tables and line diagrams on the request lifecycle, scheduler, memory, kernels, compliance, validation results and open risks. It reads like an engineering design review or system architecture report.">
+<style>
+:root{--ink:#111;--mut:#555;--line:#cfcfcf;--bg:#fff;--code:#f6f7f9;--acc:#4C78A8}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#f3f3f1;color:var(--ink);
+ font-family:'Times New Roman',Times,'Liberation Serif','Noto Serif CJK KR','Noto Sans CJK KR',serif;
+ font-size:16px;line-height:1.62}
+main{max-width:1100px;margin:0 auto;background:var(--bg);padding:34px 46px 60px;
+ box-shadow:0 0 0 1px #e2e2e2}
+h1{font-size:28px;line-height:1.3;margin:6px 0 14px;border-bottom:2px solid #111;padding-bottom:10px}
+h2{font-size:22px;margin:42px 0 12px;padding-top:6px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{font-size:15.5px}
+a{color:#1f4f8a;text-decoration:none}a:hover{text-decoration:underline}
+code{font-family:'DejaVu Sans Mono','Liberation Mono',monospace;font-size:12.6px;background:var(--code);
+ padding:1px 4px;border-radius:3px;border:1px solid #e6e8eb;word-break:break-word}
+pre{background:var(--code);border:1px solid #dde1e6;border-left:3px solid var(--acc);border-radius:4px;
+ padding:10px 14px;overflow-x:auto;line-height:1.42}
+pre code{background:none;border:0;padding:0;font-size:12.4px;white-space:pre;word-break:normal}
+.tw{overflow-x:auto;margin:12px 0 16px}
+table{border-collapse:collapse;width:100%;font-size:13.6px;line-height:1.42}
+th,td{border:1px solid #c9c9c9;padding:5px 8px;vertical-align:top;text-align:left}
+th{background:#eef0f3;font-weight:bold}
+tr:nth-child(even) td{background:#fafafa}
+td code,th code{font-size:11.8px}
+blockquote.note{margin:14px 0;padding:8px 14px;background:#fff6f5;border-left:3px solid #C62828;color:#222}
+blockquote.note p{margin:4px 0;font-size:14.5px}
+figure.fig{margin:18px 0 6px;padding:12px 8px;border:1px solid #e3e3e3;border-radius:4px;background:#fff}
+p.caption{font-size:14px;color:#222;margin:4px 6px 18px;line-height:1.5}
+nav.toc{border:1px solid #d6d6d6;background:#fafbfc;border-radius:4px;padding:12px 18px 10px;margin:18px 0 8px}
+nav.toc .toc-t{font-weight:bold;font-size:16px;margin-bottom:4px}
+nav.toc ul{margin:2px 0;padding-left:16px;list-style:none}
+nav.toc>ul{columns:2;column-gap:36px;padding-left:0}
+nav.toc li{font-size:14px;break-inside:avoid;line-height:1.5}
+nav.toc ul ul li{font-size:13px}
+hr{border:0;border-top:1px solid #bbb;margin:34px 0 12px}
+p.rules{font-size:13px;color:#333}
+p.lastline{font-size:13px;color:#222;border-top:1px dashed #bbb;padding-top:8px}
+.meta{font-size:13px;color:var(--mut);margin:-6px 0 6px}
+@media print{body{background:#fff}main{box-shadow:none;padding:0}}
+</style>
+</head>
+<body>
+<main>
+<div class="meta">원본: docs/architecture/HERMES_ARCHITECTURE_1212.md · 생성: 2026-12-12 · 갱신: 2026-12-12 19:45 KST (rc10 A100 결과와 저녁 판정, 12장), 19:40 public gate, 19:45 T2 shuffled, 19:55 같은 pod golden A/B · 자체 포함 HTML (외부 폰트/스크립트 없음)</div>
+<h1>HERMES 아키텍처 문서 (2026-12-12 기준)</h1>
+<p>Samsung AI System Challenge 26/27: Qwen3.5-9B BF16을 A100 40GB 한 장, GPU 메모리 24 GiB 상한 아래에서 서빙하고, 요청별 SLO를 지키면서 valid QPS를 최대화하는 HERMES의 구현을 정리한 문서다. 지금까지 구현된 것 전부를 다룬다. 공식 통과 릴리스 golden v1.3.5, 오늘의 후보 rc10, 릴리스에 들어가지 않은 연구 브랜치가 모두 포함된다.</p>
+<nav class="toc"><div class="toc-t">목차</div><ul><li><a href="#0-읽는-법-규칙-라벨-출처">0. 읽는 법: 규칙, 라벨, 출처</a></li><li><a href="#1-개요">1. 개요</a><ul><li><a href="#11-목표와-제약">1.1 목표와 제약</a></li><li><a href="#12-현재-상태">1.2 현재 상태</a></li></ul></li><li><a href="#2-전체-구성도">2. 전체 구성도</a><ul><li><a href="#21-프로세스와-hermes-패치의-위치">2.1 프로세스와 HERMES 패치의 위치</a></li><li><a href="#22-launcher와-메모리-계획">2.2 Launcher와 메모리 계획</a></li><li><a href="#23-이미지-빌드와-pod에서의-image-overlay">2.3 이미지 빌드와 pod에서의 image overlay</a></li></ul></li><li><a href="#3-요청-하나의-생애">3. 요청 하나의 생애</a></li><li><a href="#4-slo-controller-상세">4. SLO controller 상세</a><ul><li><a href="#41-한-번의-schedule-호출">4.1 한 번의 schedule() 호출</a></li><li><a href="#42-핵심-수식-s6-s12-s10">4.2 핵심 수식 (S6 + S12 + S10)</a></li><li><a href="#43-메커니즘별-설명-production-값-생긴-이유">4.3 메커니즘별 설명, production 값, 생긴 이유</a></li></ul></li><li><a href="#5-메모리-아키텍처">5. 메모리 아키텍처</a></li><li><a href="#6-커널과-패치-목록-정확성">6. 커널과 패치 목록 (정확성)</a><ul><li><a href="#61-golden에-들어-있는-것">6.1 golden에 들어 있는 것</a></li><li><a href="#62-rc10이-더하는-것">6.2 rc10이 더하는 것</a></li><li><a href="#63-릴리스에-없는-커널-연구-모두-기본값-off-결과는-93절">6.3 릴리스에 없는 커널 연구 (모두 기본값 off. 결과는 9.3절)</a></li></ul></li><li><a href="#7-compliance-매핑">7. Compliance 매핑</a></li><li><a href="#8-검증과-릴리스-도구-체인">8. 검증과 릴리스 도구 체인</a><ul><li><a href="#81-reference와-workload">8.1 Reference와 workload</a></li><li><a href="#82-두-단계-gate">8.2 두 단계 gate</a></li><li><a href="#83-feature-check-artifact-check-image-검사">8.3 feature check, artifact check, image 검사</a></li><li><a href="#84-release-check와-제출-규칙">8.4 release check와 제출 규칙</a></li><li><a href="#85-pod-운영-도구">8.5 pod 운영 도구</a></li><li><a href="#86-cpu-회귀-테스트와-failure-registry-branch-hxtrunk-1212-rc10에-포함">8.6 CPU 회귀 테스트와 failure registry (branch hx/trunk-1212, rc10에 포함)</a></li><li><a href="#87-기타-모델과-감사-도구-model-감사-측정-아님">8.7 기타 모델과 감사 도구 (MODEL / 감사, 측정 아님)</a></li></ul></li><li><a href="#9-성능-그림">9. 성능 그림</a><ul><li><a href="#91-golden-t8의-critical-path">9.1 golden T8의 critical path</a></li><li><a href="#92-상한ceiling-모델-model">9.2 상한(ceiling) 모델 (MODEL)</a></li><li><a href="#93-시도한-것과-결과">9.3 시도한 것과 결과</a></li></ul></li><li><a href="#10-히스토리-타임라인">10. 히스토리 타임라인</a></li><li><a href="#11-열린-위험과-남은-여지">11. 열린 위험과 남은 여지</a></li><li><a href="#12-rc10-a100-검증과-12-12-저녁-판정">12. rc10 A100 검증과 12-12 저녁 판정</a></li><li><a href="#부록-a-출처-간-불일치-목록">부록 A. 출처 간 불일치 목록</a></li><li><a href="#부록-b-이-문서가-확인하지-못한-것-not-verified">부록 B. 이 문서가 확인하지 못한 것 (NOT VERIFIED)</a></li></ul></nav><h2 id="0-읽는-법-규칙-라벨-출처">0. 읽는 법: 규칙, 라벨, 출처</h2>
+<p><strong>기준 시점과 대상</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>이름</th>
+<th>정체</th>
+<th>출처</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>golden (v1.3.5)</td>
+<td>git tag <code>golden/v1.3.5</code> = commit <code>35de7ca</code>, 이미지 <code>hermes:v1.3.5-rc9-flush</code> = <code>sha256:31a9730e…</code>, config <code>name: v1.3.5-rc9-flush</code></td>
+<td><code>docs/release/RELEASE_REGISTRY.json</code> (branch <code>hx/trunk-1212</code>, <code>cand/hx-top8b-1212</code>), <code>git show golden/v1.3.5:configs/production/submission.yaml</code></td>
+</tr>
+<tr>
+<td>rc10 (오늘의 후보)</td>
+<td>branch <code>cand/hx-top8b-1212</code>, commit <code>4b9f511</code> = golden + OPEN-CHUNK + n-gram lookup n=1..6. 이미지 <code>hermes:v1.3.6-rc10-chunk</code> (<code>sha256:e3542003…</code>, 호출자 제공 값이며 이 문서에서는 검증하지 않음)</td>
+<td><code>git show 4b9f511</code></td>
+</tr>
+<tr>
+<td>연구 브랜치</td>
+<td><code>hx/prefill-1212</code>, <code>cand/v136-rc6(-hx)</code>, <code>cand/hx-pool-1212</code>, <code>cand/hx-detok-1212</code>, <code>cand/hx-mtpw-1212</code>, <code>research/hx-mtpw-1211</code>, <code>hx/ceiling-1212</code>, <code>hx/eval-1212</code></td>
+<td>9장</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>rc10의 소스 차이</strong>: <code>git diff --stat golden/v1.3.5 cand/hx-top8b-1212 -- src/</code>의 결과는 <code>src/hermes/engine/initial_chunk.py</code> (+55)와 <code>src/hermes/engine/vllm_plugin.py</code> (+7) 두 파일뿐이다. 커널, 스케줄러, 런처는 golden과 바이트 단위로 같다.</li>
+<li><strong>줄 번호 기준</strong>: 커널과 스케줄러 파일(<code>slo_controller.py</code>, <code>prefix_defer.py</code>, <code>pth_seg_patch.py</code>, <code>kernels/*.py</code>, <code>api_flush.py</code>, <code>fe_tok.py</code>)의 줄 번호는 golden 기준이며 직접 확인했다. 런처와 플러그인은 golden 이후 모듈로 분리됐다. 따라서 <code>server/resources.py</code>, <code>server/engine_args.py</code>, <code>server/prewarm.py</code>, <code>engine/host_embeddings.py</code> 같은 모듈 경로와 줄 번호는 branch <code>hx/clean-1212</code> 기준이다. 이 브랜치는 golden과 동작이 같다(<code>hx/clean-1212:docs/architecture/ARCHITECTURE.md</code> 0장).</li>
+<li><strong>선행 문서</strong>: 이 문서는 <code>hx/clean-1212:docs/architecture/</code>의 다섯 문서를 바탕으로 쓰였다. <code>ARCHITECTURE.md</code>(15단계 요청 경로), <code>COMPONENT_MAP.md</code>, <code>OPTIMIZATION_INVENTORY.md</code>, <code>SLO_CONTROLLER_DECOMPOSITION.md</code>, <code>CLEANUP_CANDIDATES.md</code>다. 여기에 오늘의 측정, 후보, 연구 결과를 더했다.</li>
+</ul>
+<p><strong>증거 라벨</strong> (한 번 붙은 라벨을 더 강한 라벨로 올리지 않는다)</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>라벨</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OFFICIAL</td>
+<td>주최측 평가 (A100 40GB PCIe, 시나리오 비공개)</td>
+</tr>
+<tr>
+<td>MEASURED (A100-80GB-PCIe)</td>
+<td>RunPod A100 80GB PCIe pod에서 측정. 평가용 40GB 카드가 아니다</td>
+</tr>
+<tr>
+<td>MEASURED (SXM4)</td>
+<td>RunPod A100-SXM4-80GB에서 측정 (12-08 ~ 12-09)</td>
+</tr>
+<tr>
+<td>DEV (FUNCTIONAL ONLY)</td>
+<td>개발 GPU RTX 5080 16 GB. 기능 확인에만 쓰며 A100 속도로 읽으면 안 된다</td>
+</tr>
+<tr>
+<td>CPU</td>
+<td>개발 호스트 CPU에서만 확인 (정확성 확인, 하네스)</td>
+</tr>
+<tr>
+<td>MODEL</td>
+<td>시뮬레이터(<code>benchmarks/sim/ctrl_sim.py</code> 등)나 산술 모델의 결과. 측정이 아니다</td>
+</tr>
+<tr>
+<td>NOT MEASURED</td>
+<td>측정 기록이 없음</td>
+</tr>
+<tr>
+<td>[inferred]</td>
+<td>코드나 문서에서 추론했고 직접 확인하지 않음</td>
+</tr>
+<tr>
+<td>NOT VERIFIED</td>
+<td>이 문서를 쓰면서 확인하지 못함</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="1-개요">1. 개요</h2>
+<h3 id="11-목표와-제약">1.1 목표와 제약</h3>
+<p>목표는 AGENTS.md &quot;Goal&quot; 절과 <code>docs/competition_rules.md</code>에 있다.</p>
+<ul>
+<li><strong>모델과 하드웨어</strong>: Qwen3.5-9B를 BF16 weight 그대로 쓴다(revision <code>c2022362…</code>). 평가 서버는 A100 40GB PCIe 1장이다. <strong>GPU 메모리 상한은 weight를 포함해 24 GiB</strong>이며, 초기화 시점부터 적용된다(Q&amp;A 2026-12-10 item 7). 컨테이너는 15분 안에 ready가 되어야 한다.</li>
+<li><strong>유효성</strong>: 다음 조건을 모두 만족하는 제출만 순위에 오른다.
+<ul>
+<li>오류 0건</li>
+<li>ROUGE-Lsum 평균이 BF16/BF16 baseline의 95% 이상, 요청마다 60% 이상</li>
+<li>TTFT와 TPOT가 요청마다 <strong>주최측 baseline 단일 실행 값의 10배 이하</strong>. 이 baseline은 상한 없이, 요청마다 혼자, cold로 실행한 것이다(Q&amp;A 12-10 items 1-3)</li>
+</ul>
+</li>
+<li><strong>점수</strong>: QPS = 성공 요청 수 / (마지막 완료 − 시작). 하루 1회 제출할 수 있다.</li>
+<li><strong>금지</strong>:
+<ul>
+<li>weight 양자화, 가지치기, 별도의 draft 모델</li>
+<li>prompt, max_tokens, temperature 변경, 더미 토큰</li>
+<li>UVM, managed memory</li>
+<li>이미지 안에 모델이나 데이터를 넣는 것</li>
+</ul>
+</li>
+<li><strong>명시적 허가 없음</strong>: sparse/approximate attention은 명시적으로 허가되지 않았으므로 공식 후보에서 제외한다(compliance row 23).</li>
+<li><strong>모델 구조</strong>: <code>src/hermes/memory/budget.py:Qwen35Text</code>
+<ul>
+<li>32층 = Gated DeltaNet(GDN, 선형) 24층 + full attention 8층</li>
+<li>full attention: Q head 16, KV head 4, head_dim 256</li>
+<li>hidden 4096, FFN 12288, vocab 248,320</li>
+<li>같은 파일의 <code>report()</code>를 CPU에서 실행해 얻은 값: 파라미터 8.954B, BF16 weight 16.68 GiB, embedding table을 뺀 GPU 측 weight 14.78 GiB (MODEL, 산술). 실측 &quot;Model loading took 15.08 GiB&quot;는 5장에서 다룬다.</li>
+</ul>
+</li>
+</ul>
+<h3 id="12-현재-상태">1.2 현재 상태</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>대상</th>
+<th>상태</th>
+<th>수치</th>
+<th>라벨 / 출처</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>golden v1.3.5</td>
+<td><strong>공식 평가 PASSED</strong>, 팀 최고 기록</td>
+<td><strong>0.045 req/s</strong>, 공개 리더보드 10위. 바로 위 팀은 0.0459</td>
+<td>OFFICIAL. AGENTS.md 2026-12-12 00:20, <code>RELEASE_REGISTRY.json</code></td>
+</tr>
+<tr>
+<td>v1.3.0</td>
+<td><strong>공식 평가 FAILED</strong> (SLO)</td>
+<td>0.0383 req/s, SLO 이내 약 57%, 기록되지 않음</td>
+<td>OFFICIAL. <code>docs/forensics/v130_official_failure/README.md</code> §1</td>
+</tr>
+<tr>
+<td>golden, T8 (재사용 없음, 22요청)</td>
+<td>22/22 통과, 0 오류</td>
+<td>0.0499 (12-11, client 기준) / 0.0502 (q67) / 0.0507 (q70) / 0.0509 (q65)</td>
+<td>MEASURED (A100-80GB-PCIe). RP:18, <code>results/a100pod/20261212-*/ledger.tsv</code>. pod 간 편차 약 4% (RP 결론부)</td>
+</tr>
+<tr>
+<td>rc10 <code>v1.3.6-rc10-chunk</code></td>
+<td>후보, 검증 진행 중</td>
+<td><strong>MEASURED (A100 80GB proxy, 12-12 18:38–)</strong>: T8 0.0518 공식 VALID, 내부 7× FAIL(기존과 같음); public 60/60. 12장</td>
+<td><code>git show 4b9f511</code> 커밋 메시지: &quot;NOT MEASURED on an A100&quot;</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>RP = <code>hx/prefill-1212:docs/research/hx_1212/recovered_pod_results_1212.md</code>. PC = <code>hx/prefill-1212:docs/research/hx_1212/prefill_ceiling_a100.md</code>.</em></p>
+<p><strong>핵심 메시지</strong> (추론이며 공식 시나리오의 측정이 아니다. <code>docs/research/hx_1212/bubble_inventory.md</code> §1):</p>
+<ul>
+<li>0.045 req/s는 공개 샘플의 도착률 상한(60/554 s = 0.1083)의 42%다. 재사용이 없는 우리 T8 용량(0.0499 ~ 0.052)에 가깝다.</li>
+<li>따라서 공식 점수는 <strong>공유되지 않는 긴 문서의 prefill 용량</strong>으로 결정된다고 본다. 남은 여지는 토큰당 prefill 계산과 KV 대기에 있다(9장).</li>
+</ul>
+<h2 id="2-전체-구성도">2. 전체 구성도</h2>
+<h3 id="21-프로세스와-hermes-패치의-위치">2.1 프로세스와 HERMES 패치의 위치</h3>
+<figure class="fig" id="fig1"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 645" width="100%" role="img" aria-label="Figure 1: HERMES processes and where each patch lives" font-family="'Times New Roman', Times, 'Liberation Serif', serif" style="max-width:1000px;display:block;margin:0 auto"><title>Figure 1: HERMES processes and where each patch lives</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#000"/></marker><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#9E9E9E"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern><pattern id="hatchl" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#C8C8C8"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern></defs>
+<rect x="10" y="150" width="102" height="66" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="61.0" y="172.7" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">Evaluation</text>
+<text x="61.0" y="187.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">client</text>
+<text x="61.0" y="202.0" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">POST, stream</text>
+<rect x="125" y="10" width="865" height="460" rx="4" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="137" y="27" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">Docker container: hermes image (base vllm/vllm-openai:v0.34.0)</text>
+<rect x="140" y="36" width="835" height="58" rx="3" fill="#B7E1DB" stroke="#000" stroke-width="1.07"/>
+<text x="152" y="56" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">Launcher (process L, no vLLM import): python -m hermes.server.launch</text>
+<text x="152" y="78" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">config → compliance guard → JIT prewarm → NVML + memory plan (24 GiB cap) → host KV plan → os.execvpe(vllm serve)</text>
+<rect x="795" y="42" width="172" height="46" rx="3" fill="#E6F5F3" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<text x="881.0" y="62.2" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">prewarm child (fresh cache only):</text>
+<text x="881.0" y="75.7" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">vLLM to memory profiling, exit</text>
+<polyline points="260,94 260,114" fill="none" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3" marker-end="url(#ah)"/>
+<polyline points="730,94 730,114" fill="none" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3" marker-end="url(#ah)"/>
+<text x="268" y="108" font-size="11" text-anchor="start" font-weight="normal" fill="#000">argv + HERMES_* env</text>
+<text x="738" y="108" font-size="11" text-anchor="start" font-weight="normal" fill="#000">argv + HERMES_* env</text>
+<rect x="140" y="115" width="240" height="342" rx="3" fill="#EEF3F9" stroke="#000" stroke-width="1.07"/>
+<text x="152" y="135" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">API server process</text>
+<rect x="152" y="150" width="216" height="32" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="260.0" y="170.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">uvicorn / FastAPI  /v1/completions</text>
+<rect x="152" y="190" width="216" height="32" rx="3" fill="#BCD3EA" stroke="#000" stroke-width="1.07"/>
+<text x="260.0" y="210.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">renderer x4 + FE-TOK (tokenize)</text>
+<rect x="152" y="234" width="216" height="32" rx="3" fill="#BCD3EA" stroke="#000" stroke-width="1.07"/>
+<text x="260.0" y="254.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">AsyncMPClient + API-FLUSH</text>
+<rect x="152" y="276" width="216" height="32" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="260.0" y="296.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">OutputProcessor + detokenizer</text>
+<rect x="152" y="318" width="216" height="32" rx="3" fill="#BCD3EA" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<text x="260.0" y="338.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">OPEN-CHUNK (rc10 only)</text>
+<rect x="152" y="360" width="216" height="32" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="260.0" y="380.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">SSE stream (completion generator)</text>
+<polyline points="260,182 260,190" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="260,266 260,276" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="260,308 260,318" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="260,350 260,360" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="112,166 152,166" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="152,376 60,376 60,216" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="92" y="368" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">SSE chunks</text>
+<rect x="480" y="115" width="505" height="342" rx="3" fill="#FDF3E6" stroke="#000" stroke-width="1.07"/>
+<text x="492" y="135" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">EngineCore process (uniproc executor: Worker + GPUModelRunner)</text>
+<rect x="492" y="146" width="483" height="30" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="733.5" y="165.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">SLO controller (S6-S14, I-12, I-13, I-17..I-19), wraps Scheduler.schedule</text>
+<rect x="492" y="190" width="236" height="30" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="610.0" y="209.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">prefix_defer (S3 hold, I-16 pin)</text>
+<rect x="739" y="190" width="236" height="30" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="857.0" y="209.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">Scheduler (stock vLLM 0.34, async)</text>
+<rect x="492" y="228" width="236" height="30" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="610.0" y="247.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">KVCacheManager / BlockPool</text>
+<rect x="739" y="228" width="236" height="30" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="857.0" y="247.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">I-13 overcommit (allocate_slots)</text>
+<rect x="492" y="266" width="236" height="30" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="610.0" y="285.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">OffloadingConnector (host KV tier)</text>
+<rect x="739" y="266" width="236" height="30" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="857.0" y="285.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">private pinned tensor (patch)</text>
+<rect x="486" y="306" width="495" height="144" rx="3" fill="#EEF7EB" stroke="#000" stroke-width="1.07"/>
+<text x="496" y="323" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">GPUModelRunner (launches the GPU kernels)</text>
+<rect x="492" y="330" width="236" height="25" rx="3" fill="#BADFB1" stroke="#000" stroke-width="1.07"/>
+<text x="610.0" y="346.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">EMB-SO embedding gather</text>
+<rect x="739" y="330" width="236" height="25" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="857.0" y="346.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">CUDA graphs (sizes 1-64)</text>
+<rect x="492" y="360" width="483" height="25" rx="3" fill="#BADFB1" stroke="#000" stroke-width="1.07"/>
+<text x="733.5" y="376.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">I-14 attention: SEG-FA2 prefill, PthDecode decode, LL-DCE, kernel warm-up</text>
+<rect x="492" y="390" width="236" height="25" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="610.0" y="406.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">Dense GEMM, BF16 (stock)</text>
+<rect x="739" y="390" width="236" height="25" rx="3" fill="#BADFB1" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<text x="857.0" y="406.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">GDN x24 (GDN-BV8 installed, inert)</text>
+<rect x="492" y="420" width="236" height="25" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="610.0" y="436.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">n-gram speculator k=1 (rc10: n=1..6)</text>
+<rect x="739" y="420" width="236" height="25" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="857.0" y="436.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">sampler + rejection sampler</text>
+<polyline points="368,206 492,206" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="430" y="186" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">EngineCoreRequest</text>
+<text x="430" y="199" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">(ZMQ)</text>
+<polyline points="480,250 368,250" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="424" y="230" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">EngineCoreOutputs</text>
+<text x="424" y="243" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">(ZMQ)</text>
+<rect x="300" y="492" width="330" height="140" rx="3" fill="#F5EEF4" stroke="#000" stroke-width="1.07"/>
+<text x="312" y="512" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">Pinned host memory (container RAM)</text>
+<rect x="312" y="522" width="306" height="30" rx="3" fill="#DCC4D9" stroke="#000" stroke-width="1.07"/>
+<text x="465.0" y="541.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">embedding table 1.89 GiB (BF16, 248,320 x 4096)</text>
+<rect x="312" y="558" width="306" height="30" rx="3" fill="#DCC4D9" stroke="#000" stroke-width="1.07"/>
+<text x="465.0" y="577.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">host KV tier 32 GiB (private pinned tensor)</text>
+<rect x="312" y="594" width="306" height="30" rx="3" fill="#DCC4D9" stroke="#000" stroke-width="1.07"/>
+<text x="465.0" y="613.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">EMB-SO staging (4 x 8192 x 4096 BF16)</text>
+<rect x="655" y="492" width="335" height="140" rx="3" fill="#EEF7EB" stroke="#000" stroke-width="1.07"/>
+<text x="667" y="512" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">A100 GPU memory (24 GiB cap, margin 1.7 GiB)</text>
+<text x="671" y="534" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">weights 15.08 GiB (embedding table excluded)</text>
+<text x="671" y="554" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">KV + GDN pool 4.61 GiB = 273 blocks x 1088 tok</text>
+<text x="671" y="574" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">transient 1.10, CUDA graphs 0.17 GiB</text>
+<text x="671" y="594" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">driver reserved + context 1.27 GiB</text>
+<text x="671" y="614" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">own peak 22.764 GiB (A100 80GB PCIe)</text>
+<polyline points="492,281 430,281 430,492" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)" marker-start="url(#ahs)"/>
+<text x="421" y="400" font-size="11" text-anchor="middle" font-weight="normal" fill="#000" transform="rotate(-90 421 400)">KV offload / restore (DMA)</text>
+<polyline points="455,492 455,342 492,342" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="467" y="420" font-size="11" text-anchor="middle" font-weight="normal" fill="#000" transform="rotate(-90 467 420)">embedding rows (H2D)</text>
+<polyline points="860,450 860,492" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)" marker-start="url(#ahs)"/>
+<text x="868" y="478" font-size="11" text-anchor="start" font-weight="normal" fill="#000">kernels read / write</text>
+<text x="12" y="506" font-size="12" text-anchor="start" font-weight="bold" fill="#000">Legend</text>
+<rect x="12" y="516" width="26" height="14" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="46" y="527" font-size="11" text-anchor="start" font-weight="normal" fill="#000">stock vLLM</text>
+<rect x="12" y="536" width="26" height="14" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="46" y="547" font-size="11" text-anchor="start" font-weight="normal" fill="#000">HERMES code / patch</text>
+<rect x="12" y="556" width="26" height="14" rx="3" fill="#fff" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<text x="46" y="567" font-size="11" text-anchor="start" font-weight="normal" fill="#000">conditional (rc10 / inert / fresh cache)</text>
+<polyline points="12,584 38,584" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="46" y="588" font-size="11" text-anchor="start" font-weight="normal" fill="#000">data flow</text>
+<polyline points="12,604 38,604" fill="none" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3" marker-end="url(#ah)"/>
+<text x="46" y="608" font-size="11" text-anchor="start" font-weight="normal" fill="#000">control (argv, env)</text>
+<text x="12" y="628" font-size="10.5" text-anchor="start" font-weight="normal" fill="#000">tint = process (blue API, orange</text>
+<text x="12" y="641" font-size="10.5" text-anchor="start" font-weight="normal" fill="#000">EngineCore, green GPU, purple host)</text>
+</svg></figure>
+<p class="caption"><strong>그림 1.</strong> HERMES golden의 프로세스 구성. HTML 판 그림에서 색칠된 상자는 HERMES 코드나 패치이고, 흰 상자는 stock vLLM이다. 점선 윤곽선은 조건부로만 동작하는 구성요소다(rc10 전용, 또는 golden에 설치되지만 실행되지 않음). 실선 화살표는 데이터 흐름(요청, 토큰, KV), 점선 화살표는 제어 흐름(설정과 환경 변수)이다. 메모리 수치는 golden T8 run의 server.log와 <code>profiling/memory/memory_ledger.csv</code> (branch <code>cand/hx-top8b-1212</code>)에서 가져왔다.</p>
+<p><strong>프로세스 계층</strong> (<code>hx/clean-1212:docs/architecture/ARCHITECTURE.md</code> §2)</p>
+<pre><code>container
+└─ /opt/hermes/entrypoint.sh                         docker/hermes/entrypoint.sh:11
+   └─ exec python3 -m hermes.server.launch --config $HERMES_CONFIG     [launcher, vLLM import 없음]
+      ├─ (Triton cache가 비었거나 이 빌드의 marker가 없을 때만) prewarm child: 같은 launcher를
+      │    HERMES_JIT_PREWARM=1로 실행 → vllm serve → EngineCore가 memory profiling 직후 종료
+      └─ os.execvpe(&quot;vllm&quot;, argv, env)   (같은 PID)
+         ├─ API server process: uvicorn + OpenAI routes, AsyncLLM, renderer pool(4),
+         │    OutputProcessor(detokenizer), AsyncMPClient(ZMQ)
+         └─ EngineCore process (world_size 1 → executor &quot;uni&quot;: Worker/GPUModelRunner도 같은 프로세스)
+              Scheduler(+prefix_defer, SLO controller), KVCacheManager/BlockPool,
+              OffloadingConnector(host KV), GPUModelRunner(CUDA graphs, attention, GDN, sampler, n-gram)
+</code></pre>
+<ul>
+<li><strong>플러그인 진입점</strong>: <code>pyproject.toml</code>의 <code>vllm.general_plugins: hermes = hermes.engine.vllm_plugin:register</code>. vLLM은 API server와 EngineCore 양쪽에서 이 함수를 부른다(<code>ARCHITECTURE.md</code> §2).</li>
+<li><strong>설치와 작용 위치</strong>: 모든 패치는 두 프로세스에 모두 설치된다. 실제로 작용하는 곳은 패치된 클래스를 쓰는 프로세스뿐이다. 같은 환경 변수를 읽으므로 설치 결과는 같다.</li>
+<li><strong>설치 순서</strong>: golden의 패치 23개와 로그 13줄의 설치 순서는 <code>tests/characterization/fixtures/plugin_inventory.json</code>이 고정한다(trace <code>9b96e0d340d6</code>, <code>ARCHITECTURE.md</code> §3.4).</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>프로세스</th>
+<th>HERMES 패치 (golden)</th>
+<th>패치 대상 vLLM 속성</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>API server</td>
+<td>FE-TOK</td>
+<td><code>BaseRenderer._tokenize_prompt</code> (<code>engine/fe_tok.py:install:165</code>)</td>
+</tr>
+<tr>
+<td>API server</td>
+<td>API-FLUSH</td>
+<td><code>AsyncMPClient.get_output_async</code> (<code>engine/api_flush.py:install:54</code>)</td>
+</tr>
+<tr>
+<td>API server</td>
+<td><strong>OPEN-CHUNK (rc10만)</strong></td>
+<td><code>RequestState.make_request_output</code> (<code>cand/hx-top8b-1212:src/hermes/engine/initial_chunk.py</code>)</td>
+</tr>
+<tr>
+<td>EngineCore</td>
+<td>S3 prefix hold + I-16 junction pin</td>
+<td><code>Scheduler._handle_blocked_waiting_request</code>, <code>Scheduler.schedule</code> (안쪽 wrapper) (<code>scheduler/prefix_defer.py:install:169</code>)</td>
+</tr>
+<tr>
+<td>EngineCore</td>
+<td>SLO controller (S6-S14, I-12, I-13, I-17-I-19)</td>
+<td><code>Scheduler.schedule</code> (가장 바깥), <code>Scheduler.update_from_output</code>, 인스턴스의 <code>kv_cache_manager.allocate_slots</code> (lazy) (<code>scheduler/slo_controller.py:install:1233</code>)</td>
+</tr>
+<tr>
+<td>EngineCore</td>
+<td>I-14 attention (pth_seg, PthDecode, LL-DCE, kernel warm)</td>
+<td><code>TritonAttentionMetadataBuilder.{reorder_batch_threshold, __init__, build}</code>, <code>TritonAttentionImpl.{__init__, forward}</code>, <code>kernel_warmup.qwen_triton_warmup</code> (<code>engine/pth_seg_patch.py:install:83</code>)</td>
+</tr>
+<tr>
+<td>EngineCore</td>
+<td>EMBED-CPU + EMB-SO</td>
+<td><code>Qwen3_5ForConditionalGeneration.{load_weights, embed_input_ids}</code> (<code>engine/host_embeddings.py:_patch_embed_class:135</code>, <code>engine/emb_so.py</code>)</td>
+</tr>
+<tr>
+<td>EngineCore</td>
+<td>GDN-BV8</td>
+<td><code>fused_recurrent_gated_delta_rule_packed_decode</code>를 <code>exec</code>로 재정의 (<code>engine/gdn_bv8.py:install:46</code>)</td>
+</tr>
+<tr>
+<td>EngineCore</td>
+<td>HOST-KV private, expandable segments</td>
+<td><code>CPUOffloadingSpec._uses_shared_region</code>, allocator 설정 (<code>engine/memory_patches.py</code>)</td>
+</tr>
+<tr>
+<td>EngineCore (prewarm child)</td>
+<td>prewarm exit</td>
+<td><code>Worker.determine_available_memory</code> (<code>engine/prewarm_exit.py:11</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>설치되지만 golden에서 실행될 객체가 없는 패치(inert)</em>: LL-DCE의 FlashInfer wrapper(backend가 TRITON_ATTN), MTP embedding 패치, <code>TargetDependentARSpeculator</code> 패치. GDN-BV8의 커널도 n-gram 사용 시 호출되지 않는다[inferred, 6장]. 출처는 <code>COMPONENT_MAP.md</code> §6.2.</p>
+<h3 id="22-launcher와-메모리-계획">2.2 Launcher와 메모리 계획</h3>
+<p>Launcher(<code>hx/clean-1212:src/hermes/server/launch.py:main:32</code>)는 vLLM을 import하지 않는 한 프로세스에서 다음 순서로 실행된다.</p>
+<ol>
+<li><strong>config 로드</strong>: <code>server/config.py:load_config:10</code></li>
+<li><strong>compliance guard</strong>: <code>server/compliance.py:check_compliance:50</code>. 위반하면 exit 2로 끝낸다.
+<ul>
+<li>dtype은 <code>bfloat16</code> 또는 <code>auto</code>여야 한다.</li>
+<li><code>quantization</code>, <code>speculative_model</code>, <code>num_speculative_tokens</code>, <code>load_format</code>은 금지다.</li>
+<li>speculative method는 허용 목록(<code>mtp</code>, <code>qwen3_5_mtp</code>, <code>ngram</code>, <code>ngram_gpu</code>, <code>suffix</code>)에 있어야 하고, 외부 <code>model</code>은 금지다.</li>
+<li><code>embed_on_cpu: copy</code>는 <code>enable_prompt_embeds</code>와 <code>language_model_only</code>를 요구한다.</li>
+<li>MTP-W와 SPA는 <code>dev_only</code> 또는 <code>gray_ack</code>가 있어야 한다.</li>
+</ul>
+</li>
+<li><strong>JIT prewarm 판단</strong>: Triton cache가 비었거나 marker가 없으면 profile 모드 prewarm child를 실행한다. timeout은 900 s다(<code>server/prewarm.py:_jit_prewarm:43</code>).</li>
+<li><strong>NVML probe와 메모리 계획</strong>: <code>server/resources.py:memory_plan:12</code>
+<ul>
+<li><code>budget = min(cap − margin, free − margin) − extra − driver_reserved</code></li>
+<li><code>gpu_memory_utilization = clamp(budget / total, 0.05, 0.95) − 0.0005</code></li>
+<li>cap은 24 GiB, margin은 1.7 GiB다. driver_reserved는 NVML total − CUDA total이며, <code>count_driver_reserved: true</code>일 때 뺀다.</li>
+<li>평가 카드를 모사한 launcher snapshot(<code>production.a100_40</code>): free 39.25, total 39.5, reserved 0.5 → budget 21.8 GiB → util 0.551 (<code>ARCHITECTURE.md</code> §3.2).</li>
+<li>A100 80GB pod 실측: budget 21.55 GiB, driver_reserved 0.749 GiB, util 0.271 (<code>results/a100pod/20261212-prefill-micro/base-nr-trace/server.log:3</code>).</li>
+</ul>
+</li>
+<li><strong>host KV 계획</strong>: <code>server/resources.py:host_kv_plan:88</code>
+<ul>
+<li><code>size = int(min(host_kv_gib, 0.5 × usable − 16))</code>. usable = min(cgroup 여유, MemAvailable)이다.</li>
+<li>4 GiB 미만이면 끈다.</li>
+<li>pod 실측: allowed 106 GiB, size 32 GiB (같은 server.log:4).</li>
+</ul>
+</li>
+<li><strong>argv와 환경 조립 후 exec</strong>:
+<ul>
+<li>argv: <code>server/engine_args.py:build_argv:9</code>. YAML에 없는 <code>--kv-offloading-backend native --kv-offloading-size 32 --gpu-memory-utilization &lt;plan&gt;</code>을 덧붙인다.</li>
+<li>환경: <code>feature_env:37</code>이 <code>HERMES_*</code>를 만들고, <code>os.execvpe</code>로 넘어간다.</li>
+</ul>
+</li>
+</ol>
+<p><strong>golden의 최종 <code>vllm serve</code> 인자</strong> (<code>ARCHITECTURE.md</code> §1.1, snapshot <code>production.a100_40</code>):</p>
+<pre><code>vllm serve /model --served-model-name submission --host 0.0.0.0 --port 8000 --dtype bfloat16
+  --language-model-only --enable-prompt-embeds --enable-prefix-caching --kv-cache-dtype int8_per_token_head
+  --attention-backend TRITON_ATTN --max-model-len 262144 --max-num-seqs 16
+  --compilation-config '{&quot;cudagraph_capture_sizes&quot;: [1, 2, 4, 8, 12, 16, 24, 32, 48, 64]}'
+  --max-num-batched-tokens 8192 --generation-config vllm --max-logprobs 0 --renderer-num-workers 4
+  --cache-aware-admission-window 64 --cache-aware-admission-threshold 0.0
+  --speculative-config '{&quot;method&quot;: &quot;ngram&quot;, &quot;num_speculative_tokens&quot;: 1, &quot;prompt_lookup_min&quot;: 2, &quot;prompt_lookup_max&quot;: 4}'
+  --kv-offloading-backend native --kv-offloading-size 32 --gpu-memory-utilization 0.551
+</code></pre>
+<p>rc10은 이 중 <code>prompt_lookup_min</code>/<code>prompt_lookup_max</code>만 1/6으로 바꾸고, <code>HERMES_INITIAL_CHUNK=1</code>과 <code>HERMES_INITIAL_CHUNK_TOKENS=7</code>을 더한다(<code>cand/hx-top8b-1212:configs/production/submission.yaml:81-82, 132-133</code>).</p>
+<h3 id="23-이미지-빌드와-pod에서의-image-overlay">2.3 이미지 빌드와 pod에서의 image overlay</h3>
+<p><strong>이미지</strong> (<code>docker/hermes/Dockerfile</code>)</p>
+<ul>
+<li>base는 <code>vllm/vllm-openai:v0.34.0@sha256:cf5b2fdd…</code>로, index <code>20fdb089…</code>의 linux/amd64 manifest다(:1-3).</li>
+<li>hermes 패키지를 <code>pip --no-deps</code>로 설치하고 entry point가 있는지 확인한다(:6-9).</li>
+<li><code>libkvx.so</code>(KVX, golden에서는 꺼짐)와 <code>libembso.so</code>(EMB-SO)를 g++로 빌드한다(:11-18).</li>
+<li><code>configs/production</code>만 복사한다(:20).</li>
+<li>환경은 offline으로 고정하고 <code>HERMES_CONFIG=/opt/hermes/configs/production/submission.yaml</code>을 둔다(:25-27).</li>
+<li>진입점 <code>entrypoint.sh</code>는 두 가지를 한 뒤 launcher를 exec한다(:8-11).
+<ul>
+<li>쓸 수 없는 HOME을 <code>/tmp</code>로 바꾼다. 결함 D7에 대한 수정이다.</li>
+<li>cache 디렉터리를 <code>/tmp/.cache</code> 아래에 둔다.</li>
+</ul>
+</li>
+</ul>
+<p><strong>pod에서 이미지 그대로 실행하기 (image overlay)</strong></p>
+<ul>
+<li>배경(<code>scripts/release/image_overlay.py:1-14</code>): A100 pod는 이미지의 base로 만든 컨테이너라 docker를 실행할 수 없다. 대신 이미지 자체 layer(수 MB)를 pod 루트 위에 OCI whiteout 규칙대로 펼친다. 결과는 실제 이미지 컨테이너에서 얻은 해시와 파일 단위로 대조한다. 서버 환경은 pod shell이 아니라 이미지 config에서 만든다.</li>
+<li><code>scripts/release/image_manifest.py</code>가 bundle을 만든다. 구성은 manifest.json, layers/NN.tar, files.sha256, whiteouts.txt, tools/다.</li>
+<li><code>scripts/runpod/image_overlay_apply.sh</code>가 pod 쪽에서 refuse → remove → extract → prune → verify를 수행한다.</li>
+<li><code>scripts/runpod/pod_image_bench.sh</code>는 서버를 <code>env -i</code> 상태로 띄운다. 넘기는 것은 이미지 ENV, docker가 넣는 HOME/HOSTNAME, 평가 환경 변수뿐이고, argv는 이미지의 Entrypoint와 Cmd다(:24-29). 기본은 cold cache다.</li>
+<li>이 경로가 생긴 이유는 결함 D8이다: v1.3.0은 &quot;이미지 + production config + A100 + EMB-SO&quot; 조합을 한 번도 실행해 보지 않은 채 제출됐다(forensics §4).</li>
+<li><code>benchmarks/evaluation/artifact_check.py</code>가 다음을 확인한다.
+<ul>
+<li>mode가 <code>image-overlay</code> 또는 <code>docker</code>이고, image id가 릴리스 대상과 같아야 한다.</li>
+<li>tracing이 꺼져 있어야 하고, 시작 시간이 900 s 이하여야 한다(:18-57).</li>
+</ul>
+</li>
+<li><code>scripts/release/overlay_equivalence_proof.sh</code>는 CPU에서 11개 경우를 증명한다.</li>
+<li>bundle은 <code>artifacts/image_overlay/</code> 아래에 있다(v1.3.0, v1.3.2-rc4..rc11, v1.3.5-rc1, rc3-rc6 등).</li>
+</ul>
+<h2 id="3-요청-하나의-생애">3. 요청 하나의 생애</h2>
+<figure class="fig" id="fig2"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 790" width="100%" role="img" aria-label="Figure 2: the life of one request through 15 stages" font-family="'Times New Roman', Times, 'Liberation Serif', serif" style="max-width:1000px;display:block;margin:0 auto"><title>Figure 2: the life of one request through 15 stages</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#000"/></marker><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#9E9E9E"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern><pattern id="hatchl" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#C8C8C8"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern></defs>
+<rect x="10" y="10" width="128" height="770" rx="4" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="74.0" y="32" font-size="13" text-anchor="middle" font-weight="bold" fill="#000">Client</text>
+<rect x="138" y="10" width="290" height="770" rx="4" fill="#EEF3F9" stroke="#000" stroke-width="1.07"/>
+<text x="283.0" y="32" font-size="13" text-anchor="middle" font-weight="bold" fill="#000">API server</text>
+<rect x="438" y="10" width="270" height="770" rx="4" fill="#FDF3E6" stroke="#000" stroke-width="1.07"/>
+<text x="573.0" y="32" font-size="13" text-anchor="middle" font-weight="bold" fill="#000">EngineCore (CPU)</text>
+<rect x="718" y="10" width="272" height="770" rx="4" fill="#EEF7EB" stroke="#000" stroke-width="1.07"/>
+<text x="854.0" y="32" font-size="13" text-anchor="middle" font-weight="bold" fill="#000">GPU</text>
+<rect x="18" y="50" width="112" height="56" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="74.0" y="68.5" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">POST prompt,</text>
+<text x="74.0" y="82.0" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">max_tokens, T=0,</text>
+<text x="74.0" y="95.4" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">stream=true</text>
+<rect x="152" y="56" width="262" height="34" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="283.0" y="77.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">1  HTTP ingress (uvicorn, keep-alive 75 s)</text>
+<polyline points="130,73 152,73" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<rect x="152" y="110" width="262" height="34" rx="3" fill="#BCD3EA" stroke="#000" stroke-width="1.07"/>
+<text x="283.0" y="131.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">2  tokenize: FE-TOK (8 pieces), renderer x4</text>
+<polyline points="283,90 283,110" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="414,127 573,127 573,166" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="500" y="120" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">EngineCoreRequest (ZMQ)</text>
+<rect x="452" y="166" width="242" height="46" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="573.0" y="186.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">3  admission: S14 settle, EDF + S11/S13,</text>
+<text x="573.0" y="200.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">S3 hold, cache-aware (64), I-13</text>
+<polyline points="573,212 573,228" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<rect x="452" y="228" width="242" height="46" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="573.0" y="248.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">5-6  prefix-cache hit / host KV restore,</text>
+<text x="573.0" y="262.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">KV + GDN pages of 1088 tokens</text>
+<rect x="444" y="290" width="540" height="290" rx="6" fill="none" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<text x="540" y="410" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000" font-style="italic">loop: every engine step</text>
+<text x="540" y="425" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000" font-style="italic">prefill chunks &lt;= 8192 tok,</text>
+<text x="540" y="440" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000" font-style="italic">then decode rows</text>
+<text x="540" y="455" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000" font-style="italic">of 1+k tokens (k = 1)</text>
+<polyline points="573,274 573,318" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<rect x="452" y="318" width="242" height="46" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="573.0" y="338.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">4  SLO plan_step: budget, order, kappa,</text>
+<text x="573.0" y="352.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">banking, sprint, step cap</text>
+<rect x="730" y="318" width="248" height="32" rx="3" fill="#BADFB1" stroke="#000" stroke-width="1.07"/>
+<text x="854.0" y="338.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">7  EMB-SO: ids D2H, host gather, H2D</text>
+<rect x="730" y="358" width="248" height="32" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="854.0" y="378.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">8  dense GEMM (BF16, stock)</text>
+<rect x="730" y="398" width="248" height="32" rx="3" fill="#BADFB1" stroke="#000" stroke-width="1.07"/>
+<text x="854.0" y="418.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">9  attention x8: SEG-FA2 / PthDecode / LL-DCE</text>
+<rect x="730" y="438" width="248" height="32" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="854.0" y="458.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">10  GDN x24 (FLA kernels; GDN-BV8 inert)</text>
+<rect x="730" y="478" width="248" height="32" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="854.0" y="498.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">11  n-gram verify k=1 (golden n 2-4, rc10 1-6)</text>
+<rect x="730" y="518" width="248" height="32" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="854.0" y="538.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">12  sampling + rejection sampler</text>
+<polyline points="854.0,350 854.0,358" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="854.0,390 854.0,398" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="854.0,430 854.0,438" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="854.0,470 854.0,478" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="854.0,510 854.0,518" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="694,334 730,334" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<rect x="452" y="512" width="242" height="46" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="573.0" y="532.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">update_from_output:</text>
+<text x="573.0" y="546.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">StepModel.observe, first-token times</text>
+<polyline points="730,534 694,534" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="520,512 520,364" fill="none" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3" marker-end="url(#ah)"/>
+<text x="512" y="440" font-size="11" text-anchor="middle" font-weight="normal" fill="#000" transform="rotate(-90 512 440)">observed step time</text>
+<polyline points="626,558 626,615 414,615" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="540" y="608" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">EngineCoreOutputs (ZMQ)</text>
+<rect x="152" y="598" width="262" height="34" rx="3" fill="#BCD3EA" stroke="#000" stroke-width="1.07"/>
+<text x="283.0" y="619.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">13  output handler + API-FLUSH</text>
+<rect x="152" y="642" width="262" height="34" rx="3" fill="#BCD3EA" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<text x="283.0" y="663.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">13b  OPEN-CHUNK (rc10 only): first 7-8 tokens</text>
+<rect x="152" y="686" width="262" height="34" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="283.0" y="707.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">14  detokenize (first step O(prompt))</text>
+<rect x="152" y="730" width="262" height="34" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="283.0" y="751.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">15  SSE chunk (completion generator)</text>
+<polyline points="283,632 283,642" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="283,676 283,686" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="283,720 283,730" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="152,747 130,747" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<rect x="18" y="716" width="112" height="58" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="74.0" y="736.0" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#000">TTFT: first</text>
+<text x="74.0" y="748.8" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#000">non-empty text;</text>
+<text x="74.0" y="761.6" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#000">TPOT: (done-first)/(n-1)</text>
+</svg></figure>
+<p class="caption"><strong>그림 2.</strong> 요청 하나가 거치는 15단계. 열은 실행 위치(Client / API server / EngineCore CPU / GPU)이고, 색은 그림 1의 프로세스 색과 같다. 4, 7-12단계는 engine step마다 반복된다. 단계 번호는 <code>hx/clean-1212:docs/architecture/ARCHITECTURE.md</code> §4를 따른다.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>단계 (프로세스)</th>
+<th>무엇을 하나</th>
+<th>HERMES 요소 / golden 값</th>
+<th>정확성</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>HTTP ingress (API)</td>
+<td><code>/v1/completions</code> stream 요청을 받는다. 서버는 chat template을 다시 적용하지 않는다</td>
+<td><code>VLLM_HTTP_TIMEOUT_KEEP_ALIVE=75</code>: client의 15 s idle timeout보다 길다(<code>server/engine_args.py:63-67</code>). 수정 전에는 60요청 중 1건이 ServerDisconnectedError로 실패했다(SXM4 <code>v105m8-official</code>)</td>
+<td>수치 영향 없음</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Tokenization (API)</td>
+<td>65,536자 이상인 prompt를 pre-token 경계에서 최대 8조각으로 나눠 한 번의 <code>encode_batch</code>로 처리한다. 동시 요청은 renderer 4개가 병렬로 처리한다</td>
+<td>FE-TOK <code>HERMES_FE_TOK=1</code>, <code>MIN_CHARS 65536</code>, <code>PIECES 8</code> (<code>fe_tok.py:fast_tokenize:135</code>)</td>
+<td>IDS: <code>tokenizer(prompt)</code>와 같은 id. CPU에서 공식 prompt 60개, InfiniteBench 206개, fuzz 8,081개 모두 불일치 0</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Admission (EC)</td>
+<td>대기열에서 running으로 옮기고 KV/GDN block을 할당한다</td>
+<td>S14 settle → EDF(+S11/S13) → stock waiting loop[cache-aware reorder(window 64) → S3 hold → <code>allocate_slots</code>(I-13 credit)] (4장)</td>
+<td>SCHED</td>
+</tr>
+<tr>
+<td>4</td>
+<td>SLO controller (EC, 매 step)</td>
+<td>step의 토큰 예산, running 순서, kappa, banking, sprint, step cap을 정한다</td>
+<td><code>slo_controller.py:schedule:1247</code>, <code>plan_step:1053</code> (4장)</td>
+<td>SCHED</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Prefix cache (EC)</td>
+<td>full-attention KV block을 hash로 재사용한다. &quot;align&quot; 모드에서는 block 경계에서 GDN state를 checkpoint한다. host KV tier에서 복원도 한다</td>
+<td>S3가 junction을 step 끝으로 만들고, I-16이 hit page를 pin한다. <code>--kv-offloading-size 32</code></td>
+<td>DEV EXP-079: device에서 제공한 결과 = host에서 복원한 결과. cached prefix는 cold 재계산과 bit-identical이 아니다(chunk grid가 다름, DEV EXP-062)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>KV/GDN 메모리 (EC)</td>
+<td>int8_per_token_head KV(16.25 KiB/token)와 GDN state를 같은 pool에 둔다. page는 1088 토큰</td>
+<td>5장</td>
+<td>GATED (KV 양자화)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>입력 embedding (EC→GPU)</td>
+<td>embedding table은 pinned host에 있다. id를 비동기 D2H로 보내고, C++ host function이 row를 복사한 뒤 H2D로 올린다</td>
+<td>EMBED-CPU <code>copy</code> + EMB-SO (<code>host_embeddings.py:embed_input_ids:175</code>, <code>emb_so.py:Gatherer:88</code>)</td>
+<td>BIT (byte copy)</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Dense GEMM (GPU)</td>
+<td>QKV, gate, o_proj, GDN in/out, MLP, lm_head가 모두 BF16 stock이다</td>
+<td>HERMES 패치 없음. <code>final_layer_rows.py</code>는 꺼져 있다</td>
+<td>stock</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Full attention ×8 (GPU)</td>
+<td>prefill row는 SEG-FA2로 처리한다(int8×scale을 16,384토큰 segment 단위로 BF16 dequant, FA2 varlen, LSE merge). decode row는 PthDecode split-KV, 2토큰 row는 multi-query, 섞인 row는 ragged pseudo-row로 처리한다. 마지막 층(31)은 prefill row 중 마지막 2개만 계산한다(LL-DCE)</td>
+<td>I-14 <code>pth_seg_patch.py:forward:227</code>, <code>_split_forward:394</code></td>
+<td>ORDER (합산 순서만 다름). LL-DCE의 계산된 row는 BIT</td>
+</tr>
+<tr>
+<td>10</td>
+<td>GDN ×24 (GPU)</td>
+<td>vLLM의 FLA chunk kernel(prefill)과 spec decode kernel을 쓴다</td>
+<td>GDN-BV8 설치됨. n-gram이 켜져 있으면 모든 decode row가 spec row가 되어 BV8 커널에 닿지 않는다[inferred]</td>
+<td>BIT (BV8 자체)</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Speculation (GPU)</td>
+<td>요청 자신의 prompt와 출력에서 n-gram을 찾아 1토큰을 제안하고 target이 검증한다</td>
+<td>golden n=2..4, k=1. <strong>rc10 n=1..6, k=1</strong>. controller는 decode row당 1+k=2토큰을 예산에 넣는다(<code>dec_budget:179</code>)</td>
+<td>GATED (greedy 검증; batch 수치 차이)</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Sampling (GPU)</td>
+<td>stock sampler와 rejection sampler</td>
+<td>LL-DCE는 prefill에서 마지막 row만 sample된다는 가정에 의존한다. prompt logprob 요청이 살아 있는 동안 LL-DCE는 멈춘다</td>
+<td>stock</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Output processing (EC→API)</td>
+<td><code>EngineCoreOutputs</code> → ZMQ → <code>output_handler</code></td>
+<td>API-FLUSH: 어떤 요청의 첫 토큰을 실은 batch 앞에서 event loop에 3번 양보한다(<code>api_flush.py:needs_flush:29</code>). <strong>rc10 OPEN-CHUNK</strong>: 7토큰 미만이고 끝나지 않은 동안 RequestOutput을 만들지 않다가, 7-8토큰째(또는 finish 시점)에 모아서 첫 chunk로 보낸다</td>
+<td>IDS (토큰과 텍스트 변경 없음)</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Detokenization (API)</td>
+<td>vLLM <code>FastIncrementalDetokenizer</code>는 prompt 전체로 priming하므로 요청의 첫 step이 O(prompt)다. 120K 토큰에서 dev CPU 22-25 ms, pod 46-52 ms(<code>api_flush.py:6-11</code> 주석)</td>
+<td>golden에는 패치 없음. DETOK-TAIL은 <code>cand/hx-detok-1212</code>에만 있다(9장)</td>
+<td>stock</td>
+</tr>
+<tr>
+<td>15</td>
+<td>SSE streaming (API)</td>
+<td><code>completion_stream_generator</code>가 chunk를 만든다. client는 첫 비어 있지 않은 text에서 TTFT를 기록하고, TPOT = (done − first)/(n − 1)로 계산한다</td>
+<td>rows 14/15: prompt 변경 금지, 더미 토큰 금지</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>rc10에서 달라지는 점</strong></p>
+<ul>
+<li><strong>OPEN-CHUNK</strong> (<code>cand/hx-top8b-1212:src/hermes/engine/initial_chunk.py</code>):
+<ul>
+<li>API 프로세스의 <code>RequestState.make_request_output</code>만 감싼다. engine, scheduler, sampling, stop 처리는 그대로다(docstring :7-13).</li>
+<li>n-gram k=1이면 한 engine step이 최대 2토큰을 더하므로, THRESHOLD=7이면 첫 chunk는 7개 또는 8개 토큰이다.</li>
+<li>근거: Q&amp;A 2026-12-12 17:54 KST(discussion comment 20336450)가 &quot;첫 N(예: 4-8)개 생성 토큰을 하나의 SSE chunk로 보내도 된다, TTFT는 그 chunk까지의 시간&quot;이라고 답했다(compliance row 15a).</li>
+<li>목적은 문서에 없다[inferred]: client의 TPOT 정의상 첫 text 시각이 뒤로 가므로, 짧은 답의 &quot;TPOT 추첨&quot;(11장 위험)과 관련이 있다고 본다.</li>
+</ul>
+</li>
+<li><strong>n-gram n=1..6</strong>: 오프라인 replay(golden T8 run 출력, MODEL)에서 출력이 50토큰을 넘는 답의 forward 수가 6354에서 6074로 줄었다(−4.4%). k=1 기준 토큰/forward는 1.117에서 1.169, 제안 수락률은 11.8%에서 17.0%가 됐다(<code>results/recovery_1212/lookup-t8.json</code>, <code>lookup-longmatch-t8.json</code>의 policy &quot;1&quot; 행을 합산해 이 문서에서 다시 계산). 이 replay의 수락 765건은 q67 실측 accepted 765와 같다. A100 측정은 없다.</li>
+</ul>
+<h2 id="4-slo-controller-상세">4. SLO controller 상세</h2>
+<h3 id="41-한-번의-schedule-호출">4.1 한 번의 <code>schedule()</code> 호출</h3>
+<figure class="fig" id="fig3"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 272" width="100%" role="img" aria-label="Figure 3: the SLO controller inside one schedule() call" font-family="'Times New Roman', Times, 'Liberation Serif', serif" style="max-width:1000px;display:block;margin:0 auto"><title>Figure 3: the SLO controller inside one schedule() call</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#000"/></marker><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#9E9E9E"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern><pattern id="hatchl" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#C8C8C8"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern></defs>
+<text x="10" y="20" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">One Scheduler.schedule() call of golden, outer wrapper to inner (EngineCore process)</text>
+<rect x="10" y="40" width="128" height="70" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="74.0" y="65.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">S14 settle</text>
+<text x="74.0" y="79.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">idle engine and</text>
+<text x="74.0" y="93.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">cold head &gt;= 32K tok</text>
+<rect x="188" y="40" width="142" height="70" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="259.0" y="65.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">EDF reorder</text>
+<text x="259.0" y="79.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">+ S11 shed (Moore-</text>
+<text x="259.0" y="93.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Hodgson), S13 slack 0.03</text>
+<rect x="346" y="34" width="356" height="82" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="524.0" y="58.8" font-size="11" text-anchor="middle" font-weight="bold" fill="#000">plan_step</text>
+<text x="524.0" y="72.2" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">S8 kappa = clamp(projected TTFT ratio, 3, 6); S12 tau_i</text>
+<text x="524.0" y="85.7" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">a_i = tau_i max(n_i-1, 1) - (t_start - f_i); I-12 sprint + guard</text>
+<text x="524.0" y="99.1" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">step cap 1.5 s (S7-A3, S13); I-19 banking, S7-A2 ready-first</text>
+<rect x="726" y="40" width="118" height="70" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="785.0" y="72.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">I-17</text>
+<text x="785.0" y="86.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">sibling step</text>
+<rect x="868" y="40" width="122" height="70" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="929.0" y="65.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">I-13 / I-18</text>
+<text x="929.0" y="79.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">overcommit</text>
+<text x="929.0" y="93.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">pacing</text>
+<polyline points="138,75 188,75" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="330,75 346,75" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="702,75 726,75" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="844,75 868,75" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="162" y="68" font-size="10.5" text-anchor="middle" font-weight="normal" fill="#000">no hold</text>
+<rect x="10" y="170" width="86" height="60" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="53.0" y="197.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">empty step</text>
+<text x="53.0" y="211.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">(budget 0)</text>
+<polyline points="50,110 50,170" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="56" y="146" font-size="10.5" text-anchor="start" font-weight="normal" fill="#000">hold</text>
+<rect x="610" y="166" width="380" height="70" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="800.0" y="191.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">stock vLLM schedule (inside the prefix_defer wrapper):</text>
+<text x="800.0" y="205.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">running first; waiting: cache-aware reorder (64) -&gt; S3 hold</text>
+<text x="800.0" y="219.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">-&gt; allocate_slots (+ I-13 credit)</text>
+<polyline points="929,110 929,166" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<rect x="458" y="176" width="128" height="50" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="522.0" y="198.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">I-16</text>
+<text x="522.0" y="212.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">unpin_due</text>
+<polyline points="610,201 586,201" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<rect x="322" y="176" width="112" height="50" rx="3" fill="#EEF7EB" stroke="#000" stroke-width="1.07"/>
+<text x="378.0" y="198.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">GPU step</text>
+<text x="378.0" y="212.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">(one forward)</text>
+<polyline points="458,201 434,201" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<rect x="120" y="170" width="178" height="60" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="209.0" y="197.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">update_from_output</text>
+<text x="209.0" y="211.2" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">StepModel.observe (S6)</text>
+<polyline points="322,201 298,201" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="209,170 209,142 524,142 524,116" fill="none" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3" marker-end="url(#ah)"/>
+<text x="366" y="136" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">observed step time -&gt; step model (next step)</text>
+<text x="10" y="262" font-size="11" text-anchor="start" font-weight="normal" fill="#000">tinted = HERMES; white = stock vLLM; solid = order of execution inside one call; dashed = control signal to the next step</text>
+</svg></figure>
+<p class="caption"><strong>그림 3.</strong> golden의 <code>Scheduler.schedule</code> wrapper 체인(바깥 → 안)과 피드백. 실선은 한 호출 안의 실행 순서, 점선은 다음 step으로 넘어가는 제어 신호(측정된 step 시간)다. 출처는 <code>SLO_CONTROLLER_DECOMPOSITION.md</code> §1.1-1.2, <code>slo_controller.py:schedule:1247-1371</code>.</p>
+<ul>
+<li><strong>wrapper 순서</strong>: <code>Scheduler.schedule</code>은 SLO wrapper(가장 바깥) → prefix_defer wrapper(stock 호출 후 <code>unpin_due</code>) → stock 순이다. <code>kv_cache_manager.allocate_slots</code>는 첫 <code>schedule()</code>에서 인스턴스 단위로 감싼다(<code>install_overcommit:919</code>).</li>
+<li><strong>async scheduling</strong>: golden은 vLLM의 <code>AsyncScheduler</code>로 동작한다. batch queue가 2라서 step k+1의 <code>schedule()</code>이 step k의 <code>update_from_output()</code>보다 먼저 실행된다. 그래서 controller는 in-flight step을 identity로 맞춘다(<code>ARCHITECTURE.md</code> stage 4).</li>
+<li><strong>매 step 바꾸는 것</strong>:
+<ul>
+<li><code>max_num_scheduled_tokens</code>와 <code>long_prefill_token_threshold</code>. 이 호출에서만 바꾸고 <code>finally</code>에서 복원한다(:1355-1371).</li>
+<li>running 순서: decode 먼저, prefill은 shortest-remaining 순.</li>
+<li>waiting 순서: EDF/S11.</li>
+<li>sibling skip(<code>next_decode_eligible_step</code>).</li>
+<li>빈 step: S14, I-18 idle wait.</li>
+</ul>
+</li>
+<li><strong>오류 처리</strong>: 부분마다 다르다.
+<ul>
+<li><code>plan_step</code>, step shape, <code>update_from_output</code>에서 예외가 나면 <code>st.failed = True</code>가 되어 프로세스가 끝날 때까지 stock 스케줄링으로 돌아간다(:1291, :1311, :1378, :1415).</li>
+<li>settle, EDF, sibling, overcommit pacing의 예외는 그 step에서만 무시한다(<code>ARCHITECTURE.md</code> §5).</li>
+</ul>
+</li>
+</ul>
+<h3 id="42-핵심-수식-s6-s12-s10">4.2 핵심 수식 (S6 + S12 + S10)</h3>
+<p>출처는 <code>slo_controller.py:decode_allowance:1024-1052</code>, <code>ref_ratio:184-188</code>, 모듈 docstring :1-34다.</p>
+<ul>
+<li>요청 i의 TPOT 목표: <code>tau_i = kappa × ref_ratio(c_i) × min(decode_ref(c_i), DEC_CAP_S)</code>
+<ul>
+<li>c_i: 요청 i의 문맥 길이(Mtok)</li>
+<li><code>ref_ratio(c) = clamp((REF_DEC0 + REF_DEC_CTX·c) / (OWN_CAL0 + OWN_CAL_CTX·c), 0.5, 1.5)</code>
+<ul>
+<li>분자는 reference의 TPOT 선: 0.01186 + 0.01986·c s. uncapped BF16 cold baseline을 A100 80GB PCIe에서 2026-12-10에 측정했다(긴 답 10개, 잔차 ≤ 0.5%).</li>
+<li>분모는 같은 pod에서 측정한 우리 batch-1 decode step: 0.01344 + 0.0126·c (주석 :150-157).</li>
+</ul>
+</li>
+<li><code>decode_ref</code>: 온라인으로 측정한 decode-only step의 하위 사분위. fit보다 커지지 않는다(S10, <code>StepModel.decode_ref:271</code>).</li>
+</ul>
+</li>
+<li>이번 step이 써도 되는 시간: <code>a_i = tau_i × max(n_i − 1, 1) − (t_start − f_i)</code>
+<ul>
+<li>n_i: in-flight step까지 포함한 출력 토큰 수</li>
+<li>f_i: 첫 토큰 시각</li>
+<li>모든 step이 <code>min_i a_i</code>를 지키면, client가 계산하는 평균 TPOT <code>(t_last − t_first)/(n−1)</code>은 <strong>어느 토큰에서 EOS가 와도</strong> tau_i 이하로 유지된다(docstring :15-21).</li>
+</ul>
+</li>
+<li>step 예산 = <code>dec_budget(decodes) + p_allow</code>
+<ul>
+<li><code>dec_budget</code> = (1 + k) × decode row 수 = 2 × row 수 (golden k=1)</li>
+<li><code>p_allow</code> = 예측 step 시간이 min a_i에 들어가는 가장 큰 prefill chunk. attention 때문에 chunk 크기에 대해 2차식이다.</li>
+</ul>
+</li>
+<li>step 시간 모델: step 모양(prefill 토큰 수, Σn(start + n/2), decode 수, decode 문맥)에 대한 온라인 ridge 회귀다(<code>StepModel:242</code>). window 400, refit은 8 step마다.</li>
+</ul>
+<h3 id="43-메커니즘별-설명-production-값-생긴-이유">4.3 메커니즘별 설명, production 값, 생긴 이유</h3>
+<p>production 값은 <code>golden/v1.3.5:configs/production/submission.yaml</code>의 <code>hermes.env</code>에서 가져왔다. 증거 라벨은 <code>OPTIMIZATION_INVENTORY.md</code> §1과 같다.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>무엇</th>
+<th>production env (golden)</th>
+<th>생긴 이유 / 막은 실패</th>
+<th>증거</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S6</td>
+<td>SLO controller 본체: 온라인 step 모델, 요청별 평균 TPOT 불변식, decode 우선, cold 문서 EDF(deadline = 도착 + 10 × 예측 단일 prefill)</td>
+<td><code>HERMES_SLO=1</code> (launcher가 export)</td>
+<td>stock vLLM은 cold prefill chunk(8192토큰, 0.5-2 s)를 뒤에 들어온 짧은 요청보다 먼저 스케줄하므로 worst TPOT이 27-72×다</td>
+<td>MODEL <code>a100_sim.py</code>; DEV EXP-008 (TPOT ≤ kappa_eff); SXM4 EXP-057/058 v1.0.2 worst TPOT 143× → 9.0× (빌드 차이가 커서 A/B가 아님)</td>
+</tr>
+<tr>
+<td>S7</td>
+<td>v1.3.0 실패 후의 여유 확보: ready-first(A2), 모든 step에 step cap(A3), sprint guard(A5)</td>
+<td><code>READY_FIRST=1</code>, <code>SPRINT_GUARD=1</code>, <code>TTFT_TARGET=4.0</code> (S8에서는 inert), <code>REF_STEP_RATIO=0.85</code> (S12가 켜져 있으면 inert)</td>
+<td>결함 D3(banking 뒤에서 ready follow-up 대기), D4(decode가 없으면 step 길이 무제한), D6(sprint가 다른 decode의 allowance를 보지 않음)</td>
+<td>forensics §4, §6; DEV EXP-069 FUNCTIONAL</td>
+</tr>
+<tr>
+<td>S7-A3 / S13</td>
+<td>step cap: 어떤 step도 T_MAX_S를 넘겨 계획하지 않는다. chunk는 한 page(1088) 아래로 자르지 않는다</td>
+<td><code>TMAX_S=1.5</code></td>
+<td>D4. 1.0 s일 때 returning books에서 600 중 2-3건을 잃었다</td>
+<td>MODEL <code>results/sim/ctrl_sim/s13_slack_stepcap.txt</code></td>
+</tr>
+<tr>
+<td>S8</td>
+<td>margin parity: <code>kappa = clamp(예상 worst TTFT 비율, 3.0, 6.0)</code></td>
+<td><code>KAPPA=3.0</code>, <code>KAPPA_MAX=6.0</code>, <code>KAPPA_PARITY=1</code></td>
+<td>D1: v1.3.0은 kappa 9.0-9.5를 <strong>자기 step 기준</strong>으로 적용해, pacing이 걸리면 reference TPOT의 10.0-11.7×가 됐다</td>
+<td>DEV EXP-070; MODEL ctrl_sim; rc11 이후 이미지에 포함 (A100, 단독 arm 없음)</td>
+</tr>
+<tr>
+<td>S10</td>
+<td>견고한 decode 기준(decode-only step의 하위 사분위). sprint guard가 다음 step도 센다</td>
+<td><code>DEC_REF_Q=0.25</code>, <code>SPRINT_GUARD_NEXT=1</code></td>
+<td>다음 chunk의 launch 비용이 decode-only step에 얹히는 바람에, 지속적인 prefill 아래에서 fit이 실제 step의 1.4-1.9×로 올라갔다</td>
+<td>MODEL <code>s10_s11_matrix.txt</code>; DEV EXP-066/067</td>
+</tr>
+<tr>
+<td>S11</td>
+<td>과부하 순서(Moore-Hodgson): 아직 bound를 지킬 수 있는 가장 큰 집합을 deadline 순으로 먼저 처리한다. 모든 bound를 지킬 수 있으면 EDF와 같다. 900 s 기다린 문서는 뒤로 미루지 않는다</td>
+<td><code>EDF_FACTOR=10</code>, <code>EDF_SHED=1</code></td>
+<td>재사용 없는 과부하. 0.04/0.05/0.07 req/s에서 300 중 SLO 이내가 298/291/265, S11 없으면 283/265/172</td>
+<td>MODEL (submission.yaml 헤더). A100 22책 무재사용에서는 rc11과 v1.3.0 모두 22/22로 구분되지 않았다</td>
+</tr>
+<tr>
+<td>S12</td>
+<td>reference anchor: TPOT 목표 = kappa × 이 요청 문맥에서의 reference TPOT, TTFT deadline = 1.08 × 자기 cold prefill의 배수</td>
+<td><code>REF_DEC0=0.01186</code>, <code>REF_DEC_CTX=0.01986</code>, <code>OWN_CAL0=0.01344</code>, <code>OWN_CAL_CTX=0.0126</code>, <code>REF_PF_RATIO=1.08</code></td>
+<td>Q&amp;A 12-10: reference는 상한 없는 baseline을 요청마다 혼자 cold로 실행한 값이다</td>
+<td>MODEL burst 180/180 vs 162/180</td>
+</tr>
+<tr>
+<td>S13</td>
+<td>S11의 slack: (1 + slack) × bound를 넘을 때만 늦었다고 판정한다</td>
+<td><code>SHED_SLACK=0.03</code></td>
+<td>slack 0이면 T2 burst가 600 중 588 (한 문서 = 6요청이 15-16×)</td>
+<td>MODEL only</td>
+</tr>
+<tr>
+<td>S14</td>
+<td>burst settle: idle engine의 head가 ≥ 32,768 uncached 토큰인 cold prefill이면, 0.3 s 동안 새 요청이 없을 때까지(최대 2.5 s) 빈 step을 낸다</td>
+<td><code>SETTLE_QUIET_S=0.3</code>, <code>SETTLE_MAX_S=2.5</code>, <code>SETTLE_MIN_TOKENS=32768</code></td>
+<td>rc6 T2: 첫 번째로 보인 요청(book 5, 144.7K 토큰)이 나머지가 tokenize되기 전에 idle engine에서 시작했고, EDF는 시작된 prefill을 재정렬하지 않으므로 book 147이 8.27×가 됐다 (AGENTS.md 12-11 18:40)</td>
+<td>MODEL T2 worst 9.08-9.56× → 7.26-7.57×; A100 rc9 hold 0.445 s 후 &quot;quiet&quot;로 풀림(60 중 4건만 보인 상태), worst TTFT 8.294×</td>
+</tr>
+<tr>
+<td>I-12</td>
+<td>whole-answer sprint: max_tokens ≤ 128인 요청은 128토큰 또는 2.5 s까지 단독으로 decode한다</td>
+<td><code>SPRINT=128</code>, <code>SPRINT_T=2.5</code></td>
+<td><code>w03-next-i18-1</code>의 짧은 답 TPOT 12×</td>
+<td>A100 N10</td>
+</tr>
+<tr>
+<td>I-13</td>
+<td>overcommit admission: 지금 남은 block에 더해, 끝나는 decode가 반환할 block까지 믿고 문서를 받는다. prefill은 남은 block에 맞춰 pace한다</td>
+<td><code>OVERCOMMIT=1</code> (<code>OC_RESERVE</code> 2 기본값)</td>
+<td>whole-ISL admission이 너무 보수적이었다</td>
+<td>A100 N10 단독 arm: off 0.2477 vs on 0.2531</td>
+</tr>
+<tr>
+<td>I-16</td>
+<td>junction pin: hold가 풀린 요청이 스케줄될 때까지 hit page를 참조로 붙잡는다(pool의 15%, 30 s 상한)</td>
+<td><code>HERMES_PREFIX_PIN=1</code></td>
+<td>v1.2.2의 18.65× sibling stall</td>
+<td>A100 N10 (I-17과 함께)</td>
+</tr>
+<tr>
+<td>I-17</td>
+<td>sibling reserve / sibling step</td>
+<td><code>SIB_RESERVE=1</code></td>
+<td>위와 같음</td>
+<td>A100 N10: worst TPOT 12.05× → 4.99×</td>
+</tr>
+<tr>
+<td>I-18</td>
+<td>decode가 없을 때도 남은 block에 맞춰 prefill을 pace한다(자기 preemption 없음)</td>
+<td><code>OC_PACE_IDLE=1</code></td>
+<td>v1.2.2: 재계산 토큰 171,058</td>
+<td>A100 N10: I-18이 있는 모든 arm에서 재계산 0</td>
+</tr>
+<tr>
+<td>I-19</td>
+<td>full-chunk banking: allowance가 full chunk의 90%를 덮을 때까지 decode-only step을 돌고, 그다음 full step을 한 번 낸다</td>
+<td><code>BANK=1</code> (<code>BANK_FRAC</code> 0.9, <code>BANK_MAX_STEPS</code> 32 기본값)</td>
+<td>mixed step의 고정비</td>
+<td>A100 N10 단독 A/B: mixed step 713 → 152, makespan 259.2 → 236.3 s</td>
+</tr>
+<tr>
+<td>S3</td>
+<td>prefix-family hold: owner가 공유 prefix를 아직 prefill 중이면 새 요청을 기다리게 하고, owner의 chunk를 junction에서 끊어 GDN state를 남긴다</td>
+<td><code>HERMES_PREFIX_DEFER=1</code> (min 2 blocks, max hold 600 s)</td>
+<td>hybrid 모델은 hit 끝에 GDN state가 필요하다. 없으면 host fetch나 전체 재prefill이 된다</td>
+<td>DEV EXP-002/003: prefill 510,209 → 152,257 토큰</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>golden에서 꺼진 것</strong>: S5 ready reserve(S6에 흡수됨), S9 late binding(<code>DEFER_S=0</code>), I-15 KV-pressure kappa(&quot;worse, discarded&quot;, 12-09), EASY backfill, <code>KAPPA_EMERG</code>, <code>REF_ABS</code>. 출처는 <code>OPTIMIZATION_INVENTORY.md</code> §1, §8.</p>
+<h2 id="5-메모리-아키텍처">5. 메모리 아키텍처</h2>
+<figure class="fig" id="fig4"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 214" width="100%" role="img" aria-label="Figure 4: GPU memory of golden under the 24 GiB cap" font-family="'Times New Roman', Times, 'Liberation Serif', serif" style="max-width:1000px;display:block;margin:0 auto"><title>Figure 4: GPU memory of golden under the 24 GiB cap</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#000"/></marker><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#9E9E9E"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern><pattern id="hatchl" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#C8C8C8"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern></defs>
+<rect x="70" y="30" width="890" height="112" rx="0" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<rect x="70.0" y="68" width="25.6" height="32" fill="url(#hatch)" stroke="#000" stroke-width="1.07"/>
+<rect x="95.6" y="68" width="17.8" height="32" fill="url(#hatchl)" stroke="#000" stroke-width="1.07"/>
+<rect x="113.4" y="68" width="516.2" height="32" fill="#7FB77E" stroke="#000" stroke-width="1.07"/>
+<rect x="629.6" y="68" width="4.8" height="32" fill="#9E9E9E" stroke="#000" stroke-width="1.07"/>
+<rect x="634.4" y="68" width="37.7" height="32" fill="#C3E3BA" stroke="#000" stroke-width="1.07"/>
+<rect x="672.1" y="68" width="5.8" height="32" fill="#8CC8BC" stroke="#000" stroke-width="1.07"/>
+<rect x="677.9" y="68" width="157.8" height="32" fill="#D9AE3C" stroke="#000" stroke-width="1.07"/>
+<rect x="835.7" y="68" width="13.4" height="32" fill="url(#hatchl)" stroke="#000" stroke-width="1.07"/>
+<text x="371.5388461538462" y="89" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#000">weights 15.08</text>
+<text x="756.8061538461541" y="89" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#000">KV + GDN 4.61</text>
+<polyline points="82.81942307692307,68 84.81942307692307,54" fill="none" stroke="#000" stroke-width="1.07"/>
+<text x="84.81942307692307" y="50" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">driver reserved 0.749</text>
+<polyline points="104.53884615384615,100 108.53884615384615,114" fill="none" stroke="#000" stroke-width="1.07"/>
+<text x="108.53884615384615" y="126" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">CUDA context 0.52</text>
+<polyline points="632.0350000000001,68 602.0350000000001,54" fill="none" stroke="#000" stroke-width="1.07"/>
+<text x="602.0350000000001" y="50" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">non-torch 0.14</text>
+<polyline points="653.258076923077,100 647.258076923077,114" fill="none" stroke="#000" stroke-width="1.07"/>
+<text x="647.258076923077" y="126" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">transient act. 1.10</text>
+<polyline points="674.9946153846156,68 704.9946153846156,54" fill="none" stroke="#000" stroke-width="1.07"/>
+<text x="704.9946153846156" y="50" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">graphs 0.17</text>
+<polyline points="842.3830769230772,100 814.3830769230772,114" fill="none" stroke="#000" stroke-width="1.07"/>
+<text x="814.3830769230772" y="126" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">unattributed 0.39</text>
+<line x1="891.5" y1="30" x2="891.5" y2="142" stroke="#C62828" stroke-width="2"/>
+<text x="895.5384615384617" y="46" font-size="12" text-anchor="start" font-weight="bold" fill="#C62828">24 GiB cap</text>
+<line x1="874.4" y1="38" x2="874.4" y2="142" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<text x="846.2292307692308" y="60" font-size="11" text-anchor="end" font-weight="normal" fill="#000">own peak 22.764</text>
+<polyline points="849.2292307692308,64 849.2292307692308,68" fill="none" stroke="#000" stroke-width="1.07"/>
+<line x1="70.0" y1="142" x2="70.0" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="70.0" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">0</text>
+<line x1="138.5" y1="142" x2="138.5" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="138.46153846153845" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">2</text>
+<line x1="206.9" y1="142" x2="206.9" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="206.92307692307693" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">4</text>
+<line x1="275.4" y1="142" x2="275.4" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="275.3846153846154" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">6</text>
+<line x1="343.8" y1="142" x2="343.8" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="343.84615384615387" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">8</text>
+<line x1="412.3" y1="142" x2="412.3" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="412.3076923076923" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">10</text>
+<line x1="480.8" y1="142" x2="480.8" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="480.76923076923083" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">12</text>
+<line x1="549.2" y1="142" x2="549.2" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="549.2307692307693" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">14</text>
+<line x1="617.7" y1="142" x2="617.7" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="617.6923076923077" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">16</text>
+<line x1="686.2" y1="142" x2="686.2" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="686.1538461538462" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">18</text>
+<line x1="754.6" y1="142" x2="754.6" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="754.6153846153846" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">20</text>
+<line x1="823.1" y1="142" x2="823.1" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="823.0769230769231" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">22</text>
+<line x1="891.5" y1="142" x2="891.5" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="891.5384615384617" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">24</text>
+<line x1="960.0" y1="142" x2="960.0" y2="147" stroke="#000" stroke-width="1.07"/>
+<text x="960.0000000000001" y="161" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">26</text>
+<text x="515.0" y="182" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#000">GPU memory at golden start-up (GiB)</text>
+<line x1="300" y1="200" x2="326" y2="200" stroke="#C62828" stroke-width="2"/>
+<text x="332" y="204" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">24 GiB official cap</text>
+<line x1="470" y1="200" x2="496" y2="200" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<text x="502" y="204" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">23.5 GiB internal gate</text>
+<rect x="650" y="194" width="22" height="12" fill="url(#hatchl)" stroke="#000" stroke-width="1.07"/>
+<text x="678" y="204" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">not attributed to a component</text>
+</svg></figure>
+<p class="caption"><strong>그림 4.</strong> golden이 시작했을 때 GPU 메모리 구성. 출처는 <code>cand/hx-top8b-1212:profiling/memory/memory_ledger.csv</code>이며, 원 자료는 <code>results/a100pod/20261211-rc9-holdout/release-no-reuse/server.log</code>이고 MEASURED (A100-80GB-PCIe)다. &quot;unattributed&quot;(ASCII 판의 &quot;?&quot;)는 귀속되지 않은 0.39 GiB(MODEL: 측정 peak − 귀속 합)다. 빨간 선이 24 GiB 상한, 점선이 내부 gate 23.5 GiB다.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>구성요소</th>
+<th style="text-align:right">GiB</th>
+<th>위치</th>
+<th>출처</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>driver reserved (NVML total − CUDA total)</td>
+<td style="text-align:right">0.749</td>
+<td>GPU, 24 GiB 상한에 포함</td>
+<td>ledger; T8 server.log:3 <code>driver_reserved_GiB</code> 0.749</td>
+</tr>
+<tr>
+<td>CUDA context + 이전부터 있던 사용량</td>
+<td style="text-align:right">0.52</td>
+<td>GPU</td>
+<td>ledger</td>
+</tr>
+<tr>
+<td>weight (decoder + lm_head, embedding 제외)</td>
+<td style="text-align:right">15.08</td>
+<td>GPU</td>
+<td>&quot;Model loading took 15.08 GiB&quot;</td>
+</tr>
+<tr>
+<td>embedding table 248,320 × 4096 BF16</td>
+<td style="text-align:right">1.89</td>
+<td><strong>pinned host</strong> (GPU 0)</td>
+<td>ledger; <code>host_embeddings.py:load_weights:141-158</code></td>
+</tr>
+<tr>
+<td>non-torch (로드 후)</td>
+<td style="text-align:right">0.14</td>
+<td>GPU</td>
+<td>ledger</td>
+</tr>
+<tr>
+<td>transient activation 유지분 (pth_seg / SEG-FA2 scratch 포함)</td>
+<td style="text-align:right">1.10</td>
+<td>GPU</td>
+<td>&quot;1.1 GiB kept for transient activations&quot;</td>
+</tr>
+<tr>
+<td>CUDA graph pool (sizes 1-64)</td>
+<td style="text-align:right">0.17</td>
+<td>GPU</td>
+<td>&quot;Graph capturing … took 0.17 GiB&quot;</td>
+</tr>
+<tr>
+<td>KV + GDN state pool</td>
+<td style="text-align:right">4.61</td>
+<td>GPU</td>
+<td>&quot;Extended KV cache to 273 blocks (4.61 GiB)&quot;</td>
+</tr>
+<tr>
+<td>귀속 합 / 측정 own peak</td>
+<td style="text-align:right">22.37 / 22.764</td>
+<td></td>
+<td>ledger (MODEL 합 / MEASURED peak)</td>
+</tr>
+<tr>
+<td>상한까지 남은 공간</td>
+<td style="text-align:right">1.236</td>
+<td></td>
+<td>ledger (MODEL: 24 − 22.764)</td>
+</tr>
+<tr>
+<td>host KV tier</td>
+<td style="text-align:right">32</td>
+<td><strong>pinned host</strong>, private tensor</td>
+<td><code>memory_patches.py:_patch_hostkv_private:81</code>, server.log:4</td>
+</tr>
+<tr>
+<td>EMB-SO staging (4 slot × 8192 × 4096 BF16)</td>
+<td style="text-align:right">0.25 (필요하면 두 배로)</td>
+<td>pinned host</td>
+<td><code>ARCHITECTURE.md</code> §3.5 [computed]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>KV 형식과 page</strong></p>
+<ul>
+<li><code>int8_per_token_head</code>: int8 값에 토큰·KV head마다 fp32 scale 하나를 붙인다.
+<ul>
+<li>토큰당 8층 × 2(K, V) × 4 head × 256 × 1 B = 16,384 B, 여기에 scale 8 × 2 × 4 × 4 B = 256 B → <strong>16,640 B = 16.25 KiB/token</strong> [computed, <code>budget.py</code>]. 주석 <code>pth_seg_patch.py:5</code>와 일치한다.</li>
+<li>BF16 KV(32 KiB/token)의 정확히 절반에 가깝다.</li>
+</ul>
+</li>
+<li>이 형식을 고른 이유(SXM4 측정): FP8 per-tensor KV는 경계선에 있는 객관식 답을 뒤집었다. int8 per-token-head는 유지했다(W03 평균 1.002, 최소 0.95. <code>pth_seg_patch.py:3-7</code> 주석, <code>OPTIMIZATION_INVENTORY.md</code> I-14 행).</li>
+<li><strong>hybrid page</strong>: vLLM은 attention page가 mamba page 이상이 되도록 attention block을 <strong>1088 토큰</strong>으로 정한다. mamba page는 <strong>4.64% padding</strong>해서 두 page 크기를 같게 맞춘다(같은 server.log:122-123은 prewarm child, :246-247은 실제 서버). 이 1088토큰 page가 S7 step cap의 하한(<code>TMAX_FLOOR=1088</code>)이 되고, S3 junction의 단위가 된다.</li>
+<li><strong>GDN state</strong>: 요청당 24층 × 32 head × 128 × 128 × fp32 = 48.0 MiB recurrent + 1.125 MiB conv = <strong>49.1 MiB</strong> [computed, <code>budget.py:gdn_state_bytes</code>]. KV와 같은 pool의 Mamba group에 들어간다.</li>
+<li><code>max_num_seqs: 16</code>과 graph size ≤ 64는 speculation을 쓸 때 262K KV가 들어가도록 고른 값이다. 64 seqs에서는 3.95 / 4.32 GiB라 들어가지 않았다(<code>OPTIMIZATION_INVENTORY.md</code> SPEC-NGRAM 행, <code>break_local_optimum.md</code>).</li>
+</ul>
+<p><strong>pool 크기는 이렇게 정해진다</strong> (golden T8 run, <code>results/a100pod/20261212-prefill-micro/base-nr-trace/server.log</code>)</p>
+<ol>
+<li>launcher가 budget 21.55 GiB에서 util 0.271을 정한다. vLLM에 요청되는 양은 0.271 × 79.25 = 21.48 GiB다(:3, :263).</li>
+<li>profile 단계: 21.48 − 15.22(weight + non-torch) − 0.75(activation peak) = <strong>5.51 GiB</strong> &quot;Available KV cache memory&quot;(:249). 같은 줄의 &quot;0.17 GiB for CUDAGraph&quot;와 &quot;Current kv cache memory in use is 5.51 GiB&quot;는 :263에 있다.</li>
+<li>warm-up 뒤 extensible KV cache: &quot;1.1 GiB kept for transient activations … 273 KV cache blocks (4.6 GiB) fit within the requested 21.48 GiB&quot;(:265). 이어서 &quot;GPU KV cache size: <strong>286,261 tokens</strong>, Maximum concurrency for 262,144 tokens per request: <strong>1.09x</strong>&quot;(:266)와 &quot;Extended KV cache to 273 blocks (4.61 GiB)&quot;(:270)가 나온다.</li>
+<li>따라서 실제 pool은 <strong>273 block = 4.61 GiB = 286,261 토큰</strong>이다. 262,144토큰 요청 하나의 1.09배이고, 긴 요청 두 개가 겨우 들어간다(PC §4).</li>
+</ol>
+<blockquote class="note">
+<p><strong>출처 불일치 1</strong>: 작업 지시는 &quot;KV pool 5.51 GiB = 286,261 tokens&quot;라고 적었다. 로그에서 5.51 GiB는 profile 시점의 &quot;Available KV cache memory&quot;(:249)다. 286,261 토큰은 warm-up 후 273 block = 4.61 GiB(:266, :270)에 해당한다. 이 문서는 후자를 pool 크기로 쓴다. <code>bubble_inventory.md</code> §2는 이전 run(rc11 trace)의 pool을 290,799 토큰으로 적는다.</p>
+</blockquote>
+<p><strong>host 쪽</strong></p>
+<ul>
+<li>embedding table: CPU에서 lookup을 할 수 있는 것은 Q&amp;A 12-10 item 5가 허가했기 때문이다.</li>
+<li>host KV tier: vLLM native <code>OffloadingConnector</code>에 HERMES 패치를 더해 <code>/dev/shm</code> mmap 대신 private pinned tensor를 쓴다(docker 기본 shm은 64 MiB).</li>
+<li>재사용 없는 T8에서는 GPU→CPU로 46.8 GB가 저장되고, CPU→GPU 복원은 0이었다(<code>results/a100pod/20261212-dec-ab/ledger.tsv</code>, <code>golden-t8-kv</code> 줄).</li>
+<li>returning books(rc11)에서는 host tier가 prompt 토큰 7.190M 중 4.652M을 제공했고, 79.5 GB를 3.3 s에 복원했다(MEASURED, <code>OPTIMIZATION_INVENTORY.md</code> HOST-KV 행).</li>
+</ul>
+<p><strong>24 GiB 상한은 계획일 뿐 강제되지 않는다</strong></p>
+<ul>
+<li><code>gpu_memory_utilization</code>은 vLLM 자신의 accounting만 묶는다. DEVICE-CAP guard(<code>memory_patches.py:_patch_device_cap_torch_limit:29</code>)는 golden에서 꺼져 있다.</li>
+<li>과거 SXM4 run에서 device-used가 24.18 GiB까지 간 기록이 있다(EXP-060).</li>
+<li>golden은 margin 1.7 GiB에 의존한다. A100 rc9 run의 own peak는 ≤ 22.764 GiB였다.</li>
+<li>RunPod host가 잠깐 더하는 외부 메모리(foreign blip)는 0.41 GiB다(PC §4: own peak 22.76 GiB + provider blip 0.41 GiB를 24 GiB 아래로 유지).</li>
+</ul>
+<h2 id="6-커널과-패치-목록-정확성">6. 커널과 패치 목록 (정확성)</h2>
+<p>정확성 등급은 <code>OPTIMIZATION_INVENTORY.md</code>의 정의를 따른다.</p>
+<ul>
+<li><strong>BIT</strong>: 비트 동일, 테스트로 확인</li>
+<li><strong>IDS</strong>: 같은 토큰 id / 텍스트</li>
+<li><strong>SCHED</strong>: 스케줄링만 바뀜</li>
+<li><strong>ORDER</strong>: 같은 값, 다른 합산 순서</li>
+<li><strong>GATED</strong>: 수치가 바뀌어 정확도 gate가 판정</li>
+</ul>
+<h3 id="61-golden에-들어-있는-것">6.1 golden에 들어 있는 것</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>커널 / 패치</th>
+<th>코드 (golden)</th>
+<th>쓰이는 때</th>
+<th>정확성</th>
+<th>테스트 / 확인</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SEG-FA2 prefill (gather-dequant → FA2 varlen → LSE merge, short chunk KV packing 2048)</td>
+<td><code>kernels/seg_fa2.py:SegFA2:144</code>, <code>gather_dequant:69</code>, <code>_merge_kernel:97</code></td>
+<td>I-14 prefill row</td>
+<td>ORDER. packing은 LSE로 정확. merge kernel의 warp race(A100에서 비결정적)는 <code>tl.debug_barrier()</code>로 고쳤다(<code>seg_fa2.py:118</code>, commit 8f2e6e4, golden 포함)</td>
+<td><code>tests/correctness/test_pth_seg.py</code>, <code>test_seg_fa2_pack.py</code>, <code>test_kernel_warm.py</code>. 시작 시 stock <code>unified_attention</code>과 rel-L2 &lt; 0.02 대조</td>
+</tr>
+<tr>
+<td>PthDecode split-KV decode</td>
+<td><code>kernels/pth_decode.py:_pth_decode_split:23</code>, merge <code>:229</code>, <code>PthDecode:258</code> (splits = [8, 256] 범위의 2의 거듭제곱 중 SM 수 기준 8 wave가 되는 가장 작은 값)</td>
+<td><code>max_query_len == 1</code> (full graph 포함)</td>
+<td>ORDER (scale을 score/확률에 접어 넣음, LSE merge)</td>
+<td><code>test_pth_decode.py</code> (CUDA graph replay 포함). SXM4: stock decode 24 ms vs 16 ms (FP8, 100K+, 주석 <code>pth_decode.py:4-6</code>)</td>
+</tr>
+<tr>
+<td>PthDecode.mq (multi-query)</td>
+<td><code>_pth_decode_split_mq:138</code></td>
+<td>모든 row가 정확히 2토큰(n-gram 검증)</td>
+<td>ORDER</td>
+<td>DEV EXP-081 (3토큰 비용이 1토큰의 0.98-1.07×); A100 한 층 micro 1.06-1.11×</td>
+</tr>
+<tr>
+<td>ragged decode (pseudo-row)</td>
+<td><code>pth_seg_patch.py:_ragged_decode:353</code>, <code>ragged_rows:78</code>, <code>spec_pseudo_rows:66</code></td>
+<td>1/2토큰 row가 섞인 step (capture 밖)</td>
+<td>ORDER</td>
+<td><code>tests/unit/test_ragged_rows.py</code>, <code>test_spec_pseudo_rows.py</code>. failure 10(spec row의 잘못된 길이)의 보호 장치</td>
+</tr>
+<tr>
+<td>LL-DCE (I-14 경로)</td>
+<td><code>pth_seg_patch.py:457-462</code>, <code>last_layer_dce.py</code></td>
+<td>마지막 층(31)의 prefill row 중 마지막 2개만 계산. 나머지는 0으로 채운다</td>
+<td>BIT (계산되는 row, FA2 경로 ≥ 2 row). prompt logprob 요청이 있으면 멈춘다</td>
+<td><code>test_last_layer_dce.py</code>는 SEG-FA2/FlashInfer 경로만 검사한다. <strong>I-14 row cut을 직접 검사하는 테스트는 없다</strong>(<code>OPTIMIZATION_INVENTORY.md</code>)</td>
+</tr>
+<tr>
+<td>kernel warm-up</td>
+<td><code>engine/kernel_warm.py:run:101</code></td>
+<td>시작 시. GDN norm 변형, SEG-FA2 4가지 chunk 길이, PthDecode n = 1..64 형태를 컴파일하고 대조</td>
+<td>수치 영향 없음</td>
+<td><code>test_kernel_warm.py</code>. rc9: 7 run에서 runtime compile 0</td>
+</tr>
+<tr>
+<td>GDN-BV8</td>
+<td><code>engine/gdn_bv8.py:install:46</code> (vLLM PR #68576 backport)</td>
+<td>SM80 + fp32 state의 packed non-spec decode</td>
+<td>BIT</td>
+<td><code>test_gdn_bv8.py</code> DEV 6/6. <strong>n-gram을 쓰면 kernel에 닿지 않음</strong>[inferred, vLLM 0.34 소스: speculative config가 있으면 모든 decode row가 spec row]</td>
+</tr>
+<tr>
+<td>EMB-SO</td>
+<td><code>engine/emb_so.py:Gatherer:88</code>, <code>csrc/emb_gather.cpp</code></td>
+<td>매 step 입력 embedding</td>
+<td>BIT (byte copy)</td>
+<td><code>test_emb_so.py</code> DEV 21/21. 12-10 A100 28 run에서는 <strong>비활성</strong>(pip install에 csrc가 빠짐). rc9 run에서는 활성 41/41</td>
+</tr>
+<tr>
+<td>FE-TOK</td>
+<td><code>engine/fe_tok.py</code></td>
+<td>65,536자 이상 prompt</td>
+<td>IDS</td>
+<td>CPU 불일치 0 (row 13f). dev CPU에서 <code>encode_batch</code> 8조각 22.8 ms vs <code>tokenizer()</code> 105 ms</td>
+</tr>
+<tr>
+<td>API-FLUSH</td>
+<td><code>engine/api_flush.py</code></td>
+<td>첫 토큰을 실은 batch</td>
+<td>IDS</td>
+<td><code>tests/unit/test_api_flush.py</code>. <strong>A100 7 run에서 0회 발동</strong> (CPU harness에서만 효과 증명)</td>
+</tr>
+<tr>
+<td>int8_per_token_head KV 쓰기</td>
+<td>vLLM stock <code>do_kv_cache_update</code> (HERMES 패치 없음)</td>
+<td>모든 step</td>
+<td>GATED (양자화, row 5)</td>
+<td>정확도 gate</td>
+</tr>
+<tr>
+<td>n-gram speculation</td>
+<td>vLLM <code>NgramGPUSpeculator</code></td>
+<td>decode</td>
+<td>GATED (greedy 검증; batch 수치)</td>
+<td>A100 진단: 짧은 출력 10/10 같음, 요약 하나 990 → 1,056 토큰. DEV EXP-077 16/19 같음</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="62-rc10이-더하는-것">6.2 rc10이 더하는 것</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>패치</th>
+<th>코드</th>
+<th>정확성</th>
+<th>테스트</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OPEN-CHUNK</td>
+<td><code>cand/hx-top8b-1212:src/hermes/engine/initial_chunk.py</code></td>
+<td>IDS (모든 토큰과 텍스트가 정확히 한 번, finish는 즉시 flush)</td>
+<td><code>tests/correctness/test_opening_chunk.py</code> (실제 vLLM <code>RequestState</code>, CPU). <code>feature_check.py</code>에 <code>initial_chunk: installed</code> 정규식 추가. A100: T8, public에서 ACTIVE, 짧은 답 TPOT 0.17–1.05× (12.4)</td>
+</tr>
+<tr>
+<td>n-gram n=1..6</td>
+<td>config만</td>
+<td>GATED</td>
+<td>오프라인 replay MODEL만</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="63-릴리스에-없는-커널-연구-모두-기본값-off-결과는-93절">6.3 릴리스에 없는 커널 연구 (모두 기본값 off. 결과는 9.3절)</h3>
+<p>HX-PV2, KSQ, PPG, lazy rescale(prefill attention), CONV / page-scalar / tiled merge(decode attention), GDN-TRIL, fused gate_up+SiLU, K3(KV eviction), KVX(CPU exact attention), SPA(sparse prefill, GRAY), MTP-W(RULE_UNCERTAIN), <code>final_layer_rows</code>, GDN FlashInfer SM80.</p>
+<h2 id="7-compliance-매핑">7. Compliance 매핑</h2>
+<ul>
+<li>출처: 최신 matrix인 <code>cand/hx-top8b-1212:docs/compliance_matrix.md</code>. trunk의 8776f5a 수정과 row 15a가 반영돼 있다.</li>
+<li>열 설명: &quot;golden&quot; / &quot;rc10&quot;은 production config에서 켜져 있는지 여부다.</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>기능</th>
+<th>Row</th>
+<th>상태</th>
+<th>golden</th>
+<th>rc10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BF16 weight 그대로 / 양자화·가지치기 금지</td>
+<td>1 / 2</td>
+<td>REQUIRED / PROHIBITED</td>
+<td>준수</td>
+<td>준수</td>
+</tr>
+<tr>
+<td>별도 draft 모델</td>
+<td>3</td>
+<td>PROHIBITED</td>
+<td>없음</td>
+<td>없음</td>
+</tr>
+<tr>
+<td>native MTP head</td>
+<td>4</td>
+<td>ALLOWED*</td>
+<td>off</td>
+<td>off</td>
+</tr>
+<tr>
+<td>n-gram / prompt lookup</td>
+<td>4b</td>
+<td>ALLOWED*</td>
+<td><strong>on</strong> (k=1, n 2-4)</td>
+<td><strong>on</strong> (k=1, n 1-6)</td>
+</tr>
+<tr>
+<td>MTP-W (window draft + draft vocab 98,304)</td>
+<td>4c</td>
+<td><strong>RULE_UNCERTAIN</strong></td>
+<td>off (코드 있음)</td>
+<td>off</td>
+</tr>
+<tr>
+<td>KV 양자화 (int8_per_token_head)</td>
+<td>5</td>
+<td>ALLOWED*</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td>K3 KV eviction / KVX</td>
+<td>5a / 5b</td>
+<td>ALLOWED* / ALLOWED</td>
+<td>off</td>
+<td>off</td>
+</tr>
+<tr>
+<td>prefix caching (GDN checkpoint 포함)</td>
+<td>6</td>
+<td>ALLOWED</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td>KV / state CPU offload (host KV tier)</td>
+<td>7</td>
+<td>ALLOWED</td>
+<td>on (32 GiB 계획)</td>
+<td>on</td>
+</tr>
+<tr>
+<td>embedding CPU offload (copy) + EMB-SO</td>
+<td>8, 13g</td>
+<td>ALLOWED</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td>zero-copy UVA</td>
+<td>9</td>
+<td>UNCLEAR</td>
+<td>off (dev 전용)</td>
+<td>off</td>
+</tr>
+<tr>
+<td>UVM / managed memory</td>
+<td>10</td>
+<td>PROHIBITED</td>
+<td>없음</td>
+<td>없음</td>
+</tr>
+<tr>
+<td>peak ≤ 24 GiB</td>
+<td>11</td>
+<td>REQUIRED</td>
+<td>margin 1.7 GiB</td>
+<td>같음</td>
+</tr>
+<tr>
+<td>chunked prefill / admission</td>
+<td>12</td>
+<td>ALLOWED</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td>I-16, I-17, I-18, I-19, sprint</td>
+<td>12a</td>
+<td>ALLOWED</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td>S7</td>
+<td>12b</td>
+<td>ALLOWED</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td>S8 / S9</td>
+<td>12c</td>
+<td>ALLOWED</td>
+<td>S8 on, S9 off</td>
+<td>같음</td>
+</tr>
+<tr>
+<td>S10 / S11</td>
+<td>12d</td>
+<td>ALLOWED</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td>S12</td>
+<td>12e</td>
+<td>ALLOWED</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td>S13</td>
+<td>12f</td>
+<td>ALLOWED</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td>DETOK-TAIL</td>
+<td>12g (row는 <code>cand/hx-detok-1212</code>에만 있음)</td>
+<td>ALLOWED*</td>
+<td>off</td>
+<td>off</td>
+</tr>
+<tr>
+<td>S14 burst settle</td>
+<td>12h (12-12 추가)</td>
+<td>ALLOWED</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td>API-FLUSH</td>
+<td>12i (12-12 추가)</td>
+<td>ALLOWED</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td>custom kernel 일반</td>
+<td>13</td>
+<td>ALLOWED*</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SEG-FA2 FP8 backend</td>
+<td>13a</td>
+<td>ALLOWED*</td>
+<td>backend off (커널은 I-14가 사용)</td>
+<td>같음</td>
+</tr>
+<tr>
+<td>SPA sparse prefill</td>
+<td>13b, 23</td>
+<td>UNCLEAR (GRAY) / 공식 후보 제외</td>
+<td>off (guard)</td>
+<td>off</td>
+</tr>
+<tr>
+<td>LL-DCE</td>
+<td>13c</td>
+<td>ALLOWED</td>
+<td>on (I-14 경로)</td>
+<td>on</td>
+</tr>
+<tr>
+<td>I-14 커널</td>
+<td>13d</td>
+<td>ALLOWED*</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td>JIT prewarm</td>
+<td>13e</td>
+<td>ALLOWED</td>
+<td>on (profile)</td>
+<td>on</td>
+</tr>
+<tr>
+<td>FE-TOK</td>
+<td>13f</td>
+<td>ALLOWED</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td>GDN-BV8</td>
+<td>13h</td>
+<td>ALLOWED</td>
+<td>on (설치; kernel 미도달[inferred])</td>
+<td>같음</td>
+</tr>
+<tr>
+<td>prompt / max_tokens 변경</td>
+<td>14</td>
+<td>PROHIBITED</td>
+<td>없음</td>
+<td>없음</td>
+</tr>
+<tr>
+<td>더미 토큰 / 가짜 timing</td>
+<td>15</td>
+<td>PROHIBITED</td>
+<td>없음</td>
+<td>없음</td>
+</tr>
+<tr>
+<td>OPEN-CHUNK</td>
+<td>15a</td>
+<td>ALLOWED (Q&amp;A 12-12)</td>
+<td><strong>없음</strong></td>
+<td><strong>on</strong> (7토큰)</td>
+</tr>
+<tr>
+<td>응답 캐시, 이미지 안 KV, 다중 GPU, 재시도로 숨기기, 이미지 안 모델·자격증명, 평가 데이터로 튜닝</td>
+<td>16-20</td>
+<td>PROHIBITED</td>
+<td>없음</td>
+<td>없음</td>
+</tr>
+<tr>
+<td>관측 도구 (step trace, profiler)</td>
+<td>21</td>
+<td>ALLOWED (진단)</td>
+<td>off</td>
+<td>off</td>
+</tr>
+<tr>
+<td>calibration 파일</td>
+<td>22</td>
+<td>ALLOWED</td>
+<td>없음 (scale은 런타임 계산)</td>
+<td>없음</td>
+</tr>
+<tr>
+<td>SLO reference = uncapped cold baseline</td>
+<td>24</td>
+<td>REQUIRED</td>
+<td>모든 gate에서 사용</td>
+<td>같음</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote class="note">
+<p><strong>출처 불일치 2</strong>: 메인 repo(<code>research/hx-final-1211</code>)의 <code>docs/compliance_matrix.md</code> row 4b는 아직 prompt lookup을 &quot;<strong>off in production</strong>&quot;이라고 적고 있다. golden은 n-gram을 켠다. trunk와 top8b가 12-12에 고쳤다. 메인 repo에는 row 12h, 12i, 15a가 없다. trunk의 row 12i는 &quot;DETOK-TAIL (row 12g, candidate rc3)&quot;을 참조하는데, row 12g는 <code>cand/hx-detok-1212</code>에만 있다. 전용 row가 없는 기능도 있다: HTTP keep-alive, kernel warm-up, cache-aware admission, expandable segments(<code>OPTIMIZATION_INVENTORY.md</code> §6 item 2).</p>
+</blockquote>
+<h2 id="8-검증과-릴리스-도구-체인">8. 검증과 릴리스 도구 체인</h2>
+<h3 id="81-reference와-workload">8.1 Reference와 workload</h3>
+<ul>
+<li><strong>SLO reference (row 24)</strong>
+<ul>
+<li>정의: <code>configs/baseline/ref_bf16_uncapped_cold.yaml</code>. prefix cache off, <code>memory_cap_gib: null</code>, util 0.9. <code>ref_bf16_uncapped.yaml</code>(BF16/BF16 KV)을 상속한다.</li>
+<li>실행: <code>benchmarks/official/single_run.py</code>가 공식 client 코드를 수정 없이 재사용해 60요청을 하나씩 보낸다. 같은 pod에서 돌린다.</li>
+<li><code>slo_eval.py</code>는 reference 네 종류를 구분한다(:15-20). R1 BF16 cold만 공식에 가까운 기준이고, R2 BF16 warm, R3 자기 cold, R4 자기 warm은 진단용이다.</li>
+</ul>
+</li>
+<li><strong>workload</strong>: <code>benchmarks/stress/loadgen.py:SCENARIOS</code> (:60-123). 공식 <code>sample_workloads.generate()</code>를 수정 없이 쓴다.
+<ul>
+<li><strong>T2</strong> <code>t2-burst</code>: 공개 샘플 60요청을 t=0에 한꺼번에 보낸다. 재사용이 있을 때의 용량을 본다.</li>
+<li><strong>T5</strong> <code>t5-interleave</code>: 책 단위 round-robin, Poisson 0.1.</li>
+<li><strong>T8</strong> <code>t8-overload</code>: held-out 책 22권, 각자 다른 71-209K토큰 문서, Poisson 0.1 req/s. 재사용 없이 용량 이상의 부하를 건다(:114).</li>
+<li><strong>T10</strong> <code>t10-holdout</code>: 54요청.</li>
+<li><strong>mixed</strong>: 책별 도착.</li>
+</ul>
+</li>
+<li><strong>6-run 릴리스 suite</strong>: <code>scripts/runpod/q42_hx_final.sh</code>와 <code>final_run_gate.py:SUITE</code>(:100-107). release-official(cold start + 공개 샘플) → 같은 pod cold reference → burst → holdout → returning → burst-repeat → no-reuse 순이다.</li>
+</ul>
+<h3 id="82-두-단계-gate">8.2 두 단계 gate</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>공식 기준 (<code>gates.py:OFFICIAL</code>, :25)</th>
+<th>내부 기준 (<code>gates.py:INTERNAL</code>, :29)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>평균 정확도 비율</td>
+<td>≥ 0.95</td>
+<td>≥ 0.98</td>
+</tr>
+<tr>
+<td>요청별 최소 비율</td>
+<td>≥ 0.60</td>
+<td>≥ 0.80</td>
+</tr>
+<tr>
+<td>TTFT / TPOT 배수 (요청마다)</td>
+<td>≤ 10×</td>
+<td>≤ 7×</td>
+</tr>
+<tr>
+<td>GPU peak</td>
+<td>≤ 24 GiB</td>
+<td>≤ 23.5 GiB</td>
+</tr>
+<tr>
+<td>오류</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>final_run_gate.py</code>가 run마다 확인하는 항목(:45-60):</p>
+<ul>
+<li>reference 동일성: 같은 A100 host, 같은 model revision, prefix cache off, 같은 요청 집합</li>
+<li>artifact</li>
+<li>cold start</li>
+<li>features</li>
+<li>errors</li>
+<li>accuracy (공식 / 내부)</li>
+<li>SLO (공식 10× / 내부 7×)</li>
+<li><strong>sensitivity 0.8×</strong>: reference가 0.8배 빨라도 모든 요청이 통과해야 한다. 사실상 8× 기준이다</li>
+<li>memory (공식 / 내부)</li>
+<li><strong>runtime_triton_jit</strong>: ready 시점과 끝의 Triton cache 항목 수가 같아야 한다</li>
+</ul>
+<p>gates.py의 판정 규칙:</p>
+<ul>
+<li>TPOT가 1토큰 이하이면 검사하지 않는다.</li>
+<li>검사하지 못한 요청이 있으면 결과는 UNKNOWN이고 PASS가 되지 않는다(:97-109).</li>
+</ul>
+<blockquote class="note">
+<p><strong>출처 불일치 3</strong>: <code>gates.py</code> 주석은 내부 SLO를 &quot;5-7x&quot;라 하는데 코드 값은 7.0이다(:26-29). 메모리 판정에 쓰는 peak도 두 도구가 다르다. <code>gates.py</code>는 baseline을 뺀 peak(<code>peak_used_GiB</code>)를 쓰고, <code>final_run_gate.py</code>는 raw device peak(<code>peak_device_used_GiB</code>)를 쓴다.</p>
+</blockquote>
+<h3 id="83-feature-check-artifact-check-image-검사">8.3 feature check, artifact check, image 검사</h3>
+<ul>
+<li><strong><code>benchmarks/evaluation/feature_check.py</code></strong>: server.log의 마지막 <code>[hermes] features {json}</code> 줄과 각 기능의 활성화/실패/저하 정규식을 대조한다(:31-104).
+<ul>
+<li>SLO 하위 값은 controller가 출력하는 <code>slo: installed (...)</code>와 1e-9 이내로 맞아야 한다.</li>
+<li>하나라도 ACTIVE가 아니면 <strong>MISMATCH</strong>이고, 그 run은 그 config의 측정이 아니다.</li>
+<li>이 규칙의 계기: 12-10 A100 28 run 전부에서 EMB-SO가 꺼져 있었다.</li>
+</ul>
+</li>
+<li><strong><code>artifact_check.py</code></strong>: 2.3절을 보라.</li>
+<li><strong><code>scripts/validate_image.sh</code></strong>: 9가지 검사다. 하나라도 FAIL이면 exit 1이다.
+<ol>
+<li>history_secrets</li>
+<li>fs_no_model_data</li>
+<li>plugin_entry_point</li>
+<li>plugin_matches_source (sha256)</li>
+<li>nonroot_imports (uid 12345, cap-drop ALL)</li>
+<li>offline_startup (<code>--network none</code>, <code>/model</code> ro, <code>/v1/models</code> 확인 + 1토큰 stream)</li>
+<li>clean_startup_log</li>
+<li>memory_plan_logged</li>
+<li>restart</li>
+</ol>
+</li>
+</ul>
+<h3 id="84-release-check와-제출-규칙">8.4 release check와 제출 규칙</h3>
+<p><strong><code>scripts/release_check.sh</code></strong> (스스로 push하지 않는다):</p>
+<ol>
+<li>pytest(unit, compliance)</li>
+<li>clean git, 이미지 revision label = HEAD</li>
+<li>validate_image</li>
+<li>성능 gate: <code>FINAL_SUITE_DIR</code>(final_run_gate suite), 또는 A100 결과에 대해 feature_check <code>--strict</code> + artifact_check + gates.py를 공식과 내부 두 기준으로 실행해 모두 VALID여야 한다. <code>DEV_CONFIG</code>면 BLOCKED다.</li>
+</ol>
+<p>최종 줄은 둘 중 하나다:</p>
+<ul>
+<li>&quot;RELEASE-CHECK PASS (still requires explicit user approval before any push)&quot;</li>
+<li>&quot;NOT PASSED&quot;</li>
+</ul>
+<p><strong>GHCR 제출 규칙</strong> (AGENTS.md &quot;Hard prohibitions&quot;):</p>
+<ul>
+<li><code>ghcr.io/fusiontwo/fusiontwo1ssai</code>에 새 tag를 push하는 것이 곧 공식 제출이다. 하루 1회, KST 자정에 초기화되고, 실패한 제출도 횟수에 들어간다.</li>
+<li>push는 <code>make release-check</code> PASS <strong>그리고</strong> 그 tag에 대한 사용자의 명시적 승인이 있을 때만 한다.</li>
+<li>주최측 workflow <code>.github/workflows/aisc-submission.yml</code>:
+<ul>
+<li>registry package의 published/updated 이벤트에서 tag 이름으로 GitHub release를 만든다.</li>
+<li><code>latest</code>, <code>aisc-registration</code>, 이미 있는 release는 건너뛴다. 따라서 같은 tag를 다시 push해도 재제출되지 않는다.</li>
+</ul>
+</li>
+<li>같은 workflow의 <code>link</code> job은 push / workflow_dispatch 이벤트에서 돌며 placeholder <code>:aisc-registration</code>을 push한다(<code>.github/workflows/aisc-submission.yml:36-56</code>). 이것은 제출이 아니다.</li>
+<li>push 후에는 <code>scripts/release/verify_pushed_identity.sh</code>로 index digest, amd64 manifest, config, layer를 bundle과 대조한다(v1.3.5: 23/23 PASS).</li>
+</ul>
+<h3 id="85-pod-운영-도구">8.5 pod 운영 도구</h3>
+<ul>
+<li><strong>AGENTS.md &quot;Shared A100 operating rule&quot;</strong>: 계획, 코드 작성, 분석 중에는 A100을 끈다. 승인된 측정 창에서만 켜고, 끝나면 즉시 해제하고 API로 종료를 확인한다.</li>
+<li><strong>스크립트</strong> (<code>scripts/runpod/</code>):
+<ul>
+<li><code>pod_chain.sh</code>: 대기열 실행. bare 이름을 해석하도록 고쳤다.</li>
+<li><code>pod_deadman.sh</code>: dev host에서 마감 시각에 종료한다.</li>
+<li><code>pod_selfterm.sh</code>: pod 안에서 스스로 종료한다.</li>
+<li><code>pod_watch.sh</code>: 60 s마다 확인하고, done / hard cap / SSH 10분 실패 시 종료한다.</li>
+<li><code>lib_ledger.sh</code>: TSV ledger. OK / FAIL / INCOMPLETE / MISMATCH / REUSED로 기록한다.</li>
+</ul>
+</li>
+<li><strong>결과 보존</strong>: 12-12 재부팅 때 <code>/tmp</code>의 q65/q66 원자료가 사라졌다. 그래서 결과는 repo의 <code>results/</code>로 당긴다(RP 머리말).</li>
+</ul>
+<h3 id="86-cpu-회귀-테스트와-failure-registry-branch-hxtrunk-1212-rc10에-포함">8.6 CPU 회귀 테스트와 failure registry (branch <code>hx/trunk-1212</code>, rc10에 포함)</h3>
+<ul>
+<li><code>docs/slo_defense/FAILURE_REGISTRY.md</code>에는 실패 12건이 기록돼 있다. 각 실패에 대해 증상, 원인, 보호 장치, 회귀 테스트가 있다.</li>
+<li><code>tests/regression/*</code>는 실제 controller를 ctrl_sim으로 돌리거나, vLLM 0.34 API 경로를 모사하는 asyncio harness를 쓴다.</li>
+<li>strict xfail은 golden이 막지 못하는 패턴을 뜻한다. 해당 항목: 4 S14 early quiet release, 1 coalescing lottery, 2 tail 안의 새 stream, 6 returning documents preemption.</li>
+<li><code>release_check.sh</code>는 아직 <code>tests/regression</code>을 실행하지 않는다(registry :34-35).</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>실패</th>
+<th>보호 장치</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>짧은 출력의 stop-token forward (첫 text 뒤에 한 forward)</td>
+<td>n-gram k=1 + <code>dec_budget</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>API detokenizer head-of-line blocking (43.67× / 51.0×)</td>
+<td>API-FLUSH + sprint</td>
+</tr>
+<tr>
+<td>3</td>
+<td>burst 첫 요청 독점 (8.27×)</td>
+<td>S14</td>
+</tr>
+<tr>
+<td>4</td>
+<td>S14가 일찍 &quot;quiet&quot;로 풀림 (8.29×)</td>
+<td>없음 (xfail)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>prefix producer 지연 (book 147)</td>
+<td>S3, I-16, I-17, ready-first</td>
+</tr>
+<tr>
+<td>6</td>
+<td>KV overcommit preemption (재계산 171K 토큰)</td>
+<td>I-18</td>
+</tr>
+<tr>
+<td>7</td>
+<td>재사용 없는 지속 과부하 (v1.3.0 57%)</td>
+<td>S11/S13</td>
+</tr>
+<tr>
+<td>8</td>
+<td>prefill-decode 간섭 (D1/D4/D6)</td>
+<td>S8, S12, S7 step cap + guard, S10</td>
+</tr>
+<tr>
+<td>9</td>
+<td>서빙 중 커널 컴파일</td>
+<td>JIT prewarm + kernel warm + <code>runtime_triton_jit</code> 검출</td>
+</tr>
+<tr>
+<td>10</td>
+<td>거부된 draft 뒤 spec row 길이 오류</td>
+<td><code>spec_pseudo_rows</code> / <code>ragged_rows</code> (device 길이)</td>
+</tr>
+<tr>
+<td>11</td>
+<td>token 경로의 CPU/GPU sync (copy-event 7-8 ms)</td>
+<td>n-gram + EMB-SO guard</td>
+</tr>
+<tr>
+<td>12</td>
+<td>image/config 불일치 (D7, D8, pod_chain bare name)</td>
+<td>feature_check, entrypoint HOME, artifact_check</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="87-기타-모델과-감사-도구-model-감사-측정-아님">8.7 기타 모델과 감사 도구 (MODEL / 감사, 측정 아님)</h3>
+<ul>
+<li><code>benchmarks/sim/ctrl_sim.py</code>: 실제 <code>slo_controller.install()</code>과 <code>prefix_defer.install()</code>을 vLLM 0.34 scheduler 모델(7 × 1,088토큰 chunk, depth-2 pipeline, 12-10 PCIe 측정 비용) 안에서 돌린다.</li>
+<li><code>hx/eval-1212</code>의 <code>official_like</code> 층(rc10에 merge됨): 우리 client 지표를 수정하지 않은 공식 client와 대조한다. <code>docs/evaluation/evaluator_audit.md</code>는 gate와 공식 해석의 차이 C1-C16을 정리했고, gate 수정 6건을 반영했다.</li>
+</ul>
+<h2 id="9-성능-그림">9. 성능 그림</h2>
+<h3 id="91-golden-t8의-critical-path">9.1 golden T8의 critical path</h3>
+<figure class="fig" id="fig5"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 322" width="100%" role="img" aria-label="Figure 5: where the time of golden T8 goes" font-family="'Times New Roman', Times, 'Liberation Serif', serif" style="max-width:1000px;display:block;margin:0 auto"><title>Figure 5: where the time of golden T8 goes</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#000"/></marker><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#9E9E9E"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern><pattern id="hatchl" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#C8C8C8"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern></defs>
+<rect x="262" y="12" width="698" height="260" rx="0" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<line x1="378.3" y1="12" x2="378.3" y2="272" stroke="#D0D0D0" stroke-width="0.6" stroke-dasharray="2 3"/>
+<line x1="494.7" y1="12" x2="494.7" y2="272" stroke="#D0D0D0" stroke-width="0.6" stroke-dasharray="2 3"/>
+<line x1="611.0" y1="12" x2="611.0" y2="272" stroke="#D0D0D0" stroke-width="0.6" stroke-dasharray="2 3"/>
+<line x1="727.3" y1="12" x2="727.3" y2="272" stroke="#D0D0D0" stroke-width="0.6" stroke-dasharray="2 3"/>
+<line x1="843.7" y1="12" x2="843.7" y2="272" stroke="#D0D0D0" stroke-width="0.6" stroke-dasharray="2 3"/>
+<text x="254" y="40.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Dense GEMM (prefill)</text>
+<rect x="262" y="27.0" width="655.3" height="18" fill="#3E8E3A" stroke="#000" stroke-width="1.07"/>
+<text x="923.3444444444444" y="40.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">~169</text>
+<text x="254" y="71.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Full attention (prefill)</text>
+<rect x="262" y="58.0" width="508.0" height="18" fill="#6CB462" stroke="#000" stroke-width="1.07"/>
+<text x="775.9888888888888" y="71.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">~131</text>
+<text x="254" y="102.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Other prefill kernels + idle</text>
+<rect x="262" y="89.0" width="140.8" height="18" fill="#AAD9A0" stroke="#000" stroke-width="1.07"/>
+<text x="408.7633333333333" y="102.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">~36.3</text>
+<text x="254" y="133.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Decode-only, KV-paced</text>
+<rect x="262" y="120.0" width="177.6" height="18" fill="#7A5C34" stroke="#000" stroke-width="1.07"/>
+<text x="445.6022222222222" y="133.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">45.8</text>
+<text x="254" y="164.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Decode-only, policy (banking)</text>
+<rect x="262" y="151.0" width="76.8" height="18" fill="#B08E5E" stroke="#000" stroke-width="1.07"/>
+<text x="344.78" y="164.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">19.8</text>
+<text x="254" y="195.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Decode-only, nothing waiting</text>
+<rect x="262" y="182.0" width="35.7" height="18" fill="#D9C49E" stroke="#000" stroke-width="1.07"/>
+<text x="303.67555555555555" y="195.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">9.2</text>
+<text x="254" y="226.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Before first send (workload)</text>
+<rect x="262" y="213.0" width="102.8" height="18" fill="url(#hatch)" stroke="#000" stroke-width="1.07"/>
+<text x="370.7611111111111" y="226.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">26.5</text>
+<text x="254" y="257.5" font-size="12.5" text-anchor="end" font-weight="normal" fill="#000">Engine idle</text>
+<rect x="262" y="244.0" width="1.2" height="18" fill="#C8C8C8" stroke="#000" stroke-width="1.07"/>
+<text x="269.2" y="257.5" font-size="12" text-anchor="start" font-weight="normal" fill="#000">0.3</text>
+<rect x="690" y="120" width="22" height="13" fill="#6CB462" stroke="#000" stroke-width="1.07"/>
+<text x="720" y="131" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">prefill-carrying steps: 336.3 s</text>
+<rect x="690" y="142" width="22" height="13" fill="#B08E5E" stroke="#000" stroke-width="1.07"/>
+<text x="720" y="153" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">decode-only steps: 74.8 s</text>
+<rect x="690" y="164" width="22" height="13" fill="url(#hatch)" stroke="#000" stroke-width="1.07"/>
+<text x="720" y="175" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">not engine time (first Poisson arrival)</text>
+<rect x="690" y="186" width="22" height="13" fill="#C8C8C8" stroke="#000" stroke-width="1.07"/>
+<text x="720" y="197" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">no step scheduled</text>
+<line x1="262.0" y1="272" x2="262.0" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="262.0" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">0</text>
+<line x1="378.3" y1="272" x2="378.3" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="378.3333333333333" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">30</text>
+<line x1="494.7" y1="272" x2="494.7" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="494.66666666666663" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">60</text>
+<line x1="611.0" y1="272" x2="611.0" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="611.0" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">90</text>
+<line x1="727.3" y1="272" x2="727.3" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="727.3333333333333" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">120</text>
+<line x1="843.7" y1="272" x2="843.7" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="843.6666666666666" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">150</text>
+<line x1="960.0" y1="272" x2="960.0" y2="277" stroke="#000" stroke-width="1.07"/>
+<text x="960.0" y="291" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">180</text>
+<text x="611.0" y="312" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#000">Time on the golden T8 critical path (s)</text>
+</svg></figure>
+<p class="caption"><strong>그림 5.</strong> golden T8 run의 시간 분해(초). MEASURED (A100-80GB-PCIe, 300 W).</p>
+<ul>
+<li>원 자료: q67 trace <code>results/a100pod/20261212-prefill-micro/base-nr-trace/critical_path/critical_path.md</code>와 PC §3, §9.</li>
+<li>prefill 세 항목은 prefill을 실은 step(336.3 s) 안을 kernel family 단위로 나눈 근사값이다(PC §9). &quot;Other prefill&quot;은 336.3 − 169 − 131로 계산한 값[computed]이다. GDN chunk chain ~15 s, memory-bound kernel ~11 s, chunk 안 idle 3-6 s가 들어간다.</li>
+<li>decode-only 세 항목의 합은 74.8 s다. 여기에 prefill 336.3 s와 idle 0.3 s를 더하면 engine span 411.3 s가 된다.</li>
+<li>첫 전송 전 26.5 s는 workload의 첫 Poisson 도착이며 engine 시간이 아니다.</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>부분</th>
+<th style="text-align:right">초</th>
+<th>무엇에 달렸나</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dense GEMM</td>
+<td style="text-align:right">~169</td>
+<td>prompt 토큰 수 × 300 W 아래 FLOP당 에너지. 이미 clock 제한 peak의 88-92%다(cuBLAS 220-223 TF/s @ 1.09-1.11 GHz)</td>
+<td>PC §1. 6종 GEMM을 FLOP 모델로 172.8 s, shape별 최선 backend로 172.3 s(−0.5 s)</td>
+</tr>
+<tr>
+<td>Full attention</td>
+<td style="text-align:right">~131</td>
+<td>문맥에 대한 2차항. FA2 hd256이 clock 제한 peak의 68%(187 TF/s @ 1239 MHz)이고, shared memory와 tensor core가 함께 한계다</td>
+<td>PC §2. stock TTFT ≈ 7.99 s × (n/100K) + 4.99 s × (n/100K)². 2차항은 100K prompt에서 38%, 200K에서 56%(bubble_inventory §2)</td>
+</tr>
+<tr>
+<td>기타 prefill</td>
+<td style="text-align:right">~36.3</td>
+<td>GDN chunk kernel, act_and_mul, norm, chunk 안 launch 간격</td>
+<td>PC §9</td>
+</tr>
+<tr>
+<td>Decode-only, KV-paced</td>
+<td style="text-align:right">45.8</td>
+<td>pool이 긴 요청 2개분이다. 남은 5 block(5,440토큰)은 실행 중인 요약의 성장 예약이라 7-block chunk를 시작할 수 없다</td>
+<td>PC §9.1, <code>results/recovery_1212/pressure.json</code> (2,949 step, 31.49 s가 정확히 free 5 page)</td>
+</tr>
+<tr>
+<td>Decode-only, policy</td>
+<td style="text-align:right">19.8</td>
+<td>TPOT pace에 필요한 토큰. 요청당 chunk 하나에 실을 수 있는 토큰은 하나뿐이다</td>
+<td>PC §8.3 (줄일 수 있는 bubble이 아니다)</td>
+</tr>
+<tr>
+<td>Decode-only, 대기 없음</td>
+<td style="text-align:right">9.2</td>
+<td>마지막 요약이 혼자 decode하는 꼬리</td>
+<td></td>
+</tr>
+<tr>
+<td>decode step 하나</td>
+<td style="text-align:right">14.5 ms (1 row)</td>
+<td>weight GEMV 10.3 ms(15.86 GB @ ~1,540 GB/s) + decode attention 2.70 + GDN 0.46 + 기타 0.6</td>
+<td>PC §3 profile</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>숫자로 읽는 결론</strong> (PC 요약):</p>
+<ul>
+<li>prefill이 engine 시간의 ~82%다.</li>
+<li>GEMM은 300 W 상한에 묶인 power-bound라 schedule로는 줄일 수 없다.</li>
+<li>mixed batching은 이미 가능한 모든 chunk(219/219)에 decode row를 태우고 있다.</li>
+<li>평균 1.27 row는 구조적인 값이다. 요약 8개가 직렬 cold prefill 사이에 흩어져 있고, pool에 긴 요청이 2개만 들어간다.</li>
+</ul>
+<h3 id="92-상한ceiling-모델-model">9.2 상한(ceiling) 모델 (MODEL)</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th style="text-align:right">기존 커널 + 최선 스케줄</th>
+<th style="text-align:right">새 구조 (정확)</th>
+<th>출처</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PC §6 joint model (A100 80GB PCIe 300 W)</td>
+<td style="text-align:right">engine span ~384 s → T8 <strong>~0.0536 QPS</strong></td>
+<td style="text-align:right">~342 s → <strong>~0.060</strong> (MTP 포함 ~0.062, RULE_UNCERTAIN)</td>
+<td>PC §6</td>
+</tr>
+<tr>
+<td>PERFORMANCE_CEILING (finite / capacity / SLO-constrained)</td>
+<td style="text-align:right">0.0545 / 0.0555 / <strong>0.0411</strong> (40GB 투영 0.0528 / 0.0539 / 0.0398)</td>
+<td style="text-align:right">best rates 0.0614 / 0.0631 / 0.0509</td>
+<td><code>cand/hx-top8b-1212:docs/performance/PERFORMANCE_CEILING.md:60</code></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>PC는 0.08 QPS가 이 카드에서 정확한 계산으로는 도달할 수 없다고 본다. engine 시간 248.5 s가 필요한데 GEMM + attention FLOP만으로 300 W에서 ≥ 272 s가 걸린다.</li>
+<li>평가 카드(250 W)는 더 power-bound다(NOT MEASURED on 40GB).</li>
+<li>두 모델은 가정이 다르다. 숫자를 섞어 쓰면 안 된다.</li>
+</ul>
+<h3 id="93-시도한-것과-결과">9.3 시도한 것과 결과</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>시도</th>
+<th>결과</th>
+<th>라벨 / 출처</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MTP-W (k=2, window 2,176, draft vocab 98,304)</td>
+<td>T2 0.2844 vs 0.2497 (makespan 240.26 → 210.99 s, rc11 base). T8 0.0532 vs golden 0.0509 (+4.5%), 단 <strong>accuracy_internal FAIL</strong>, internal 7× FAIL</td>
+<td>MEASURED. <code>docs/research/hx_1211/final_1211.md</code>, RP:20. RULE_UNCERTAIN(row 4c)이라 parked</td>
+</tr>
+<tr>
+<td>pool +0.5 GiB (rc2, margin 1.2)</td>
+<td>T8 0.0491 vs 0.0509 (−3.5%). 공개 샘플 slo_official <strong>FAIL</strong>. own peak 23.341 GiB</td>
+<td>MEASURED (RECOVERED, 원자료 유실), RP. <strong>기각</strong></td>
+</tr>
+<tr>
+<td>decode attention CONV + page-scalar</td>
+<td>micro 1.21× (bit-identical, SM80 18/18). E2E는 측정하지 않았다</td>
+<td>MEASURED micro, PC §8.2</td>
+</tr>
+<tr>
+<td>CONV + tiled merge (rc4-dec)</td>
+<td>T8 0.0504 vs golden 0.0507. decode 1-row step 14.5 → 13.7 ms. 출력 길이가 +4% / +10% 달라져 판정할 수 없다</td>
+<td>MEASURED, PC §10</td>
+</tr>
+<tr>
+<td>kappa floor 4.5</td>
+<td>0.0503. 기각</td>
+<td>MEASURED, PC §10</td>
+</tr>
+<tr>
+<td>cand/v136-rc6 (golden + CONV + page-scalar)</td>
+<td>공개 샘플 0.1082. T8(rc6x) 0.0509, 내부 7× FAIL</td>
+<td>MEASURED. 공개 샘플 gate 기록은 출처 불일치 4를 보라</td>
+</tr>
+<tr>
+<td>HX-PV2 (prefill attention)</td>
+<td>bit-identical이지만 <strong>8-10% 느림</strong> (×0.902-0.924). T8 attention 모델 120.6 → 130.9 s</td>
+<td>MEASURED micro, PC:384-392</td>
+</tr>
+<tr>
+<td>KSQ</td>
+<td>정확, <strong>~0%</strong> (−0.12 / +0.12 / −0.14%). 예측(−2 ~ −5%)이 반증됐다</td>
+<td>MEASURED micro, PC:642-658</td>
+</tr>
+<tr>
+<td>PPG</td>
+<td>정확. turn order +2.2-3.4% 느림, free-running ±1%</td>
+<td>MEASURED micro, PC:696-704</td>
+</tr>
+<tr>
+<td>lazy rescale</td>
+<td>~−1% (q77 −1.43 / −1.16 / −1.20%, q78 −0.80 / −0.50 / −1.01%). subnormal V에서 bit-identical 아님</td>
+<td>MEASURED micro</td>
+</tr>
+<tr>
+<td>결론 (attention)</td>
+<td>300 W 상한에서 시간은 에너지를 따른다. 일을 재배치하는 설계는 효과가 없고, 바이트와 명령을 줄이는 것만 효과가 있다</td>
+<td>PC:706-734</td>
+</tr>
+<tr>
+<td>GDN-TRIL</td>
+<td>37/37 bit-identical, solve_tril 1.26×, T8 약 0.4 s. 채택하지 않음</td>
+<td>MEASURED micro</td>
+</tr>
+<tr>
+<td>fused gate_up + SiLU</td>
+<td>정확하지만 9.61 vs 7.39 ms로 느림. 기각(dev에서는 이겼으니 잘못된 proxy였다)</td>
+<td>MEASURED, PC §1</td>
+</tr>
+<tr>
+<td>GEMM backend 교체 / TunableOp</td>
+<td>최선 backend가 −0.5 s. TunableOp은 steady state에서 이득이 사라짐</td>
+<td>MEASURED, PC §1</td>
+</tr>
+<tr>
+<td>FlashInfer / cuDNN attention</td>
+<td>모든 의미 있는 shape에서 FA2가 가장 빠르다</td>
+<td>MEASURED, PC §2</td>
+</tr>
+<tr>
+<td>두 stream 동시 실행 (prefill + decode)</td>
+<td>≤ −2.5 ~ −5.4 s (power-bound)</td>
+<td>MEASURED micro, PC §5</td>
+</tr>
+<tr>
+<td>DETOK-TAIL</td>
+<td>첫 detokenizer step 17.5 → 0.004 ms, stream pair 15,828개 차이 0</td>
+<td>CPU only. A100 NOT MEASURED</td>
+</tr>
+<tr>
+<td>n-gram n=1..6 (rc10)</td>
+<td>긴 답 forward −4.4%</td>
+<td>MODEL (오프라인 replay)</td>
+</tr>
+<tr>
+<td>decode pairing</td>
+<td>−5.6 s 추정 철회. SLO-safe 방식으로는 ~0-2 s</td>
+<td>MODEL, PC §8.4</td>
+</tr>
+<tr>
+<td>예전에 기각된 것</td>
+<td>two-stream prefill+decode (bubble_inventory 표기 −8.5%), final-row elimination + shared KV (231.8 → 244.8 s), 전체 prompt native MTP (prefill 154 → 169 s), 4,096토큰 chunk cap (0.2385 vs 0.2510), BF16 KV (pool 부족), tile-local INT8 attention, segment 크기 4K-32K</td>
+<td>MEASURED, bubble_inventory §3</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote class="note">
+<p><strong>출처 불일치 4</strong>: cand/v136-rc6 공개 샘플 gate는 ledger에 FAIL(이유 없음)로 남아 있다(<code>results/a100pod/20261212-v136-rc6/ledger.tsv:14-15</code>). 반면 <code>release-official/final_gate.json</code>은 13개 검사 모두 PASS다. 커밋 5204bb3은 gate 도구가 <code>--requests-csv</code>에서 충돌했고 host에서 다시 돌린 gate가 통과했다고 설명한다. <strong>출처 불일치 5</strong>: MTP-W T8 결과의 날짜를 PC:187은 &quot;A100 12-11&quot;로, RP:10은 q65 12-12 02:02로 적는다. <code>bubble_inventory.md</code>는 MTP-W가 &quot;rc9 base에서 측정되지 않았다&quot;고 적는데, q65 이전에 쓰인 문서다. <strong>출처 불일치 6</strong>: HX-PV2의 느려진 폭이 측정마다 다르다. q72 bench는 8-10%, probe는 +4.6-9.6%, q76은 +7.2% (ms) / +9.8% (cycles)다. PC:422-424는 q72를 더 믿을 만하다고 본다.</p>
+</blockquote>
+<h2 id="10-히스토리-타임라인">10. 히스토리 타임라인</h2>
+<figure class="fig" id="fig6"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 232" width="100%" role="img" aria-label="Figure 6: timeline of submissions" font-family="'Times New Roman', Times, 'Liberation Serif', serif" style="max-width:1000px;display:block;margin:0 auto"><title>Figure 6: timeline of submissions</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#000"/></marker><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#9E9E9E"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern><pattern id="hatchl" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#C8C8C8"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern></defs>
+<polyline points="30,172 975,172" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<line x1="40.0" y1="168" x2="40.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="40.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 4</text>
+<line x1="140.0" y1="168" x2="140.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="140.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 5</text>
+<line x1="240.0" y1="168" x2="240.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="240.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 6</text>
+<line x1="340.0" y1="168" x2="340.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="340.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 7</text>
+<line x1="440.0" y1="168" x2="440.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="440.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 8</text>
+<line x1="540.0" y1="168" x2="540.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="540.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 9</text>
+<line x1="640.0" y1="168" x2="640.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="640.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 10</text>
+<line x1="740.0" y1="168" x2="740.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="740.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 11</text>
+<line x1="840.0" y1="168" x2="840.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="840.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 12</text>
+<line x1="940.0" y1="168" x2="940.0" y2="176" stroke="#000" stroke-width="1.07"/>
+<text x="940.0" y="191" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">Dec 13</text>
+<text x="507" y="212" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#000">Date (KST, December 2026): pushed GHCR tags and today's candidate</text>
+<text x="51.125" y="22" font-size="11.5" text-anchor="start" font-weight="bold" fill="#000">v1.0.0</text>
+<text x="51.125" y="36" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">12-04 01:57</text>
+<text x="51.125" y="50" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">placeholder</text>
+<polyline points="48.125,56 48.125,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="48.1" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="140.0" y="98" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">v1.0.2</text>
+<text x="140.0" y="112" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">12-05 00:00</text>
+<text x="140.0" y="126" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">no result on record</text>
+<polyline points="140.0,132 140.0,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="140.0" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="335.7638888888889" y="22" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">v1.0.3</text>
+<text x="335.7638888888889" y="36" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">12-06 22:59</text>
+<text x="335.7638888888889" y="50" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">no result on record</text>
+<text x="335.7638888888889" y="64" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#C62828">A100: fails to start</text>
+<polyline points="335.7638888888889,70 335.7638888888889,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="335.8" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="526.0416666666667" y="98" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">v1.0.4</text>
+<text x="526.0416666666667" y="112" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">12-08 20:39</text>
+<text x="526.0416666666667" y="126" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">no result on record</text>
+<text x="526.0416666666667" y="140" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#C62828">A100: fails to start</text>
+<polyline points="526.0416666666667,146 526.0416666666667,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="526.0" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="635.4861111111111" y="22" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">v1.2.2</text>
+<text x="635.4861111111111" y="36" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">12-09 22:55</text>
+<text x="635.4861111111111" y="50" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">no result on record</text>
+<polyline points="635.4861111111111,56 635.4861111111111,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="635.5" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="690.5" y="98" font-size="11.5" text-anchor="start" font-weight="bold" fill="#000">v1.3.0</text>
+<text x="690.5" y="112" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">12-10 11:24</text>
+<text x="690.5" y="126" font-size="11.5" text-anchor="start" font-weight="bold" fill="#C62828">FAILED 0.0383 req/s</text>
+<text x="690.5" y="140" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">~57% within SLO</text>
+<polyline points="687.5,146 687.5,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="687.5" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="836.9444444444445" y="22" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">v1.3.5 (golden)</text>
+<text x="836.9444444444445" y="36" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">12-11 23:16</text>
+<text x="836.9444444444445" y="50" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">PASSED 0.045 req/s</text>
+<text x="836.9444444444445" y="64" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">rank 10</text>
+<polyline points="836.9444444444445,70 836.9444444444445,166" fill="none" stroke="#000" stroke-width="1.07"/>
+<circle cx="836.9" cy="172" r="5" fill="#000" stroke="#000" stroke-width="1.07"/>
+<text x="916.6666666666665" y="98" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#000">rc10 (candidate)</text>
+<text x="916.6666666666665" y="112" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">12-12 18:24</text>
+<text x="916.6666666666665" y="126" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">T8 0.0518 (80GB)</text>
+<polyline points="916.6666666666665,132 916.6666666666665,166" fill="none" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<circle cx="916.7" cy="172" r="5" fill="#fff" stroke="#000" stroke-width="1.07" stroke-dasharray="2 2"/>
+</svg></figure>
+<p class="caption"><strong>그림 6.</strong> GHCR에 push된 tag(공식 제출)와 오늘의 후보.</p>
+<ul>
+<li>출처: AGENTS.md &quot;Decisions so far&quot;, <code>RELEASE_REGISTRY.json</code>, <code>docs/competition_rules.md</code> &quot;Submission&quot;.</li>
+<li>굵은 빨간 글씨는 공식 실패, 굵은 검은 글씨는 공식 통과, 점선은 후보(미측정)다.</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>날짜 (KST)</th>
+<th>버전 / 사건</th>
+<th>바뀐 것</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>12-04</td>
+<td>base 결정</td>
+<td><code>vllm/vllm-openai:v0.34.0</code>, branch <code>dev/hermes</code>, SGLang은 두 번째 baseline</td>
+<td>—</td>
+</tr>
+<tr>
+<td>12-04 01:57</td>
+<td>v1.0.0</td>
+<td>busybox placeholder (그날 쿼터 사용)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>12-04</td>
+<td>v1.0.1</td>
+<td>승인됐지만 push하지 않음 (v1.0.2로 대체)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>12-05 00:00:30</td>
+<td><strong>v1.0.2</strong></td>
+<td>HERMES v2: S6 metric-exact SLO controller, S3, cache-aware admission, host KV tier (32 GiB)</td>
+<td>기록된 공식 결과 없음 (registry)</td>
+</tr>
+<tr>
+<td>12-06 22:59:50</td>
+<td><strong>v1.0.3</strong></td>
+<td>+ SEG-FA2 + EDF + K3 + LL-DCE</td>
+<td>이후 A100에서 확인: SM80 Triton에 e4m3가 없어 <strong>상한 아래에서 시작하지 못함</strong> (12-08 발견, a0c6928에서 수정)</td>
+</tr>
+<tr>
+<td>12-08</td>
+<td>HERMES v5 (연구)</td>
+<td>SPA (GRAY, dev 전용), hard-scenario suite</td>
+<td>SPA 요약 drift (EXP-047 비율 0.26) → 릴리스 제외</td>
+</tr>
+<tr>
+<td>12-08 20:39:45</td>
+<td><strong>v1.0.4</strong></td>
+<td>+ SEG-FA2 KV packing</td>
+<td>같은 시작 실패</td>
+</tr>
+<tr>
+<td>12-09 07:15</td>
+<td>v1.2.1 (production, 미제출)</td>
+<td>I-14 int8_per_token_head + pth_seg + aligned split-KV decode + JIT prewarm</td>
+<td>SXM4 공식 샘플 cold-gate VALID 0.1082, W03 0.2473</td>
+</tr>
+<tr>
+<td>12-09 22:55</td>
+<td><strong>v1.2.2</strong></td>
+<td>v1.2.1 + I-14 경로 LL-DCE + overcommit admission (I-13)</td>
+<td>SXM4 W03 0.2768 VALID. 기록된 공식 결과 없음</td>
+</tr>
+<tr>
+<td>12-10 11:24</td>
+<td><strong>v1.3.0</strong></td>
+<td>+ FE-TOK, EMB-SO, GDN-BV8, renderer 4, I-16, I-17, I-18, I-19, sprint, margin 1.7</td>
+<td><strong>FAILED</strong> 0.0383 req/s, SLO 이내 ~57%, 0 오류, 정확도 PASS. 원인은 미확정, 결함 D1-D8 확인</td>
+</tr>
+<tr>
+<td>12-10 오후</td>
+<td>S7 → S8-S11</td>
+<td>margin 확보, parity, 견고한 decode 기준, 과부하 순서</td>
+<td>MODEL 중심</td>
+</tr>
+<tr>
+<td>12-10 21:30</td>
+<td>Q&amp;A 12-10</td>
+<td>reference = uncapped cold baseline. MTP, prompt lookup, embedding offload, calibration 허용</td>
+<td>S12 reference anchor</td>
+</tr>
+<tr>
+<td>12-11</td>
+<td>rc11 → rc5 → rc6 → rc7 → rc9</td>
+<td>S13. LSE race 수정 + kernel warm (rc5). n-gram k=1 (rc6, 짧은 답 stop-token forward). S14 settle (rc7). API-FLUSH (rc9)</td>
+<td>A100 80GB PCIe: rc9 7 run 모두 공식 기준 통과</td>
+</tr>
+<tr>
+<td>12-11 23:16</td>
+<td><strong>v1.3.5 = rc9</strong></td>
+<td>위 전부 (35de7ca)</td>
+<td><strong>PASSED 0.045 req/s</strong>, 팀 최고, 10위</td>
+</tr>
+<tr>
+<td>12-12</td>
+<td>분석·연구</td>
+<td>bubble inventory, T8 critical path, attention 커널 연구, pool 후보 기각, MTP-W 보류, DETOK-TAIL, failure registry 12건 + CPU 회귀 테스트, 감사 층</td>
+<td>9장</td>
+</tr>
+<tr>
+<td>12-12 18:24</td>
+<td>rc10 commit</td>
+<td>golden + OPEN-CHUNK (Q&amp;A 12-12 17:54) + n-gram n=1..6</td>
+<td>A100 검증 18:38– (12장)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="11-열린-위험과-남은-여지">11. 열린 위험과 남은 여지</h2>
+<p><strong>rc10 고유의 위험</strong></p>
+<ol>
+<li><strong>[갱신 19:45] 측정.</strong> A100 80GB proxy에서 T8, public sample이 공식 기준을 통과했다(12.2). OPEN-CHUNK의 TTFT 비용은 public에서 최대 +0.21 s였다(12.4). 40GB 카드 측정은 없다.</li>
+<li><strong>API-FLUSH와의 상호작용.</strong> API-FLUSH는 &quot;첫 토큰을 실은 batch&quot;를 보고 판단하는데, OPEN-CHUNK는 첫 RequestOutput 생성을 늦춘다. 두 패치가 어떻게 상호작용하는지는 분석되지 않았다(NOT VERIFIED). [갱신] 소스 확인 결과 충돌 없음(12.4).</li>
+<li><strong>n=1..6의 정확도.</strong> 검증 형태(k=1)는 같지만 제안 토큰이 달라진다. 출력이 batch 수치에 따라 달라질 수 있으므로 정확도 gate가 판정해야 한다.</li>
+</ol>
+<p><strong>golden의 알려진 문제</strong> (<code>RELEASE_REGISTRY.json</code> known_issues + failure registry xfail)</p>
+<ol start="4">
+<li><strong>API-FLUSH</strong>는 A100 7 run에서 한 번도 발동하지 않았다. 효과는 CPU harness에서만 증명됐다.</li>
+<li><strong>S14</strong>는 0.445 s 만에 &quot;quiet&quot;로 풀렸다(60 중 4건만 보인 상태). burst TTFT는 6.6-8.3×이고, 보호 장치가 없다(xfail).</li>
+<li><strong>짧은 답의 TPOT는 coalescing에 좌우된다.</strong> 같은 pod 기준 worst 7.0×, 지금까지 관측된 가장 빠른 reference 기준으로는 60 중 1-2건이 11-20×다.</li>
+<li><strong>측정 공백.</strong> T5는 rc9에서 측정되지 않았다. A100 40GB(250 W)에서는 한 번도 측정되지 않았다. 내부 7× / 0.8× gate는 깨끗하게 통과하지 못했다.</li>
+</ol>
+<p><strong>시스템 수준 위험</strong></p>
+<ol start="8">
+<li><strong>24 GiB 상한은 계획이지 강제가 아니다</strong>(DEVICE-CAP off). 남은 공간은 1.236 GiB(MODEL)이고, pod host의 foreign blip은 0.41 GiB다(PC §4).</li>
+<li><strong>controller 자기 비활성화.</strong> controller가 <code>st.failed</code>로 꺼지면, overcommit admission은 계속 켜진 채 pacing만 꺼진다. 이때 vLLM은 preemption으로 pool 부족을 해결한다[inferred, <code>ARCHITECTURE.md</code> stage 3].</li>
+<li><strong>prewarm.</strong> prewarm timeout 900 s는 readiness 창과 같다. prewarm의 return code는 확인하지 않는다(<code>prewarm.py:71</code>).</li>
+<li><strong>공식 시나리오는 비공개다.</strong> 0.045는 우리 재사용 없는 용량의 ~0.85배이고, &quot;평가 host가 우리 pod보다 ~15% 느리다&quot;는 가정과 맞는다. 이는 가설이며 확인되지 않았다(bubble_inventory:17-19).</li>
+</ol>
+<p><strong>남은 여지</strong> (라벨 유지)</p>
+<ul>
+<li><strong>이미 만든 정확한 항목</strong>: 약 3.2 s(0.8%)다. 모든 항목을 합하면 ~12-19 s(3-5%)로 T8 0.0502 → 0.052-0.053이 된다(MODEL, PC:286-287).</li>
+<li><strong>attention</strong>: 새 SM80 hd256 kernel로 ≤ 18 s(MODEL, 여러 날 필요, 합산 순서가 바뀜). 300 W 아래에서 overlap형 설계는 효과가 없었다(KSQ, PPG MEASURED).</li>
+<li><strong>KV-paced 45.8 s</strong>: 성장 예약을 빌렸다가 되돌리는 Track B는 ≤ ~5 s다(MODEL, 만들지 않음). pool을 늘리는 것은 측정에서 기각됐다.</li>
+<li><strong>MTP-W</strong>: T8 +4.5%(MEASURED)지만 RULE_UNCERTAIN이고 내부 정확도 gate에 걸렸다. 주최측 답이나 사용자 결정이 필요하다.</li>
+<li><strong>sparse attention</strong>: 2차항의 38-56%를 없앨 수 있지만 허가되지 않았다(row 13b, 23).</li>
+</ul>
+<h2 id="12-rc10-a100-검증과-12-12-저녁-판정">12. rc10 A100 검증과 12-12 저녁 판정 (갱신 19:45 KST)</h2>
+<blockquote class="note"><p><strong>요약.</strong> rc10은 A100(80GB PCIe proxy)에서 T8과 public sample의 공식 기준(10×, 정확도, 메모리, 오류 0)을 통과했다. T8 0.0518 QPS(golden 같은 pod 0.0511). 내부 7× TTFT는 T8에서 6건 실패하며, golden에도 있던 실패다(v1.3.5 T8 최대 7.81×, rc10 7.62×). public(19:35)과 T2 shuffled(19:41)는 내부 gate(7×, 0.8×, 23.5 GiB)까지 전부 통과했다. 같은 pod A/B에서 rc10은 golden보다 T8 makespan이 5.9 s(1.4%) 짧고, 7×를 넘는 6개 요청은 golden과 같은 요청이며 rc10에서 모두 더 낮다. pod는 19:52:57에 종료했다(API 404 확인). 저녁에 검토한 구조적 후보는 모두 오늘 NO-GO로 판정했다(12.7).</p></blockquote>
+<h3 id="121-후보와-검증-환경">12.1 후보와 검증 환경</h3>
+<div class="tw"><table><thead><tr><th>항목</th><th>값</th><th>라벨</th></tr></thead><tbody>
+<tr><td>이미지</td><td><code>hermes:v1.3.6-rc10-chunk</code> = <code>sha256:e35420036d05…</code>, label 4b9f511 (<code>cand/hx-top8b-1212</code>)</td><td>MEASURED (빌드, pod artifact check)</td></tr>
+<tr><td>변경</td><td>golden 35de7ca 런타임 + OPEN-CHUNK (<code>initial_chunk.py</code>, 7토큰) + n-gram n=1..6 (k=1). kernel, scheduler, launcher는 golden과 같다</td><td>SOURCE</td></tr>
+<tr><td>GPU</td><td>RunPod A100 80GB PCIe (300 W, HBM2e ~1.94 TB/s) = proxy. 공식 카드는 A100 40GB PCIe (250 W, HBM2 ~1.56 TB/s): decode는 ~20% 느리고 전력 상한도 낮다. 40GB 실측 없음</td><td>MEASURED / NOT MEASURED (40GB)</td></tr>
+<tr><td>기준값</td><td>같은 pod, uncapped BF16 cold single-run (요청 하나씩)</td><td>MEASURED</td></tr>
+<tr><td>release run</td><td>trace 끔, 이미지 overlay 그대로, 큐 <code>q79_hx_rc10_val.sh</code> (val/rc10-1212 3e23ea1)</td><td>MEASURED</td></tr>
+<tr><td>dev release check</td><td>tests PASS, git clean @4b9f511, image = HEAD, validate-image 9/9 PASS, gates BLOCKED (DEV_CONFIG) → 설계상 NOT PASSED. 깨끗한 4b9f511에서 <code>tests/regression</code> 133 passed, 18 xfailed</td><td>MEASURED (dev, CPU)</td></tr>
+</tbody></table></div>
+<h3 id="122-gate-결과">12.2 gate 결과 (A100 80GB proxy)</h3>
+<div class="tw"><table><thead><tr><th>run</th><th>요청</th><th>오류</th><th>QPS</th><th>worst TTFT</th><th>worst TPOT</th><th>정확도 mean / min</th><th>raw device peak</th><th>공식 10×</th><th>내부 7×</th><th>0.8×</th><th>artifact · JIT · feature</th></tr></thead><tbody>
+<tr><td>T8 cold start (no reuse, 과부하)</td><td>22/22</td><td>0</td><td>0.0518</td><td>7.62× (en_sum_next/14/0)</td><td>5.69× (en_sum/39/0)</td><td>1.0032 / 0.9155</td><td>22.764 GiB</td><td>VALID</td><td>FAIL (TTFT 6건 7.11–7.62×)</td><td>22/22</td><td>OK · 0 compile · 전부 ACTIVE · startup 313 s</td></tr>
+<tr><td>public sample (공식 client)</td><td>60/60</td><td>0</td><td>0.1082 (도착 속도 상한)</td><td>3.26×</td><td>1.17×</td><td>1.0034 / 0.9418 (en_sum/114/0)</td><td>22.705 GiB (foreign 0)</td><td>VALID</td><td>VALID (전체 gate PASS)</td><td>60/60 (0.5×에서도 60/60)</td><td>OK · 0 compile · 전부 ACTIVE · startup 100 s</td></tr>
+<tr><td>T2 shuffled (burst, seed 4242)</td><td>60/60</td><td>0</td><td>0.2641</td><td>6.63×</td><td>3.40×</td><td>1.0023 / 0.8348 (en_sum/5/0)</td><td>22.783 GiB (foreign 0)</td><td>VALID</td><td>VALID (전체 gate PASS)</td><td>60/60 (0.7× 60/60, 0.6× 48/60)</td><td>OK · 0 compile · 전부 ACTIVE · preemption 1</td></tr>
+<tr><td>golden v1.3.5 T8 (같은 pod, 비교용)</td><td>22/22</td><td>0</td><td>0.0511</td><td>7.78×</td><td>5.64×</td><td>1.0049 / 0.9126</td><td>22.705 GiB</td><td>VALID</td><td>FAIL (TTFT 6건 7.27–7.78×)</td><td>22/22</td><td>OK · 0 compile · startup 160 s</td></tr>
+</tbody></table></div>
+<h3 id="123-n-gram-확대의-효과">12.3 같은 pod A/B: golden 대 rc10 (T8, 19:52)</h3>
+<div class="tw"><table><thead><tr><th>지표</th><th>golden v1.3.5</th><th>rc10</th><th>차이</th></tr></thead><tbody>
+<tr><td>makespan</td><td>430.3 s</td><td>424.4 s</td><td><strong>−5.9 s (−1.4%)</strong></td></tr>
+<tr><td>QPS</td><td>0.0511</td><td>0.0518</td><td>+1.4%</td></tr>
+<tr><td>출력 토큰</td><td>7,024</td><td>6,935</td><td>−1.3%</td></tr>
+<tr><td>출력 step 수</td><td>4,857</td><td>4,516</td><td>−7.0%</td></tr>
+<tr><td>decode 행 forward</td><td>6,246</td><td>5,907</td><td>−5.4%</td></tr>
+<tr><td>forward당 확정 토큰</td><td>1.125</td><td>1.174</td><td>+4.4%</td></tr>
+<tr><td>draft 수락률</td><td>12.5%</td><td>17.4%</td><td>+40%</td></tr>
+<tr><td>worst TTFT / TPOT</td><td>7.78× / 5.64×</td><td>7.62× / 5.69×</td><td></td></tr>
+<tr><td>7× 초과 TTFT</td><td>6건 (7.27–7.78×)</td><td>같은 6건 (7.11–7.62×)</td><td>6건 모두 rc10이 낮다</td></tr>
+<tr><td>0.8× / 0.7×</td><td>22/22 / 16/22</td><td>22/22 / 16/22</td><td></td></tr>
+<tr><td>정확도 mean / min</td><td>1.0049 / 0.9126</td><td>1.0032 / 0.9155</td><td></td></tr>
+<tr><td>raw device peak</td><td>22.705 GiB</td><td>22.764 GiB</td><td>둘 다 foreign blip 1회</td></tr>
+</tbody></table></div>
+<p>MEASURED, A100 80GB PCIe 같은 pod, 같은 cold 기준값. 실행 순서: rc10 먼저(cold start), golden 마지막(70분 뒤). 측정된 가속은 1.4%로, forward 감소(−5.4%)가 decode-only 구간에서만 시간으로 바뀐다는 모델(0.7% 이상)과 맞는다. 7× 실패는 rc10이 만든 것이 아니다: golden도 같은 6개 요청에서 실패하고, rc10은 6건 모두 0.14–0.31× 낮다. 출력은 짧은 답 14건이 같고 요약 8건 중 7건은 길이가 다르다(n-gram 제안이 달라 batch 수치가 바뀐 결과, 정확도 gate 통과).</p>
+<p>public과 T2 shuffled는 rc9(12-11, 다른 pod) 대비: public decode forward 8,251 → 7,922 (−4.0%), T2 makespan 240.3 → 227.2 s (−5.5%, 출력 토큰 −2.9%). pod 간 편차(~4%)가 섞여 있어 가속률로 쓰지 않는다.</p>
+<h3 id="124-open-chunk의-효과">12.4 OPEN-CHUNK의 효과 (연산 가속 아님)</h3>
+<ul>
+<li>짧은 답(4–6토큰)의 TPOT 배율: public worst 7.55× → 1.05× (다른 pod 기준값, 참고용), T8 0.17–0.36×. coalescing 복불복이 사라졌다.</li>
+<li>TTFT: public 요청별 차이 중앙값 −0.04 s, 최대 +0.21 s (en_sum_next/43/2), 짧은 답 +0.05–0.1 s. 같은 pod 기준 worst TTFT 3.26×, worst TPOT 1.17× (12.2).</li>
+<li>API-FLUSH와의 관계(11장 2번): 소스로 확인. API-FLUSH는 엔진 출력의 첫 토큰에서 양보하고, O(prompt) detokenizer 첫 step도 그대로 그 시점에 돈다. OPEN-CHUNK는 그 뒤 RequestOutput 생성만 보류한다. 충돌 없음.</li>
+</ul>
+<h3 id="125-감사에서-나온-사실">12.5 감사에서 나온 사실</h3>
+<ul>
+<li><strong>GDN-BV8은 실행되지 않는다.</strong> speculator가 있으면 draft가 없는 decode 행도 spec 경로로 간다(vLLM <code>mamba_hybrid.py</code>: "Decode rows without drafts stay spec rows"). BV8이 고치는 packed decode kernel은 <code>spec_sequence_masks is None</code>일 때만 불린다. golden과 rc10 모두 설치만 되고 실행은 없다. <code>feature_check</code>는 설치 로그로 ACTIVE라고 쓴다. 측정 수치는 이 상태로 잰 것이라 바뀌지 않는다.</li>
+<li><strong>release check의 tests 단계</strong>는 <code>tests/unit</code>, <code>tests/compliance</code>만 돌리고 <code>tests/regression</code>은 돌리지 않는다. 캠페인 뒤 도구에서 고친다(rc10 이미지 커밋은 건드리지 않음).</li>
+<li><strong>KV pool</strong>: 5.51 GiB는 profiling 값이고 최종 pool은 4.61 GiB = 273 block = 286,261 tokens다.</li>
+<li><strong>GDN spec block</strong>: GDN 그룹(3개)마다 요청당 k개의 spec state block을 예약한다(<code>mamba/abstract.py</code>). k를 늘리면 KV pool이 줄어든다. ReplaySSM(예약 없음)은 Mamba2 전용이라 GDN에는 쓸 수 없다.</li>
+</ul>
+<h3 id="126-7을-넘은-6개-요청의-ttft-분해">12.6 7×를 넘은 6개 요청의 TTFT 분해 (golden traced T8, 같은 workload)</h3>
+<div class="tw"><table><thead><tr><th>요청</th><th>client TTFT</th><th>API·토큰화</th><th>대기: 다른 요청 prefill</th><th>대기: KV 부족 decode-only</th><th>대기: 정책 decode-only</th><th>자기 prefill</th><th>자기 KV 대기</th><th>7×까지 필요 (rc10)</th></tr></thead><tbody>
+<tr><td>en_sum_next/14/0</td><td>292.6</td><td>0.14</td><td>202.8</td><td>23.1</td><td>20.3</td><td>30.7</td><td>15.5</td><td>23.2</td></tr>
+<tr><td>en_sum_blank/52/0</td><td>275.6</td><td>0.13</td><td>197.1</td><td>35.6</td><td>14.0</td><td>28.5</td><td>0</td><td>19.3</td></tr>
+<tr><td>en_sum_next/29/0</td><td>251.4</td><td>0.13</td><td>174.0</td><td>35.6</td><td>13.8</td><td>27.7</td><td>0</td><td>3.9</td></tr>
+<tr><td>en_sum/28/0</td><td>239.8</td><td>0.12</td><td>181.9</td><td>23.3</td><td>9.0</td><td>25.2</td><td>0</td><td>12.9</td></tr>
+<tr><td>en_sum_next/43/0</td><td>231.3</td><td>0.11</td><td>163.5</td><td>15.4</td><td>19.9</td><td>24.5</td><td>7.7</td><td>18.5</td></tr>
+<tr><td>en_sum/112/0</td><td>118.1</td><td>0.11</td><td>87.3</td><td>7.8</td><td>9.6</td><td>13.2</td><td>0</td><td>4.1</td></tr>
+</tbody></table></div>
+<p>단위 초. 제거할 수 있는 몫은 KV 부족 decode-only(7.8–38.6 s, KV 용량이 필요)와 정책 decode-only(9–20 s, 이미 기각한 scheduler parameter 영역)다. 나머지는 앞선 요청의 실제 prefill 작업이다. 도구: <code>benchmarks/analysis/ttft_decompose.py</code>.</p>
+<h3 id="127-저녁에-검토한-후보와-판정">12.7 저녁에 검토한 후보와 판정</h3>
+<div class="tw"><table><thead><tr><th>후보</th><th>golden에 이미 있는 것</th><th>회수 가능 비용</th><th>판정</th><th>근거</th></tr></thead><tbody>
+<tr><td>lookup n=1..6 (k=1)</td><td>n=2..4, k=1</td><td>decode forward −5.4%, makespan −1.4% (같은 pod MEASURED)</td><td>rc10에 포함</td><td>같은 검증 형태</td></tr>
+<tr><td>OPEN-CHUNK</td><td>없음</td><td>QPS 0, 짧은 답 TPOT 안정</td><td>rc10에 포함</td><td>Q&amp;A 20336450 허용</td></tr>
+<tr><td>Marconi식 hybrid checkpoint</td><td>align mode + junction pin</td><td>T2 ≤1.6%, T8 0</td><td>NO</td><td>public 재계산 = 정확한 LCP 최소치 + 블록 정렬 33.5K tokens</td></tr>
+<tr><td>Hydragen / cascade</td><td>int8용 없음</td><td>T2 1–2 s, T8 0</td><td>NO</td><td>새 int8 kernel 필요</td></tr>
+<tr><td>후보 순위 (freq / backoff / online)</td><td>rc10 = 최장 + 최근</td><td>요약 forward −2.2..−2.7% → ~1.9 s</td><td>NO</td><td>5 s 기준 미달, CPU proposer 비용</td></tr>
+<tr><td>확신 시 k≤4</td><td>MQ kernel (1+k 균일할 때만)</td><td>−3.2..−3.5% → ~2.6 s</td><td>NO</td><td>k=3이면 요청당 page 6개 추가 예약, 길이 섞이면 stock kernel</td></tr>
+<tr><td>KV 여유분 축소</td><td>margin 1.7 GiB</td><td>최대 +0.38 GiB → ≤2.8%</td><td>NO</td><td>사용자 지시, 메모리 재검증 필요</td></tr>
+<tr><td>K8V4 (K int8, V int4)</td><td>없음 (int8 cache는 K/V 대칭)</td><td>+33% tokens (~+89 page) → ≤30.1 s (6.9%)</td><td>오늘 NO</td><td>비대칭 layout, block 1408, chunk 7040, 정확도; 4–6일</td></tr>
+<tr><td>KVX (CPU exact attention)</td><td>FP8 + FlashInfer, decode 전용</td><td>—</td><td>NO</td><td>현재 형식과 맞지 않음, CPU 13.7–28.5 ms/token</td></tr>
+<tr><td>SEG-HOST (host 상주 prefill KV)</td><td>host 사본은 있음 (T8 46.8 GB)</td><td>≤32.4 s (7.5%), H2D 45 GB</td><td>오늘 NO</td><td>block manager 변경, 8–12일</td></tr>
+<tr><td>Stream-K / shape dispatch</td><td>cuBLAS가 최선 (q67)</td><td>~0.02 s</td><td>NO</td><td>측정상 이득 없음</td></tr>
+<tr><td>Mirage식 fusion</td><td>inductor fusion</td><td>2–3 s</td><td>NO</td><td>kernel 개발 + 검증 시간</td></tr>
+<tr><td>CONV + page-scalar</td><td>구현됨</td><td>E2E 0.0504 vs 0.0507</td><td>NO</td><td>측정상 이득 없음</td></tr>
+</tbody></table></div>
+<h3 id="128-kv-용량이-주는-것">12.8 KV 용량이 주는 것 (MODEL 상한, golden trace)</h3>
+<div class="tw"><table><thead><tr><th>추가 page</th><th>GiB</th><th>makespan 절감</th><th>6개 TTFT 절감</th></tr></thead><tbody>
+<tr><td>+30</td><td>0.51</td><td>≤22.3 s (5.1%)</td><td>15.2–22.3 s</td></tr>
+<tr><td>+60</td><td>1.01</td><td>≤29.6 s (6.8%)</td><td>20.0–29.6 s</td></tr>
+<tr><td>+89 (K8V4 상당)</td><td>1.50</td><td>≤30.1 s (6.9%)</td><td>20.5–30.1 s</td></tr>
+</tbody></table></div>
+<p>KV 부족 구간 전체가 38.6 s라 +60 page 근처에서 포화한다. KV 용량은 처리량과 7× TTFT 실패를 함께 움직이는 유일한 레버다.</p>
+<h3 id="129-장기-연구-주제">12.9 장기 연구 주제</h3>
+<ul>
+<li><strong>Dynamic Memory Partitioning</strong>: activation workspace, attention KV, GDN state의 서로 다른 수명을 써서 물리 메모리를 늘리지 않고 유효 KV 용량을 키운다.</li>
+<li><strong>Stage-aware heterogeneous KV residency</strong>: prefill KV는 기존 host 사본에서 SEG-FA2 안으로 stream하고, decode KV는 GPU에 둔다.</li>
+</ul>
+<p>기록: <code>docs/research/hx_1212/sota_triage_1212.md</code>, 재생 데이터 <code>results/analysis/20261212-lookup-oracle/</code> (val/rc10-1212).</p>
+
+<h2 id="부록-a-출처-간-불일치-목록">부록 A. 출처 간 불일치 목록</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>내용</th>
+<th>출처 A</th>
+<th>출처 B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>KV pool 크기</td>
+<td>작업 지시 &quot;5.51 GiB = 286,261 tokens&quot;</td>
+<td>server.log:249 (profile 5.51 GiB) vs :266/:270 (273 blocks 4.61 GiB = 286,261 tokens). 이전 run은 290,799 tokens (bubble_inventory)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>prompt lookup 상태</td>
+<td>메인 repo compliance row 4b &quot;off in production&quot;</td>
+<td>golden config (ngram on). trunk/top8b에서 수정됨</td>
+</tr>
+<tr>
+<td>3</td>
+<td>내부 SLO / memory gate</td>
+<td><code>gates.py</code> 주석 &quot;5-7x&quot;</td>
+<td>코드 7.0. baseline을 뺀 peak (gates.py) vs raw peak (final_run_gate.py)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>rc6-exact 공개 샘플 gate</td>
+<td>ledger FAIL</td>
+<td>final_gate.json PASS (gate 도구 충돌, 커밋 5204bb3)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>MTP-W T8 날짜 / 상태</td>
+<td>PC:187 &quot;12-11&quot;</td>
+<td>RP:10 q65 12-12 02:02. bubble_inventory &quot;not measured on rc9 base&quot;</td>
+</tr>
+<tr>
+<td>6</td>
+<td>HX-PV2 느려진 폭</td>
+<td>q72 8-10%</td>
+<td>probe +4.6-9.6%, q76 +7.2% (ms) / +9.8% (cycles)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>lazy rescale</td>
+<td>q77 −1.43 / −1.16 / −1.20%</td>
+<td>q78 −0.80 / −0.50 / −1.01%</td>
+</tr>
+<tr>
+<td>8</td>
+<td>reference / 자기 cold prefill 비율</td>
+<td>submission.yaml 헤더 &quot;1.08-1.12× (PCIe), 1.03-1.14× (SXM4)&quot;</td>
+<td><code>slo_controller.py:158-159</code> &quot;1.12-1.22 on the PCIe pod&quot;. golden은 1.08 사용</td>
+</tr>
+<tr>
+<td>9</td>
+<td>host KV tier 크기</td>
+<td><code>RELEASE_REGISTRY.json</code> v1.3.5 &quot;host KV tier 5 GiB&quot;</td>
+<td>config <code>host_kv_gib: 32</code>, pod server.log:4 size 32 GiB. 평가 host에서의 실제 값은 NOT VERIFIED</td>
+</tr>
+<tr>
+<td>10</td>
+<td>T8 golden QPS</td>
+<td>0.0499 (12-11 client) / 0.0531 (첫 전송부터)</td>
+<td>0.0502 (q67), 0.0507 (q70), 0.0509 (q65). pod 간 편차 ~4%</td>
+</tr>
+<tr>
+<td>11</td>
+<td>production config 헤더</td>
+<td>&quot;v1.3.2 CANDIDATE, NOT MEASURED, not submitted&quot;, step cap 1.0 s</td>
+<td>실제로는 golden v1.3.5, 제출되어 통과. 값은 1.5 s (<code>OPTIMIZATION_INVENTORY.md</code> §6 item 7)</td>
+</tr>
+<tr>
+<td>12</td>
+<td>decode 경로 설명</td>
+<td><code>pth_seg_patch.py:503</code> 로그와 <code>vllm_plugin.py</code> docstring &quot;decode rows stock kernel&quot;</td>
+<td>golden <code>HERMES_PTH_DEC=1</code> → split-KV kernel</td>
+</tr>
+<tr>
+<td>13</td>
+<td>&quot;online agreement checks&quot;</td>
+<td>submission.yaml <code>HERMES_PTH_SEG_CHECKS</code> 주석</td>
+<td><code>HERMES_KERNEL_WARM=1</code>이 시작 시 검사를 마치므로 요청 안에서는 돌지 않음</td>
+</tr>
+<tr>
+<td>14</td>
+<td>GDN-BV8 활성</td>
+<td><code>feature_check.py</code>가 &quot;installed&quot;를 활성으로 셈</td>
+<td>n-gram에서는 kernel에 닿지 않음 [inferred]</td>
+</tr>
+<tr>
+<td>15</td>
+<td>ceiling 모델</td>
+<td>PC §6: 0.0536 / 0.060</td>
+<td>PERFORMANCE_CEILING: 0.0545 / 0.0555 / 0.0411 (가정이 다른 MODEL)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="부록-b-이-문서가-확인하지-못한-것-not-verified">부록 B. 이 문서가 확인하지 못한 것 (NOT VERIFIED)</h2>
+<ul>
+<li>rc10 이미지 digest <code>sha256:e3542003…</code>: 작업 지시에 있는 값이며 registry나 로그에서 확인하지 않았다.</li>
+<li>rc10의 A100 결과: 다른 worktree에서 검증 중이며 이 문서는 읽지 않았다.</li>
+<li>평가 host에서의 host KV tier 크기와 driver reserved 값.</li>
+<li>OPEN-CHUNK의 목적: 문서에 적힌 근거는 Q&amp;A뿐이다. TPOT 관련성은 [inferred]다.</li>
+<li>그림 1의 GPU 메모리 수치는 80GB pod에서 측정했다. 40GB 카드의 util 0.551에서 같은 pool이 나오는지는 확인하지 않았다.</li>
+</ul>
+<hr />
+<p class="rules">그림 규칙 점검 (<code>~/.research/paper-figure-rules.md</code>, 번호는 그 파일의 절-항목):</p>
+<ul>
+<li><strong>적용</strong>:
+<ul>
+<li>1-01 / 11-03: SVG 안 텍스트를 Times New Roman 계열로 지정했다. 같은 위계는 같은 크기(제목 12.5, 상자 11-12, 범례 11.5)다.</li>
+<li>1-02, 2-03, 2-04, 11-01, 11-02: 텍스트는 검은색, 윤곽선은 검은색 0.8 pt(1.07 px)다. 빨간색은 실패와 상한에만 썼다.</li>
+<li>2-05, 6-47, 11-10..12: 화살표 모양을 하나로 통일했다. 데이터는 실선, 제어(argv/env, 다음 step으로 가는 step 시간)는 점선이다.</li>
+<li>3-08, 3-10, 3-11: 한 팔레트를 썼다. API server는 파랑, EngineCore는 주황, GPU는 초록, host는 보라, launcher는 청록이고, 그림 1-3에서 같다. 그림 5의 prefill 막대는 GPU 초록 계열이다.</li>
+<li>3-12: 같은 계열은 한 색상의 농담으로 나눴다(prefill 3단계, decode-only 3단계).</li>
+<li>3-13, 11-06: 빗금은 흰색이다.</li>
+<li>3-14, 11-07: 실패는 빨간 굵은 글씨다(v1.3.0 FAILED, SM80 시작 실패).</li>
+<li>3-15, 11-08: 24 GiB 상한은 빨간 기준선이다.</li>
+<li>5-27 ~ 5-29, 11-09: 막대그래프는 tick, 단위가 있는 축 제목, 네 변이 닫힌 플롯 테두리, 얇은 막대를 갖췄다.</li>
+<li>5-35, 12-09: 그림 안의 수치는 원 자료와 대조했다(출처는 캡션과 본문 표에 있다).</li>
+<li>6-49: 조건부 구성요소(rc10 전용, inert, fresh cache일 때만)는 점선 윤곽선이다.</li>
+<li>6-51, 12-10: 프로세스와 패치 위치는 코드에서 확인한 구현과 맞췄다.</li>
+<li>7-52: 타임라인은 실제 시각에 비례해 배치했다.</li>
+<li>8-64, 12-11, 12-12: 캡션은 짧게 썼고, 모든 그림은 본문에서 순서대로 참조된다.</li>
+<li>12-13: 1280 px 창에서 렌더링하고 글자가 겹치지 않는지 검수했다.</li>
+</ul>
+</li>
+<li><strong>적용하지 못함 / 해당 없음</strong>:
+<ul>
+<li>1-01 / 12-02의 폰트: 이 기계에 Times New Roman이 설치돼 있지 않다. 렌더링 검수는 metric 호환 폰트인 Liberation Serif로 했다. 사용자 PC에 TNR이 있으면 그것으로 표시된다.</li>
+<li>3-16 팔레트 후보 비교: 하지 않았다.</li>
+<li>12-01 &quot;피규어 파일당 그래프 하나&quot;: SVG가 HTML 안에 있어서 부분 적용에 그쳤다. 같은 SVG를 <code>img_1212/fig1.svg</code> … <code>fig6.svg</code>에 따로 두었다.</li>
+<li>Markdown 판의 Mermaid/ASCII 도식: 폰트와 색 규칙을 적용할 수 없다.</li>
+<li>3-09 baseline 색, 4-18 / 8-62 / 11-14 subfigure 번호: subfigure와 baseline 비교 그래프가 없어서 해당 없다.</li>
+</ul>
+</li>
+</ul>
+<p class="lastline">적용한 규칙: 1-01(폰트 지정; TNR 미설치로 Liberation Serif 렌더), 1-02, 2-03..05, 3-08, 3-10..15, 5-27..29, 5-35, 6-47, 6-49, 6-51, 7-52, 8-64, 11-01..04, 11-06..12, 12-02..07, 12-09..13 / 적용하지 못한 규칙: TNR 실제 렌더(미설치), 3-16 팔레트 후보 비교, 12-01 파일당 단일 그림(인라인 SVG; img_1212/에 사본), Markdown 도식의 폰트·색 규칙, subfigure 규칙(해당 없음).</p>
+
+</main>
+</body>
+</html>

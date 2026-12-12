@@ -1,0 +1,101 @@
+{
+ "campaign_id": "hx-overlap-micro-20261212",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100-PCIE-40GB",
+   "request_files": [
+    "40-community.json",
+    "40-secure.json"
+   ],
+   "note": "evaluator card type"
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe",
+   "request_files": [
+    "80-community.json",
+    "80-secure.json"
+   ],
+   "note": "proxy"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 164,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "2026-12-12 directive (<= $12 that day; $6.80 used incl. q67, q68); 'turn on when needed'"
+ },
+ "maximum_runtime": {
+  "cap_min": 22,
+  "deadman_min": 30
+ },
+ "images": {
+  "candidate": "v1.3.5-rc9",
+  "fallback": null,
+  "arm": null
+ },
+ "runtime_configs": [],
+ "reference_ids": {},
+ "workload_ids": {
+  "T8": "stress:--scenario t8-overload"
+ },
+ "queues": [
+  "scripts/runpod/q69_hx_overlap_micro.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "overlap",
+   "queue": "scripts/runpod/q69_hx_overlap_micro.sh",
+   "what": "prefill chunk || decode step co-run vs serial at the 300 W limit, real projection shapes",
+   "est_min": 3,
+   "decides": "resource-aware hybrid execution engine build or not"
+  },
+  {
+   "run": "decode-sweep",
+   "queue": "scripts/runpod/q69_hx_overlap_micro.sh",
+   "what": "decode attention launch configs x CONV on the record layout",
+   "est_min": 8,
+   "decides": "decode attention config for the next candidate"
+  }
+ ],
+ "expected_measurements": [
+  "co-run saving per decode step and power/clock",
+  "decode attention ms per config, bit-identity vs production"
+ ],
+ "stop_conditions": [
+  "queue prints done",
+  "deadman 30 min after creation",
+  "watcher cap 22 min"
+ ],
+ "fallback_conditions": [
+  "40GB not in stock -> 80GB PCIe",
+  "ncu not permitted -> skipped"
+ ],
+ "artifact_output_path": "results/a100pod/20261212-overlap-micro",
+ "watchdog_configuration": {
+  "watcher": "rest_attach.py",
+  "deadman": "pod_deadman.sh 30 min",
+  "marks": "none (no model)"
+ },
+ "derived": {
+  "git_commits": {
+   "head": "591eaa813b4a40819d321d130be69afeb206ce93",
+   "branch": "hx/prefill-1212",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.5-rc9",
+    "image_id": "sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb",
+    "revision": "35de7caa046d20f328b28ffcdb9b0416fcb4aa04",
+    "manifest_sha256": "d2ecf0a36cb55c3c0ffe24fa2d3540a56af39a00f0953de7bee07143f6f924eb"
+   },
+   "fallback": null,
+   "arm": null
+  },
+  "config_sha256": {},
+  "reference_sha256": {},
+  "queue_sha256": {
+   "scripts/runpod/q69_hx_overlap_micro.sh": "51024cb18a0e09d8a7b4470f4fa6809d55c3b36d12f52a0a589b5a5849fab59b"
+  }
+ }
+}

@@ -1,0 +1,6 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[loadgen] scenario t8-overload (T8, capacity): --books ids:5,14,32,39,43,48,86,114,134,147,12,22,28,29,52,82,83,95,112,123,140,142 --one-per-book mixed --order shuffle --arrival poisson --rate 0.1
+[loadgen] preset arguments overridden: arrival poisson -> closed (class stays 'capacity' unless --class says otherwise)
+[loadgen] books=[5, 14, 32, 39, 43, 48, 86, 114, 134, 147, 12, 22, 28, 29, 52, 82, 83, 95, 112, 123, 140, 142] requests=22 input_tokens_sum=2756743
+[loadgen] offered: closed loop, concurrency 1 | arrival window 0.0 s | class capacity
+{"num_requests": 22, "num_errors": 0, "duration_s": 504.27, "req_throughput": 0.0436, "output_tok_throughput": 13.9, "accuracy": 0.7632}

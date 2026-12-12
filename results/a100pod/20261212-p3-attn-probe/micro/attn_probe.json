@@ -1,0 +1,2500 @@
+{
+ "gpu": "NVIDIA A100 80GB PCIe",
+ "sms": 108,
+ "layout": [
+  4,
+  8,
+  8,
+  131072,
+  147968,
+  98304,
+  65536
+ ],
+ "note": "probe outputs except copy / timer variants are wrong by design (work removed); diagnostic only",
+ "shapes": [
+  {
+   "name": "seg16k_q7616",
+   "causal": false,
+   "seqs": [
+    [
+     7616,
+     16384
+    ]
+   ],
+   "gflop": 2044.404432896,
+   "kv_blocks": 245760,
+   "ctas": 960,
+   "bit_identical_vs_vllm": {
+    "fa2_copy": true,
+    "fa2_timer": true,
+    "hx": true,
+    "hx_timer": true,
+    "fa2_64x64_2cta": true,
+    "fa2_64x64_1cta": true,
+    "fa2_lazyrs": true,
+    "fa2_lazyrs_count": true
+   },
+   "variants": {
+    "vllm": {
+     "ms": 10.8983,
+     "ms_all": [
+      10.8232,
+      10.9184,
+      10.8836,
+      10.8983,
+      10.9267
+     ],
+     "sm_mhz": 1260.0,
+     "power_w": 288.565,
+     "cycles_per_block_per_sm": 6034.5,
+     "equiv_tflops": 187.6,
+     "eff_vs_clock_peak": 0.673,
+     "delta_cycles_vs_fa2_copy": 98.8
+    },
+    "fa2_copy": {
+     "ms": 10.7198,
+     "ms_all": [
+      10.7148,
+      10.7198,
+      10.9178,
+      10.7023,
+      10.9497
+     ],
+     "sm_mhz": 1260,
+     "power_w": 306.583,
+     "cycles_per_block_per_sm": 5935.7,
+     "equiv_tflops": 190.7,
+     "eff_vs_clock_peak": 0.684,
+     "delta_cycles_vs_fa2_copy": 0.0
+    },
+    "fa2_timer": {
+     "ms": 12.5424,
+     "ms_all": [
+      12.5071,
+      12.5478,
+      12.5424,
+      12.4968,
+      12.6319
+     ],
+     "sm_mhz": 1260.0,
+     "power_w": 304.53,
+     "cycles_per_block_per_sm": 6944.8,
+     "equiv_tflops": 163.0,
+     "eff_vs_clock_peak": 0.585,
+     "timer": {
+      "ctas": 960,
+      "kv_blocks": 245760,
+      "sms_used": 108,
+      "phase_cycles_per_block": {
+       "top_barrier": 476.6,
+       "v_issue_qk": 2915.6,
+       "second_barrier": 198.5,
+       "k_issue_softmax": 1134.1,
+       "pv": 2135.9,
+       "hx_p_store": 0.0,
+       "third_barrier": 0.0,
+       "epilogue": 13.8
+      },
+      "lap_cycles_per_block": 6874.6,
+      "warp_skew_cycles_per_block": 1.6,
+      "sm_busy_fraction_mean": 0.9807,
+      "sm_busy_fraction_min": 0.8883,
+      "span_us": 11747.3,
+      "first_sm_done_us": 10437.6,
+      "median_sm_done_us": 11644.7,
+      "cta_ns_per_block_median": 5096.0,
+      "cta_ns_per_block_p10_p90": [
+       4906.0,
+       5140.0
+      ]
+     },
+     "delta_cycles_vs_fa2_copy": 1009.1
+    },
+    "fa2_noexp": {
+     "ms": 10.153,
+     "ms_all": [
+      10.181,
+      10.1195,
+      10.153,
+      10.1468,
+      10.3314
+     ],
+     "sm_mhz": 1290.0,
+     "power_w": 292.1005,
+     "cycles_per_block_per_sm": 5755.7,
+     "equiv_tflops": 201.4,
+     "eff_vs_clock_peak": 0.706,
+     "delta_cycles_vs_fa2_copy": -180.0
+    },
+    "fa2_noqk": {
+     "ms": 7.3755,
+     "ms_all": [
+      7.3755,
+      7.235,
+      7.4164,
+      7.274,
+      7.4291
+     ],
+     "sm_mhz": 1290,
+     "power_w": 304.84,
+     "cycles_per_block_per_sm": 4181.1,
+     "equiv_tflops": 277.2,
+     "eff_vs_clock_peak": 0.971,
+     "delta_cycles_vs_fa2_copy": -1754.6
+    },
+    "fa2_nopv": {
+     "ms": 7.1806,
+     "ms_all": [
+      7.145,
+      7.3921,
+      7.1806,
+      7.4005,
+      7.174
+     ],
+     "sm_mhz": 1290,
+     "power_w": 315.066,
+     "cycles_per_block_per_sm": 4070.7,
+     "equiv_tflops": 284.7,
+     "eff_vs_clock_peak": 0.998,
+     "delta_cycles_vs_fa2_copy": -1865.0
+    },
+    "fa2_nogmem": {
+     "ms": 10.0056,
+     "ms_all": [
+      10.0056,
+      10.0926,
+      9.9125,
+      10.1478,
+      9.8925
+     ],
+     "sm_mhz": 1320.0,
+     "power_w": 310.586,
+     "cycles_per_block_per_sm": 5804.0,
+     "equiv_tflops": 204.3,
+     "eff_vs_clock_peak": 0.7,
+     "delta_cycles_vs_fa2_copy": -131.7
+    },
+    "fa2_bar3": {
+     "ms": 10.8027,
+     "ms_all": [
+      10.9461,
+      10.8027,
+      10.7835,
+      10.7256,
+      10.9092
+     ],
+     "sm_mhz": 1290,
+     "power_w": 310.586,
+     "cycles_per_block_per_sm": 6124.0,
+     "equiv_tflops": 189.2,
+     "eff_vs_clock_peak": 0.663,
+     "delta_cycles_vs_fa2_copy": 188.3
+    },
+    "fa2_noldsm": {
+     "ms": 11.196,
+     "ms_all": [
+      11.196,
+      10.9191,
+      11.2576,
+      10.9314,
+      11.2232
+     ],
+     "sm_mhz": 1290,
+     "power_w": 308.056,
+     "cycles_per_block_per_sm": 6347.0,
+     "equiv_tflops": 182.6,
+     "eff_vs_clock_peak": 0.64,
+     "delta_cycles_vs_fa2_copy": 411.3
+    },
+    "fa2_mma_only": {
+     "ms": 7.5428,
+     "ms_all": [
+      7.6046,
+      7.39,
+      7.5995,
+      7.4397,
+      7.5428
+     ],
+     "sm_mhz": 1305.0,
+     "power_w": 306.198,
+     "cycles_per_block_per_sm": 4325.7,
+     "equiv_tflops": 271.0,
+     "eff_vs_clock_peak": 0.939,
+     "delta_cycles_vs_fa2_copy": -1610.0
+    },
+    "fa2_no_mma": {
+     "ms": 4.6237,
+     "ms_all": [
+      4.6582,
+      4.6108,
+      4.5939,
+      4.6237,
+      4.6336
+     ],
+     "sm_mhz": 1305,
+     "power_w": 306.198,
+     "cycles_per_block_per_sm": 2651.7,
+     "equiv_tflops": 442.2,
+     "eff_vs_clock_peak": 1.532,
+     "delta_cycles_vs_fa2_copy": -3284.0
+    },
+    "fa2_noexp_nogmem": {
+     "ms": 9.185,
+     "ms_all": [
+      9.1479,
+      9.4233,
+      9.109,
+      9.319,
+      9.185
+     ],
+     "sm_mhz": 1350,
+     "power_w": 287.402,
+     "cycles_per_block_per_sm": 5449.1,
+     "equiv_tflops": 222.6,
+     "eff_vs_clock_peak": 0.745,
+     "delta_cycles_vs_fa2_copy": -486.6
+    },
+    "fa2_timer_bar3": {
+     "ms": 13.0893,
+     "ms_all": [
+      13.1348,
+      13.0703,
+      13.0276,
+      13.1742,
+      13.0893
+     ],
+     "sm_mhz": 1305,
+     "power_w": 285.148,
+     "cycles_per_block_per_sm": 7506.6,
+     "equiv_tflops": 156.2,
+     "eff_vs_clock_peak": 0.541,
+     "timer": {
+      "ctas": 960,
+      "kv_blocks": 245760,
+      "sms_used": 108,
+      "phase_cycles_per_block": {
+       "top_barrier": 130.4,
+       "v_issue_qk": 3093.4,
+       "second_barrier": 82.9,
+       "k_issue_softmax": 1247.4,
+       "pv": 2709.7,
+       "hx_p_store": 0.0,
+       "third_barrier": 81.1,
+       "epilogue": 13.2
+      },
+      "lap_cycles_per_block": 7358.0,
+      "warp_skew_cycles_per_block": 1.7,
+      "sm_busy_fraction_mean": 0.9807,
+      "sm_busy_fraction_min": 0.8893,
+      "span_us": 12982.0,
+      "first_sm_done_us": 11547.4,
+      "median_sm_done_us": 12869.4,
+      "cta_ns_per_block_median": 5584.0,
+      "cta_ns_per_block_p10_p90": [
+       5574.0,
+       5633.0
+      ]
+     },
+     "delta_cycles_vs_fa2_copy": 1570.9
+    },
+    "hx": {
+     "ms": 11.4406,
+     "ms_all": [
+      11.5181,
+      11.3605,
+      11.4399,
+      11.4977,
+      11.4406
+     ],
+     "sm_mhz": 1305.0,
+     "power_w": 314.498,
+     "cycles_per_block_per_sm": 6561.0,
+     "equiv_tflops": 178.7,
+     "eff_vs_clock_peak": 0.619,
+     "delta_cycles_vs_fa2_copy": 625.3
+    },
+    "hx_timer": {
+     "ms": 13.1666,
+     "ms_all": [
+      13.0963,
+      13.2254,
+      13.0854,
+      13.1666,
+      13.3446
+     ],
+     "sm_mhz": 1290.0,
+     "power_w": 300.23,
+     "cycles_per_block_per_sm": 7464.1,
+     "equiv_tflops": 155.3,
+     "eff_vs_clock_peak": 0.544,
+     "timer": {
+      "ctas": 960,
+      "kv_blocks": 245760,
+      "sms_used": 108,
+      "phase_cycles_per_block": {
+       "top_barrier": 234.3,
+       "v_issue_qk": 2999.2,
+       "second_barrier": 168.3,
+       "k_issue_softmax": 1020.0,
+       "pv": 2638.3,
+       "hx_p_store": 154.4,
+       "third_barrier": 162.7,
+       "epilogue": 14.1
+      },
+      "lap_cycles_per_block": 7391.3,
+      "warp_skew_cycles_per_block": 2.1,
+      "sm_busy_fraction_mean": 0.9822,
+      "sm_busy_fraction_min": 0.8883,
+      "span_us": 12910.3,
+      "first_sm_done_us": 11471.4,
+      "median_sm_done_us": 12825.9,
+      "cta_ns_per_block_median": 5567.0,
+      "cta_ns_per_block_p10_p90": [
+       5541.0,
+       5605.0
+      ]
+     },
+     "delta_cycles_vs_fa2_copy": 1528.4
+    },
+    "hx_nobar3": {
+     "ms": 11.2912,
+     "ms_all": [
+      11.2451,
+      11.2912,
+      11.3246,
+      11.3814,
+      11.2146
+     ],
+     "sm_mhz": 1305.0,
+     "power_w": 301.398,
+     "cycles_per_block_per_sm": 6475.3,
+     "equiv_tflops": 181.1,
+     "eff_vs_clock_peak": 0.627,
+     "delta_cycles_vs_fa2_copy": 539.6
+    },
+    "hx_timer_nobar3": {
+     "ms": 12.9924,
+     "ms_all": [
+      12.9924,
+      12.9379,
+      13.0413,
+      13.0108,
+      12.9912
+     ],
+     "sm_mhz": 1305,
+     "power_w": 301.398,
+     "cycles_per_block_per_sm": 7451.0,
+     "equiv_tflops": 157.4,
+     "eff_vs_clock_peak": 0.545,
+     "timer": {
+      "ctas": 960,
+      "kv_blocks": 245760,
+      "sms_used": 108,
+      "phase_cycles_per_block": {
+       "top_barrier": 291.8,
+       "v_issue_qk": 2971.1,
+       "second_barrier": 172.1,
+       "k_issue_softmax": 1019.9,
+       "pv": 2555.6,
+       "hx_p_store": 155.4,
+       "third_barrier": 73.8,
+       "epilogue": 14.3
+      },
+      "lap_cycles_per_block": 7254.2,
+      "warp_skew_cycles_per_block": 2.0,
+      "sm_busy_fraction_mean": 0.9809,
+      "sm_busy_fraction_min": 0.8885,
+      "span_us": 12879.1,
+      "first_sm_done_us": 11446.8,
+      "median_sm_done_us": 12775.9,
+      "cta_ns_per_block_median": 5560.0,
+      "cta_ns_per_block_p10_p90": [
+       5502.0,
+       5593.0
+      ]
+     },
+     "delta_cycles_vs_fa2_copy": 1515.3
+    },
+    "fa2_pstore": {
+     "ms": 11.2956,
+     "ms_all": [
+      11.2855,
+      11.4326,
+      11.2956,
+      11.3862,
+      11.2955
+     ],
+     "sm_mhz": 1305,
+     "power_w": 304.724,
+     "cycles_per_block_per_sm": 6477.9,
+     "equiv_tflops": 181.0,
+     "eff_vs_clock_peak": 0.627,
+     "delta_cycles_vs_fa2_copy": 542.2
+    },
+    "hx_norescale": {
+     "ms": 10.962,
+     "ms_all": [
+      10.9773,
+      10.962,
+      10.9048,
+      10.9275,
+      10.9986
+     ],
+     "sm_mhz": 1275.0,
+     "power_w": 298.949,
+     "cycles_per_block_per_sm": 6142.0,
+     "equiv_tflops": 186.5,
+     "eff_vs_clock_peak": 0.661,
+     "delta_cycles_vs_fa2_copy": 206.3
+    },
+    "fa2_64x64_2cta": {
+     "ms": 12.8427,
+     "ms_all": [
+      12.6347,
+      12.8523,
+      12.8427,
+      12.9153,
+      12.8394
+     ],
+     "sm_mhz": 1260.0,
+     "power_w": 300.85400000000004,
+     "cycles_per_block_per_sm": 7111.2,
+     "equiv_tflops": 159.2,
+     "eff_vs_clock_peak": 0.571,
+     "delta_cycles_vs_fa2_copy": 1175.5
+    },
+    "fa2_64x64_1cta": {
+     "ms": 12.3031,
+     "ms_all": [
+      12.2681,
+      12.3094,
+      12.209,
+      12.4302,
+      12.3031
+     ],
+     "sm_mhz": 1260.0,
+     "power_w": 296.20950000000005,
+     "cycles_per_block_per_sm": 6812.4,
+     "equiv_tflops": 166.2,
+     "eff_vs_clock_peak": 0.596,
+     "delta_cycles_vs_fa2_copy": 876.7
+    },
+    "fa2_lazyrs": {
+     "ms": 10.747,
+     "ms_all": [
+      10.6296,
+      10.8853,
+      10.7108,
+      10.747,
+      10.7801
+     ],
+     "sm_mhz": 1260.0,
+     "power_w": 296.511,
+     "cycles_per_block_per_sm": 5950.7,
+     "equiv_tflops": 190.2,
+     "eff_vs_clock_peak": 0.683,
+     "delta_cycles_vs_fa2_copy": 15.0
+    },
+    "fa2_lazyrs_count": {
+     "ms": 10.9624,
+     "ms_all": [
+      10.8587,
+      10.9966,
+      10.9624,
+      10.9994,
+      10.804
+     ],
+     "sm_mhz": 1230.0,
+     "power_w": 301.303,
+     "cycles_per_block_per_sm": 5925.5,
+     "equiv_tflops": 186.5,
+     "eff_vs_clock_peak": 0.685,
+     "timer": {
+      "rescale_calls_per_warp": 1958400,
+      "warp_uniform_skips": 1569512,
+      "skip_rate": 0.8014,
+      "lane_all_one_rate": 0.9623
+     },
+     "delta_cycles_vs_fa2_copy": -10.2
+    },
+    "fa2_halfk": {
+     "ms": 9.9528,
+     "ms_all": [
+      9.9964,
+      9.8467,
+      10.1057,
+      9.7868,
+      9.9528
+     ],
+     "sm_mhz": 1245.0,
+     "power_w": 303.349,
+     "cycles_per_block_per_sm": 5445.3,
+     "equiv_tflops": 205.4,
+     "eff_vs_clock_peak": 0.746,
+     "delta_cycles_vs_fa2_copy": -490.4
+    },
+    "fa2_halfv": {
+     "ms": 11.4571,
+     "ms_all": [
+      11.4571,
+      11.3066,
+      11.5544,
+      11.2271,
+      11.6149
+     ],
+     "sm_mhz": 1215,
+     "power_w": 294.06,
+     "cycles_per_block_per_sm": 6117.3,
+     "equiv_tflops": 178.4,
+     "eff_vs_clock_peak": 0.664,
+     "delta_cycles_vs_fa2_copy": 181.6
+    },
+    "fa2_halfkv": {
+     "ms": 10.0979,
+     "ms_all": [
+      10.0712,
+      10.0942,
+      10.0979,
+      10.2482,
+      10.175
+     ],
+     "sm_mhz": 1260.0,
+     "power_w": 288.19050000000004,
+     "cycles_per_block_per_sm": 5591.3,
+     "equiv_tflops": 202.5,
+     "eff_vs_clock_peak": 0.726,
+     "delta_cycles_vs_fa2_copy": -344.4
+    }
+   },
+   "pairs": {
+    "vllm": {
+     "ms_copy": 10.9642,
+     "ms": 10.9356,
+     "mhz_copy": 1230.0,
+     "mhz": 1230.0,
+     "ratio_ms": 0.9974,
+     "ratio_cycles": 0.9974,
+     "ms_all": [
+      10.9438,
+      10.8748,
+      10.9211,
+      10.9412,
+      10.9341,
+      10.9371
+     ],
+     "ms_copy_all": [
+      10.8812,
+      11.0166,
+      10.9514,
+      10.9863,
+      10.9404,
+      10.977
+     ]
+    },
+    "fa2_timer": {
+     "ms_copy": 10.9233,
+     "ms": 12.3512,
+     "mhz_copy": 1245,
+     "mhz": 1290,
+     "ratio_ms": 1.1307,
+     "ratio_cycles": 1.1716,
+     "ms_all": [
+      12.4001,
+      12.3023,
+      12.5109,
+      12.3017,
+      12.4667,
+      12.3023
+     ],
+     "ms_copy_all": [
+      10.9974,
+      10.9065,
+      10.9401,
+      10.8923,
+      10.9904,
+      10.8999
+     ]
+    },
+    "fa2_noexp": {
+     "ms_copy": 10.9686,
+     "ms": 10.5239,
+     "mhz_copy": 1230.0,
+     "mhz": 1245.0,
+     "ratio_ms": 0.9595,
+     "ratio_cycles": 0.9712,
+     "ms_all": [
+      10.5333,
+      10.5409,
+      10.5283,
+      10.4733,
+      10.5194,
+      10.4742
+     ],
+     "ms_copy_all": [
+      10.9508,
+      10.9516,
+      10.9728,
+      10.9643,
+      10.9729,
+      11.0078
+     ]
+    },
+    "fa2_nogmem": {
+     "ms_copy": 10.9773,
+     "ms": 10.0644,
+     "mhz_copy": 1230,
+     "mhz": 1275.0,
+     "ratio_ms": 0.9168,
+     "ratio_cycles": 0.9504,
+     "ms_all": [
+      10.0884,
+      10.0054,
+      10.1165,
+      10.0157,
+      10.1842,
+      10.0404
+     ],
+     "ms_copy_all": [
+      10.9728,
+      10.9818,
+      11.0166,
+      10.9328,
+      11.0426,
+      10.9082
+     ]
+    },
+    "fa2_bar3": {
+     "ms_copy": 11.0159,
+     "ms": 11.1444,
+     "mhz_copy": 1230.0,
+     "mhz": 1230,
+     "ratio_ms": 1.0117,
+     "ratio_cycles": 1.0117,
+     "ms_all": [
+      11.1766,
+      11.0966,
+      11.1903,
+      11.1243,
+      11.1646,
+      11.1101
+     ],
+     "ms_copy_all": [
+      11.085,
+      10.9633,
+      11.0501,
+      10.9594,
+      11.0635,
+      10.9816
+     ]
+    },
+    "fa2_noldsm": {
+     "ms_copy": 10.9758,
+     "ms": 10.9816,
+     "mhz_copy": 1230,
+     "mhz": 1320.0,
+     "ratio_ms": 1.0005,
+     "ratio_cycles": 1.0737,
+     "ms_all": [
+      11.074,
+      10.889,
+      11.0881,
+      10.8888,
+      11.0878,
+      10.8892
+     ],
+     "ms_copy_all": [
+      11.077,
+      10.8824,
+      11.0705,
+      10.9204,
+      11.0312,
+      10.8841
+     ]
+    },
+    "fa2_mma_only": {
+     "ms_copy": 11.0177,
+     "ms": 7.83,
+     "mhz_copy": 1230.0,
+     "mhz": 1290,
+     "ratio_ms": 0.7107,
+     "ratio_cycles": 0.7453,
+     "ms_all": [
+      7.9347,
+      7.7564,
+      7.8817,
+      7.7501,
+      7.9104,
+      7.7782
+     ],
+     "ms_copy_all": [
+      11.0654,
+      10.9113,
+      11.2059,
+      10.97,
+      11.2488,
+      10.9628
+     ]
+    },
+    "fa2_noexp_nogmem": {
+     "ms_copy": 11.0075,
+     "ms": 9.6688,
+     "mhz_copy": 1230,
+     "mhz": 1275.0,
+     "ratio_ms": 0.8784,
+     "ratio_cycles": 0.9105,
+     "ms_all": [
+      9.7425,
+      9.6043,
+      9.7283,
+      9.6059,
+      9.7362,
+      9.6093
+     ],
+     "ms_copy_all": [
+      11.1392,
+      10.9333,
+      11.0795,
+      10.9355,
+      11.1038,
+      10.8968
+     ]
+    },
+    "hx": {
+     "ms_copy": 11.0621,
+     "ms": 11.86,
+     "mhz_copy": 1230,
+     "mhz": 1260.0,
+     "ratio_ms": 1.0721,
+     "ratio_cycles": 1.0983,
+     "ms_all": [
+      11.8704,
+      11.8508,
+      11.8692,
+      11.8081,
+      11.8783,
+      11.7885
+     ],
+     "ms_copy_all": [
+      11.1226,
+      10.9363,
+      11.2015,
+      10.9776,
+      11.1836,
+      11.0016
+     ]
+    },
+    "hx_timer": {
+     "ms_copy": 11.0479,
+     "ms": 13.1994,
+     "mhz_copy": 1230.0,
+     "mhz": 1305.0,
+     "ratio_ms": 1.1947,
+     "ratio_cycles": 1.2676,
+     "ms_all": [
+      13.2972,
+      13.0993,
+      13.3864,
+      13.1016,
+      13.3539,
+      13.0792
+     ],
+     "ms_copy_all": [
+      11.2103,
+      10.9507,
+      11.1442,
+      10.9154,
+      11.1505,
+      10.9517
+     ]
+    },
+    "hx_nobar3": {
+     "ms_copy": 11.1297,
+     "ms": 11.7133,
+     "mhz_copy": 1230,
+     "mhz": 1245.0,
+     "ratio_ms": 1.0524,
+     "ratio_cycles": 1.0653,
+     "ms_all": [
+      11.8064,
+      11.6785,
+      11.7482,
+      11.6703,
+      11.7686,
+      11.6706
+     ],
+     "ms_copy_all": [
+      11.2053,
+      10.9961,
+      11.2027,
+      11.0925,
+      11.1668,
+      11.0789
+     ]
+    },
+    "fa2_pstore": {
+     "ms_copy": 11.1402,
+     "ms": 11.7,
+     "mhz_copy": 1215.0,
+     "mhz": 1245,
+     "ratio_ms": 1.0503,
+     "ratio_cycles": 1.0762,
+     "ms_all": [
+      11.7801,
+      11.6719,
+      11.7314,
+      11.6419,
+      11.7281,
+      11.6564
+     ],
+     "ms_copy_all": [
+      11.1803,
+      11.047,
+      11.197,
+      11.1,
+      11.2679,
+      11.0411
+     ]
+    },
+    "hx_norescale": {
+     "ms_copy": 11.1164,
+     "ms": 11.1798,
+     "mhz_copy": 1215.0,
+     "mhz": 1245.0,
+     "ratio_ms": 1.0057,
+     "ratio_cycles": 1.0305,
+     "ms_all": [
+      11.2046,
+      11.1526,
+      11.184,
+      11.1755,
+      11.2422,
+      11.1519
+     ],
+     "ms_copy_all": [
+      11.2643,
+      11.0155,
+      11.2111,
+      11.0162,
+      11.2574,
+      11.0217
+     ]
+    },
+    "fa2_64x64_1cta": {
+     "ms_copy": 11.08,
+     "ms": 12.5894,
+     "mhz_copy": 1215.0,
+     "mhz": 1230,
+     "ratio_ms": 1.1362,
+     "ratio_cycles": 1.1503,
+     "ms_all": [
+      12.6094,
+      12.5695,
+      12.658,
+      12.5695,
+      12.7214,
+      12.5693
+     ],
+     "ms_copy_all": [
+      11.2739,
+      10.9732,
+      11.2159,
+      11.0154,
+      11.1232,
+      11.0368
+     ]
+    },
+    "fa2_lazyrs": {
+     "ms_copy": 11.1134,
+     "ms": 10.9847,
+     "mhz_copy": 1215,
+     "mhz": 1215,
+     "ratio_ms": 0.9884,
+     "ratio_cycles": 0.9884,
+     "ms_all": [
+      11.072,
+      10.982,
+      11.0338,
+      10.9765,
+      10.9874,
+      10.9654
+     ],
+     "ms_copy_all": [
+      11.0582,
+      11.1364,
+      11.0617,
+      11.1085,
+      11.1604,
+      11.1184
+     ]
+    },
+    "fa2_halfk": {
+     "ms_copy": 11.1573,
+     "ms": 10.1928,
+     "mhz_copy": 1215,
+     "mhz": 1185.0,
+     "ratio_ms": 0.9136,
+     "ratio_cycles": 0.891,
+     "ms_all": [
+      10.1913,
+      10.1769,
+      10.2169,
+      10.1802,
+      10.2098,
+      10.1943
+     ],
+     "ms_copy_all": [
+      11.1513,
+      11.2055,
+      11.0973,
+      11.1633,
+      11.0866,
+      11.179
+     ]
+    },
+    "fa2_halfv": {
+     "ms_copy": 11.1129,
+     "ms": 11.4271,
+     "mhz_copy": 1215.0,
+     "mhz": 1230.0,
+     "ratio_ms": 1.0283,
+     "ratio_cycles": 1.041,
+     "ms_all": [
+      11.3994,
+      11.4387,
+      11.457,
+      11.3721,
+      11.4436,
+      11.4156
+     ],
+     "ms_copy_all": [
+      11.0977,
+      11.107,
+      11.1561,
+      11.1187,
+      11.1739,
+      11.0998
+     ]
+    },
+    "fa2_halfkv": {
+     "ms_copy": 11.1611,
+     "ms": 10.4001,
+     "mhz_copy": 1215.0,
+     "mhz": 1215,
+     "ratio_ms": 0.9318,
+     "ratio_cycles": 0.9318,
+     "ms_all": [
+      10.4335,
+      10.3727,
+      10.4653,
+      10.3146,
+      10.4276,
+      10.3255
+     ],
+     "ms_copy_all": [
+      11.1849,
+      11.085,
+      11.1862,
+      11.1429,
+      11.1792,
+      11.1118
+     ]
+    }
+   }
+  },
+  {
+   "name": "seg6k_q7616",
+   "causal": false,
+   "seqs": [
+    [
+     7616,
+     6000
+    ]
+   ],
+   "gflop": 748.683264,
+   "kv_blocks": 90240,
+   "ctas": 960,
+   "bit_identical_vs_vllm": {
+    "fa2_copy": true,
+    "fa2_timer": true,
+    "hx": true,
+    "hx_timer": true,
+    "fa2_64x64_2cta": true,
+    "fa2_64x64_1cta": true,
+    "fa2_lazyrs": true,
+    "fa2_lazyrs_count": true
+   },
+   "variants": {
+    "vllm": {
+     "ms": 4.11,
+     "ms_all": [
+      4.0877,
+      4.11,
+      4.122,
+      4.1035,
+      4.1206
+     ],
+     "sm_mhz": 1245.0,
+     "power_w": 292.301,
+     "cycles_per_block_per_sm": 6124.1,
+     "equiv_tflops": 182.2,
+     "eff_vs_clock_peak": 0.661,
+     "delta_cycles_vs_fa2_copy": 82.7
+    },
+    "fa2_copy": {
+     "ms": 4.0791,
+     "ms_all": [
+      4.0791,
+      3.9735,
+      4.1157,
+      4.0179,
+      4.0918
+     ],
+     "sm_mhz": 1237.5,
+     "power_w": 292.301,
+     "cycles_per_block_per_sm": 6041.4,
+     "equiv_tflops": 183.5,
+     "eff_vs_clock_peak": 0.671,
+     "delta_cycles_vs_fa2_copy": 0.0
+    },
+    "fa2_timer": {
+     "ms": 4.7825,
+     "ms_all": [
+      4.7825,
+      4.6226,
+      4.8154,
+      4.6497,
+      4.7892
+     ],
+     "sm_mhz": 1230.0,
+     "power_w": 315.763,
+     "cycles_per_block_per_sm": 7040.1,
+     "equiv_tflops": 156.5,
+     "eff_vs_clock_peak": 0.575,
+     "timer": {
+      "ctas": 960,
+      "kv_blocks": 90240,
+      "sms_used": 108,
+      "phase_cycles_per_block": {
+       "top_barrier": 504.6,
+       "v_issue_qk": 2917.9,
+       "second_barrier": 198.0,
+       "k_issue_softmax": 1135.3,
+       "pv": 2140.3,
+       "hx_p_store": 0.0,
+       "third_barrier": 0.0,
+       "epilogue": 37.8
+      },
+      "lap_cycles_per_block": 6933.8,
+      "warp_skew_cycles_per_block": 4.5,
+      "sm_busy_fraction_mean": 0.9859,
+      "sm_busy_fraction_min": 0.8884,
+      "span_us": 4510.7,
+      "first_sm_done_us": 4011.3,
+      "median_sm_done_us": 4505.1,
+      "cta_ns_per_block_median": 5313.4,
+      "cta_ns_per_block_p10_p90": [
+       5305.2,
+       5367.8
+      ]
+     },
+     "delta_cycles_vs_fa2_copy": 998.7
+    },
+    "fa2_noexp": {
+     "ms": 3.8789,
+     "ms_all": [
+      3.8789,
+      3.801,
+      3.8944,
+      3.8202,
+      3.909
+     ],
+     "sm_mhz": 1230,
+     "power_w": 315.763,
+     "cycles_per_block_per_sm": 5710.0,
+     "equiv_tflops": 193.0,
+     "eff_vs_clock_peak": 0.709,
+     "delta_cycles_vs_fa2_copy": -331.4
+    },
+    "fa2_noqk": {
+     "ms": 2.7311,
+     "ms_all": [
+      2.7311,
+      2.7209,
+      2.7246,
+      2.7533,
+      2.7318
+     ],
+     "sm_mhz": 1260,
+     "power_w": 302.662,
+     "cycles_per_block_per_sm": 4118.4,
+     "equiv_tflops": 274.1,
+     "eff_vs_clock_peak": 0.984,
+     "delta_cycles_vs_fa2_copy": -1923.0
+    },
+    "fa2_nopv": {
+     "ms": 2.786,
+     "ms_all": [
+      2.786,
+      2.8231,
+      2.7582,
+      2.8347,
+      2.7617
+     ],
+     "sm_mhz": 1260,
+     "power_w": 302.475,
+     "cycles_per_block_per_sm": 4201.2,
+     "equiv_tflops": 268.7,
+     "eff_vs_clock_peak": 0.964,
+     "delta_cycles_vs_fa2_copy": -1840.2
+    },
+    "fa2_nogmem": {
+     "ms": 3.7575,
+     "ms_all": [
+      3.7575,
+      3.7928,
+      3.6885,
+      3.8215,
+      3.7157
+     ],
+     "sm_mhz": 1260,
+     "power_w": 302.475,
+     "cycles_per_block_per_sm": 5666.2,
+     "equiv_tflops": 199.3,
+     "eff_vs_clock_peak": 0.715,
+     "delta_cycles_vs_fa2_copy": -375.2
+    },
+    "fa2_bar3": {
+     "ms": 4.0041,
+     "ms_all": [
+      4.0515,
+      3.8803,
+      4.0041,
+      3.8835,
+      4.0223
+     ],
+     "sm_mhz": 1275,
+     "power_w": 276.725,
+     "cycles_per_block_per_sm": 6110.0,
+     "equiv_tflops": 187.0,
+     "eff_vs_clock_peak": 0.663,
+     "delta_cycles_vs_fa2_copy": 68.6
+    },
+    "fa2_noldsm": {
+     "ms": 4.2426,
+     "ms_all": [
+      4.2426,
+      3.9246,
+      4.3034,
+      3.943,
+      4.282
+     ],
+     "sm_mhz": 1275,
+     "power_w": 288.187,
+     "cycles_per_block_per_sm": 6473.9,
+     "equiv_tflops": 176.5,
+     "eff_vs_clock_peak": 0.626,
+     "delta_cycles_vs_fa2_copy": 432.5
+    },
+    "fa2_mma_only": {
+     "ms": 2.939,
+     "ms_all": [
+      2.939,
+      2.8365,
+      3.0186,
+      2.8244,
+      2.9912
+     ],
+     "sm_mhz": 1275.0,
+     "power_w": 296.02,
+     "cycles_per_block_per_sm": 4484.7,
+     "equiv_tflops": 254.7,
+     "eff_vs_clock_peak": 0.903,
+     "delta_cycles_vs_fa2_copy": -1556.7
+    },
+    "fa2_no_mma": {
+     "ms": 1.7705,
+     "ms_all": [
+      1.7672,
+      1.7558,
+      1.7718,
+      1.7705,
+      1.772
+     ],
+     "sm_mhz": 1275,
+     "power_w": 296.02,
+     "cycles_per_block_per_sm": 2701.7,
+     "equiv_tflops": 422.9,
+     "eff_vs_clock_peak": 1.499,
+     "delta_cycles_vs_fa2_copy": -3339.7
+    },
+    "fa2_noexp_nogmem": {
+     "ms": 3.4735,
+     "ms_all": [
+      3.386,
+      3.5484,
+      3.4478,
+      3.5555,
+      3.4735
+     ],
+     "sm_mhz": 1275.0,
+     "power_w": 296.02,
+     "cycles_per_block_per_sm": 5300.3,
+     "equiv_tflops": 215.5,
+     "eff_vs_clock_peak": 0.764,
+     "delta_cycles_vs_fa2_copy": -741.1
+    },
+    "fa2_timer_bar3": {
+     "ms": 4.7187,
+     "ms_all": [
+      4.7055,
+      4.9725,
+      4.6934,
+      4.978,
+      4.7187
+     ],
+     "sm_mhz": 1260.0,
+     "power_w": 288.187,
+     "cycles_per_block_per_sm": 7115.7,
+     "equiv_tflops": 158.7,
+     "eff_vs_clock_peak": 0.569,
+     "timer": {
+      "ctas": 960,
+      "kv_blocks": 90240,
+      "sms_used": 108,
+      "phase_cycles_per_block": {
+       "top_barrier": 162.7,
+       "v_issue_qk": 3094.5,
+       "second_barrier": 82.9,
+       "k_issue_softmax": 1247.8,
+       "pv": 2708.4,
+       "hx_p_store": 0.0,
+       "third_barrier": 81.6,
+       "epilogue": 36.4
+      },
+      "lap_cycles_per_block": 7414.2,
+      "warp_skew_cycles_per_block": 5.0,
+      "sm_busy_fraction_mean": 0.9854,
+      "sm_busy_fraction_min": 0.8896,
+      "span_us": 4786.2,
+      "first_sm_done_us": 4260.1,
+      "median_sm_done_us": 4775.7,
+      "cta_ns_per_block_median": 5617.0,
+      "cta_ns_per_block_p10_p90": [
+       5607.5,
+       5765.4
+      ]
+     },
+     "delta_cycles_vs_fa2_copy": 1074.3
+    },
+    "hx": {
+     "ms": 4.2567,
+     "ms_all": [
+      4.2567,
+      4.3202,
+      4.2517,
+      4.3144,
+      4.2152
+     ],
+     "sm_mhz": 1275,
+     "power_w": 288.187,
+     "cycles_per_block_per_sm": 6495.5,
+     "equiv_tflops": 175.9,
+     "eff_vs_clock_peak": 0.624,
+     "delta_cycles_vs_fa2_copy": 454.1
+    },
+    "hx_timer": {
+     "ms": 5.0231,
+     "ms_all": [
+      5.0044,
+      5.0275,
+      5.024,
+      5.0046,
+      5.0231
+     ],
+     "sm_mhz": 1305,
+     "power_w": 284.751,
+     "cycles_per_block_per_sm": 7845.2,
+     "equiv_tflops": 149.0,
+     "eff_vs_clock_peak": 0.516,
+     "timer": {
+      "ctas": 960,
+      "kv_blocks": 90240,
+      "sms_used": 108,
+      "phase_cycles_per_block": {
+       "top_barrier": 267.3,
+       "v_issue_qk": 3000.1,
+       "second_barrier": 167.9,
+       "k_issue_softmax": 1022.8,
+       "pv": 2635.8,
+       "hx_p_store": 154.6,
+       "third_barrier": 162.3,
+       "epilogue": 38.6
+      },
+      "lap_cycles_per_block": 7449.3,
+      "warp_skew_cycles_per_block": 5.6,
+      "sm_busy_fraction_mean": 0.9856,
+      "sm_busy_fraction_min": 0.8883,
+      "span_us": 4795.9,
+      "first_sm_done_us": 4263.4,
+      "median_sm_done_us": 4787.7,
+      "cta_ns_per_block_median": 5645.6,
+      "cta_ns_per_block_p10_p90": [
+       5637.4,
+       5724.6
+      ]
+     },
+     "delta_cycles_vs_fa2_copy": 1803.8
+    },
+    "hx_nobar3": {
+     "ms": 4.2464,
+     "ms_all": [
+      4.2417,
+      4.3176,
+      4.2432,
+      4.2496,
+      4.2464
+     ],
+     "sm_mhz": 1275.0,
+     "power_w": 290.9665,
+     "cycles_per_block_per_sm": 6479.8,
+     "equiv_tflops": 176.3,
+     "eff_vs_clock_peak": 0.625,
+     "delta_cycles_vs_fa2_copy": 438.4
+    },
+    "hx_timer_nobar3": {
+     "ms": 4.9318,
+     "ms_all": [
+      4.9315,
+      5.0517,
+      4.9318,
+      5.0466,
+      4.9195
+     ],
+     "sm_mhz": 1275,
+     "power_w": 297.182,
+     "cycles_per_block_per_sm": 7525.7,
+     "equiv_tflops": 151.8,
+     "eff_vs_clock_peak": 0.538,
+     "timer": {
+      "ctas": 960,
+      "kv_blocks": 90240,
+      "sms_used": 108,
+      "phase_cycles_per_block": {
+       "top_barrier": 323.9,
+       "v_issue_qk": 2972.5,
+       "second_barrier": 171.7,
+       "k_issue_softmax": 1022.7,
+       "pv": 2553.3,
+       "hx_p_store": 155.8,
+       "third_barrier": 73.7,
+       "epilogue": 39.3
+      },
+      "lap_cycles_per_block": 7312.8,
+      "warp_skew_cycles_per_block": 5.6,
+      "sm_busy_fraction_mean": 0.9832,
+      "sm_busy_fraction_min": 0.8878,
+      "span_us": 4752.4,
+      "first_sm_done_us": 4222.5,
+      "median_sm_done_us": 4730.1,
+      "cta_ns_per_block_median": 5569.4,
+      "cta_ns_per_block_p10_p90": [
+       5547.6,
+       5659.2
+      ]
+     },
+     "delta_cycles_vs_fa2_copy": 1484.3
+    },
+    "fa2_pstore": {
+     "ms": 4.2715,
+     "ms_all": [
+      4.2496,
+      4.4152,
+      4.2715,
+      4.4149,
+      4.2212
+     ],
+     "sm_mhz": 1260,
+     "power_w": 292.786,
+     "cycles_per_block_per_sm": 6441.3,
+     "equiv_tflops": 175.3,
+     "eff_vs_clock_peak": 0.629,
+     "delta_cycles_vs_fa2_copy": 399.9
+    },
+    "hx_norescale": {
+     "ms": 4.1327,
+     "ms_all": [
+      4.1289,
+      4.2594,
+      4.1327,
+      4.2348,
+      4.1285
+     ],
+     "sm_mhz": 1267.5,
+     "power_w": 292.786,
+     "cycles_per_block_per_sm": 6269.1,
+     "equiv_tflops": 181.2,
+     "eff_vs_clock_peak": 0.646,
+     "delta_cycles_vs_fa2_copy": 227.7
+    },
+    "fa2_64x64_2cta": {
+     "ms": 4.8704,
+     "ms_all": [
+      4.8417,
+      4.9572,
+      4.8581,
+      4.9456,
+      4.8704
+     ],
+     "sm_mhz": 1245,
+     "power_w": 295.534,
+     "cycles_per_block_per_sm": 7257.1,
+     "equiv_tflops": 153.7,
+     "eff_vs_clock_peak": 0.558,
+     "delta_cycles_vs_fa2_copy": 1215.7
+    },
+    "fa2_64x64_1cta": {
+     "ms": 4.6938,
+     "ms_all": [
+      4.6903,
+      4.7728,
+      4.6907,
+      4.7316,
+      4.6938
+     ],
+     "sm_mhz": 1230.0,
+     "power_w": 295.534,
+     "cycles_per_block_per_sm": 6909.6,
+     "equiv_tflops": 159.5,
+     "eff_vs_clock_peak": 0.586,
+     "delta_cycles_vs_fa2_copy": 868.2
+    },
+    "fa2_lazyrs": {
+     "ms": 4.0903,
+     "ms_all": [
+      4.0633,
+      4.1617,
+      4.089,
+      4.1532,
+      4.0903
+     ],
+     "sm_mhz": 1230.0,
+     "power_w": 300.435,
+     "cycles_per_block_per_sm": 6021.2,
+     "equiv_tflops": 183.0,
+     "eff_vs_clock_peak": 0.673,
+     "delta_cycles_vs_fa2_copy": -20.2
+    },
+    "fa2_lazyrs_count": {
+     "ms": 4.1036,
+     "ms_all": [
+      4.0666,
+      4.1974,
+      4.1036,
+      4.1679,
+      4.0828
+     ],
+     "sm_mhz": 1230.0,
+     "power_w": 300.435,
+     "cycles_per_block_per_sm": 6040.8,
+     "equiv_tflops": 182.4,
+     "eff_vs_clock_peak": 0.671,
+     "timer": {
+      "rescale_calls_per_warp": 714240,
+      "warp_uniform_skips": 440497,
+      "skip_rate": 0.6167,
+      "lane_all_one_rate": 0.9156
+     },
+     "delta_cycles_vs_fa2_copy": -0.6
+    },
+    "fa2_halfk": {
+     "ms": 3.7009,
+     "ms_all": [
+      3.689,
+      3.7368,
+      3.7205,
+      3.7009,
+      3.6867
+     ],
+     "sm_mhz": 1230,
+     "power_w": 300.435,
+     "cycles_per_block_per_sm": 5448.1,
+     "equiv_tflops": 202.3,
+     "eff_vs_clock_peak": 0.744,
+     "delta_cycles_vs_fa2_copy": -593.3
+    },
+    "fa2_halfv": {
+     "ms": 4.31,
+     "ms_all": [
+      4.31,
+      4.2706,
+      4.3116,
+      4.2576,
+      4.3105
+     ],
+     "sm_mhz": 1230,
+     "power_w": 300.435,
+     "cycles_per_block_per_sm": 6344.6,
+     "equiv_tflops": 173.7,
+     "eff_vs_clock_peak": 0.639,
+     "delta_cycles_vs_fa2_copy": 303.2
+    },
+    "fa2_halfkv": {
+     "ms": 3.8404,
+     "ms_all": [
+      3.8404,
+      3.8313,
+      3.8449,
+      3.8304,
+      3.8788
+     ],
+     "sm_mhz": 1215.0,
+     "power_w": 298.097,
+     "cycles_per_block_per_sm": 5584.4,
+     "equiv_tflops": 195.0,
+     "eff_vs_clock_peak": 0.725,
+     "delta_cycles_vs_fa2_copy": -457.0
+    }
+   },
+   "pairs": {
+    "vllm": {
+     "ms_copy": 4.124,
+     "ms": 4.1561,
+     "mhz_copy": 1215.0,
+     "mhz": 1215.0,
+     "ratio_ms": 1.0078,
+     "ratio_cycles": 1.0078,
+     "ms_all": [
+      4.162,
+      4.1501,
+      4.1764,
+      4.1333,
+      4.1664,
+      4.1359
+     ],
+     "ms_copy_all": [
+      4.1117,
+      4.1131,
+      4.1279,
+      4.1336,
+      4.1202,
+      4.1281
+     ]
+    },
+    "fa2_timer": {
+     "ms_copy": 4.1323,
+     "ms": 4.6754,
+     "mhz_copy": 1215,
+     "mhz": 1275.0,
+     "ratio_ms": 1.1314,
+     "ratio_cycles": 1.1873,
+     "ms_all": [
+      4.6942,
+      4.6565,
+      4.7074,
+      4.6238,
+      4.7016,
+      4.6209
+     ],
+     "ms_copy_all": [
+      4.1279,
+      4.1355,
+      4.1496,
+      4.1291,
+      4.1731,
+      4.1212
+     ]
+    },
+    "fa2_noexp": {
+     "ms_copy": 4.1316,
+     "ms": 3.8266,
+     "mhz_copy": 1215.0,
+     "mhz": 1275,
+     "ratio_ms": 0.9262,
+     "ratio_cycles": 0.9719,
+     "ms_all": [
+      3.8538,
+      3.8001,
+      3.8536,
+      3.8002,
+      3.8531,
+      3.7998
+     ],
+     "ms_copy_all": [
+      4.1899,
+      4.1071,
+      4.1561,
+      4.1002,
+      4.1626,
+      4.1016
+     ]
+    },
+    "fa2_nogmem": {
+     "ms_copy": 4.1283,
+     "ms": 3.7786,
+     "mhz_copy": 1215,
+     "mhz": 1260,
+     "ratio_ms": 0.9153,
+     "ratio_cycles": 0.9492,
+     "ms_all": [
+      3.7945,
+      3.7678,
+      3.7958,
+      3.7336,
+      3.7894,
+      3.7381
+     ],
+     "ms_copy_all": [
+      4.1472,
+      4.1094,
+      4.1816,
+      4.108,
+      4.2009,
+      4.105
+     ]
+    },
+    "fa2_bar3": {
+     "ms_copy": 4.1613,
+     "ms": 4.1794,
+     "mhz_copy": 1215.0,
+     "mhz": 1215.0,
+     "ratio_ms": 1.0043,
+     "ratio_cycles": 1.0043,
+     "ms_all": [
+      4.1954,
+      4.1634,
+      4.21,
+      4.1599,
+      4.2013,
+      4.1507
+     ],
+     "ms_copy_all": [
+      4.1965,
+      4.1356,
+      4.1656,
+      4.1388,
+      4.1694,
+      4.157
+     ]
+    },
+    "fa2_noldsm": {
+     "ms_copy": 4.1488,
+     "ms": 4.098,
+     "mhz_copy": 1215.0,
+     "mhz": 1305.0,
+     "ratio_ms": 0.9878,
+     "ratio_cycles": 1.0609,
+     "ms_all": [
+      4.1357,
+      4.0578,
+      4.1484,
+      4.0567,
+      4.1637,
+      4.0603
+     ],
+     "ms_copy_all": [
+      4.1592,
+      4.1385,
+      4.1882,
+      4.0956,
+      4.2127,
+      4.1098
+     ]
+    },
+    "fa2_mma_only": {
+     "ms_copy": 4.1386,
+     "ms": 2.8348,
+     "mhz_copy": 1215,
+     "mhz": 1335.0,
+     "ratio_ms": 0.685,
+     "ratio_cycles": 0.7526,
+     "ms_all": [
+      2.8665,
+      2.803,
+      2.8666,
+      2.8029,
+      2.8673,
+      2.803
+     ],
+     "ms_copy_all": [
+      4.1875,
+      4.1008,
+      4.1763,
+      4.1002,
+      4.1788,
+      4.086
+     ]
+    },
+    "fa2_noexp_nogmem": {
+     "ms_copy": 4.1423,
+     "ms": 3.481,
+     "mhz_copy": 1215.0,
+     "mhz": 1320,
+     "ratio_ms": 0.8403,
+     "ratio_cycles": 0.913,
+     "ms_all": [
+      3.523,
+      3.4333,
+      3.5189,
+      3.4535,
+      3.5084,
+      3.4418
+     ],
+     "ms_copy_all": [
+      4.1797,
+      4.0909,
+      4.2025,
+      4.1171,
+      4.1674,
+      4.1153
+     ]
+    },
+    "hx": {
+     "ms_copy": 4.173,
+     "ms": 4.4255,
+     "mhz_copy": 1215.0,
+     "mhz": 1245,
+     "ratio_ms": 1.0605,
+     "ratio_cycles": 1.0867,
+     "ms_all": [
+      4.4661,
+      4.4149,
+      4.4454,
+      4.4151,
+      4.4346,
+      4.4164
+     ],
+     "ms_copy_all": [
+      4.1957,
+      4.1293,
+      4.194,
+      4.142,
+      4.2049,
+      4.152
+     ]
+    },
+    "hx_timer": {
+     "ms_copy": 4.1524,
+     "ms": 4.9331,
+     "mhz_copy": 1215.0,
+     "mhz": 1290,
+     "ratio_ms": 1.188,
+     "ratio_cycles": 1.2613,
+     "ms_all": [
+      4.9526,
+      4.9019,
+      4.9834,
+      4.9002,
+      4.9742,
+      4.9135
+     ],
+     "ms_copy_all": [
+      4.1956,
+      4.1087,
+      4.2086,
+      4.1172,
+      4.1765,
+      4.1283
+     ]
+    },
+    "hx_nobar3": {
+     "ms_copy": 4.1487,
+     "ms": 4.3861,
+     "mhz_copy": 1215.0,
+     "mhz": 1230,
+     "ratio_ms": 1.0572,
+     "ratio_cycles": 1.0703,
+     "ms_all": [
+      4.4047,
+      4.3783,
+      4.394,
+      4.3682,
+      4.4107,
+      4.3741
+     ],
+     "ms_copy_all": [
+      4.1753,
+      4.119,
+      4.1785,
+      4.1242,
+      4.1699,
+      4.1275
+     ]
+    },
+    "fa2_pstore": {
+     "ms_copy": 4.1606,
+     "ms": 4.3792,
+     "mhz_copy": 1215,
+     "mhz": 1230,
+     "ratio_ms": 1.0525,
+     "ratio_cycles": 1.0655,
+     "ms_all": [
+      4.4212,
+      4.373,
+      4.3876,
+      4.373,
+      4.3853,
+      4.3729
+     ],
+     "ms_copy_all": [
+      4.1533,
+      4.2415,
+      4.2408,
+      4.1509,
+      4.1679,
+      4.1356
+     ]
+    },
+    "hx_norescale": {
+     "ms_copy": 4.1582,
+     "ms": 4.1755,
+     "mhz_copy": 1215.0,
+     "mhz": 1230.0,
+     "ratio_ms": 1.0042,
+     "ratio_cycles": 1.0166,
+     "ms_all": [
+      4.1982,
+      4.1675,
+      4.1835,
+      4.166,
+      4.1999,
+      4.15
+     ],
+     "ms_copy_all": [
+      4.1441,
+      4.1452,
+      4.1638,
+      4.1666,
+      4.1527,
+      4.1652
+     ]
+    },
+    "fa2_64x64_1cta": {
+     "ms_copy": 4.1534,
+     "ms": 4.6862,
+     "mhz_copy": 1215,
+     "mhz": 1230,
+     "ratio_ms": 1.1283,
+     "ratio_cycles": 1.1422,
+     "ms_all": [
+      4.6985,
+      4.669,
+      4.7271,
+      4.6738,
+      4.7151,
+      4.6691
+     ],
+     "ms_copy_all": [
+      4.1747,
+      4.1345,
+      4.1714,
+      4.1185,
+      4.1704,
+      4.1363
+     ]
+    },
+    "fa2_lazyrs": {
+     "ms_copy": 4.1664,
+     "ms": 4.1103,
+     "mhz_copy": 1215.0,
+     "mhz": 1215.0,
+     "ratio_ms": 0.9865,
+     "ratio_cycles": 0.9865,
+     "ms_all": [
+      4.1245,
+      4.1016,
+      4.119,
+      4.1011,
+      4.1286,
+      4.1009
+     ],
+     "ms_copy_all": [
+      4.1688,
+      4.1773,
+      4.1547,
+      4.1808,
+      4.1584,
+      4.1641
+     ]
+    },
+    "fa2_halfk": {
+     "ms_copy": 4.1672,
+     "ms": 3.8022,
+     "mhz_copy": 1215,
+     "mhz": 1185.0,
+     "ratio_ms": 0.9124,
+     "ratio_cycles": 0.8899,
+     "ms_all": [
+      3.8094,
+      3.7871,
+      3.7957,
+      3.8058,
+      3.7986,
+      3.8179
+     ],
+     "ms_copy_all": [
+      4.1627,
+      4.1607,
+      4.1717,
+      4.1728,
+      4.1483,
+      4.1903
+     ]
+    },
+    "fa2_halfv": {
+     "ms_copy": 4.156,
+     "ms": 4.2485,
+     "mhz_copy": 1215,
+     "mhz": 1230.0,
+     "ratio_ms": 1.0223,
+     "ratio_cycles": 1.0349,
+     "ms_all": [
+      4.2461,
+      4.2607,
+      4.2484,
+      4.2487,
+      4.2636,
+      4.2307
+     ],
+     "ms_copy_all": [
+      4.1282,
+      4.1662,
+      4.156,
+      4.156,
+      4.1717,
+      4.1534
+     ]
+    },
+    "fa2_halfkv": {
+     "ms_copy": 4.1746,
+     "ms": 3.8647,
+     "mhz_copy": 1200.0,
+     "mhz": 1215.0,
+     "ratio_ms": 0.9258,
+     "ratio_cycles": 0.9373,
+     "ms_all": [
+      3.8705,
+      3.8528,
+      3.8902,
+      3.8375,
+      3.8757,
+      3.8588
+     ],
+     "ms_copy_all": [
+      4.187,
+      4.1755,
+      4.1694,
+      4.1737,
+      4.179,
+      4.1633
+     ]
+    }
+   }
+  },
+  {
+   "name": "chunk_causal_7616",
+   "causal": true,
+   "seqs": [
+    [
+     7616,
+     7616
+    ]
+   ],
+   "gflop": 475.226701824,
+   "kv_blocks": 58544,
+   "ctas": 960,
+   "bit_identical_vs_vllm": {
+    "fa2_copy": true,
+    "fa2_timer": true,
+    "hx_timer": true,
+    "fa2_64x64_2cta": true,
+    "fa2_64x64_1cta": true,
+    "fa2_lazyrs": true,
+    "fa2_lazyrs_count": true
+   },
+   "variants": {
+    "vllm": {
+     "ms": 2.9044,
+     "ms_all": [
+      2.9101,
+      2.8818,
+      2.9044,
+      2.8779,
+      2.9046
+     ],
+     "sm_mhz": 1245.0,
+     "power_w": 297.761,
+     "cycles_per_block_per_sm": 6670.6,
+     "equiv_tflops": 163.6,
+     "eff_vs_clock_peak": 0.594,
+     "delta_cycles_vs_fa2_copy": -201.0
+    },
+    "fa2_copy": {
+     "ms": 2.9388,
+     "ms_all": [
+      2.9404,
+      2.8897,
+      2.9388,
+      2.8906,
+      2.94
+     ],
+     "sm_mhz": 1267.5,
+     "power_w": 323.582,
+     "cycles_per_block_per_sm": 6871.6,
+     "equiv_tflops": 161.7,
+     "eff_vs_clock_peak": 0.577,
+     "delta_cycles_vs_fa2_copy": 0.0
+    },
+    "fa2_timer": {
+     "ms": 3.4513,
+     "ms_all": [
+      3.4918,
+      3.4318,
+      3.4519,
+      3.4333,
+      3.4513
+     ],
+     "sm_mhz": 1260,
+     "power_w": 323.582,
+     "cycles_per_block_per_sm": 8022.3,
+     "equiv_tflops": 137.7,
+     "eff_vs_clock_peak": 0.494,
+     "timer": {
+      "ctas": 960,
+      "kv_blocks": 58544,
+      "sms_used": 108,
+      "phase_cycles_per_block": {
+       "top_barrier": 538.5,
+       "v_issue_qk": 3025.8,
+       "second_barrier": 190.0,
+       "k_issue_softmax": 1118.8,
+       "pv": 2116.5,
+       "hx_p_store": 0.0,
+       "third_barrier": 0.0,
+       "epilogue": 53.8
+      },
+      "lap_cycles_per_block": 7043.5,
+      "warp_skew_cycles_per_block": 5.5,
+      "sm_busy_fraction_mean": 0.8821,
+      "sm_busy_fraction_min": 0.8113,
+      "span_us": 3179.3,
+      "first_sm_done_us": 2581.5,
+      "median_sm_done_us": 2786.6,
+      "cta_ns_per_block_median": 5178.7,
+      "cta_ns_per_block_p10_p90": [
+       5113.4,
+       5606.4
+      ]
+     },
+     "delta_cycles_vs_fa2_copy": 1150.7
+    },
+    "hx_timer": {
+     "ms": 3.6184,
+     "ms_all": [
+      3.6184,
+      3.6558,
+      3.5789,
+      3.6474,
+      3.581
+     ],
+     "sm_mhz": 1260,
+     "power_w": 323.582,
+     "cycles_per_block_per_sm": 8410.6,
+     "equiv_tflops": 131.3,
+     "eff_vs_clock_peak": 0.471,
+     "timer": {
+      "ctas": 960,
+      "kv_blocks": 58544,
+      "sms_used": 108,
+      "phase_cycles_per_block": {
+       "top_barrier": 260.4,
+       "v_issue_qk": 2896.7,
+       "second_barrier": 159.9,
+       "k_issue_softmax": 1041.7,
+       "pv": 2663.0,
+       "hx_p_store": 147.9,
+       "third_barrier": 163.7,
+       "epilogue": 57.9
+      },
+      "lap_cycles_per_block": 7391.3,
+      "warp_skew_cycles_per_block": 8.4,
+      "sm_busy_fraction_mean": 0.8816,
+      "sm_busy_fraction_min": 0.8102,
+      "span_us": 3306.2,
+      "first_sm_done_us": 2681.6,
+      "median_sm_done_us": 2896.6,
+      "cta_ns_per_block_median": 5377.9,
+      "cta_ns_per_block_p10_p90": [
+       5313.1,
+       5824.0
+      ]
+     },
+     "delta_cycles_vs_fa2_copy": 1539.0
+    },
+    "fa2_64x64_2cta": {
+     "ms": 3.3089,
+     "ms_all": [
+      3.2994,
+      3.4431,
+      3.3089,
+      3.4281,
+      3.304
+     ],
+     "sm_mhz": 1267.5,
+     "power_w": 323.582,
+     "cycles_per_block_per_sm": 7736.9,
+     "equiv_tflops": 143.6,
+     "eff_vs_clock_peak": 0.512,
+     "delta_cycles_vs_fa2_copy": 865.3
+    },
+    "fa2_64x64_1cta": {
+     "ms": 3.0395,
+     "ms_all": [
+      3.0395,
+      3.1251,
+      3.0391,
+      3.0877,
+      3.038
+     ],
+     "sm_mhz": 1275,
+     "power_w": 320.186,
+     "cycles_per_block_per_sm": 7149.2,
+     "equiv_tflops": 156.3,
+     "eff_vs_clock_peak": 0.554,
+     "delta_cycles_vs_fa2_copy": 277.6
+    },
+    "fa2_lazyrs": {
+     "ms": 2.9095,
+     "ms_all": [
+      2.9095,
+      2.9551,
+      2.9031,
+      2.9113,
+      2.9051
+     ],
+     "sm_mhz": 1275.0,
+     "power_w": 317.9215,
+     "cycles_per_block_per_sm": 6843.3,
+     "equiv_tflops": 163.3,
+     "eff_vs_clock_peak": 0.579,
+     "delta_cycles_vs_fa2_copy": -28.3
+    },
+    "fa2_lazyrs_count": {
+     "ms": 2.9643,
+     "ms_all": [
+      2.9916,
+      3.0098,
+      2.9633,
+      2.9643,
+      2.9633
+     ],
+     "sm_mhz": 1275.0,
+     "power_w": 315.657,
+     "cycles_per_block_per_sm": 6972.2,
+     "equiv_tflops": 160.3,
+     "eff_vs_clock_peak": 0.568,
+     "timer": {
+      "rescale_calls_per_warp": 460672,
+      "warp_uniform_skips": 251748,
+      "skip_rate": 0.5465,
+      "lane_all_one_rate": 0.8806
+     },
+     "delta_cycles_vs_fa2_copy": 100.6
+    }
+   },
+   "pairs": {
+    "vllm": {
+     "ms_copy": 2.9908,
+     "ms": 2.967,
+     "mhz_copy": 1245,
+     "mhz": 1245,
+     "ratio_ms": 0.992,
+     "ratio_cycles": 0.992,
+     "ms_all": [
+      2.9631,
+      2.9669,
+      2.9707,
+      2.9669,
+      2.9781,
+      2.967
+     ],
+     "ms_copy_all": [
+      3.0013,
+      2.981,
+      3.0026,
+      2.9737,
+      3.0006,
+      2.9738
+     ]
+    },
+    "fa2_timer": {
+     "ms_copy": 2.979,
+     "ms": 3.3525,
+     "mhz_copy": 1245,
+     "mhz": 1305,
+     "ratio_ms": 1.1254,
+     "ratio_cycles": 1.1796,
+     "ms_all": [
+      3.3785,
+      3.3323,
+      3.377,
+      3.3323,
+      3.3727,
+      3.3322
+     ],
+     "ms_copy_all": [
+      2.991,
+      2.967,
+      3.007,
+      2.9648,
+      3.0066,
+      2.9597
+     ]
+    },
+    "hx_timer": {
+     "ms_copy": 2.9852,
+     "ms": 3.4885,
+     "mhz_copy": 1245,
+     "mhz": 1320.0,
+     "ratio_ms": 1.1686,
+     "ratio_cycles": 1.239,
+     "ms_all": [
+      3.5163,
+      3.4587,
+      3.5172,
+      3.4608,
+      3.5161,
+      3.4586
+     ],
+     "ms_copy_all": [
+      3.0102,
+      2.9497,
+      3.0145,
+      2.9614,
+      3.0076,
+      2.9628
+     ]
+    },
+    "fa2_64x64_1cta": {
+     "ms_copy": 2.9918,
+     "ms": 3.1305,
+     "mhz_copy": 1245.0,
+     "mhz": 1230,
+     "ratio_ms": 1.0463,
+     "ratio_cycles": 1.0337,
+     "ms_all": [
+      3.1431,
+      3.1142,
+      3.1358,
+      3.1288,
+      3.1322,
+      3.1251
+     ],
+     "ms_copy_all": [
+      3.0112,
+      2.9737,
+      3.0101,
+      2.9736,
+      3.0054,
+      2.9783
+     ]
+    },
+    "fa2_lazyrs": {
+     "ms_copy": 2.9881,
+     "ms": 2.9473,
+     "mhz_copy": 1245,
+     "mhz": 1245.0,
+     "ratio_ms": 0.9863,
+     "ratio_cycles": 0.9863,
+     "ms_all": [
+      2.9467,
+      2.9443,
+      2.9592,
+      2.9444,
+      2.9576,
+      2.9478
+     ],
+     "ms_copy_all": [
+      2.996,
+      2.9886,
+      2.9906,
+      2.9849,
+      2.9875,
+      2.9738
+     ]
+    }
+   }
+  }
+ ],
+ "edge": [
+  {
+   "name": "rand_seg",
+   "causal": false,
+   "seqs": [
+    [
+     2048,
+     8192
+    ]
+   ],
+   "v_subnormal_frac": 0.0,
+   "fa2_copy": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0
+   },
+   "fa2_lazyrs": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0
+   },
+   "fa2_lazyrs_count": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0,
+    "rescale_calls_per_warp": 260096,
+    "warp_uniform_skips": 178042,
+    "skip_rate": 0.6845,
+    "lane_all_one_rate": 0.935
+   }
+  },
+  {
+   "name": "sink_seg",
+   "causal": false,
+   "seqs": [
+    [
+     2048,
+     8192
+    ]
+   ],
+   "v_subnormal_frac": 0.0,
+   "fa2_copy": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0
+   },
+   "fa2_lazyrs": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0
+   },
+   "fa2_lazyrs_count": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0,
+    "rescale_calls_per_warp": 260096,
+    "warp_uniform_skips": 175973,
+    "skip_rate": 0.6766,
+    "lane_all_one_rate": 0.9267
+   }
+  },
+  {
+   "name": "rising_seg",
+   "causal": false,
+   "seqs": [
+    [
+     2048,
+     8192
+    ]
+   ],
+   "v_subnormal_frac": 0.0,
+   "fa2_copy": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0
+   },
+   "fa2_lazyrs": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0
+   },
+   "fa2_lazyrs_count": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0,
+    "rescale_calls_per_warp": 260096,
+    "warp_uniform_skips": 260094,
+    "skip_rate": 1.0,
+    "lane_all_one_rate": 1.0
+   }
+  },
+  {
+   "name": "tinyv_seg",
+   "causal": false,
+   "seqs": [
+    [
+     2048,
+     8192
+    ]
+   ],
+   "v_subnormal_frac": 0.7571,
+   "fa2_copy": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0
+   },
+   "fa2_lazyrs": {
+    "bit_identical_vs_vllm": false,
+    "out_subnormal_frac": 0.0
+   },
+   "fa2_lazyrs_count": {
+    "bit_identical_vs_vllm": false,
+    "out_subnormal_frac": 0.0,
+    "rescale_calls_per_warp": 260096,
+    "warp_uniform_skips": 178042,
+    "skip_rate": 0.6845,
+    "lane_all_one_rate": 0.935
+   }
+  },
+  {
+   "name": "rand_causal",
+   "causal": true,
+   "seqs": [
+    [
+     2048,
+     2048
+    ],
+    [
+     1024,
+     6144
+    ]
+   ],
+   "v_subnormal_frac": 0.0,
+   "fa2_copy": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0
+   },
+   "fa2_lazyrs": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0
+   },
+   "fa2_lazyrs_count": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0,
+    "rescale_calls_per_warp": 122880,
+    "warp_uniform_skips": 60877,
+    "skip_rate": 0.4954,
+    "lane_all_one_rate": 0.8505
+   }
+  },
+  {
+   "name": "sink_causal",
+   "causal": true,
+   "seqs": [
+    [
+     2048,
+     2048
+    ],
+    [
+     1024,
+     6144
+    ]
+   ],
+   "v_subnormal_frac": 0.0,
+   "fa2_copy": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0
+   },
+   "fa2_lazyrs": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0
+   },
+   "fa2_lazyrs_count": {
+    "bit_identical_vs_vllm": true,
+    "out_subnormal_frac": 0.0,
+    "rescale_calls_per_warp": 122880,
+    "warp_uniform_skips": 59566,
+    "skip_rate": 0.4847,
+    "lane_all_one_rate": 0.8298
+   }
+  }
+ ]
+}

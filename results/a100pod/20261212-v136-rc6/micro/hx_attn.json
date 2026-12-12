@@ -1,0 +1,428 @@
+{
+ "gpu": "NVIDIA A100 80GB PCIe",
+ "sms": 108,
+ "config": [
+  128,
+  64,
+  8,
+  4,
+  147968,
+  131072
+ ],
+ "shapes": [
+  {
+   "name": "seg16k_q7616",
+   "causal": false,
+   "seqs": [
+    [
+     7616,
+     16384
+    ]
+   ],
+   "gflop": 2044.404432896,
+   "bit": {
+    "hx_vs_vllm": true,
+    "fa2ref_vs_vllm": true,
+    "hx_vs_fa2ref": true,
+    "max_abs_hx_vs_vllm": 0.0
+   },
+   "vllm": {
+    "ms": 11.0246,
+    "ms_all": [
+     11.0103,
+     10.7829,
+     10.9919,
+     11.0246,
+     11.0884,
+     11.0614,
+     11.145
+    ],
+    "tflops": 185.4,
+    "sm_mhz": 1230.0,
+    "power_w": 300.527,
+    "eff_vs_clock_peak": 0.682
+   },
+   "hx": {
+    "ms": 11.9324,
+    "ms_all": [
+     11.8628,
+     11.9272,
+     12.3421,
+     11.9366,
+     11.9375,
+     11.9324,
+     11.9278
+    ],
+    "tflops": 171.3,
+    "sm_mhz": 1215,
+    "power_w": 300.517,
+    "eff_vs_clock_peak": 0.638
+   },
+   "fa2ref": {
+    "ms": 11.0433,
+    "ms_all": [
+     11.0433,
+     11.0524,
+     11.0029,
+     11.1078,
+     10.991,
+     11.1804,
+     10.9773
+    ],
+    "tflops": 185.1,
+    "sm_mhz": 1230.0,
+    "power_w": 300.794,
+    "eff_vs_clock_peak": 0.68
+   },
+   "speedup_hx_vs_vllm": 0.9239,
+   "speedup_fa2ref_vs_vllm": 0.9983
+  },
+  {
+   "name": "seg6k_q7616",
+   "causal": false,
+   "seqs": [
+    [
+     7616,
+     6000
+    ]
+   ],
+   "gflop": 748.683264,
+   "bit": {
+    "hx_vs_vllm": true,
+    "fa2ref_vs_vllm": true,
+    "hx_vs_fa2ref": true,
+    "max_abs_hx_vs_vllm": 0.0
+   },
+   "vllm": {
+    "ms": 4.0607,
+    "ms_all": [
+     4.043,
+     4.0607,
+     4.1062,
+     4.0342,
+     4.1419,
+     4.0305,
+     4.0895
+    ],
+    "tflops": 184.4,
+    "sm_mhz": 1230,
+    "power_w": 293.073,
+    "eff_vs_clock_peak": 0.678
+   },
+   "hx": {
+    "ms": 4.503,
+    "ms_all": [
+     4.5269,
+     4.4589,
+     4.5092,
+     4.4555,
+     4.5267,
+     4.4705,
+     4.503
+    ],
+    "tflops": 166.3,
+    "sm_mhz": 1230,
+    "power_w": 300.02,
+    "eff_vs_clock_peak": 0.611
+   },
+   "fa2ref": {
+    "ms": 4.0787,
+    "ms_all": [
+     4.0748,
+     4.0853,
+     4.0718,
+     4.1168,
+     4.0787,
+     4.1179,
+     4.0542
+    ],
+    "tflops": 183.6,
+    "sm_mhz": 1245.0,
+    "power_w": 280.153,
+    "eff_vs_clock_peak": 0.667
+   },
+   "speedup_hx_vs_vllm": 0.9018,
+   "speedup_fa2ref_vs_vllm": 0.9956
+  },
+  {
+   "name": "chunk_causal_7616",
+   "causal": true,
+   "seqs": [
+    [
+     7616,
+     7616
+    ]
+   ],
+   "gflop": 475.226701824,
+   "bit": {
+    "hx_vs_vllm": true,
+    "fa2ref_vs_vllm": true,
+    "hx_vs_fa2ref": true,
+    "max_abs_hx_vs_vllm": 0.0
+   },
+   "vllm": {
+    "ms": 2.9046,
+    "ms_all": [
+     2.8438,
+     2.9175,
+     2.9036,
+     2.8915,
+     2.9046,
+     2.9341,
+     2.906
+    ],
+    "tflops": 163.6,
+    "sm_mhz": 1275.0,
+    "power_w": 296.988,
+    "eff_vs_clock_peak": 0.58
+   },
+   "hx": {
+    "ms": 3.2109,
+    "ms_all": [
+     3.2074,
+     3.2114,
+     3.2107,
+     3.2109,
+     3.2208,
+     3.223,
+     3.2013
+    ],
+    "tflops": 148.0,
+    "sm_mhz": 1275.0,
+    "power_w": 296.117,
+    "eff_vs_clock_peak": 0.525
+   },
+   "fa2ref": {
+    "ms": 2.9043,
+    "ms_all": [
+     2.9036,
+     2.9043,
+     2.9066,
+     2.9036,
+     2.9205,
+     2.9223,
+     2.8713
+    ],
+    "tflops": 163.6,
+    "sm_mhz": 1275.0,
+    "power_w": 292.2585,
+    "eff_vs_clock_peak": 0.58
+   },
+   "speedup_hx_vs_vllm": 0.9046,
+   "speedup_fa2ref_vs_vllm": 1.0001
+  },
+  {
+   "name": "ctx_causal_q7616_k23232",
+   "causal": true,
+   "seqs": [
+    [
+     7616,
+     23232
+    ]
+   ],
+   "gflop": 2423.799676928,
+   "bit": {
+    "hx_vs_vllm": true,
+    "fa2ref_vs_vllm": true,
+    "hx_vs_fa2ref": true,
+    "max_abs_hx_vs_vllm": 0.0
+   },
+   "vllm": {
+    "ms": 13.9739,
+    "ms_all": [
+     14.137,
+     13.923,
+     13.9739,
+     13.9412,
+     14.0201,
+     13.8839,
+     14.0354
+    ],
+    "tflops": 173.5,
+    "sm_mhz": 1215,
+    "power_w": 301.018,
+    "eff_vs_clock_peak": 0.645
+   },
+   "hx": {
+    "ms": 15.2045,
+    "ms_all": [
+     15.1778,
+     15.2271,
+     15.185,
+     15.2507,
+     15.1458,
+     15.2728,
+     15.2045
+    ],
+    "tflops": 159.4,
+    "sm_mhz": 1230.0,
+    "power_w": 295.433,
+    "eff_vs_clock_peak": 0.586
+   },
+   "fa2ref": {
+    "ms": 13.9814,
+    "ms_all": [
+     14.0103,
+     13.9814,
+     13.969,
+     14.0621,
+     13.9206,
+     14.0606,
+     13.9575
+    ],
+    "tflops": 173.4,
+    "sm_mhz": 1215,
+    "power_w": 301.534,
+    "eff_vs_clock_peak": 0.645
+   },
+   "speedup_hx_vs_vllm": 0.9191,
+   "speedup_fa2ref_vs_vllm": 0.9995
+  },
+  {
+   "name": "seg16k_q2048",
+   "causal": false,
+   "seqs": [
+    [
+     2048,
+     16384
+    ]
+   ],
+   "gflop": 549.755813888,
+   "bit": {
+    "hx_vs_vllm": true,
+    "fa2ref_vs_vllm": true,
+    "hx_vs_fa2ref": true,
+    "max_abs_hx_vs_vllm": 0.0
+   },
+   "vllm": {
+    "ms": 3.4674,
+    "ms_all": [
+     3.4525,
+     3.4674,
+     3.4635,
+     3.458,
+     3.4738,
+     3.4755,
+     3.4895
+    ],
+    "tflops": 158.5,
+    "sm_mhz": 1305.0,
+    "power_w": 294.474,
+    "eff_vs_clock_peak": 0.549
+   },
+   "hx": {
+    "ms": 3.8111,
+    "ms_all": [
+     3.8346,
+     3.8272,
+     3.8111,
+     3.7925,
+     3.7855,
+     3.8073,
+     3.8157
+    ],
+    "tflops": 144.2,
+    "sm_mhz": 1305,
+    "power_w": 292.679,
+    "eff_vs_clock_peak": 0.5
+   },
+   "fa2ref": {
+    "ms": 3.4534,
+    "ms_all": [
+     3.4534,
+     3.4919,
+     3.435,
+     3.4568,
+     3.416,
+     3.4745,
+     3.433
+    ],
+    "tflops": 159.2,
+    "sm_mhz": 1305,
+    "power_w": 284.842,
+    "eff_vs_clock_peak": 0.552
+   },
+   "speedup_hx_vs_vllm": 0.9098,
+   "speedup_fa2ref_vs_vllm": 1.0041
+  },
+  {
+   "name": "packed_4x_q512_k4096",
+   "causal": false,
+   "seqs": [
+    [
+     512,
+     4096
+    ],
+    [
+     512,
+     4096
+    ],
+    [
+     512,
+     4096
+    ],
+    [
+     512,
+     4096
+    ]
+   ],
+   "gflop": 137.438953472,
+   "bit": {
+    "hx_vs_vllm": true,
+    "fa2ref_vs_vllm": true,
+    "hx_vs_fa2ref": true,
+    "max_abs_hx_vs_vllm": 0.0
+   },
+   "vllm": {
+    "ms": 0.903,
+    "ms_all": [
+     0.8709,
+     0.903,
+     0.891,
+     0.9106,
+     0.9006,
+     0.9167,
+     0.9114
+    ],
+    "tflops": 152.2,
+    "sm_mhz": 1275,
+    "power_w": 331.32,
+    "eff_vs_clock_peak": 0.54
+   },
+   "hx": {
+    "ms": 0.9868,
+    "ms_all": [
+     0.9393,
+     0.972,
+     0.9868,
+     0.9935,
+     0.9822,
+     0.9933,
+     0.9935
+    ],
+    "tflops": 139.3,
+    "sm_mhz": 1275.0,
+    "power_w": 312.496,
+    "eff_vs_clock_peak": 0.494
+   },
+   "fa2ref": {
+    "ms": 0.8981,
+    "ms_all": [
+     0.8586,
+     0.8801,
+     0.9085,
+     0.9086,
+     0.8969,
+     0.8981,
+     0.9091
+    ],
+    "tflops": 153.0,
+    "sm_mhz": 1275.0,
+    "power_w": 312.496,
+    "eff_vs_clock_peak": 0.543
+   },
+   "speedup_hx_vs_vllm": 0.9151,
+   "speedup_fa2ref_vs_vllm": 1.0055
+  }
+ ]
+}

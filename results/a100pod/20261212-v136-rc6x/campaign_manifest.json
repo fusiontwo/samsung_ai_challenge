@@ -1,0 +1,140 @@
+{
+ "campaign_id": "hx-v136-rc6x-20261212",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100-PCIE-40GB",
+   "request_files": [
+    "40-community.json",
+    "40-secure.json"
+   ],
+   "note": "evaluator card type"
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe",
+   "request_files": [
+    "80-community.json",
+    "80-secure.json"
+   ],
+   "note": "proxy"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 64,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "2026-12-12 directives: <= $12 GPU that day; used before q75 ~$9.62 (q65 2.45 + q66 3.14 billing API; q67-q70 2.54; q72 1.39; q73/q74 ~0.10); q75 cap 64 min = $2.23 -> <= $11.85"
+ },
+ "maximum_runtime": {
+  "cap_min": 60,
+  "deadman_min": 64
+ },
+ "images": {
+  "candidate": "v1.3.6-rc6-exact",
+  "fallback": null,
+  "arm": null
+ },
+ "runtime_configs": [
+  "baseline/ref_bf16_uncapped_cold.yaml"
+ ],
+ "reference_ids": {
+  "R1": {
+   "config": "configs/baseline/ref_bf16_uncapped_cold.yaml",
+   "definition": "uncapped BF16 baseline, every request alone and cold, same pod"
+  }
+ },
+ "workload_ids": {
+  "public": "official client, public sample",
+  "T2s": "stress:--scenario t2-burst --order shuffle --seed 4242",
+  "T8": "stress:--scenario t8-overload"
+ },
+ "queues": [
+  "scripts/runpod/q75_hx_rc6x_finish.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "micro",
+   "queue": "scripts/runpod/q75_hx_rc6x_finish.sh",
+   "what": "attention probes incl. exact lazy acc_o rescale (no model, during download)",
+   "est_min": 2,
+   "decides": "research only"
+  },
+  {
+   "run": "release-no-reuse",
+   "queue": "scripts/runpod/q75_hx_rc6x_finish.sh",
+   "what": "T8 sustained no-reuse overload (step trace)",
+   "est_min": 11,
+   "decides": "release gate, valid QPS"
+  },
+  {
+   "run": "release-no-reuse-ref",
+   "queue": "scripts/runpod/q75_hx_rc6x_finish.sh",
+   "what": "same-pod cold uncapped BF16 reference (T8)",
+   "est_min": 11,
+   "decides": "reference"
+  },
+  {
+   "run": "release-burst-shuffled",
+   "queue": "scripts/runpod/q75_hx_rc6x_finish.sh",
+   "what": "T2 shuffled seed 4242",
+   "est_min": 7,
+   "decides": "release gate (short-output TPOT, detokenizer HOL)"
+  },
+  {
+   "run": "release-ref",
+   "queue": "scripts/runpod/q75_hx_rc6x_finish.sh",
+   "what": "same-pod cold uncapped BF16 reference (public sample) for the T2 gate",
+   "est_min": 22,
+   "decides": "reference"
+  }
+ ],
+ "expected_measurements": [
+  "HX vs vLLM FA2 ms / TF/s / clock per shape, bit identity",
+  "GDN-TRIL A100 bit identity and ms",
+  "gates: joint SLO, accuracy, memory, errors, features, artifact, JIT",
+  "T8 QPS and step classes vs golden q70 (cross-pod)"
+ ],
+ "stop_conditions": [
+  "queue prints done",
+  "deadman 92 min after creation",
+  "watcher cap 85 min",
+  "pod_within marks 16/32/54/62/72",
+  "hard-check failure -> STOP"
+ ],
+ "fallback_conditions": [
+  "40GB not in stock -> 80GB PCIe",
+  "HX not bit-identical or < 3 % faster -> rc6-exact"
+ ],
+ "artifact_output_path": "results/a100pod/20261212-v136-rc6x",
+ "watchdog_configuration": {
+  "watcher": "rest_attach.py",
+  "deadman": "pod_deadman.sh 92 min",
+  "marks": "pod_within 16 / 32 / 54 / 62 / 72"
+ },
+ "notes": "q72 stopped after the public sample by a gate tool error (--requests-csv unknown on this branch); the public sample re-gated on the host: 13/13 PASS. q75 = the rest of the release core. Holdout and T2 repeat NOT MEASURED.",
+ "derived": {
+  "git_commits": {
+   "head": "5204bb3f43fed3bf8a1fe821e5ce23a4c42c0d66",
+   "branch": "hx/prefill-1212",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.6-rc6-exact",
+    "image_id": "sha256:9cbc9b3db07200a6ad8863563cce0d36dc4954334d2555af6b2e6bbafcf4f111",
+    "revision": "3ffbd7c06faeb8fb5206ddd86bca40537d6dca43",
+    "manifest_sha256": "d50565c6f9dd05d664d01f104fea0f4ff4ca2aebf9b6015834ac687d5e2f53bc"
+   },
+   "fallback": null,
+   "arm": null
+  },
+  "config_sha256": {
+   "baseline/ref_bf16_uncapped_cold.yaml": "ef159f7f10d4356db9b81bc8216df51cba38dd281acb2f6d7b781c83347cd759"
+  },
+  "reference_sha256": {
+   "R1": "ef159f7f10d4356db9b81bc8216df51cba38dd281acb2f6d7b781c83347cd759"
+  },
+  "queue_sha256": {
+   "scripts/runpod/q75_hx_rc6x_finish.sh": "8ff3fdc3e95b33e7ced274e7fad41ac60a350448dfbc5768286ac9b61d83a267"
+  }
+ }
+}

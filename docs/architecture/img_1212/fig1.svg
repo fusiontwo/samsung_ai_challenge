@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 645" width="100%" role="img" aria-label="Figure 1: HERMES processes and where each patch lives" font-family="'Times New Roman', Times, 'Liberation Serif', serif" style="max-width:1000px;display:block;margin:0 auto"><title>Figure 1: HERMES processes and where each patch lives</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#000"/></marker><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#9E9E9E"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern><pattern id="hatchl" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#C8C8C8"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern></defs>
+<rect x="10" y="150" width="102" height="66" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="61.0" y="172.7" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">Evaluation</text>
+<text x="61.0" y="187.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">client</text>
+<text x="61.0" y="202.0" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">POST, stream</text>
+<rect x="125" y="10" width="865" height="460" rx="4" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="137" y="27" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">Docker container: hermes image (base vllm/vllm-openai:v0.34.0)</text>
+<rect x="140" y="36" width="835" height="58" rx="3" fill="#B7E1DB" stroke="#000" stroke-width="1.07"/>
+<text x="152" y="56" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">Launcher (process L, no vLLM import): python -m hermes.server.launch</text>
+<text x="152" y="78" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">config → compliance guard → JIT prewarm → NVML + memory plan (24 GiB cap) → host KV plan → os.execvpe(vllm serve)</text>
+<rect x="795" y="42" width="172" height="46" rx="3" fill="#E6F5F3" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<text x="881.0" y="62.2" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">prewarm child (fresh cache only):</text>
+<text x="881.0" y="75.7" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">vLLM to memory profiling, exit</text>
+<polyline points="260,94 260,114" fill="none" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3" marker-end="url(#ah)"/>
+<polyline points="730,94 730,114" fill="none" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3" marker-end="url(#ah)"/>
+<text x="268" y="108" font-size="11" text-anchor="start" font-weight="normal" fill="#000">argv + HERMES_* env</text>
+<text x="738" y="108" font-size="11" text-anchor="start" font-weight="normal" fill="#000">argv + HERMES_* env</text>
+<rect x="140" y="115" width="240" height="342" rx="3" fill="#EEF3F9" stroke="#000" stroke-width="1.07"/>
+<text x="152" y="135" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">API server process</text>
+<rect x="152" y="150" width="216" height="32" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="260.0" y="170.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">uvicorn / FastAPI  /v1/completions</text>
+<rect x="152" y="190" width="216" height="32" rx="3" fill="#BCD3EA" stroke="#000" stroke-width="1.07"/>
+<text x="260.0" y="210.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">renderer x4 + FE-TOK (tokenize)</text>
+<rect x="152" y="234" width="216" height="32" rx="3" fill="#BCD3EA" stroke="#000" stroke-width="1.07"/>
+<text x="260.0" y="254.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">AsyncMPClient + API-FLUSH</text>
+<rect x="152" y="276" width="216" height="32" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="260.0" y="296.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">OutputProcessor + detokenizer</text>
+<rect x="152" y="318" width="216" height="32" rx="3" fill="#BCD3EA" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<text x="260.0" y="338.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">OPEN-CHUNK (rc10 only)</text>
+<rect x="152" y="360" width="216" height="32" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="260.0" y="380.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">SSE stream (completion generator)</text>
+<polyline points="260,182 260,190" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="260,266 260,276" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="260,308 260,318" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="260,350 260,360" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="112,166 152,166" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<polyline points="152,376 60,376 60,216" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="92" y="368" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">SSE chunks</text>
+<rect x="480" y="115" width="505" height="342" rx="3" fill="#FDF3E6" stroke="#000" stroke-width="1.07"/>
+<text x="492" y="135" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">EngineCore process (uniproc executor: Worker + GPUModelRunner)</text>
+<rect x="492" y="146" width="483" height="30" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="733.5" y="165.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">SLO controller (S6-S14, I-12, I-13, I-17..I-19), wraps Scheduler.schedule</text>
+<rect x="492" y="190" width="236" height="30" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="610.0" y="209.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">prefix_defer (S3 hold, I-16 pin)</text>
+<rect x="739" y="190" width="236" height="30" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="857.0" y="209.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">Scheduler (stock vLLM 0.34, async)</text>
+<rect x="492" y="228" width="236" height="30" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="610.0" y="247.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">KVCacheManager / BlockPool</text>
+<rect x="739" y="228" width="236" height="30" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="857.0" y="247.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">I-13 overcommit (allocate_slots)</text>
+<rect x="492" y="266" width="236" height="30" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="610.0" y="285.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">OffloadingConnector (host KV tier)</text>
+<rect x="739" y="266" width="236" height="30" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="857.0" y="285.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">private pinned tensor (patch)</text>
+<rect x="486" y="306" width="495" height="144" rx="3" fill="#EEF7EB" stroke="#000" stroke-width="1.07"/>
+<text x="496" y="323" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">GPUModelRunner (launches the GPU kernels)</text>
+<rect x="492" y="330" width="236" height="25" rx="3" fill="#BADFB1" stroke="#000" stroke-width="1.07"/>
+<text x="610.0" y="346.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">EMB-SO embedding gather</text>
+<rect x="739" y="330" width="236" height="25" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="857.0" y="346.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">CUDA graphs (sizes 1-64)</text>
+<rect x="492" y="360" width="483" height="25" rx="3" fill="#BADFB1" stroke="#000" stroke-width="1.07"/>
+<text x="733.5" y="376.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">I-14 attention: SEG-FA2 prefill, PthDecode decode, LL-DCE, kernel warm-up</text>
+<rect x="492" y="390" width="236" height="25" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="610.0" y="406.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">Dense GEMM, BF16 (stock)</text>
+<rect x="739" y="390" width="236" height="25" rx="3" fill="#BADFB1" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<text x="857.0" y="406.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">GDN x24 (GDN-BV8 installed, inert)</text>
+<rect x="492" y="420" width="236" height="25" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="610.0" y="436.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">n-gram speculator k=1 (rc10: n=1..6)</text>
+<rect x="739" y="420" width="236" height="25" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="857.0" y="436.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#000">sampler + rejection sampler</text>
+<polyline points="368,206 492,206" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="430" y="186" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">EngineCoreRequest</text>
+<text x="430" y="199" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">(ZMQ)</text>
+<polyline points="480,250 368,250" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="424" y="230" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">EngineCoreOutputs</text>
+<text x="424" y="243" font-size="11" text-anchor="middle" font-weight="normal" fill="#000">(ZMQ)</text>
+<rect x="300" y="492" width="330" height="140" rx="3" fill="#F5EEF4" stroke="#000" stroke-width="1.07"/>
+<text x="312" y="512" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">Pinned host memory (container RAM)</text>
+<rect x="312" y="522" width="306" height="30" rx="3" fill="#DCC4D9" stroke="#000" stroke-width="1.07"/>
+<text x="465.0" y="541.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">embedding table 1.89 GiB (BF16, 248,320 x 4096)</text>
+<rect x="312" y="558" width="306" height="30" rx="3" fill="#DCC4D9" stroke="#000" stroke-width="1.07"/>
+<text x="465.0" y="577.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">host KV tier 32 GiB (private pinned tensor)</text>
+<rect x="312" y="594" width="306" height="30" rx="3" fill="#DCC4D9" stroke="#000" stroke-width="1.07"/>
+<text x="465.0" y="613.1" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#000">EMB-SO staging (4 x 8192 x 4096 BF16)</text>
+<rect x="655" y="492" width="335" height="140" rx="3" fill="#EEF7EB" stroke="#000" stroke-width="1.07"/>
+<text x="667" y="512" font-size="12.5" text-anchor="start" font-weight="bold" fill="#000">A100 GPU memory (24 GiB cap, margin 1.7 GiB)</text>
+<text x="671" y="534" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">weights 15.08 GiB (embedding table excluded)</text>
+<text x="671" y="554" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">KV + GDN pool 4.61 GiB = 273 blocks x 1088 tok</text>
+<text x="671" y="574" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">transient 1.10, CUDA graphs 0.17 GiB</text>
+<text x="671" y="594" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">driver reserved + context 1.27 GiB</text>
+<text x="671" y="614" font-size="11.5" text-anchor="start" font-weight="normal" fill="#000">own peak 22.764 GiB (A100 80GB PCIe)</text>
+<polyline points="492,281 430,281 430,492" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)" marker-start="url(#ahs)"/>
+<text x="421" y="400" font-size="11" text-anchor="middle" font-weight="normal" fill="#000" transform="rotate(-90 421 400)">KV offload / restore (DMA)</text>
+<polyline points="455,492 455,342 492,342" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="467" y="420" font-size="11" text-anchor="middle" font-weight="normal" fill="#000" transform="rotate(-90 467 420)">embedding rows (H2D)</text>
+<polyline points="860,450 860,492" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)" marker-start="url(#ahs)"/>
+<text x="868" y="478" font-size="11" text-anchor="start" font-weight="normal" fill="#000">kernels read / write</text>
+<text x="12" y="506" font-size="12" text-anchor="start" font-weight="bold" fill="#000">Legend</text>
+<rect x="12" y="516" width="26" height="14" rx="3" fill="#fff" stroke="#000" stroke-width="1.07"/>
+<text x="46" y="527" font-size="11" text-anchor="start" font-weight="normal" fill="#000">stock vLLM</text>
+<rect x="12" y="536" width="26" height="14" rx="3" fill="#F5CB98" stroke="#000" stroke-width="1.07"/>
+<text x="46" y="547" font-size="11" text-anchor="start" font-weight="normal" fill="#000">HERMES code / patch</text>
+<rect x="12" y="556" width="26" height="14" rx="3" fill="#fff" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3"/>
+<text x="46" y="567" font-size="11" text-anchor="start" font-weight="normal" fill="#000">conditional (rc10 / inert / fresh cache)</text>
+<polyline points="12,584 38,584" fill="none" stroke="#000" stroke-width="1.07" marker-end="url(#ah)"/>
+<text x="46" y="588" font-size="11" text-anchor="start" font-weight="normal" fill="#000">data flow</text>
+<polyline points="12,604 38,604" fill="none" stroke="#000" stroke-width="1.07" stroke-dasharray="5 3" marker-end="url(#ah)"/>
+<text x="46" y="608" font-size="11" text-anchor="start" font-weight="normal" fill="#000">control (argv, env)</text>
+<text x="12" y="628" font-size="10.5" text-anchor="start" font-weight="normal" fill="#000">tint = process (blue API, orange</text>
+<text x="12" y="641" font-size="10.5" text-anchor="start" font-weight="normal" fill="#000">EngineCore, green GPU, purple host)</text>
+</svg>

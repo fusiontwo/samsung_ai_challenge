@@ -83,6 +83,40 @@ These answers override anything below or elsewhere in the repo that says otherwi
 9. Not explicitly allowed, therefore kept out of every official candidate: sparse / approximate attention,
    activation INT8, DFloat11-style weight compression.
 
+## Official Q&A board, read in full 2026-12-12 18:10 KST
+Source: https://aisystemchallenge.github.io/qna/ = giscus = GitHub Discussion #1 of
+`AISystemChallenge/AISystemChallenge.github.io` (24 threads, read with `gh api graphql`; raw dump not kept in git).
+Organizer answers come from the account `AISystemChallenge`. Cited by discussion-comment id
+(`https://github.com/AISystemChallenge/AISystemChallenge.github.io/discussions/1#discussioncomment-<id>`).
+The 12-08 re-audit line below ("/qna/ has no entries") was wrong: answers existed from 12-02 on (the widget had not
+been read through the API then).
+
+**New on 2026-12-12 (17:08-17:54 KST):**
+| # | Question (thread) | Organizer answer | What it means for us |
+|---|---|---|---|
+| N1 | Buffer the first N (e.g. 4-8) generated tokens and send them as ONE SSE chunk; all real tokens, TTFT grows accordingly (20303414) | **Allowed** (20336450, 17:54) | OPEN-CHUNK (compliance row 15a, candidate v1.3.6-rc10-chunk): short answers (<= 7 tokens) arrive in one chunk, so their TPOT no longer depends on how the stream coalesces; every TPOT numerator shrinks, TTFT grows by the time of tokens 2-8 |
+| N2 | Is the final (2027-01-08) QPS measured on the leaderboard scenario or a separate one? (20295524) | "Additional validity verification **based on the existing scenario**" (20336324) | Optimise for the leaderboard scenario; robustness of validity (repeatability, SLO margins) matters at the final check |
+| N3 | Show each team's QPS on the leaderboard (our question, 20290764) | Each team receives **its own QPS and the QPS of the team directly above** by e-mail (20336033) | Target = the next team's e-mailed QPS; no public QPS column |
+| N4 | RL for scheduling / memory management without changing the model (20280469) | "Optimisation that preserves the model's integrity is allowed" (20336168) | Learned or tuned schedulers are fine; nothing changes for the model rules |
+| N5 | Image pushed as an OCI index with attestation failed "pull/digest verification"; do failed evaluations count? (20292309) | Images not pushed as in the Submission Guide are not guaranteed; **evaluations that fail by error count toward the 1/day limit** (20336202) | Keep the push path that worked for v1.3.5 (verify_pushed_identity.sh); a failed push still spends the day's slot |
+| N6 | Top-N for the presentation stage / which submission counts (20288107, 20290089) | "See the stage-2 / stage-1 notices" (20335875, 20335894) | No new information here |
+
+**Earlier answers (12-02 .. 12-10), the sources of the "relayed 2026-12-10" list above:**
+- SLO per request; thresholds from the **Baseline's** single run (20071707, 20127248 items 1-2); single run **cold**
+  (no prefix cache from earlier requests) (20071707 item 6); **no GPU cap** for the threshold runs (20254024).
+- Native MTP of the checkpoint allowed (20071707 item 3); candidates from the request's own prompt/output verified by
+  the model allowed (20127248 item 9); BF16 embedding table on CPU allowed (20127248 item 10); calibration files
+  allowed (20104823).
+- Container ready within 15 min (20071707 item 7); host memory / shm 512 GiB (20071707, 20127248); driver 590.48.01;
+  the 24 GiB cap applies to every phase (20127248); NVMe 1 TB, container filesystem, no GDS (20276668); `--read-only` and
+  non-root `--user` are NOT applied (20127862 item 1-1).
+- Accuracy per request (20071707 item 5); metric ROUGE-Lsum F1 (20128178).
+- Not answered / declined: arrival process and rate (20071707 item 1), how the cap is measured (item 4), short-output
+  TPOT floor (20072948), activation INT8 / block-sparse prefill / mapped host memory (20199342: "no further details"),
+  DFloat11-style lossless weight compression ("allowed within the Rules, but inappropriate items found in review can
+  exclude a team from awards", 20278081: not a permission, kept out of candidates), `--language-model-only`
+  (20308852: no answer yet; golden already uses it).
+
 ## Open questions (send to organizers via /qna before relying on these)
 1. ~~Is the model's built-in MTP head allowed?~~ **Answered 2026-12-10: allowed** (Q&A item 4 above), as is
    prompt lookup. The launcher guard allows exactly these methods (`launch.check_speculative`).
@@ -106,7 +140,7 @@ These answers override anything below or elsewhere in the repo that says otherwi
 
 ## Re-audit 2026-12-08 22:00 KST
 - /rules/ "최종 수정일: 2026년 12월 4일 14:00 KST" (unchanged since our read). Official repo: still only commit ef2c45b
-  (2026-12-01); client/bench.py and sample_workloads.py unchanged. /qna/ has no entries.
+  (2026-12-01); client/bench.py and sample_workloads.py unchanged. /qna/ has no entries [WRONG: corrected 2026-12-12, see the Q&A board section].
 - Not published anywhere: how the 24 GiB cap is measured; whether the single-run TTFT/TPOT reference is cold or warm
   (prefix cache) per request; the private workload's size / rate / tasks. We therefore gate against BOTH a warm
   (configs/baseline/ref_bf16_uncapped.yaml) and a cold (ref_bf16_uncapped_cold.yaml) BF16 single run.

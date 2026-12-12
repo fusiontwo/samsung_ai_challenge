@@ -1,0 +1,117 @@
+{
+ "campaign_id": "hx-prefill-micro-20261212",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100-PCIE-40GB",
+   "request_files": [
+    "40-community.json",
+    "40-secure.json"
+   ],
+   "note": "evaluator card type"
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe",
+   "request_files": [
+    "80-community.json",
+    "80-secure.json"
+   ],
+   "note": "proxy"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 184,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "2026-12-12 directive (<= $12 that day; $5.59 used); 12:30 KST: start pods when needed"
+ },
+ "maximum_runtime": {
+  "cap_min": 52,
+  "deadman_min": 60
+ },
+ "images": {
+  "candidate": "v1.3.5-rc9",
+  "fallback": null,
+  "arm": null
+ },
+ "runtime_configs": [],
+ "reference_ids": {},
+ "workload_ids": {
+  "T8": "stress:--scenario t8-overload"
+ },
+ "queues": [
+  "scripts/runpod/q67_hx_prefill_micro.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "setup+micro-kernels",
+   "queue": "scripts/runpod/q67_hx_prefill_micro.sh",
+   "what": "prefill_kernels_bench attn/gemm/swiglu during model download",
+   "est_min": 17,
+   "decides": "which GEMM / attention backend work is worth building"
+  },
+  {
+   "run": "micro-tunableop",
+   "queue": "scripts/runpod/q67_hx_prefill_micro.sh",
+   "what": "TunableOp GEMM algorithms M=7616/1088",
+   "est_min": 6,
+   "decides": "pre-tuned GEMM dispatch"
+  },
+  {
+   "run": "base-nr-trace",
+   "queue": "scripts/runpod/q67_hx_prefill_micro.sh",
+   "what": "golden v1.3.5 T8 with step trace",
+   "est_min": 13,
+   "decides": "step-level split of T8 (profiling)"
+  },
+  {
+   "run": "micro-ncu",
+   "queue": "scripts/runpod/q67_hx_prefill_micro.sh",
+   "what": "Nsight Compute FA2 hd256 (if permitted)",
+   "est_min": 6,
+   "decides": "smem-bound hypothesis of FA2 hd256"
+  }
+ ],
+ "expected_measurements": [
+  "ms/TFLOPs/SM clock/power per GEMM backend and shape",
+  "attention tile kernels FA2/cuDNN/FlashInfer at SEG-FA2 shapes",
+  "fused SwiGLU vs production",
+  "golden T8 step trace"
+ ],
+ "stop_conditions": [
+  "queue prints done",
+  "deadman 60 min after creation",
+  "watcher cap 52 min"
+ ],
+ "fallback_conditions": [
+  "40GB not in stock -> 80GB PCIe",
+  "ncu not permitted -> skipped"
+ ],
+ "artifact_output_path": "results/a100pod/20261212-prefill-micro",
+ "watchdog_configuration": {
+  "watcher": "rest_attach.py (pull after every ledger line, terminate at done or deadline-45s)",
+  "deadman": "pod_deadman.sh 60 min",
+  "marks": "pod_within 30/42/50/56"
+ },
+ "derived": {
+  "git_commits": {
+   "head": "b6b9846e0b58c5ff45cea1b36cdd17e9cff68017",
+   "branch": "hx/prefill-1212",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.5-rc9",
+    "image_id": "sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb",
+    "revision": "35de7caa046d20f328b28ffcdb9b0416fcb4aa04",
+    "manifest_sha256": "d2ecf0a36cb55c3c0ffe24fa2d3540a56af39a00f0953de7bee07143f6f924eb"
+   },
+   "fallback": null,
+   "arm": null
+  },
+  "config_sha256": {},
+  "reference_sha256": {},
+  "queue_sha256": {
+   "scripts/runpod/q67_hx_prefill_micro.sh": "e4f3cd084ee50640ba3375f582110e13f5eb973d885e7c5f907c1f4660867998"
+  }
+ }
+}

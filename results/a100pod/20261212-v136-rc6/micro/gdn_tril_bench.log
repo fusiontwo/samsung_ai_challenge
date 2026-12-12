@@ -1,0 +1,29 @@
+W1212 06:42:30.135000 783 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1212 06:42:30.136000 783 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1212 06:42:30.136000 783 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+{"lens": [7616], "warps": 2, "stages": 2, "stock_ms": 0.2515, "ilp_ms": 0.1981, "speedup": 1.269, "bit_identical": true}
+{"lens": [7616], "warps": 2, "stages": 3, "stock_ms": 0.2509, "ilp_ms": 0.1985, "speedup": 1.264, "bit_identical": true}
+{"lens": [7616], "warps": 2, "stages": 4, "stock_ms": 0.251, "ilp_ms": 0.1983, "speedup": 1.266, "bit_identical": true}
+{"lens": [7616], "warps": 2, "stages": 5, "stock_ms": 0.2511, "ilp_ms": 0.2029, "speedup": 1.238, "bit_identical": true}
+{"lens": [7616], "warps": 4, "stages": 2, "stock_ms": 0.3309, "ilp_ms": 0.248, "speedup": 1.334, "bit_identical": true}
+{"lens": [7616], "warps": 4, "stages": 3, "stock_ms": 0.3314, "ilp_ms": 0.2482, "speedup": 1.335, "bit_identical": true}
+{"lens": [7616], "warps": 4, "stages": 4, "stock_ms": 0.3313, "ilp_ms": 0.2481, "speedup": 1.335, "bit_identical": true}
+{"lens": [7616], "warps": 4, "stages": 5, "stock_ms": 0.3318, "ilp_ms": 0.2481, "speedup": 1.337, "bit_identical": true}
+{"lens": [7616], "warps": 8, "stages": 2, "stock_ms": 0.4359, "ilp_ms": 0.6658, "speedup": 0.655, "bit_identical": true}
+{"lens": [7616], "warps": 8, "stages": 3, "stock_ms": 0.4367, "ilp_ms": 0.664, "speedup": 0.658, "bit_identical": true}
+{"lens": [7616], "warps": 8, "stages": 4, "stock_ms": 0.4361, "ilp_ms": 0.6642, "speedup": 0.657, "bit_identical": true}
+{"lens": [7616], "warps": 8, "stages": 5, "stock_ms": 0.4363, "ilp_ms": 0.664, "speedup": 0.657, "bit_identical": true}
+{"lens": [7616], "best_stock_ms": 0.2509, "best_ilp_ms": 0.1981, "best_speedup": 1.266, "per_chunk_24_layers_saving_ms": 1.266, "gpu": "NVIDIA A100 80GB PCIe"}
+{"lens": [6530], "warps": 2, "stages": 2, "stock_ms": 0.2209, "ilp_ms": 0.1752, "speedup": 1.26, "bit_identical": true}
+{"lens": [6530], "warps": 2, "stages": 3, "stock_ms": 0.2205, "ilp_ms": 0.1752, "speedup": 1.258, "bit_identical": true}
+{"lens": [6530], "warps": 2, "stages": 4, "stock_ms": 0.2199, "ilp_ms": 0.1746, "speedup": 1.259, "bit_identical": true}
+{"lens": [6530], "warps": 2, "stages": 5, "stock_ms": 0.2199, "ilp_ms": 0.181, "speedup": 1.215, "bit_identical": true}
+{"lens": [6530], "warps": 4, "stages": 2, "stock_ms": 0.2952, "ilp_ms": 0.218, "speedup": 1.354, "bit_identical": true}
+{"lens": [6530], "warps": 4, "stages": 3, "stock_ms": 0.2905, "ilp_ms": 0.2174, "speedup": 1.336, "bit_identical": true}
+{"lens": [6530], "warps": 4, "stages": 4, "stock_ms": 0.2894, "ilp_ms": 0.2175, "speedup": 1.33, "bit_identical": true}
+{"lens": [6530], "warps": 4, "stages": 5, "stock_ms": 0.2897, "ilp_ms": 0.2194, "speedup": 1.32, "bit_identical": true}
+{"lens": [6530], "warps": 8, "stages": 2, "stock_ms": 0.3824, "ilp_ms": 0.572, "speedup": 0.669, "bit_identical": true}
+{"lens": [6530], "warps": 8, "stages": 3, "stock_ms": 0.3821, "ilp_ms": 0.5726, "speedup": 0.667, "bit_identical": true}
+{"lens": [6530], "warps": 8, "stages": 4, "stock_ms": 0.3824, "ilp_ms": 0.5746, "speedup": 0.666, "bit_identical": true}
+{"lens": [6530], "warps": 8, "stages": 5, "stock_ms": 0.3825, "ilp_ms": 0.5718, "speedup": 0.669, "bit_identical": true}
+{"lens": [6530], "best_stock_ms": 0.2199, "best_ilp_ms": 0.1746, "best_speedup": 1.259, "per_chunk_24_layers_saving_ms": 1.085, "gpu": "NVIDIA A100 80GB PCIe"}

@@ -1,0 +1,58 @@
+gpu NVIDIA A100 80GB PCIe, 108 SMs, layout [4, 8, 8, 131072, 147968, 98304, 65536, 147456]
+exact one_block      seed 0 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True
+exact one_block      seed 1 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True
+exact tiny_causal    seed 0 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True
+exact tiny_causal    seed 1 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True
+exact ragged         seed 0 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True
+exact ragged         seed 1 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True
+exact ragged_causal  seed 0 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True
+exact ragged_causal  seed 1 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True
+exact tail_rows      seed 0 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True
+exact tail_rows      seed 1 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True
+exact prefix_causal  seed 0 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True
+exact prefix_causal  seed 1 bit fa2_copy True lazyrs True ksq True (max |d| 0) ksq_lazyrs True
+KSQ EXACT PASS
+== seg16k_q7616 (causal False, 960 CTAs, 245760 KV blocks) bit-identical vs vLLM: {'fa2_copy': True, 'fa2_lazyrs': True, 'ksq': True, 'ksq_lazyrs': True}
+  vllm                 10.901 ms 1245.0 MHz 292.257 W     5964 cyc/blk  d    -18  eff 0.681
+  fa2_copy             10.934 ms   1245 MHz 307.639 W     5982 cyc/blk  d     +0  eff 0.679
+  fa2_lazyrs           10.935 ms   1245 MHz 299.242 W     5983 cyc/blk  d     +1  eff 0.679
+  fa2_halfk             9.907 ms 1245.0 MHz 299.822 W     5420 cyc/blk  d   -562  eff 0.749
+  ksq                  11.123 ms   1230 MHz 299.822 W     6012 cyc/blk  d    +30  eff 0.676
+  ksq_lazyrs           11.128 ms 1230.0 MHz 294.727 W     6015 cyc/blk  d    +33  eff 0.675
+  ksq_noxchg           10.350 ms   1230 MHz 294.527 W     5594 cyc/blk  d   -388  eff 0.726
+  pair vllm               10.982 ms vs copy   11.011 ms  ratio 0.9974 (cycles 0.9974)  1230 / 1230.0 MHz
+  pair fa2_lazyrs         10.878 ms vs copy   11.036 ms  ratio 0.9857 (cycles 0.9857)  1230 / 1230.0 MHz
+  pair fa2_halfk          10.070 ms vs copy   11.073 ms  ratio 0.9094 (cycles 0.8983)  1215 / 1230 MHz
+  pair ksq                11.073 ms vs copy   11.086 ms  ratio 0.9988 (cycles 0.9988)  1230 / 1230.0 MHz
+  pair ksq_lazyrs         11.069 ms vs copy   11.082 ms  ratio 0.9988 (cycles 0.9988)  1230.0 / 1230.0 MHz
+  pair ksq_noxchg         10.612 ms vs copy   11.134 ms  ratio 0.9531 (cycles 0.9414)  1200 / 1215.0 MHz
+== seg6k_q7616 (causal False, 960 CTAs, 90240 KV blocks) bit-identical vs vLLM: {'fa2_copy': True, 'fa2_lazyrs': True, 'ksq': True, 'ksq_lazyrs': True}
+  vllm                  4.126 ms   1215 MHz 299.153 W     5999 cyc/blk  d    +40  eff 0.675
+  fa2_copy              4.098 ms   1215 MHz  296.2 W     5960 cyc/blk  d     +0  eff 0.680
+  fa2_lazyrs            4.077 ms   1215 MHz 299.153 W     5928 cyc/blk  d    -32  eff 0.683
+  fa2_halfk             3.677 ms   1230 MHz 301.495 W     5413 cyc/blk  d   -547  eff 0.748
+  ksq                   4.191 ms   1230 MHz 301.495 W     6169 cyc/blk  d   +209  eff 0.657
+  ksq_lazyrs            4.262 ms 1230.0 MHz 303.03 W     6274 cyc/blk  d   +314  eff 0.646
+  ksq_noxchg            3.943 ms   1230 MHz 304.565 W     5805 cyc/blk  d   -155  eff 0.698
+  pair vllm                4.119 ms vs copy    4.127 ms  ratio 0.9980 (cycles 1.0103)  1230.0 / 1215 MHz
+  pair fa2_lazyrs          4.079 ms vs copy    4.127 ms  ratio 0.9884 (cycles 1.0006)  1230.0 / 1215 MHz
+  pair fa2_halfk           3.788 ms vs copy    4.142 ms  ratio 0.9147 (cycles 0.9034)  1200 / 1215.0 MHz
+  pair ksq                 4.146 ms vs copy    4.141 ms  ratio 1.0012 (cycles 1.0012)  1215 / 1215 MHz
+  pair ksq_lazyrs          4.154 ms vs copy    4.149 ms  ratio 1.0013 (cycles 1.0137)  1230.0 / 1215 MHz
+  pair ksq_noxchg          3.950 ms vs copy    4.163 ms  ratio 0.9486 (cycles 0.9369)  1200.0 / 1215 MHz
+== chunk_causal_7616 (causal True, 960 CTAs, 58544 KV blocks) bit-identical vs vLLM: {'fa2_copy': True, 'fa2_lazyrs': True, 'ksq': True, 'ksq_lazyrs': True}
+  vllm                  2.954 ms   1260 MHz 305.65 W     6866 cyc/blk  d     +3  eff 0.577
+  fa2_copy              2.953 ms   1260 MHz 306.246 W     6864 cyc/blk  d     +0  eff 0.577
+  fa2_lazyrs            2.922 ms 1260.0 MHz 305.948 W     6792 cyc/blk  d    -71  eff 0.584
+  ksq                   2.952 ms 1260.0 MHz 305.65 W     6861 cyc/blk  d     -3  eff 0.578
+  ksq_lazyrs            2.976 ms 1260.0 MHz 304.964 W     6918 cyc/blk  d    +55  eff 0.573
+  pair vllm                2.968 ms vs copy    2.966 ms  ratio 1.0008 (cycles 0.9889)  1245 / 1260 MHz
+  pair fa2_lazyrs          2.939 ms vs copy    2.975 ms  ratio 0.9880 (cycles 0.9880)  1245.0 / 1245.0 MHz
+  pair ksq                 2.971 ms vs copy    2.975 ms  ratio 0.9986 (cycles 0.9986)  1245.0 / 1245.0 MHz
+  pair ksq_lazyrs          2.982 ms vs copy    2.977 ms  ratio 1.0015 (cycles 1.0136)  1260.0 / 1245.0 MHz
+edge rand_seg     bit fa2_copy True lazyrs True ksq True ksq_lazyrs True count-variant True | skip 0.684 lane 0.935 | V subnormal 0.000
+edge sink_seg     bit fa2_copy True lazyrs True ksq True ksq_lazyrs True count-variant True | skip 0.677 lane 0.927 | V subnormal 0.000
+edge rising_seg   bit fa2_copy True lazyrs True ksq True ksq_lazyrs True count-variant True | skip 1.000 lane 1.000 | V subnormal 0.000
+edge tinyv_seg    bit fa2_copy True lazyrs False ksq True ksq_lazyrs False count-variant False | skip 0.684 lane 0.935 | V subnormal 0.757
+edge rand_causal  bit fa2_copy True lazyrs True ksq True ksq_lazyrs True count-variant True | skip 0.495 lane 0.851 | V subnormal 0.000
+edge sink_causal  bit fa2_copy True lazyrs True ksq True ksq_lazyrs True count-variant True | skip 0.485 lane 0.830 | V subnormal 0.000

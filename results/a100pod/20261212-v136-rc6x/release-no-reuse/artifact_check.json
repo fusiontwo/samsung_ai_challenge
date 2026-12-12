@@ -1,0 +1,17 @@
+{
+ "ok": false,
+ "problems": [
+  "tracing was on (HERMES_STEP_TRACE / HERMES_SCHED_PROF): diagnostic run, not the release configuration"
+ ],
+ "notes": [],
+ "facts": {
+  "mode": "image-overlay",
+  "image_id": "sha256:9cbc9b3db07200a6ad8863563cce0d36dc4954334d2555af6b2e6bbafcf4f111",
+  "startup_s": 259,
+  "trace": true,
+  "config_name": "v1.3.6-rc6-exact",
+  "model_ro": "not enforceable as root",
+  "runas": "root",
+  "site_drift": 0
+ }
+}
