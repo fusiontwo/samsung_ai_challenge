@@ -27,7 +27,7 @@ CLK=$!
 M=$OUT/micro; mkdir -p "$M"
 for f in hx_tests hx_attn tril_tests gdn_tril_bench; do
   [[ -s $M/$f.log ]] && _l analyse "micro-$f" - - "$(grep -qE ' failed|Error|Traceback' "$M/$f.log" && echo FAIL || echo OK)" \
-    "$(grep -E 'passed|failed' "$M/$f.log" | tail -1 | cut -c1-120) $(grep -c 'bit hx=vllm' "$M/$f.log") shapes"
+    "$(grep -E 'passed|failed' "$M/$f.log" | tail -1 | cut -c1-120) $(case $f in hx_attn) echo "$(grep -c 'bit hx=vllm' "$M/$f.log") shapes";; gdn_tril_bench) echo "$(grep -c '"bit_identical": true' "$M/$f.log") of $(grep -c '"bit_identical"' "$M/$f.log") configs bit-identical";; esac)"
 done
 if [[ -s $M/hx_attn.json ]] && grep -q " passed" "$M/hx_tests.log" 2>/dev/null && ! grep -q " failed" "$M/hx_tests.log" \
    && python3 scripts/runpod/hx_decide.py "$M/hx_attn.json" > "$M/hx_decision.json"; then

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# q73 (2026-12-12): no model, attention probes only (~10 min of GPU). PROFILE -> ISOLATE for the full-attention gap.
+# q73 / q74 (2026-12-12): no model, attention probes only (~10 min of GPU). PROFILE -> ISOLATE for the full-attention gap.
 #   1. benchmarks/micro/attn_probe_bench.py: FA2 2.7.4's hd256 loop (bit-identity check of the copy vs vLLM's FA2),
 #      per-warp phase timers + per-CTA SM records, ablations (no exp, no QK / PV mma, no in-loop K/V copies, no
 #      ldmatrix, extra barrier), HX-PV2 with timers and without its third barrier. Probe outputs are wrong by design

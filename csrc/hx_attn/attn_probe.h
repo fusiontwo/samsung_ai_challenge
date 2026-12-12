@@ -15,6 +15,9 @@
  *   BAR3    one extra __syncthreads between softmax and PV (HX-PV2's lock step without its other changes)
  *   NOLDSM  QK and PV mma on fragments loaded once per gemm (k-slice 0 reused): mma without shared-memory operand traffic
  *   NOBAR3  (HX-PV2 only) its barrier between the P store and PV removed: a race, timing only
+ *   NORESCALE (HX-PV2 only) the acc_o rescale by the row factors before PV removed
+ *   PSTORE  (FA2, HX traits for the smem) P also stored to shared memory + one barrier, PV still from registers:
+ *           HX-PV2's P round trip without its 4 x 2 PV
  * Phases (cycles, lane 0 of every warp): 0 top barrier (K landed, previous PV done), 1 V copy issue + QK, 2 second
  * barrier (V landed, QK done everywhere), 3 K copy issue + mask + softmax + convert, 4 PV (HX: rescale + PV),
  * 5 HX P / row-factor store, 6 HX third barrier, 7 epilogue.
@@ -37,7 +40,8 @@ namespace probe {
 using namespace cute;
 namespace F = FLASH_NAMESPACE;
 
-enum : int { TIMER = 1, NOEXP = 2, NOQK = 4, NOPV = 8, NOGMEM = 16, BAR3 = 32, NOLDSM = 64, NOBAR3 = 128 };
+enum : int { TIMER = 1, NOEXP = 2, NOQK = 4, NOPV = 8, NOGMEM = 16, BAR3 = 32, NOLDSM = 64, NOBAR3 = 128, NORESCALE = 256,
+             PSTORE = 512 };
 constexpr int kPhases = 8;
 constexpr int kHdr = 4;   // per CTA: smid, globaltimer start, globaltimer end, KV blocks
 
@@ -250,6 +254,16 @@ inline __device__ void fa2_1rowblock(const Params &params, const int bidb, const
         Tensor rP = F::convert_type<Element>(acc_s);
         Tensor tOrP = make_tensor(rP.data(), F::convert_layout_acc_Aregs<typename Kernel_traits::TiledMma>(rP.layout()));
         rec.lap(3);
+        if constexpr (P & PSTORE) {
+            Tensor sP = make_tensor(sV.data() + size(sV), typename Kernel_traits::SmemLayoutP{});
+            auto pw = make_tiled_copy_C(typename Kernel_traits::SmemCopyAtomO{}, tiled_mma);
+            auto pw_thr = pw.get_thread_slice(tidx);
+            Tensor tPrP = pw_thr.retile_S(rP);
+            Tensor tPsP = pw_thr.partition_D(sP);
+            cute::copy(pw, tPrP, tPsP);
+            __syncthreads();
+            rec.lap(5);
+        }
         if constexpr (P & BAR3) { __syncthreads(); rec.lap(6); }
         if constexpr (P & NOPV) {
         } else if constexpr (P & NOLDSM) {

@@ -321,7 +321,7 @@ inline __device__ void compute_attn_1rowblock_pv2(const Params &params, const in
             __syncthreads();   // sP and the rescale factors are visible to the PV warps
         }
         rec.lap(6);
-        if (!kFirst) {
+        if (!kFirst && !(Probe & probe::NORESCALE)) {
             #pragma unroll
             for (int mi = 0; mi < kORows; ++mi) {
                 const float s = sRow[orow[mi]];

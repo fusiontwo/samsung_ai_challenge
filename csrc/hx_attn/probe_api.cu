@@ -45,10 +45,14 @@ void probe_run(std::string kind, int64_t p, at::Tensor q, at::Tensor k, at::Tens
     bool ok = false;
     if (kind == "fa2") { ok = launch_fa2_a(p, causal, params, stream) || launch_fa2_b(p, causal, params, stream); }
     else if (kind == "hx") { ok = launch_hx(p, causal, params, stream); }
+    else { ok = launch_fa2_c(kind, p, causal, params, stream); }
     TORCH_CHECK(ok, "probe not built: ", kind, " bits ", p, causal ? " causal" : " non-causal");
 }
 
-std::vector<int64_t> probe_layout() { return {probe::kHdr, 8, probe::kPhases, (int64_t)PKTRef::kSmemSize, (int64_t)PKT::kSmemSize}; }
+std::vector<int64_t> probe_layout() {
+    return {probe::kHdr, 8, probe::kPhases, (int64_t)PKTRef::kSmemSize, (int64_t)PKT::kSmemSize, (int64_t)PKT64::kSmemSize,
+            (int64_t)PKT64Q2::kSmemSize};
+}
 
 PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
     m.def("run", &probe_run, "attention probe: kind fa2|hx, probe bits (attn_probe.h), varlen bf16 hd256 forward, record buffer");
