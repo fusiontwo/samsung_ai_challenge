@@ -1,0 +1,8 @@
+# DEV ONLY, functional memory comparison rc10 (a) vs rc11-workspace (b) on the RTX 5080 with another project's
+# process on the card: cap lowered to 11 GiB to leave it room. Same config otherwise; only HERMES_SEG_TRANSIENT differs.
+extends: dev_submission_rc10.yaml
+name: dev-ws-b
+hermes:
+  memory_cap_gib: 11
+  env:
+    HERMES_SEG_TRANSIENT: "1"

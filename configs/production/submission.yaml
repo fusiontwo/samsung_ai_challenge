@@ -131,6 +131,7 @@ hermes:
     HERMES_SLO_OVERCOMMIT: "1"      # I-13 overcommit admission + prefill pacing
     HERMES_INITIAL_CHUNK: "1"       # rc10 OPEN-CHUNK: opening SSE chunk = first 7-8 generated tokens (Q&A 12-12)
     HERMES_INITIAL_CHUNK_TOKENS: "7"
+    HERMES_SEG_TRANSIENT: "1"       # rc11-workspace: SEG-FA2 prefill scratch per attention call, not resident (exact)
     HERMES_API_FLUSH: "1"           # rc9: queued tokens leave before another request's first detokenizer step (API process)
     HERMES_FE_TOK: "1"              # bundle
     HERMES_EMB_SO: "1"

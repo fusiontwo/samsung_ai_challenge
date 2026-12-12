@@ -67,15 +67,22 @@ def _attention(shared, im, page: int, hq: int, d: int, max_rel: float, device, l
         q = torch.randn(c, hq, d, device=device, dtype=torch.bfloat16, generator=g)
         out, ref = torch.empty_like(q), torch.empty_like(q)
         m = min(c, seg.QC)
-        seg.run_one(q, kcp, vcp, bt[0], ctx, c, im.scale, ksc, vsc, out, acc=shared["acc"][:m],
-                    lse_acc=shared["lse"][:, :m], seg_out=shared["seg_out"][:m])
+        acc, lse, so = shared["acc"], shared["lse"], shared["seg_out"]      # None: transient scratch (rc11-workspace)
+        seg.run_one(q, kcp, vcp, bt[0], ctx, c, im.scale, ksc, vsc, out, acc=None if acc is None else acc[:m],
+                    lse_acc=None if lse is None else lse[:, :m], seg_out=None if so is None else so[:m])
         sl = torch.tensor([ctx + c], device=device, dtype=torch.int32)
         ta.unified_attention(q=q, k=kc, v=vc, out=ref, cu_seqlens_q=torch.tensor([0, c], device=device, dtype=torch.int32),
                              max_seqlen_q=c, seqused_k=sl, max_seqlen_k=ctx + c, softmax_scale=im.scale, causal=True,
                              alibi_slopes=None, window_size=(-1, -1), block_table=bt, softcap=0, q_descale=None,
                              k_descale=None, v_descale=None, kv_quant_mode=im._kv_quant_mode, k_scale_cache=ksc,
                              v_scale_cache=vsc)
-        rel = ((out.float() - ref.float()).norm() / ref.float().norm().clamp_min(1e-6)).item()
+        # relative L2 in fp32 over row blocks: no full-size fp32 copies (this peak counts in the KV pool's reserve)
+        num = den = 0.0
+        for r0 in range(0, c, 1024):
+            o_, r_ = out[r0:r0 + 1024].float(), ref[r0:r0 + 1024].float()
+            num += float((o_ - r_).pow(2).sum())
+            den += float(r_.pow(2).sum())
+        rel = (num ** 0.5) / max(den ** 0.5, 1e-6)
         worst = max(worst, rel)
         if not rel < max_rel:
             return worst

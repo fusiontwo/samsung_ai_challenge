@@ -52,6 +52,18 @@ DEC_SHARED = os.environ.get("HERMES_PTH_DEC_SHARED", "0") == "1"
 DEC_SPEC = int(os.environ.get("HERMES_PTH_DEC_SPEC", "0") or 0)
 DEC_RAGGED = os.environ.get("HERMES_PTH_DEC_RAGGED", "0") == "1"     # rows with 1..1+k query tokens in one step
 DEC_SPEC_MQ_MAX = 4          # GP (16) / GQA group (4)
+# rc11-workspace: the SEG-FA2 prefill scratch (fp32 accumulator, segment output, K/V staging, packing copies; ~0.29 GiB
+# at the production sizes) is allocated per attention call instead of staying resident (see SegFA2.transient)
+SEG_TRANSIENT = os.environ.get("HERMES_SEG_TRANSIENT", "0") == "1"
+
+
+def _rows(t, n):
+    """t[:n] of a shared scratch tensor, or None when the scratch is transient (run_one allocates it per call)."""
+    return None if t is None else t[:n]
+
+
+def _lse_rows(t, n):
+    return None if t is None else t[:, :n]
 # LL-DCE on the I-14 path (hermes.engine.last_layer_dce semantics): in the model's last layer (full attention) only the
 # last LLDCE_ROWS rows of each prefill request are attended (the other rows' outputs are never read); set by the plugin
 _LLDCE = None
@@ -141,11 +153,18 @@ def install(log=print) -> None:
     def _setup(dev):
         qc = min(Q_CHUNK, MAX_CHUNK)
         seg = SegFA2(HKV, HEAD, seg_tokens=SEG_TOKENS, max_chunk=MAX_CHUNK, device=dev, q_chunk=qc)
-        seg._scratch(max(SEG_TOKENS, qc))
         shared["seg"] = seg
-        shared["acc"] = torch.empty(qc, HQ, HEAD, device=dev, dtype=torch.float32)
-        shared["lse"] = torch.empty(HQ, qc, device=dev, dtype=torch.float32)
-        shared["seg_out"] = torch.empty(qc, HQ, HEAD, device=dev, dtype=torch.bfloat16)
+        if SEG_TRANSIENT and _KVC is None:      # K3 reads the row LSE and the staged keys after the call: resident
+            seg.transient = True
+            shared["acc"] = shared["lse"] = shared["seg_out"] = None
+            resident = (qc * HQ * HEAD * 4 + HQ * qc * 4 + qc * HQ * HEAD * 2 + 2 * max(SEG_TOKENS, qc) * HKV * HEAD * 2
+                        + 2 * seg.pack_rows * HQ * HEAD * 2)
+            log("pth_seg: transient SEG-FA2 scratch (per attention call; %.1f MiB no longer resident)" % (resident / 2**20))
+        else:
+            seg._scratch(max(SEG_TOKENS, qc))
+            shared["acc"] = torch.empty(qc, HQ, HEAD, device=dev, dtype=torch.float32)
+            shared["lse"] = torch.empty(HQ, qc, device=dev, dtype=torch.float32)
+            shared["seg_out"] = torch.empty(qc, HQ, HEAD, device=dev, dtype=torch.bfloat16)
         if DEC:
             from hermes.kernels.pth_decode import PthDecode
             dq = 1 + shared.get("spec_k", 0)
@@ -458,15 +477,16 @@ def install(log=print) -> None:
                 # same key segmentation and merge order as the full call (run_one keeps the sub-chunk boundaries)
                 o3[a:b - r].zero_()
                 seg.run_one(q3[b - r:b], kc, vc, md.block_table[i], L - C, C, self.scale, ksc, vsc, o3[b - r:b],
-                            acc=shared["acc"][:r], lse_acc=shared["lse"][:, :r], seg_out=shared["seg_out"][:r])
+                            acc=_rows(shared["acc"], r), lse_acc=_lse_rows(shared["lse"], r),
+                            seg_out=_rows(shared["seg_out"], r))
                 _STATS["dce_rows_skipped"] += C - r
                 if kvc is not None:
                     kvc.score_final_chunk(i - nd, q3[b - r:b], kc, md.block_table[i], L, r, self.scale, ksc,
                                           shared["lse"][:, :r], gather_dequant, seg._k, seg.S)
             else:
                 seg.run_one(q3[a:b], kc, vc, md.block_table[i], L - C, C, self.scale, ksc, vsc, o3[a:b],
-                            acc=shared["acc"][:min(C, seg.QC)], lse_acc=shared["lse"][:, :min(C, seg.QC)],
-                            seg_out=shared["seg_out"][:min(C, seg.QC)])
+                            acc=_rows(shared["acc"], min(C, seg.QC)), lse_acc=_lse_rows(shared["lse"], min(C, seg.QC)),
+                            seg_out=_rows(shared["seg_out"], min(C, seg.QC)))
                 if kvc is not None:
                     # K3: block scores of the request's final prompt chunk (the row LSE in shared["lse"] is final)
                     kvc.score_final_chunk(i - nd, q3[a:b], kc, md.block_table[i], L, C, self.scale, ksc,

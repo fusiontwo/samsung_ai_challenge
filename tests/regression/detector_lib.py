@@ -40,6 +40,7 @@ ACTIVATION = {
     "HERMES_HOSTKV_PRIVATE": "plugin: host KV tier uses a private pinned tensor (no /dev/shm region)",
     "HERMES_PTH_SEG": "pth_seg: installed (Triton backend, per-token-head KV: decode rows stock kernel, prefill rows "
                       "SEG-FA2)",
+    "HERMES_SEG_TRANSIENT": "pth_seg: transient SEG-FA2 scratch (per attention call; 289.0 MiB no longer resident)",
     "HERMES_PTH_DEC": "pth_seg: split-KV decode kernel on (tile 64, warps 4, stages 2, waves 8, max seqs 64, max splits "
                       "32)",
     "HERMES_PTH_DEC_SPEC": "pth_seg: speculative rows on the split-KV decode kernel (k=1: ragged, up to 64 requests per "

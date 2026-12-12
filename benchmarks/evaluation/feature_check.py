@@ -43,6 +43,8 @@ FEATURES = {
     "HERMES_HOSTKV_PRIVATE": (ON, r"host KV tier uses a private pinned tensor", [r"host KV tier.*NOT"], []),
     "HERMES_PTH_SEG": (ON, r"pth_seg: installed", [r"pth_seg NOT installed", r"pth_seg: DISABLED at setup"],
                        [r"pth_seg: DISABLED: split output differs", r"pth_seg: DISABLED after error"]),
+    # rc11-workspace: SEG-FA2 prefill scratch allocated per attention call (not resident); needs HERMES_PTH_SEG
+    "HERMES_SEG_TRANSIENT": (ON, r"pth_seg: transient SEG-FA2 scratch", [], []),
     "HERMES_PTH_DEC": (ON, r"pth_seg: split-KV decode kernel on", [],
                        [r"pth_seg: split-KV decode DISABLED"]),
     # speculative rows (1 + k query tokens) on the split-KV decode kernel as pseudo-rows; needs a speculator and

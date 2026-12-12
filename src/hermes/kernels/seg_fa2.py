@@ -164,6 +164,11 @@ class SegFA2:
             self.sms = 108
         self._qrep = self._orep = None
         self._cu_rep = {}
+        # HERMES_SEG_TRANSIENT=1 (rc11-workspace): the K/V staging and the packing buffers are taken from the caching
+        # allocator per call and returned at its end instead of staying resident. They are dead outside the attention
+        # call, so the allocator serves them from the same blocks the MLP / GDN intermediates use between attention
+        # layers; the resident bytes they held go to the KV pool. Same kernels, same arguments: bit-identical output.
+        self.transient = False
 
     def _pack_factor(self, C, n_keys):
         """Sub-segments per FA2 call: the p in [1, pmax] with the best wave efficiency (CTAs / (waves x SMs), one
@@ -241,8 +246,14 @@ class SegFA2:
                              lse_acc=None if lse_acc is None else lse_acc[:, :b - a],
                              seg_out=None if seg_out is None else seg_out[:b - a])
             return out
-        k_buf, v_buf = self._scratch(max(self.S, chunk_len))
         dev = q.device
+        if self.transient:
+            # the largest key range one call stages: the chunk itself, or one context segment
+            n_max = max(chunk_len, min(self.S, ctx_len))
+            k_buf = torch.empty(n_max, self.H, self.D, device=dev, dtype=torch.bfloat16)
+            v_buf = torch.empty_like(k_buf)
+        else:
+            k_buf, v_buf = self._scratch(max(self.S, chunk_len))
         cu_q = self._cu_seqlens(C)
         if ctx_len == 0:
             # no context: one causal call straight into the output (single segment, no merge)
@@ -262,7 +273,7 @@ class SegFA2:
         bounds = [(ctx_len, L, True)]
         for a in range(0, ctx_len, self.S):
             bounds.append((a, min(a + self.S, ctx_len), False))
-        qrep = None
+        qrep = orep = None
         for a, b, causal in bounds:
             n = b - a
             kk = gather_dequant(k_cache, pages, a, n, k_scale, k_buf)
@@ -272,19 +283,25 @@ class SegFA2:
             p = 1 if causal or C < chunk_len else self._pack_factor(C, n)
             if p > 1:
                 if qrep is None:
-                    if self._qrep is None or self._qrep.shape[0] < self.pack_rows:
-                        self._qrep = torch.empty(self.pack_rows, HQ, D, device=dev, dtype=torch.bfloat16)
-                        self._orep = torch.empty_like(self._qrep)
-                    qrep = self._qrep[:8 * C] if 8 * C <= self.pack_rows else self._qrep
+                    if self.transient:
+                        rows = 8 * C if 8 * C <= self.pack_rows else self.pack_rows
+                        qrep = torch.empty(rows, HQ, D, device=dev, dtype=torch.bfloat16)
+                        orep = torch.empty_like(qrep)
+                    else:
+                        if self._qrep is None or self._qrep.shape[0] < self.pack_rows:
+                            self._qrep = torch.empty(self.pack_rows, HQ, D, device=dev, dtype=torch.bfloat16)
+                            self._orep = torch.empty_like(self._qrep)
+                        qrep = self._qrep[:8 * C] if 8 * C <= self.pack_rows else self._qrep
+                        orep = self._orep
                     for j in range(min(8, self.pack_rows // C)):
                         qrep[j * C:(j + 1) * C].copy_(q)
                 cu_qp, cu_kp, mk = self._cu_pack(C, n, p)
                 _, lse = attention(qrep[:p * C], kk, vv, max_seqlen_q=C, cu_seqlens_q=cu_qp,
                                                 max_seqlen_k=mk, cu_seqlens_k=cu_kp, causal=False,
-                                                softmax_scale=sm_scale, out=self._orep[:p * C],
+                                                softmax_scale=sm_scale, out=orep[:p * C],
                                                 return_softmax_lse=True, fa_version=2)
                 for j in range(p):
-                    merge_into(acc, lse_acc, self._orep[j * C:(j + 1) * C], lse[:, j * C:(j + 1) * C], first)
+                    merge_into(acc, lse_acc, orep[j * C:(j + 1) * C], lse[:, j * C:(j + 1) * C], first)
                     first = False
                 continue
             cu_k = self._cu_seqlens(n)
