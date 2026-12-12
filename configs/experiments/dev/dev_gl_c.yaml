@@ -1,0 +1,13 @@
+# DEV ONLY, functional memory comparison of GDN-LIFETIME package A (dev_gl_b) vs A + C7 + M2 (this arm, c).
+# arm b = + HERMES_GDN_LIFETIME. The GDN prefill backend is forced to Triton/FLA (the A100 path; on SM120 vLLM would
+# pick FlashInfer, which does not materialise the FLA intermediates). 11 GiB cap, another project's process on the card.
+extends: dev_ws_b.yaml
+name: dev-gl-c
+vllm_args:
+  additional_config:
+    gdn_prefill_backend: triton
+hermes:
+  env:
+    HERMES_GDN_LIFETIME: "1"
+    HERMES_GDN_LIFETIME_B: "1"
+    HERMES_GDN_LIFETIME_M2: "1"

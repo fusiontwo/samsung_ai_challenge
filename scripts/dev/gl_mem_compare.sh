@@ -17,7 +17,8 @@ text = " ".join(words[i % len(words)] + (str(i // 997) if i % 997 == 0 else "") 
 json.dump({"model": "submission", "prompt": text + "\nSummarize the passage in one sentence:", "max_tokens": 24,
            "temperature": 0}, open(sys.argv[1], "w"))
 EOF
-for arm in a b; do
+ARMS=(${ARMS:-a b})
+for arm in "${ARMS[@]}"; do
   name="hermes-glmem-$arm-$$"
   docker run -d --name "$name" --gpus device=0 --cap-drop ALL --security-opt no-new-privileges --ipc=host \
     -p "127.0.0.1:$PORT:8000" -v "$MODEL_DIR:/model:ro" -v "$ROOT/configs:/opt/hermes/configs:ro" -v "$ROOT/src:/w/src:ro" -e PYTHONPATH=/w/src \
@@ -55,7 +56,7 @@ for arm in a b; do
   grep -E "Memory after warmup|Available KV cache memory|GPU KV cache size|transient SEG-FA2|gdn_lifetime|GDN prefill backend|kernel_warm:|peak acti" \
     "$OUT/$arm.server.log" | sed "s/^/$arm: /" | cut -c1-400 | tee -a "$OUT/summary.txt"
 done
-python3 - "$OUT" <<'EOF' | tee -a "$OUT/summary.txt"
+python3 - "$OUT" "${ARMS[0]}" "${ARMS[1]}" <<'EOF' | tee -a "$OUT/summary.txt"
 import json, sys, pathlib
 o = pathlib.Path(sys.argv[1])
 def text(p):
@@ -64,6 +65,6 @@ def text(p):
     except Exception as e:
         return [f"ERR {e}"]
 for k in ("long1", "long2", "short"):
-    a, b = text(o / f"a.{k}.json"), text(o / f"b.{k}.json")
+    a, b = text(o / f"{sys.argv[2]}.{k}.json"), text(o / f"{sys.argv[3]}.{k}.json")
     print(k, "identical" if a == b else "DIFFERENT", repr(a[0][:80]), "|", repr(b[0][:80]))
 EOF

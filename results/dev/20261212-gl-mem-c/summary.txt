@@ -1,0 +1,18 @@
+arm c ready=1 startup_s=145 startup_peak_MiB=9822
+arm c serving_peak_MiB=10606
+c: [hermes] (pid 57) gdn_lifetime: GDN prefill intermediates released early (C1 pre-conv rows, C2 conv output, C4 FLA A/w/u); C7 core_attn_out allocated after FLA
+c: [hermes] (pid 57) gdn_lifetime: M2 MLP gate_up released before down_proj
+c: [hermes] (pid 182) gdn_lifetime: GDN prefill intermediates released early (C1 pre-conv rows, C2 conv output, C4 FLA A/w/u); C7 core_attn_out allocated after FLA
+c: [hermes] (pid 182) gdn_lifetime: M2 MLP gate_up released before down_proj
+c: [hermes] (pid 182) pth_seg: transient SEG-FA2 scratch (per attention call; 288.5 MiB no longer resident)
+c: (EngineCore pid=182) INFO 12-12 12:12:04 [gpu_worker.py:795] Available KV cache memory: 3.47 GiB
+c: [hermes] (pid 1) gdn_lifetime: GDN prefill intermediates released early (C1 pre-conv rows, C2 conv output, C4 FLA A/w/u); C7 core_attn_out allocated after FLA
+c: [hermes] (pid 1) gdn_lifetime: M2 MLP gate_up released before down_proj
+c: [hermes] (pid 444) gdn_lifetime: GDN prefill intermediates released early (C1 pre-conv rows, C2 conv output, C4 FLA A/w/u); C7 core_attn_out allocated after FLA
+c: [hermes] (pid 444) gdn_lifetime: M2 MLP gate_up released before down_proj
+c: [hermes] (pid 444) pth_seg: transient SEG-FA2 scratch (per attention call; 288.5 MiB no longer resident)
+c: (EngineCore pid=444) INFO 12-12 12:12:35 [gpu_worker.py:795] Available KV cache memory: 3.47 GiB
+c: [hermes] (pid 444) kernel_warm: done in 26.8 s (3 norm variants, segmented vs stock attention rel_l2 5.73e-03)
+c: (EngineCore pid=444) INFO 12-12 12:13:12 [gpu_worker.py:1175] Free memory on device (14.5/15.44 GiB) on startup. Desired GPU memory utilization is (0.655, 10.11 GiB). Actual usage is 5.95 GiB for consumed memory (weights + non-torch), 0.69 GiB for peak activation, and 0.0 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=3572987904` (3.33 GiB) to fit into r
+c: (EngineCore pid=444) INFO 12-12 12:13:13 [extensible_kv_cache.py:693] Memory after warmup: 7.68 GiB free, 0.73 GiB committed to the KV cache, 0.83 GiB kept for transient activations (0.7 GiB allocated at peak, 0.83 GiB of torch reservation growth); 189 KV cache blocks (3.19 GiB) fit within the requested 10.11 GiB. Torch may reserve up to 10.62 GiB.
+c: (EngineCore pid=444) INFO 12-12 12:13:13 [kv_cache_utils.py:1168] GPU KV cache size: 190,558 tokens, Maximum concurrency for 131,072 tokens per request: 1.45x

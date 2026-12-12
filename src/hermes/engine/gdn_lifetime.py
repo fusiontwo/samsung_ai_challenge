@@ -46,6 +46,52 @@ C2_INSERT = ("        # HERMES GDN-LIFETIME C2: the conv output is dead unless t
              "        if not split_non_spec:\n"
              "            mixed_qkv_non_spec = None\n"
              "        query_non_spec = query_non_spec.unsqueeze(0)\n")
+# C7 (flag HERMES_GDN_LIFETIME_B=1): core_attn_out of an eager prefill step is allocated at the merge, after FLA, not
+# before the custom op. forward_cuda passes a 0-row placeholder through the op (eager, not capturing, prefill
+# present, FLA backend); _forward_core allocates the real buffer (zeros, as before) where it first writes it and
+# hands it back through the layer.
+C7_MERGE = "    # 3. Merge core attention output\n"
+C7_MERGE_NEW = ("    # 3. Merge core attention output\n"
+                "    if core_attn_out.numel() == 0:  # HERMES GDN-LIFETIME C7: allocated after FLA\n"
+                "        core_attn_out = torch.zeros(self._hermes_cao_shape, dtype=core_attn_out.dtype,\n"
+                "                                    device=core_attn_out.device)\n"
+                "        self._hermes_cao = core_attn_out\n")
+C7_NORM = "    num_actual_tokens = attn_metadata.num_actual_tokens\n    self._rms_norm_gated_cuda(\n"
+C7_NORM_NEW = ("    if core_attn_out.numel() == 0:  # HERMES GDN-LIFETIME C7\n"
+               "        core_attn_out = self._hermes_cao\n" + C7_NORM)
+C7_CALL = ("        core_attn_out = torch.zeros(\n"
+           "            (num_tokens, self.num_v_heads // self.tp_size, self.head_v_dim),\n"
+           "            dtype=hidden_states.dtype,\n"
+           "            device=hidden_states.device,\n"
+           "        )\n"
+           "        torch.ops.vllm.qwen_gdn_attention_core_fused_norm_packed(\n"
+           "            mixed_qkvz,\n"
+           "            ba,\n"
+           "            core_attn_out,\n"
+           "            layer_name=_encode_layer_name(self.prefix),\n"
+           "        )\n")
+C7_CALL_NEW = ("        _md = get_forward_context().attn_metadata\n"
+               "        _md = _md.get(self.prefix) if isinstance(_md, dict) else None\n"
+               "        _jit = (_md is not None and _md.num_prefills > 0 and self.gdn_prefill_backend != \"flashinfer\"\n"
+               "                and not torch.cuda.is_current_stream_capturing())  # HERMES GDN-LIFETIME C7\n"
+               "        if _jit:\n"
+               "            self._hermes_cao_shape = (num_tokens, self.num_v_heads // self.tp_size, self.head_v_dim)\n"
+               "            self._hermes_cao = None\n"
+               "            core_attn_out = hidden_states.new_empty((0, self.num_v_heads // self.tp_size, self.head_v_dim))\n"
+               "        else:\n"
+               "            core_attn_out = torch.zeros(\n"
+               "                (num_tokens, self.num_v_heads // self.tp_size, self.head_v_dim),\n"
+               "                dtype=hidden_states.dtype,\n"
+               "                device=hidden_states.device,\n"
+               "            )\n"
+               "        torch.ops.vllm.qwen_gdn_attention_core_fused_norm_packed(\n"
+               "            mixed_qkvz,\n"
+               "            ba,\n"
+               "            core_attn_out,\n"
+               "            layer_name=_encode_layer_name(self.prefix),\n"
+               "        )\n"
+               "        if _jit:\n"
+               "            core_attn_out, self._hermes_cao = self._hermes_cao, None\n")
 C4_H = "    h, v_new, final_state = chunk_gated_delta_rule_fwd_h(\n"
 C4_O = "    o = chunk_fwd_o(\n"
 
@@ -59,8 +105,19 @@ def _rewrite(src: str, pairs) -> str:
     return src
 
 
-def core_source(src: str) -> str:
-    return _rewrite(src, [(C1_ANCHOR, C1_INSERT), (C2_ANCHOR, C2_INSERT)])
+def core_source(src: str, c7: bool = False) -> str:
+    pairs = [(C1_ANCHOR, C1_INSERT), (C2_ANCHOR, C2_INSERT)]
+    if c7:
+        pairs.append((C7_MERGE, C7_MERGE_NEW))
+    return _rewrite(src, pairs)
+
+
+def norm_source(src: str) -> str:
+    return _rewrite(src, [(C7_NORM, C7_NORM_NEW)])
+
+
+def cuda_source(src: str) -> str:
+    return _rewrite(src, [(C7_CALL, C7_CALL_NEW)])
 
 
 def fla_source(src: str) -> str:
@@ -95,7 +152,20 @@ def install_m2(log=print) -> bool:
         return False
 
 
-def install(log=print) -> bool:
+def _rebind_method(mod, cls, name, rewrite):
+    old = cls.__dict__[name]
+    ns = dict(mod.__dict__)
+    exec(compile(rewrite(inspect.getsource(old)), mod.__file__, "exec"), ns)
+    new = ns[name]
+    new._hermes_gdn_lifetime = True
+    new.__qualname__ = old.__qualname__
+    return new
+
+
+def install(log=print, c7: bool | None = None) -> bool:
+    import os
+    if c7 is None:
+        c7 = os.environ.get("HERMES_GDN_LIFETIME_B", "0") == "1"
     try:
         fla = importlib.import_module(FLA_MOD)
         old_fn = getattr(fla, FLA_FN)
@@ -109,14 +179,16 @@ def install(log=print) -> bool:
 
         gdn = importlib.import_module(GDN_MOD)
         cls = getattr(gdn, GDN_CLS)
-        old_core = cls.__dict__["_forward_core"]
-        ns = dict(gdn.__dict__)
-        exec(compile(core_source(inspect.getsource(old_core)), gdn.__file__, "exec"), ns)
-        new_core = ns["_forward_core"]
-        new_core._hermes_gdn_lifetime = True
-        new_core.__qualname__ = old_core.__qualname__
-        cls._forward_core = new_core
-        log("gdn_lifetime: GDN prefill intermediates released early (C1 pre-conv rows, C2 conv output, C4 FLA A/w/u)")
+        # every rewrite of one method is applied in a single pass on the stock source (an exec'd function has no
+        # source of its own to rewrite again); all methods are compiled before any is bound
+        new = {"_forward_core": _rebind_method(gdn, cls, "_forward_core", lambda src: core_source(src, c7))}
+        if c7:
+            new["_forward_core_fused_norm"] = _rebind_method(gdn, cls, "_forward_core_fused_norm", norm_source)
+            new["forward_cuda"] = _rebind_method(gdn, cls, "forward_cuda", cuda_source)
+        for k, v in new.items():
+            setattr(cls, k, v)
+        log("gdn_lifetime: GDN prefill intermediates released early (C1 pre-conv rows, C2 conv output, C4 FLA A/w/u)"
+            + ("; C7 core_attn_out allocated after FLA" if c7 else ""))
         return True
     except Exception as e:                            # the stock path stays; the feature check reports it inactive
         log(f"gdn_lifetime: DISABLED ({type(e).__name__}: {e})")

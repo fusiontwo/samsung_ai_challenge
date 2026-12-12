@@ -159,3 +159,22 @@ process (2.7 GB) on the card. Results in `results/dev/20261212-gl-mem/`.
 Arm a reproduces the A100 sizing line exactly (1.1 GiB at peak), so the forced FLA path is the A100's; arm b lands on
 the MODEL's 0.76 GiB. Serving NVML peak 10,478 -> 10,606 MiB (+128 MiB; the pool grew by 17 blocks): under the cap.
 A100: q81 (pod 5m3kblw5crw7p1, created 21:06:58 KST).
+
+## 8. Package B, first step: C7 + M2 (dev, FLA forced, FUNCTIONAL, 21:13 KST)
+`HERMES_GDN_LIFETIME_B=1` (C7: eager prefill steps pass a 0-row placeholder through the packed GDN op; `_forward_core`
+allocates core_attn_out (zeros, as before) at the merge, after FLA) + `HERMES_GDN_LIFETIME_M2=1`; arm `dev_gl_c`,
+results `results/dev/20261212-gl-mem-c/`.
+
+| arm | allocated at peak | torch reservation growth | kept | KV blocks | outputs vs package A |
+|---|---:|---:|---:|---:|---|
+| a: rc11 | 1.10 GiB | 1.10 | 1.10 | 172 | - |
+| b: package A | 0.76 | 0.83 | 0.83 | 189 | identical to a |
+| c: A + C7 + M2 | **0.70** | **0.83** | 0.83 | **189** | identical |
+
+**Finding:** after package A the KV pool is no longer bounded by live bytes. vLLM keeps
+`max(allocated peak, reserved growth)` free, and the reserved growth of the sizing step (`_measure_sizing_step`: peak
+reserved from an emptied cache, fragmentation included) stays at 0.83 GiB. C7 + M2 cut 60 MiB of live peak (MODEL
+said 48-64) and convert none of it into pages. Further live-byte cuts (C3, C6, M3) will not either, until the
+allocator high-water mark comes down: a lifetime-planned transient arena (fixed offsets per op, one reservation) or an
+allocation order that lets the 384 MiB gate_up reuse the GDN holes. C7 / M2 stay off (correct, no gain); rc12 carries
+package A only.
