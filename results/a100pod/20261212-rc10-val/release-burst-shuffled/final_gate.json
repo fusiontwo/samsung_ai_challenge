@@ -1,0 +1,249 @@
+{
+  "candidate": "results/a100pod/20261212-rc10-val/release-burst-shuffled",
+  "reference": "results/a100pod/20261212-rc10-val/release-ref",
+  "image": "sha256:e35420036d051e77ab5a23f7b3ee58b4d47e9058fc329c45c3391b323dd8604b",
+  "gpu": "NVIDIA A100 80GB PCIe, 81920 MiB, 595.112.13",
+  "checks": {
+    "reference": "PASS",
+    "artifact": "PASS",
+    "cold_start": "PASS",
+    "features": "PASS",
+    "errors": "PASS",
+    "accuracy_official": "PASS",
+    "accuracy_internal": "PASS",
+    "slo_official": "PASS",
+    "slo_internal_7x": "PASS",
+    "sensitivity_0.8x": "PASS",
+    "memory_official": "PASS",
+    "memory_internal": "PASS",
+    "runtime_triton_jit": "PASS"
+  },
+  "verdict": "PASS",
+  "official": {
+    "candidate": "results/a100pod/20261212-rc10-val/release-burst-shuffled",
+    "reference": "results/a100pod/20261212-rc10-val/release-ref",
+    "single_run": "results/a100pod/20261212-rc10-val/release-ref",
+    "thresholds": {
+      "mean_ratio": 0.95,
+      "min_ratio": 0.6,
+      "slo_factor": 10.0,
+      "mem_cap_gib": 24.0
+    },
+    "req_throughput": 0.2641,
+    "output_tok_throughput": 41.6,
+    "num_errors": 0,
+    "extra_in_candidate": [],
+    "other_prompt_ids": [],
+    "reference_failures": [],
+    "mean_ratio": 1.0023,
+    "min_ratio": 0.8348,
+    "min_ratio_id": "en_sum/5/0",
+    "peak_gpu_GiB": 22.783,
+    "peak_gpu_excl_foreign_GiB": 22.783,
+    "foreign_events": 0,
+    "slo": {
+      "status": "PASS",
+      "violations": [],
+      "unchecked": []
+    },
+    "worst_ttft_ratio": [
+      6.632,
+      "en_sum_next/147/0"
+    ],
+    "worst_tpot_ratio": [
+      3.401,
+      "en_sum/86/0"
+    ],
+    "checks": {
+      "errors": true,
+      "request_set": true,
+      "mean_accuracy": true,
+      "min_accuracy": true,
+      "slo": true,
+      "memory": true
+    },
+    "features": {
+      "verdict": "ALL_ACTIVE",
+      "not_active": []
+    },
+    "measures_its_config": true,
+    "verdict": "VALID"
+  },
+  "internal": {
+    "candidate": "results/a100pod/20261212-rc10-val/release-burst-shuffled",
+    "reference": "results/a100pod/20261212-rc10-val/release-ref",
+    "single_run": "results/a100pod/20261212-rc10-val/release-ref",
+    "thresholds": {
+      "mean_ratio": 0.98,
+      "min_ratio": 0.8,
+      "slo_factor": 7.0,
+      "mem_cap_gib": 23.5
+    },
+    "req_throughput": 0.2641,
+    "output_tok_throughput": 41.6,
+    "num_errors": 0,
+    "extra_in_candidate": [],
+    "other_prompt_ids": [],
+    "reference_failures": [],
+    "mean_ratio": 1.0023,
+    "min_ratio": 0.8348,
+    "min_ratio_id": "en_sum/5/0",
+    "peak_gpu_GiB": 22.783,
+    "peak_gpu_excl_foreign_GiB": 22.783,
+    "foreign_events": 0,
+    "slo": {
+      "status": "PASS",
+      "violations": [],
+      "unchecked": []
+    },
+    "worst_ttft_ratio": [
+      6.632,
+      "en_sum_next/147/0"
+    ],
+    "worst_tpot_ratio": [
+      3.401,
+      "en_sum/86/0"
+    ],
+    "checks": {
+      "errors": true,
+      "request_set": true,
+      "mean_accuracy": true,
+      "min_accuracy": true,
+      "slo": true,
+      "memory": true
+    },
+    "features": {
+      "verdict": "ALL_ACTIVE",
+      "not_active": []
+    },
+    "measures_its_config": true,
+    "verdict": "VALID"
+  },
+  "artifact": {
+    "ok": true,
+    "problems": [],
+    "notes": [],
+    "facts": {
+      "mode": "image-overlay",
+      "image_id": "sha256:e35420036d051e77ab5a23f7b3ee58b4d47e9058fc329c45c3391b323dd8604b",
+      "startup_s": 100,
+      "trace": false,
+      "config_name": "v1.3.6-rc10-chunk",
+      "model_ro": "not enforceable as root",
+      "runas": "root",
+      "site_drift": 0
+    }
+  },
+  "peak_device_GiB": 22.783,
+  "sensitivity": {
+    "1.0": {
+      "ttft_multiplier": 1.0,
+      "tpot_multiplier": 1.0,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 6.632,
+      "tpot_max": 3.401,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 3.401,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.9": {
+      "ttft_multiplier": 0.9,
+      "tpot_multiplier": 0.9,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 7.369,
+      "tpot_max": 3.779,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 3.779,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.8": {
+      "ttft_multiplier": 0.8,
+      "tpot_multiplier": 0.8,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 8.291,
+      "tpot_max": 4.252,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 4.252,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.7": {
+      "ttft_multiplier": 0.7,
+      "tpot_multiplier": 0.7,
+      "num_requests": 60,
+      "ttft_pass": 60,
+      "tpot_pass": 60,
+      "joint_pass": 60,
+      "ttft_pct": 100.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 100.0,
+      "ttft_max": 9.475,
+      "tpot_max": 4.859,
+      "pass": true,
+      "joint_pass_excl_tiny_tpot": 60,
+      "tpot_max_excl_tiny": 4.859,
+      "pass_excl_tiny_tpot": true
+    },
+    "0.6": {
+      "ttft_multiplier": 0.6,
+      "tpot_multiplier": 0.6,
+      "num_requests": 60,
+      "ttft_pass": 48,
+      "tpot_pass": 60,
+      "joint_pass": 48,
+      "ttft_pct": 80.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 80.0,
+      "ttft_max": 11.054,
+      "tpot_max": 5.669,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 48,
+      "tpot_max_excl_tiny": 5.669,
+      "pass_excl_tiny_tpot": false
+    },
+    "0.5": {
+      "ttft_multiplier": 0.5,
+      "tpot_multiplier": 0.5,
+      "num_requests": 60,
+      "ttft_pass": 24,
+      "tpot_pass": 60,
+      "joint_pass": 24,
+      "ttft_pct": 40.0,
+      "tpot_pct": 100.0,
+      "joint_pct": 40.0,
+      "ttft_max": 13.265,
+      "tpot_max": 6.803,
+      "pass": false,
+      "joint_pass_excl_tiny_tpot": 24,
+      "tpot_max_excl_tiny": 6.803,
+      "pass_excl_tiny_tpot": false
+    }
+  },
+  "request_identity": {
+    "basis": "input_tokens",
+    "compared": 60,
+    "different": 0,
+    "status": "same_length"
+  },
+  "same_checkpoint": true
+}

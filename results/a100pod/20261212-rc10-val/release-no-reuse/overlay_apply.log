@@ -1,0 +1,15 @@
+  layer layers/00.tar sha256:5b2ff258ad39: 4 entries
+  layer layers/01.tar sha256:cde7f277f2d7: 55 entries
+  layer layers/02.tar sha256:dc040c5665e7: 177 entries
+  layer layers/03.tar sha256:c1d810b22dc3: 4 entries
+  layer layers/04.tar sha256:c7ff40e0c2f0: 4 entries
+  layer layers/05.tar sha256:668513d81612: 5 entries
+  layer layers/06.tar sha256:4768ce0bf9e8: 3 entries
+  layer layers/07.tar sha256:df62007beece: 3 entries
+  removed (not in the image): /usr/local/lib/python3.12/dist-packages/hermes/engine/__pycache__/gdn_tril_patch.cpython-312.pyc
+  removed (not in the image): /usr/local/lib/python3.12/dist-packages/hermes/kernels/__pycache__/gdn_tril.cpython-312.pyc
+  removed (not in the image): /usr/local/lib/python3.12/dist-packages/hermes/kernels/__pycache__/hx_attn.cpython-312.pyc
+  removed (not in the image): /usr/local/lib/python3.12/dist-packages/hermes/engine/gdn_tril_patch.py
+  removed (not in the image): /usr/local/lib/python3.12/dist-packages/hermes/kernels/gdn_tril.py
+  removed (not in the image): /usr/local/lib/python3.12/dist-packages/hermes/kernels/hx_attn.py
+OVERLAY OK image=sha256:e35420036d051e77ab5a23f7b3ee58b4d47e9058fc329c45c3391b323dd8604b files=176

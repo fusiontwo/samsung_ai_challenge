@@ -1,0 +1,15 @@
+{
+ "ok": true,
+ "problems": [],
+ "notes": [],
+ "facts": {
+  "mode": "image-overlay",
+  "image_id": "sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb",
+  "startup_s": 160,
+  "trace": false,
+  "config_name": "v1.3.5-rc9-flush",
+  "model_ro": "not enforceable as root",
+  "runas": "root",
+  "site_drift": 0
+ }
+}

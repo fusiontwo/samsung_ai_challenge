@@ -1,0 +1,22 @@
+{
+  "seed": 777,
+  "mode": "extended",
+  "stages": {
+    "extended": {
+      "num_requests": 22,
+      "num_errors": 0,
+      "duration_s": 424.4,
+      "req_throughput": 0.0518,
+      "output_tok_throughput": 16.3,
+      "accuracy": 0.7657
+    }
+  },
+  "overall": {
+    "num_requests": 22,
+    "num_errors": 0,
+    "duration_s": 424.4,
+    "req_throughput": 0.0518,
+    "output_tok_throughput": 16.3,
+    "accuracy": 0.7657
+  }
+}

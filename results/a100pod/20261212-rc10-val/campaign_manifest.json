@@ -1,0 +1,154 @@
+{
+ "campaign_id": "hx-rc10-val-20261212",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100-PCIE-40GB",
+   "request_files": [
+    "40-community.json",
+    "40-secure.json"
+   ],
+   "note": "evaluator card type"
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe",
+   "request_files": [
+    "80-community.json",
+    "80-secure.json"
+   ],
+   "note": "proxy"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 95,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "2026-12-12 ~18:15 KST AskUserQuestion: +$3.0 over the $12 cap (total ~$13.7); spent before this session $10.66 (billing API, my pod ids)"
+ },
+ "maximum_runtime": {
+  "cap_min": 87,
+  "deadman_min": 95
+ },
+ "images": {
+  "candidate": "v1.3.6-rc10-chunk",
+  "fallback": null,
+  "arm": "v1.3.5-rc9"
+ },
+ "runtime_configs": [
+  "baseline/ref_bf16_uncapped_cold.yaml"
+ ],
+ "reference_ids": {
+  "R1": {
+   "config": "configs/baseline/ref_bf16_uncapped_cold.yaml",
+   "definition": "uncapped BF16 baseline, every request alone and cold, same pod"
+  }
+ },
+ "workload_ids": {
+  "T8": "stress:--scenario t8-overload",
+  "public": "official client, public sample",
+  "T2s": "stress:--scenario t2-burst --order shuffle --seed 4242"
+ },
+ "queues": [
+  "scripts/runpod/q79_hx_rc10_val.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "release-no-reuse",
+   "queue": "scripts/runpod/q79_hx_rc10_val.sh",
+   "what": "T8, first start of the pod (cold Triton cache)",
+   "est_min": 13,
+   "decides": "release gate, valid QPS"
+  },
+  {
+   "run": "release-no-reuse-ref",
+   "queue": "scripts/runpod/q79_hx_rc10_val.sh",
+   "what": "same-pod cold uncapped BF16 reference (T8)",
+   "est_min": 11,
+   "decides": "reference"
+  },
+  {
+   "run": "release-official",
+   "queue": "scripts/runpod/q79_hx_rc10_val.sh",
+   "what": "public sample, official client",
+   "est_min": 12,
+   "decides": "release gate (short-output TPOT)"
+  },
+  {
+   "run": "release-ref",
+   "queue": "scripts/runpod/q79_hx_rc10_val.sh",
+   "what": "same-pod cold uncapped BF16 reference (public sample)",
+   "est_min": 22,
+   "decides": "reference"
+  },
+  {
+   "run": "release-burst-shuffled",
+   "queue": "scripts/runpod/q79_hx_rc10_val.sh",
+   "what": "T2 shuffled seed 4242",
+   "est_min": 7,
+   "decides": "release gate (detokenizer HOL, short TPOT)"
+  },
+  {
+   "run": "golden-no-reuse",
+   "queue": "scripts/runpod/q79_hx_rc10_val.sh",
+   "what": "golden v1.3.5 on T8, same pod",
+   "est_min": 11,
+   "decides": "measured rc10 vs golden difference"
+  }
+ ],
+ "expected_measurements": [
+  "T8 valid QPS rc10 and golden, same pod",
+  "joint SLO at 10x / 7x / 0.8x of the same-pod cold reference",
+  "accuracy mean/min ratio",
+  "own peak GPU memory",
+  "spec decode acceptance",
+  "opening chunk active (feature check)"
+ ],
+ "stop_conditions": [
+  "queue prints done",
+  "deadman 95 min after creation",
+  "watcher cap 87 min",
+  "pod_within marks 24/40/52/66/84/80",
+  "hard-check failure -> STOP"
+ ],
+ "fallback_conditions": [
+  "40GB not in stock -> 80GB PCIe (proxy)",
+  "rc10 fails a gate -> golden v1.3.5 stays the submission candidate"
+ ],
+ "artifact_output_path": "results/a100pod/20261212-rc10-val",
+ "watchdog_configuration": {
+  "watcher": "rest_attach.py",
+  "deadman": "pod_deadman.sh 95 min",
+  "marks": "pod_within 24 / 40 / 52 / 66 / 84 / 80"
+ },
+ "notes": "rc10 = golden + OPEN-CHUNK + lookup n=1..6. Dev GPU functional probe PASS twice (results/dev/20261212-rc10-func on cand/hx-top8b-1212). Holdout, T2 repeat, T5: NOT MEASURED in this session.",
+ "derived": {
+  "git_commits": {
+   "head": "3e23ea1e56dd80a61c7cb0aa018ecb280f5569fd",
+   "branch": "val/rc10-1212",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.6-rc10-chunk",
+    "image_id": "sha256:e35420036d051e77ab5a23f7b3ee58b4d47e9058fc329c45c3391b323dd8604b",
+    "revision": "4b9f5114833bea368e9fd0b9ff3140459a806464",
+    "manifest_sha256": "c262d54bf0d3ae58210f89637139fd3a0d9ef8d83a093bef3f2561a8070ab8eb"
+   },
+   "fallback": null,
+   "arm": {
+    "bundle": "v1.3.5-rc9",
+    "image_id": "sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb",
+    "revision": "35de7caa046d20f328b28ffcdb9b0416fcb4aa04",
+    "manifest_sha256": "d2ecf0a36cb55c3c0ffe24fa2d3540a56af39a00f0953de7bee07143f6f924eb"
+   }
+  },
+  "config_sha256": {
+   "baseline/ref_bf16_uncapped_cold.yaml": "ef159f7f10d4356db9b81bc8216df51cba38dd281acb2f6d7b781c83347cd759"
+  },
+  "reference_sha256": {
+   "R1": "ef159f7f10d4356db9b81bc8216df51cba38dd281acb2f6d7b781c83347cd759"
+  },
+  "queue_sha256": {
+   "scripts/runpod/q79_hx_rc10_val.sh": "866601f4d00ed46f66f50f23484d086da62b6d2b58dd0d8e09b37eb60a90df54"
+  }
+ }
+}

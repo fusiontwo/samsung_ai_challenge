@@ -1,0 +1,56 @@
+manifest hx-rc10-val-20261212: matches the tree
+40-community HTTP 400 {"detail":"There are no longer any instances available with the requested specifications. Please refresh and try again.","status":400,"title":"Bad Request"}
+
+40-secure HTTP 400 {"detail":"There are no longer any instances available with the requested specifications. Please refresh and try again.","status":400,"title":"Bad Request"}
+
+80-community HTTP 400 {"detail":"There are no longer any instances available with the requested specifications. Please refresh and try again.","status":400,"title":"Bad Request"}
+
+pod i6bdhfg0n3qp5d 80-secure rate=2.09 USD/hour created 18:36:45
+REST attachment for i6bdhfg0n3qp5d, pod deadline 20:11:44
+Waiting for the provider container to come up: HTTP 409
+Waiting for the provider container to come up: HTTP 409
+NVIDIA A100 80GB PCIe
+Transferred 3,043,907 compressed bytes
+
+18:39:03 LEDGER note src - - OK q79_hx_rc10_val.sh: 
+LEDGER note q79_hx_rc10_val - - OK candidate v1.3.6-rc10-chunk image sha256:e35420036d051e77ab5a23f7b3ee58b4d47e9058fc329c45c3391b323dd8604b; golden v1.3.5-rc9 image sha256:31a9730ea49e182e3c1d27eb602804d57a9de3550baad97159786fb61b77e5bb; gpu NVIDIA A100 80GB PCIe
+09:38:46 == release-no-reuse (image:v1.3.6-rc10-chunk, stress:--scenario t8-overload)
+2
+18:52:27 LEDGER analyse release-no-reuse-order - - OK preemptions 0; 'edf_reorders': 14 'tmax_capped_steps': 23 'oc_admits': 7 
+LEDGER analyse release-no-reuse-spec - - OK num_drafts_total 5907.0 num_draft_tokens_total 5907.0 num_accepted_tokens_total 1028.0 num_accepted_tokens_per_pos_total{position="0"} 1028.0  | generation_tokens 6958.0
+09:52:15 == release-no-reuse-ref (image:v1.3.6-rc10-chunk --warm --config /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml, stress:--scenario t8-overload --arrival closed --concurrency 1)
+8
+19:02:45 LEDGER analyse release-no-reuse-gate - release-no-reuse-ref FAIL FAIL reference=PASS artifact=PASS cold_start=PASS features=PASS errors=PASS accuracy_official=PASS accuracy_internal=PASS slo_official=PASS slo_internal_7x=FAIL sensitivity_0.8x=PASS memory_official=PASS memory_internal=PASS runtime_triton_jit=PASS 
+hard checks: PASS
+10:02:34 == release-official (image:v1.3.6-rc10-chunk --warm, official)
+10
+19:14:10 LEDGER analyse release-official-order - - OK preemptions 0; 'tmax_capped_steps': 16 'edf_reorders': 2 
+LEDGER analyse release-official-spec - - OK num_drafts_total 7922.0 num_draft_tokens_total 7922.0 num_accepted_tokens_total 1729.0 num_accepted_tokens_per_pos_total{position="0"} 1729.0  | generation_tokens 9712.0
+10:14:10 == release-ref (image:v1.3.6-rc10-chunk --warm --config /root/hermes/configs/baseline/ref_bf16_uncapped_cold.yaml, single)
+16
+19:35:11 LEDGER analyse release-official-gate - release-ref PASS PASS reference=PASS artifact=PASS cold_start=PASS features=PASS errors=PASS accuracy_official=PASS accuracy_internal=PASS slo_official=PASS slo_internal_7x=PASS sensitivity_0.8x=PASS memory_official=PASS memory_internal=PASS runtime_triton_jit=PASS 
+hard checks: PASS
+10:35:02 == release-burst-shuffled (image:v1.3.6-rc10-chunk --warm, stress:--scenario t2-burst --order shuffle --seed 4242)
+18
+19:41:18 LEDGER analyse release-burst-shuffled-gate - release-ref PASS PASS reference=PASS artifact=PASS cold_start=PASS features=PASS errors=PASS accuracy_official=PASS accuracy_internal=PASS slo_official=PASS slo_internal_7x=PASS sensitivity_0.8x=PASS memory_official=PASS memory_internal=PASS runtime_triton_jit=PASS 
+hard checks: PASS
+10:41:10 == golden-no-reuse (image:v1.3.5-rc9 --warm, stress:--scenario t8-overload)
+25
+19:52:23 LEDGER analyse golden-no-reuse-gate - release-no-reuse-ref FAIL FAIL reference=PASS artifact=PASS cold_start=PASS features=PASS errors=PASS accuracy_official=PASS accuracy_internal=PASS slo_official=PASS slo_internal_7x=FAIL sensitivity_0.8x=PASS memory_official=PASS memory_internal=PASS runtime_triton_jit=PASS 
+hard checks: PASS
+LEDGER note q79_hx_rc10_val - - DONE queue finished after 73 min, pod age 77 min
+33
+19:52:50 hard checks: PASS
+LEDGER note q79_hx_rc10_val - - DONE queue finished after 73 min, pod age 77 min
+10:52:29 20261212-rc10-val done
+33
+REST attachment terminated pod i6bdhfg0n3qp5d 19:52:57
+Session finished 19:52:57
+release-ref/engine_trace.log.gz: 0 engine lines
+release-official/engine_trace.log.gz: 1 engine lines
+release-burst-shuffled/engine_trace.log.gz: 1 engine lines
+release-no-reuse-ref/engine_trace.log.gz: 0 engine lines
+golden-no-reuse/engine_trace.log.gz: 2 engine lines
+release-no-reuse/engine_trace.log.gz: 2 engine lines
+SHA256SUMS: 140 files (manifest b7aae92e4c708b9a); backup /home/yereum/hermes_a100_backup/20261212-rc10-val-b7aae92e4c708b9a.tar.gz (511,541 B)
+launcher exit=0

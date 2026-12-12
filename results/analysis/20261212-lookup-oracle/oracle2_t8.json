@@ -1,0 +1,785 @@
+{
+ "nmin": 1,
+ "nmax": 6,
+ "runs": {
+  "results/a100pod/20261212-rc10-val/release-no-reuse": {
+   "summary": {
+    "summary": {
+     "positions": 6690,
+     "forwards": {
+      "conf_k4": 5572,
+      "conf_k8": 5571,
+      "rc10": 5775,
+      "freq": 5649,
+      "outfirst": 5783,
+      "backoff": 5632,
+      "online": 5662
+     },
+     "query_rows_per_forward": {
+      "conf_k4": 2.156,
+      "conf_k8": 2.194
+     },
+     "acceptance_per_forward": {
+      "conf_k4": 0.201,
+      "conf_k8": 0.2012,
+      "rc10": 0.1586,
+      "freq": 0.1846,
+      "outfirst": 0.157,
+      "backoff": 0.1882,
+      "online": 0.1819
+     },
+     "tokens_per_forward": {
+      "conf_k4": 1.2006,
+      "conf_k8": 1.2009,
+      "rc10": 1.1584,
+      "freq": 1.1843,
+      "outfirst": 1.1568,
+      "backoff": 1.1879,
+      "online": 1.1816
+     },
+     "class_share": {
+      "C": 0.4577,
+      "A": 0.1776,
+      "B_longest": 0.2015,
+      "B_shorter": 0.1632
+     },
+     "oracle_longest_acceptance": 0.3791,
+     "oracle_any_acceptance": 0.5423
+    },
+    "short": {
+     "positions": 223,
+     "forwards": {
+      "conf_k4": 70,
+      "conf_k8": 57,
+      "rc10": 119,
+      "freq": 119,
+      "outfirst": 119,
+      "backoff": 120,
+      "online": 119
+     },
+     "query_rows_per_forward": {
+      "conf_k4": 3.614,
+      "conf_k8": 4.772
+     },
+     "acceptance_per_forward": {
+      "conf_k4": 2.3571,
+      "conf_k8": 3.1228,
+      "rc10": 0.9412,
+      "freq": 0.9328,
+      "outfirst": 0.9412,
+      "backoff": 0.925,
+      "online": 0.9412
+     },
+     "tokens_per_forward": {
+      "conf_k4": 3.1857,
+      "conf_k8": 3.9123,
+      "rc10": 1.8739,
+      "freq": 1.8739,
+      "outfirst": 1.8739,
+      "backoff": 1.8583,
+      "online": 1.8739
+     },
+     "class_share": {
+      "A": 0.9686,
+      "C": 0.0314
+     },
+     "oracle_longest_acceptance": 0.9686,
+     "oracle_any_acceptance": 0.9686
+    }
+   },
+   "rows": [
+    {
+     "id": "en_sum_next/83/0",
+     "group": "short",
+     "positions": 28,
+     "forwards": {
+      "conf_k4": 7,
+      "conf_k8": 5,
+      "rc10": 14,
+      "freq": 14,
+      "outfirst": 14,
+      "backoff": 15,
+      "online": 14
+     },
+     "accepted": {
+      "conf_k4": 22,
+      "conf_k8": 24,
+      "rc10": 14,
+      "freq": 14,
+      "outfirst": 14,
+      "backoff": 14,
+      "online": 14
+     },
+     "class": {
+      "A": 28
+     },
+     "query_rows": {
+      "conf_k4": 30,
+      "conf_k8": 32
+     }
+    },
+    {
+     "id": "en_sum_blank/140/0",
+     "group": "short",
+     "positions": 4,
+     "forwards": {
+      "conf_k4": 3,
+      "conf_k8": 3,
+      "rc10": 3,
+      "freq": 3,
+      "outfirst": 3,
+      "backoff": 3,
+      "online": 3
+     },
+     "accepted": {
+      "conf_k4": 2,
+      "conf_k8": 2,
+      "rc10": 2,
+      "freq": 2,
+      "outfirst": 2,
+      "backoff": 2,
+      "online": 2
+     },
+     "class": {
+      "A": 3,
+      "C": 1
+     },
+     "query_rows": {
+      "conf_k4": 6,
+      "conf_k8": 6
+     }
+    },
+    {
+     "id": "en_sum/142/0",
+     "group": "summary",
+     "positions": 991,
+     "forwards": {
+      "conf_k4": 803,
+      "conf_k8": 803,
+      "rc10": 848,
+      "freq": 827,
+      "outfirst": 850,
+      "backoff": 824,
+      "online": 829
+     },
+     "accepted": {
+      "conf_k4": 189,
+      "conf_k8": 189,
+      "rc10": 144,
+      "freq": 165,
+      "outfirst": 142,
+      "backoff": 168,
+      "online": 163
+     },
+     "class": {
+      "C": 428,
+      "A": 198,
+      "B_longest": 191,
+      "B_shorter": 174
+     },
+     "query_rows": {
+      "conf_k4": 1749,
+      "conf_k8": 1805
+     }
+    },
+    {
+     "id": "en_sum_next/14/0",
+     "group": "short",
+     "positions": 21,
+     "forwards": {
+      "conf_k4": 5,
+      "conf_k8": 4,
+      "rc10": 11,
+      "freq": 11,
+      "outfirst": 11,
+      "backoff": 11,
+      "online": 11
+     },
+     "accepted": {
+      "conf_k4": 17,
+      "conf_k8": 18,
+      "rc10": 11,
+      "freq": 11,
+      "outfirst": 11,
+      "backoff": 11,
+      "online": 11
+     },
+     "class": {
+      "A": 21
+     },
+     "query_rows": {
+      "conf_k4": 22,
+      "conf_k8": 25
+     }
+    },
+    {
+     "id": "en_sum_next/43/0",
+     "group": "short",
+     "positions": 28,
+     "forwards": {
+      "conf_k4": 7,
+      "conf_k8": 5,
+      "rc10": 14,
+      "freq": 14,
+      "outfirst": 14,
+      "backoff": 14,
+      "online": 14
+     },
+     "accepted": {
+      "conf_k4": 22,
+      "conf_k8": 24,
+      "rc10": 14,
+      "freq": 14,
+      "outfirst": 14,
+      "backoff": 14,
+      "online": 14
+     },
+     "class": {
+      "A": 28
+     },
+     "query_rows": {
+      "conf_k4": 30,
+      "conf_k8": 32
+     }
+    },
+    {
+     "id": "en_sum_blank/32/0",
+     "group": "short",
+     "positions": 4,
+     "forwards": {
+      "conf_k4": 3,
+      "conf_k8": 3,
+      "rc10": 3,
+      "freq": 3,
+      "outfirst": 3,
+      "backoff": 3,
+      "online": 3
+     },
+     "accepted": {
+      "conf_k4": 2,
+      "conf_k8": 2,
+      "rc10": 2,
+      "freq": 2,
+      "outfirst": 2,
+      "backoff": 2,
+      "online": 2
+     },
+     "class": {
+      "A": 3,
+      "C": 1
+     },
+     "query_rows": {
+      "conf_k4": 6,
+      "conf_k8": 6
+     }
+    },
+    {
+     "id": "en_sum/82/0",
+     "group": "summary",
+     "positions": 658,
+     "forwards": {
+      "conf_k4": 543,
+      "conf_k8": 543,
+      "rc10": 574,
+      "freq": 557,
+      "outfirst": 575,
+      "backoff": 553,
+      "online": 558
+     },
+     "accepted": {
+      "conf_k4": 115,
+      "conf_k8": 115,
+      "rc10": 84,
+      "freq": 101,
+      "outfirst": 83,
+      "backoff": 105,
+      "online": 100
+     },
+     "class": {
+      "C": 302,
+      "B_longest": 128,
+      "A": 118,
+      "B_shorter": 110
+     },
+     "query_rows": {
+      "conf_k4": 1160,
+      "conf_k8": 1176
+     }
+    },
+    {
+     "id": "en_sum_blank/22/0",
+     "group": "short",
+     "positions": 3,
+     "forwards": {
+      "conf_k4": 2,
+      "conf_k8": 2,
+      "rc10": 2,
+      "freq": 2,
+      "outfirst": 2,
+      "backoff": 2,
+      "online": 2
+     },
+     "accepted": {
+      "conf_k4": 1,
+      "conf_k8": 1,
+      "rc10": 1,
+      "freq": 1,
+      "outfirst": 1,
+      "backoff": 1,
+      "online": 1
+     },
+     "class": {
+      "A": 2,
+      "C": 1
+     },
+     "query_rows": {
+      "conf_k4": 4,
+      "conf_k8": 4
+     }
+    },
+    {
+     "id": "en_sum/147/0",
+     "group": "summary",
+     "positions": 945,
+     "forwards": {
+      "conf_k4": 777,
+      "conf_k8": 777,
+      "rc10": 794,
+      "freq": 785,
+      "outfirst": 794,
+      "backoff": 787,
+      "online": 791
+     },
+     "accepted": {
+      "conf_k4": 169,
+      "conf_k8": 169,
+      "rc10": 151,
+      "freq": 161,
+      "outfirst": 151,
+      "backoff": 159,
+      "online": 155
+     },
+     "class": {
+      "C": 445,
+      "A": 194,
+      "B_longest": 175,
+      "B_shorter": 131
+     },
+     "query_rows": {
+      "conf_k4": 1668,
+      "conf_k8": 1696
+     }
+    },
+    {
+     "id": "en_sum/5/0",
+     "group": "summary",
+     "positions": 625,
+     "forwards": {
+      "conf_k4": 513,
+      "conf_k8": 513,
+      "rc10": 525,
+      "freq": 519,
+      "outfirst": 526,
+      "backoff": 517,
+      "online": 519
+     },
+     "accepted": {
+      "conf_k4": 112,
+      "conf_k8": 112,
+      "rc10": 100,
+      "freq": 106,
+      "outfirst": 99,
+      "backoff": 108,
+      "online": 106
+     },
+     "class": {
+      "C": 275,
+      "A": 135,
+      "B_longest": 124,
+      "B_shorter": 91
+     },
+     "query_rows": {
+      "conf_k4": 1115,
+      "conf_k8": 1147
+     }
+    },
+    {
+     "id": "en_sum_next/29/0",
+     "group": "short",
+     "positions": 27,
+     "forwards": {
+      "conf_k4": 7,
+      "conf_k8": 5,
+      "rc10": 14,
+      "freq": 14,
+      "outfirst": 14,
+      "backoff": 14,
+      "online": 14
+     },
+     "accepted": {
+      "conf_k4": 21,
+      "conf_k8": 23,
+      "rc10": 14,
+      "freq": 14,
+      "outfirst": 14,
+      "backoff": 14,
+      "online": 14
+     },
+     "class": {
+      "A": 27
+     },
+     "query_rows": {
+      "conf_k4": 30,
+      "conf_k8": 32
+     }
+    },
+    {
+     "id": "en_sum_next/114/0",
+     "group": "short",
+     "positions": 31,
+     "forwards": {
+      "conf_k4": 8,
+      "conf_k8": 6,
+      "rc10": 16,
+      "freq": 16,
+      "outfirst": 16,
+      "backoff": 16,
+      "online": 16
+     },
+     "accepted": {
+      "conf_k4": 24,
+      "conf_k8": 26,
+      "rc10": 16,
+      "freq": 15,
+      "outfirst": 16,
+      "backoff": 15,
+      "online": 16
+     },
+     "class": {
+      "A": 31
+     },
+     "query_rows": {
+      "conf_k4": 34,
+      "conf_k8": 36
+     }
+    },
+    {
+     "id": "en_sum_blank/52/0",
+     "group": "short",
+     "positions": 4,
+     "forwards": {
+      "conf_k4": 3,
+      "conf_k8": 3,
+      "rc10": 3,
+      "freq": 3,
+      "outfirst": 3,
+      "backoff": 3,
+      "online": 3
+     },
+     "accepted": {
+      "conf_k4": 2,
+      "conf_k8": 2,
+      "rc10": 2,
+      "freq": 2,
+      "outfirst": 2,
+      "backoff": 2,
+      "online": 2
+     },
+     "class": {
+      "A": 3,
+      "C": 1
+     },
+     "query_rows": {
+      "conf_k4": 6,
+      "conf_k8": 6
+     }
+    },
+    {
+     "id": "en_sum/39/0",
+     "group": "summary",
+     "positions": 902,
+     "forwards": {
+      "conf_k4": 780,
+      "conf_k8": 780,
+      "rc10": 802,
+      "freq": 789,
+      "outfirst": 803,
+      "backoff": 783,
+      "online": 789
+     },
+     "accepted": {
+      "conf_k4": 122,
+      "conf_k8": 122,
+      "rc10": 100,
+      "freq": 113,
+      "outfirst": 99,
+      "backoff": 119,
+      "online": 113
+     },
+     "class": {
+      "C": 458,
+      "B_longest": 180,
+      "A": 131,
+      "B_shorter": 133
+     },
+     "query_rows": {
+      "conf_k4": 1681,
+      "conf_k8": 1701
+     }
+    },
+    {
+     "id": "en_sum/86/0",
+     "group": "summary",
+     "positions": 873,
+     "forwards": {
+      "conf_k4": 727,
+      "conf_k8": 726,
+      "rc10": 751,
+      "freq": 733,
+      "outfirst": 753,
+      "backoff": 732,
+      "online": 734
+     },
+     "accepted": {
+      "conf_k4": 146,
+      "conf_k8": 147,
+      "rc10": 122,
+      "freq": 140,
+      "outfirst": 120,
+      "backoff": 141,
+      "online": 139
+     },
+     "class": {
+      "C": 380,
+      "B_longest": 180,
+      "A": 157,
+      "B_shorter": 156
+     },
+     "query_rows": {
+      "conf_k4": 1573,
+      "conf_k8": 1592
+     }
+    },
+    {
+     "id": "en_sum_next/123/0",
+     "group": "short",
+     "positions": 42,
+     "forwards": {
+      "conf_k4": 10,
+      "conf_k8": 7,
+      "rc10": 21,
+      "freq": 21,
+      "outfirst": 21,
+      "backoff": 21,
+      "online": 21
+     },
+     "accepted": {
+      "conf_k4": 33,
+      "conf_k8": 36,
+      "rc10": 21,
+      "freq": 21,
+      "outfirst": 21,
+      "backoff": 21,
+      "online": 21
+     },
+     "class": {
+      "A": 42
+     },
+     "query_rows": {
+      "conf_k4": 45,
+      "conf_k8": 50
+     }
+    },
+    {
+     "id": "en_sum_blank/95/0",
+     "group": "short",
+     "positions": 4,
+     "forwards": {
+      "conf_k4": 3,
+      "conf_k8": 3,
+      "rc10": 3,
+      "freq": 3,
+      "outfirst": 3,
+      "backoff": 3,
+      "online": 3
+     },
+     "accepted": {
+      "conf_k4": 2,
+      "conf_k8": 2,
+      "rc10": 2,
+      "freq": 2,
+      "outfirst": 2,
+      "backoff": 2,
+      "online": 2
+     },
+     "class": {
+      "A": 3,
+      "C": 1
+     },
+     "query_rows": {
+      "conf_k4": 6,
+      "conf_k8": 6
+     }
+    },
+    {
+     "id": "en_sum_blank/48/0",
+     "group": "short",
+     "positions": 5,
+     "forwards": {
+      "conf_k4": 3,
+      "conf_k8": 3,
+      "rc10": 3,
+      "freq": 3,
+      "outfirst": 3,
+      "backoff": 3,
+      "online": 3
+     },
+     "accepted": {
+      "conf_k4": 2,
+      "conf_k8": 2,
+      "rc10": 2,
+      "freq": 2,
+      "outfirst": 2,
+      "backoff": 2,
+      "online": 2
+     },
+     "class": {
+      "A": 4,
+      "C": 1
+     },
+     "query_rows": {
+      "conf_k4": 6,
+      "conf_k8": 6
+     }
+    },
+    {
+     "id": "en_sum_blank/134/0",
+     "group": "short",
+     "positions": 4,
+     "forwards": {
+      "conf_k4": 3,
+      "conf_k8": 3,
+      "rc10": 3,
+      "freq": 3,
+      "outfirst": 3,
+      "backoff": 3,
+      "online": 3
+     },
+     "accepted": {
+      "conf_k4": 2,
+      "conf_k8": 2,
+      "rc10": 2,
+      "freq": 2,
+      "outfirst": 2,
+      "backoff": 2,
+      "online": 2
+     },
+     "class": {
+      "A": 3,
+      "C": 1
+     },
+     "query_rows": {
+      "conf_k4": 6,
+      "conf_k8": 6
+     }
+    },
+    {
+     "id": "en_sum/112/0",
+     "group": "summary",
+     "positions": 1064,
+     "forwards": {
+      "conf_k4": 900,
+      "conf_k8": 900,
+      "rc10": 933,
+      "freq": 906,
+      "outfirst": 934,
+      "backoff": 905,
+      "online": 908
+     },
+     "accepted": {
+      "conf_k4": 164,
+      "conf_k8": 164,
+      "rc10": 131,
+      "freq": 158,
+      "outfirst": 130,
+      "backoff": 159,
+      "online": 156
+     },
+     "class": {
+      "C": 479,
+      "B_longest": 225,
+      "B_shorter": 203,
+      "A": 157
+     },
+     "query_rows": {
+      "conf_k4": 1938,
+      "conf_k8": 1966
+     }
+    },
+    {
+     "id": "en_sum_next/12/0",
+     "group": "short",
+     "positions": 18,
+     "forwards": {
+      "conf_k4": 6,
+      "conf_k8": 5,
+      "rc10": 9,
+      "freq": 9,
+      "outfirst": 9,
+      "backoff": 9,
+      "online": 9
+     },
+     "accepted": {
+      "conf_k4": 13,
+      "conf_k8": 14,
+      "rc10": 9,
+      "freq": 9,
+      "outfirst": 9,
+      "backoff": 9,
+      "online": 9
+     },
+     "class": {
+      "A": 18
+     },
+     "query_rows": {
+      "conf_k4": 22,
+      "conf_k8": 25
+     }
+    },
+    {
+     "id": "en_sum/28/0",
+     "group": "summary",
+     "positions": 632,
+     "forwards": {
+      "conf_k4": 529,
+      "conf_k8": 529,
+      "rc10": 548,
+      "freq": 533,
+      "outfirst": 548,
+      "backoff": 531,
+      "online": 534
+     },
+     "accepted": {
+      "conf_k4": 103,
+      "conf_k8": 103,
+      "rc10": 84,
+      "freq": 99,
+      "outfirst": 84,
+      "backoff": 101,
+      "online": 98
+     },
+     "class": {
+      "C": 295,
+      "B_longest": 145,
+      "B_shorter": 94,
+      "A": 98
+     },
+     "query_rows": {
+      "conf_k4": 1130,
+      "conf_k8": 1142
+     }
+    }
+   ]
+  }
+ }
+}
