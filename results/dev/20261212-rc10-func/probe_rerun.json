@@ -1,0 +1,89 @@
+[
+ {
+  "q": "Write a short paragraph about the sea.",
+  "max_tokens": 60,
+  "tokens": 60,
+  "text_chunks": 54,
+  "first_chunk_tokens": 7,
+  "stream_eq_nonstream": true,
+  "opening_ok": true,
+  "ttft_s": 1.518,
+  "e2e_s": 12.919
+ },
+ {
+  "q": "Name the capital of France in one word.",
+  "max_tokens": 8,
+  "tokens": 1,
+  "text_chunks": 1,
+  "first_chunk_tokens": 1,
+  "stream_eq_nonstream": true,
+  "opening_ok": true,
+  "ttft_s": 0.431,
+  "e2e_s": 0.431
+ },
+ {
+  "q": "Count from one to twenty in words, separ",
+  "max_tokens": 4,
+  "tokens": 4,
+  "text_chunks": 1,
+  "first_chunk_tokens": 4,
+  "stream_eq_nonstream": true,
+  "opening_ok": true,
+  "ttft_s": 1.079,
+  "e2e_s": 1.079
+ },
+ {
+  "q": "Hello",
+  "max_tokens": 1,
+  "tokens": 1,
+  "text_chunks": 1,
+  "first_chunk_tokens": 1,
+  "stream_eq_nonstream": true,
+  "opening_ok": true,
+  "ttft_s": 0.219,
+  "e2e_s": 0.219
+ },
+ {
+  "q": "Repeat exactly: the quick brown fox jump",
+  "max_tokens": 40,
+  "tokens": 20,
+  "text_chunks": 7,
+  "first_chunk_tokens": 8,
+  "stream_eq_nonstream": true,
+  "opening_ok": true,
+  "ttft_s": 1.106,
+  "e2e_s": 2.639
+ },
+ {
+  "q": "Explain what a hash table is.",
+  "max_tokens": 120,
+  "tokens": 120,
+  "text_chunks": 111,
+  "first_chunk_tokens": 7,
+  "stream_eq_nonstream": true,
+  "opening_ok": true,
+  "ttft_s": 1.771,
+  "e2e_s": 26.103
+ },
+ {
+  "q": "parallel:Write a short paragraph about ",
+  "stream_eq_nonstream": true,
+  "text_chunks": 54
+ },
+ {
+  "q": "parallel:Name the capital of France in ",
+  "stream_eq_nonstream": true,
+  "text_chunks": 1
+ },
+ {
+  "q": "parallel:Count from one to twenty in wo",
+  "stream_eq_nonstream": true,
+  "text_chunks": 1
+ },
+ {
+  "q": "parallel:Hello",
+  "stream_eq_nonstream": true,
+  "text_chunks": 1
+ }
+]
+RESULT PASS

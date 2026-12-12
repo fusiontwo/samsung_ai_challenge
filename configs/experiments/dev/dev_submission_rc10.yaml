@@ -1,0 +1,14 @@
+# Dev functional variant of candidate v1.3.6-rc10-chunk (RTX 5080, functional only): dev_submission_hostkv4 + the two
+# rc10 changes (OPEN-CHUNK, n-gram lookup n = 1..6). Used by validate-image to exercise the opening chunk end to end.
+extends: dev_submission_hostkv4.yaml
+name: dev-submission-rc10
+vllm_args:
+  speculative_config:
+    method: ngram
+    num_speculative_tokens: 1
+    prompt_lookup_min: 1
+    prompt_lookup_max: 6
+hermes:
+  env:
+    HERMES_INITIAL_CHUNK: "1"
+    HERMES_INITIAL_CHUNK_TOKENS: "7"

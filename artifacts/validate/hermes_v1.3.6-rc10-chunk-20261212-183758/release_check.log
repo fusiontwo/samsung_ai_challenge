@@ -1,0 +1,18 @@
+== unit + compliance tests
+PASS tests
+== git state
+PASS git clean @ 4b9f511
+PASS image built from HEAD (4b9f5114833bea368e9fd0b9ff3140459a806464)
+== image validation
+PASS validate-image
+== performance gates
+BLOCKED gates: DEV_CONFIG set (non-A100 host) - this check cannot release
+
+PASS tests
+PASS git clean @ 4b9f511
+PASS image built from HEAD (4b9f5114833bea368e9fd0b9ff3140459a806464)
+PASS validate-image
+BLOCKED gates: DEV_CONFIG set (non-A100 host) - this check cannot release
+image id: sha256:e35420036d051e77ab5a23f7b3ee58b4d47e9058fc329c45c3391b323dd8604b
+RELEASE-CHECK NOT PASSED
+exit=1
