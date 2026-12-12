@@ -1,0 +1,14 @@
+# Bit-exact decode / GDN candidate (2026-12-12): golden v1.3.5 + only changes that are bit-identical to its kernels:
+#   HERMES_PTH_DEC_CONV=1          exact int8->bf16 (PRMT + packed FMA), decode attention A100 1.11x (q68/q70 micro)
+#   HERMES_PTH_DEC_PAGE_SCALAR=1   one block-table read per KV tile; with CONV 1.21x (q70 sweep, bit-identical)
+#   HERMES_GDN_TRIL_ILP=1          GDN prefill solve_tril, four substitutions interleaved (bit-identical per config)
+# No accuracy change is possible by construction except through autotune config choice (already non-deterministic in
+# the golden image). Needs hermes:v1.3.6-rc5 or later (GDN-TRIL code).
+extends: ../../production/submission.yaml
+name: exp-v136-exact
+hermes:
+  dev_only: true
+  env:
+    HERMES_PTH_DEC_CONV: "1"
+    HERMES_PTH_DEC_PAGE_SCALAR: "1"
+    HERMES_GDN_TRIL_ILP: "1"
