@@ -379,7 +379,7 @@ memory-bound tail AND decode; no single redundant-work item of that size exists.
 energy per FLOP (fewer shared-memory and register-file accesses per MMA) also raises the clock; HX-PV2 cuts
 shared-memory reads per KV block by 12.5 % (640 -> 560 KB).
 
-## 12. q72 early micro (A100 80GB PCIe, pod tdw5zvcqhy1gzr, 15:43 KST): HX-PV2 refutes the shared-memory-bound model
+## 12. q72 early micro (A100 80GB PCIe, pod tdw5zvcqhy1gzr, 15:43 KST): HX-PV2 is exact and 8-10 % slower
 
 | Shape (HQ 16 / HKV 4 / d 256) | vLLM FA2 | HX-PV2 | FA2 2.7.4 own build | Bit identity |
 |---|---:|---:|---:|---|
@@ -392,12 +392,14 @@ shared-memory reads per KV block by 12.5 % (640 -> 560 KB).
 | T8-weighted SEG-FA2 attention (7 layers, model) | 120.6 s | 130.9 s (x0.921) | - | - |
 
 - HX-PV2 is exact (bit-identical to vLLM's FA2 on SM80 at every shape, 13/13 tests vs FA2 2.7.4 with the a100 tile) and
-  8-10 % slower everywhere: reducing shared-memory reads by 12.5 % does not pay for one more CTA barrier per KV block
-  and the P round trip. The 5,120-vs-4,096-cycle shared-memory model is therefore not the binding limit. Working
-  hypothesis (to be measured, not yet a finding): with one CTA (8 warps) per SM, FA2 hides softmax only through warps
-  drifting apart between its two barriers; a third barrier between softmax and PV phase-locks all warps. Next: ablation
-  probes (extra barrier only, no exp, no PV, no QK, no reload) and tiles with two CTAs per SM, then intra-CTA ping-pong
-  of two 64-row warp groups with SM80 named barriers (bit-identical by construction: only the issue order changes).
+  8-10 % slower everywhere (this table: three heavy kernels interleaved at equal clocks; section 13 explains why the
+  many-variant probe bench shows +4.6-5.4 % in ms and +9.2-9.6 % in cycles).
+- **Correction (q73 / q74, section 13):** the first reading written here ("the shared-memory model is not the binding
+  limit"; "a third barrier phase-locks the warps and exposes the softmax") is **refuted**. An extra barrier in FA2 costs
+  ~0 % and HX-PV2 without its third barrier is still +3.6-4.0 %: warps already run in lock step (skew 2 cycles per
+  block). Shared-memory bandwidth IS the binding resource (FA2 at ~84 % of its 640 KB-per-block floor); HX-PV2 loses
+  because the 12.5 % fewer V reads (about -2.5 to -4 %) are outweighed by the P store to shared memory (+3.7 to +6.3 %)
+  and the acc_o rescale moved into the PV phase (+3.4 to +7.1 %).
 - vLLM's FA2 is the stock 2.7.x kernel: our FA2 2.7.4 build is bit-identical and as fast (+-0.6 %).
 - GDN-TRIL (A100): 37/37 bit-identical; solve_tril 0.220 -> 0.175 ms at 6,530 tokens (1.26x, 4 warps; 8-warp configs
   0.67x, the autotuner avoids them); 1.09 ms per chunk of 24 layers ~ 0.4 s on T8: below the 1 s bar, NOT adopted.
@@ -410,53 +412,75 @@ clock() phase laps; per-CTA SM id + globaltimer) and HX-PV2 with a Probe paramet
 attribution `benchmarks/analysis/attn_gap_attribution.py`. Nsight Compute: **BLOCKED** (the provider denies counter
 access in the container: ERR_NVGPUCTRPERM), so stall reasons per SASS instruction are not available; the static SASS
 (cuobjdump of the same cubins) and the ablations stand in for them. Every ablation removes work, so its output is wrong
-by design: these are cost probes, never serving numbers. All variants ran interleaved under the SW power cap (throttle
-reason 0x4, 1,215-1,335 MHz at ~300 W): the power controller is slower than the ~70 ms rounds, so **interleaved time is the
-primary measure (same power envelope)**; cycles from the per-variant NVML clock are secondary. Reproducibility: the FA2
-copy took 10.977 ms (q73) and 11.039 ms (q74) at 7,616 x 16,384; both runs agree on every effect within ~1 point.
+by design: these are cost probes, never serving numbers. All variants ran interleaved under the SW power cap (throttle reason 0x4, 1,215-1,335 MHz at ~300 W).
 
-Bit identity vs vLLM's FA2 (all shapes): FA2 copy, FA2 copy with timers, HX, HX with timers, stock FA2 64 x 64 x 4 at
-1 and 2 CTAs per SM: all identical (per warp the same 16 rows x 64-key blocks).
+**Measurement caveat found while explaining HX (do not read the ms column alone):** in this 16-19-variant interleave, the
+light ablations (no softmax, MMA only, no MMA) draw less power, and the variant that runs after them inherits a higher
+clock from the slow power controller. Per-variant ms therefore carries a neighbour bias of up to ~5 points at seg16k
+(FA2 copy sampled at 1,230 MHz, most ablations at 1,275-1,335 MHz). Cycles per block at the NVML clock sampled during
+the variant's window remove most of it, but NVML reports 15 MHz steps (1.2 %), so they carry their own +-2 points. Every
+effect below is therefore a RANGE over {ms, cycles} x {q73, q74}. Cross-check: q72's 3-kernel bench (vLLM FA2, HX, FA2
+2.7.4; all heavy, all sampled at 1,215-1,230 MHz) gives HX +8.2 % at seg16k and +10.9 % at seg6k, which matches the cycle
+column (+9.2 / +9.6 %), not the ms column (+4.6 / +5.4 %). The probe HX and the shipped HX are the same SASS (2,640
+instructions; only two prologue S2UR reads are swapped), so the bench difference is measurement, not code. Future probe
+rounds: two kernels per interleave (variant vs FA2 copy), with long windows.
 
-| Probe (seg16k, 7,616 x 16,384) | q73 | q74 | Meaning | T8 s (segments + causal extrap.) |
-|---|---:|---:|---|---:|
-| FA2 copy | 10.977 ms | 11.039 ms | = vLLM FA2 (11.00 / 11.14 ms) | - |
-| no softmax (max, exp2, sum, rescale) | -5.9 % | -6.1 % | exposed softmax | 6.8-7.2 |
-| no in-loop K/V copies | -8.9 % | -8.6 % | ~512 cycles/block = the 64 KB of cp.async writes at 128 B/clk: smem WRITE bandwidth | 10.5-10.7 |
-| no softmax + no copies | -15.5 % | -16.1 % | super-additive (each hides the other) | 18.5-19.3 |
-| + no ldmatrix (= MMA only) | -29.9 % | -30.3 % | 95 % of the MMA floor; smem operand reads cost ~14 % once the rest is gone | 35.4-36.2 |
-| one extra barrier | +0 % | - | warps are already in lock step (skew 2 cycles/block) | - |
-| no ldmatrix alone | +3.2 % | - | removing smem reads alone makes the loads' latency the critical path | - |
-| HX-PV2 | +5.4 % | +4.5 % | | -5.4 to -6.2 |
-| HX without barrier 3 | +4.0 % | +3.6 % | barrier 3 is NOT the cause | |
-| HX without the acc_o rescale | - | +1.2 % | the rescale at the start of PV costs 3.3 % | |
-| FA2 + HX's P store and barrier (PV from registers) | - | +3.7 % | the P round trip costs 3.7 % | |
-| stock FA2 64 x 64 x 4, Q in registers, 2 CTAs / SM | - | +18.3 % | inter-CTA overlap loses to 140 B of spills | |
-| stock FA2 64 x 64 x 4, 1 CTA / SM | - | +12.6 % | 4 warps per SM: too little latency hiding | |
+Bit identity vs vLLM's FA2 on all shapes, for each of: FA2 copy, FA2 copy with timers, HX, HX with timers, stock FA2
+64 x 64 x 4 at 1 and 2 CTAs per SM (per warp the same 16 rows x 64-key blocks), FA2 with the exact lazy rescale (q75).
 
-**Why HX-PV2 is 4.5-5.4 % slower (EXPLAIN, measured):** +3.7 % for storing P to shared memory (16 STS.32 per thread +
-16 KB of smem writes per block on an smem-bound kernel; the barrier alone costs nothing), +3.3 % for the acc_o rescale
-that now sits in the PV phase (in SASS the compiler interleaves the 128 FMUL with the HMMA, but each HMMA waits for its
-rescaled accumulator after an LDS of the row factor; in FA2 the same FMULs fill FP32 slots of the softmax phase while
-MUFU computes exp2), and about -2.5 % back from the 4 x 2 PV reading V four times instead of eight. Same occupancy (1 CTA
-x 8 warps), 255 vs 254 registers, no spill in the loop, +51 instructions per block (mostly address arithmetic: not
-issue-bound at ~1,460 of 4,096 issue slots), same power envelope. Phase laps (timer build, +16 % overhead, read as
-shares): FA2 QK 42 % / softmax 16 % / PV 31 % / barriers 10 %; HX PV phase +500 cycles per block.
+| Probe (FA2 hd256, 7,616 queries) | seg16k effect (range) | seg6k effect (range) | Reading |
+|---|---:|---:|---|
+| FA2 copy vs vLLM FA2 | -0.3 to +0.9 % | +0.7 to +1.9 % | the copy is the same kernel |
+| no softmax (max, exp2, sum, rescale) | -2.5 to -6.1 % | -4.3 to -9.2 % | exposed softmax |
+| no in-loop K/V copies | -3.1 to -8.9 % | -8.9 to -9.4 % | 64 KB of cp.async smem writes per block |
+| no softmax + no copies | -8.9 to -16.1 % | -13.6 to -14.9 % | super-additive: each hides behind the other |
+| MMA only (+ no ldmatrix) | -26.9 to -30.3 % | -26.5 to -27.8 % | ~95 % of the MMA floor |
+| one extra CTA barrier | -0.4 to +4.6 % | -1.5 to -2.6 % | unresolved by this bench (sign flips with the measure) |
+| no ldmatrix alone | +2.8 to +7.8 % | +3.0 to +5.5 % | removing smem reads alone exposes the copies' latency |
+| HX-PV2 | +4.6 to +9.6 % (q72: +8.2 %) | +3.6 to +5.5 % (q72: +10.9 %) | |
+| HX without barrier 3 | +3.6 to +10.4 % | +2.9 to +6.1 % | barrier 3 is at most ~2 points of HX's loss |
+| HX without the acc_o rescale | +1.2 to +2.5 % | +0.1 to +1.3 % | the rescale in the PV phase costs ~3.4-7.1 points |
+| FA2 + HX's P store and barrier (PV from registers) | +3.7 to +6.3 % | +3.6 to +4.8 % | the P round trip |
+| stock FA2 64 x 64 x 4, Q in registers, 2 CTAs / SM | +18.3 to +19.8 % | +15.6 to +18.3 % | two CTAs per SM lose to 140 B of spills |
+| stock FA2 64 x 64 x 4, 1 CTA / SM | +12.6 to +14.0 % | +10.8 to +13.5 % | 4 warps per SM hide too little latency |
 
-**Where FA2's gap goes (ISOLATE):** FA2 runs at 68 % of the clock-adjusted tensor peak; the MMA floor at the capped clock
-is ~66.5 % of its time. Shared memory carries 640 KB per 64-key block per SM (Q reload 64 KB + K 256 KB + V 256 KB of
-ldmatrix, 64 KB of cp.async writes) = 5,000 cycles at 128 B/clk against 4,096 tensor cycles: FA2 already uses ~84 % of the
-shared-memory bandwidth (5,950 cycles per block). Exposed costs above the MMA floor (not additive): K/V copies (smem write
-bandwidth) 8.7 %, softmax 6.0 %, both 15.8 %, smem operand reads 14 % once those are gone; barriers ~0; CTA tail: SM busy
-0.984 on segments and 0.881 on causal chunks (~2.7 s on T8); power: every variant under the 300 W cap at ~1,250 MHz.
+**Why HX-PV2 is ~8-10 % slower at the T8 shapes (EXPLAIN, measured, ranges as above):**
+- the P store to shared memory: +3.7 to +6.3 % (16 STS.32 per thread, 16 KB of smem writes per block, on a kernel that
+  shared memory already binds);
+- the acc_o rescale moved into the PV phase: +3.4 to +7.1 % (hx minus hx_norescale). In SASS the compiler interleaves the
+  128 FMUL with the first HMMAs, but each HMMA waits for its rescaled accumulator after an LDS of the row factor; in FA2
+  the same FMULs fill FP32 issue slots in the softmax phase, next to MUFU's exp2;
+- partly paid back by reading V four times instead of eight in the 4 x 2 PV (derived as the remainder, about -2.5 to -4
+  %, not measured on its own);
+- barrier 3: at most ~2 points;
+- ruled out: occupancy (1 CTA x 8 warps for both), registers (255 vs 254, no spill in the loop), instruction issue (+51
+  instructions per block, ~1,460 of 4,096 issue slots), power (same power envelope: equal clocks in q72's 3-kernel bench).
+Phase laps (timer build, +16 % overhead, read as shares only): FA2 QK 42 %, softmax 16 %, PV 31 %, barriers 10 %. In HX the
+PV phase is +500 cycles per block, which matches the P store plus the rescale.
+
+**Where FA2's gap goes (ISOLATE):**
+- FA2 runs at 68 % of the clock-adjusted tensor peak; the MMA floor at the capped clock is ~66.5 % of its time.
+- Shared memory carries 640 KB per 64-key block per SM: Q reload 64 KB, ldmatrix of K 256 KB and of V 256 KB, plus 64 KB of
+  cp.async writes. At 128 B/clk that is 5,000 cycles, against 4,096 tensor cycles. FA2 takes 5,950 cycles per block, so it
+  already uses ~84 % of the shared-memory bandwidth.
+- Exposed costs above the MMA floor (NOT additive):
+  - K/V copies, i.e. smem write bandwidth: 3-9 %;
+  - softmax: 2.5-6 % (4-9 % at seg6k);
+  - both together: 9-16 %;
+  - smem operand reads: ~14 % once those are gone;
+  - barriers: unresolved, -2 to +4.6 %.
+- CTA tail: SM busy 0.984 on segments and 0.881 on causal chunks (~2.7 s on T8).
+- Power: every variant runs under the 300 W cap at ~1,250 MHz.
+- In T8 seconds (attention 120 s): softmax + copies would be worth 11-19 s if both were hidden completely (MODEL upper bound,
+  not removable by a known exact design yet).
 
 **What follows for REDESIGN (no kernel built yet):**
 - The binding resource is shared-memory bandwidth, then the exposed softmax. A restructure that keeps exact per-warp math
   can at best reach the smem floor (5,000 cycles, -16 %) unless it cuts smem bytes; FA2 is at 84 % of that floor.
-- Cutting bytes needs data reuse across warps; every measured mechanism for it costs 3-4 % each (P through smem,
-  rescale in PV, cross-warp exchange), so HX-type layouts net a loss unless those overheads are designed away.
+- Cutting bytes needs data reuse across warps; each measured mechanism for it costs 3.4-7 % (P through smem, rescale
+  in PV), so HX-type layouts net a loss unless those overheads are designed away.
 - Hiding the softmax under the other warps' MMA (warp-group ping-pong with SM80 named barriers, bit-identical by
-  construction) attacks the 6 % exposed softmax and part of the interaction (up to ~7 s on T8, MODEL), not the bandwidth.
+  construction) attacks the 2.5-6 % exposed softmax and part of the interaction (~3-7 s on T8, MODEL), not the bandwidth.
 - A 15-20 % attention cut is therefore at or beyond the shared-memory floor of hd256 on SM80 for exact BF16 attention:
   it would need both a byte cut of >= 20 % AND overheads below ~1 %. MODEL, to be tested only with a design whose
   measured overheads are known (P store, rescale) before it is built.

@@ -24,7 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hermes.kernels import hx_attn  # noqa: E402
 from hx_attn_bench import Sampler, flops, make  # noqa: E402
 
-TIMER, NOEXP, NOQK, NOPV, NOGMEM, BAR3, NOLDSM, NOBAR3, NORESCALE, PSTORE, LAZYRS = 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024
+TIMER, NOEXP, NOQK, NOPV, NOGMEM, BAR3, NOLDSM, NOBAR3, NORESCALE, PSTORE, LAZYRS, HALFK, HALFV = (
+    1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096)
 PHASES = ["top_barrier", "v_issue_qk", "second_barrier", "k_issue_softmax", "pv", "hx_p_store", "third_barrier",
           "epilogue"]
 VARIANTS = [  # label, kind, bits, causal allowed
@@ -40,6 +41,8 @@ VARIANTS = [  # label, kind, bits, causal allowed
     ("fa2_64x64_2cta", "fa2s2", 0, True), ("fa2_64x64_1cta", "fa2s1", 0, True),
     # round 3 (q75): exact lazy acc_o rescale (skip when every factor of the warp is 1.0)
     ("fa2_lazyrs", "fa2", LAZYRS, True),
+    # round 4: shared-memory byte sensitivity with copies and softmax intact (-20 % / -40 % of the smem traffic)
+    ("fa2_halfk", "fa2", HALFK, False), ("fa2_halfv", "fa2", HALFV, False), ("fa2_halfkv", "fa2", HALFK | HALFV, False),
 ]
 SHAPES = [
     ("seg16k_q7616", False, [(7616, 16384)]),
@@ -101,6 +104,10 @@ def main():
     ap.add_argument("--iters", type=int, default=6)
     ap.add_argument("--rounds", type=int, default=5)
     ap.add_argument("--shapes", default=",".join(s[0] for s in SHAPES))
+    ap.add_argument("--pairs", default="", help="comma list of variants (or 'all') to re-measure as A/B pairs against "
+                    "fa2_copy only: removes the power-cap neighbour bias of the many-variant interleave")
+    ap.add_argument("--pair-ms", type=float, default=250.0, help="target length of one A or B window")
+    ap.add_argument("--pair-rounds", type=int, default=6)
     a = ap.parse_args()
     from vllm.vllm_flash_attn import flash_attn_varlen_func as fa2
 
@@ -188,6 +195,32 @@ def main():
         for key, d in row["variants"].items():
             if base:
                 d["delta_cycles_vs_fa2_copy"] = round(d["cycles_per_block_per_sm"] - base["cycles_per_block_per_sm"], 1)
+        pair_keys = [k for k in keys if k != "fa2_copy" and not k.endswith("timer") and "timer_" not in k
+                     and (a.pairs == "all" or k in a.pairs.split(","))]
+        if pair_keys and "fa2_copy" in fns:
+            row["pairs"] = {}
+            for key in pair_keys:
+                it = {k2: max(2, int(round(a.pair_ms / max(statistics.median(times[k2]), 0.05)))) for k2 in ("fa2_copy", key)}
+                pt = {"fa2_copy": [], key: []}
+                for r in range(a.pair_rounds):
+                    for k2 in (("fa2_copy", key) if r % 2 == 0 else (key, "fa2_copy")):
+                        e0, e1 = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
+                        smp.tag = (name, "pair", key, k2)
+                        e0.record()
+                        for _ in range(it[k2]):
+                            fns[k2]()
+                        e1.record()
+                        e1.synchronize()
+                        smp.tag = None
+                        pt[k2].append(e0.elapsed_time(e1) / it[k2])
+                mc, mv = statistics.median(pt["fa2_copy"]), statistics.median(pt[key])
+                cc, _ = smp.stats((name, "pair", key, "fa2_copy"))
+                cv, _ = smp.stats((name, "pair", key, key))
+                row["pairs"][key] = {"ms_copy": round(mc, 4), "ms": round(mv, 4), "mhz_copy": cc, "mhz": cv,
+                                     "ratio_ms": round(mv / mc, 4),
+                                     "ratio_cycles": round(mv * (cv or 1) / (mc * (cc or 1)), 4),
+                                     "ms_all": [round(x, 4) for x in pt[key]],
+                                     "ms_copy_all": [round(x, 4) for x in pt["fa2_copy"]]}
         res["shapes"].append(row)
         print("== %s (causal %s, %d CTAs, %d KV blocks) bit-identical vs vLLM: %s" % (name, causal, n_cta, nblk, bit),
               flush=True)
@@ -202,6 +235,9 @@ def main():
             print("  %-18s %8.3f ms %6s MHz %6s W  %7.0f cyc/blk  d %+6.0f  eff %.3f%s" % (
                 key, d["ms"], d["sm_mhz"], d["power_w"], d["cycles_per_block_per_sm"],
                 d.get("delta_cycles_vs_fa2_copy", 0), d["eff_vs_clock_peak"], extra), flush=True)
+        for key, d in row.get("pairs", {}).items():
+            print("  pair %-16s %8.3f ms vs copy %8.3f ms  ratio %.4f (cycles %.4f)  %s / %s MHz" % (
+                key, d["ms"], d["ms_copy"], d["ratio_ms"], d["ratio_cycles"], d["mhz"], d["mhz_copy"]), flush=True)
         del q, k, v, o_v, outs
         torch.cuda.empty_cache()
     smp.stop = True

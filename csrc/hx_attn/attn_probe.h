@@ -18,6 +18,9 @@
  *   NORESCALE (HX-PV2 only) the acc_o rescale by the row factors before PV removed
  *   PSTORE  (FA2, HX traits for the smem) P also stored to shared memory + one barrier, PV still from registers:
  *           HX-PV2's P round trip without its 4 x 2 PV
+ *   HALFK   (FA2) QK loads K fragments only on even k steps and reuses them on odd steps: -128 KB of ldmatrix per block
+ *           (-20 % of the shared-memory traffic) with the copies and the softmax intact; timing only, wrong output
+ *   HALFV   (FA2) the same for V in PV (-128 KB)
  *   LAZYRS  (FA2) exact candidate, output kept: FA2's softmax_rescale_o, but the acc_o multiply is skipped when every
  *           row factor of the warp is exactly 1.0 (row max unchanged): x * 1.0f == x except for a denormal accumulator
  *           under FTZ, so the result is meant to stay bit-identical (checked against vLLM's FA2)
@@ -44,7 +47,7 @@ using namespace cute;
 namespace F = FLASH_NAMESPACE;
 
 enum : int { TIMER = 1, NOEXP = 2, NOQK = 4, NOPV = 8, NOGMEM = 16, BAR3 = 32, NOLDSM = 64, NOBAR3 = 128, NORESCALE = 256,
-             PSTORE = 512, LAZYRS = 1024 };
+             PSTORE = 512, LAZYRS = 1024, HALFK = 2048, HALFV = 4096 };
 constexpr int kPhases = 8;
 constexpr int kHdr = 4;   // per CTA: smid, globaltimer start, globaltimer end, KV blocks
 
@@ -103,6 +106,41 @@ __forceinline__ __device__ void gemm_rs_once(Tensor0 &acc, Tensor1 &tCrA, Tensor
     cute::copy(smem_tiled_copy_B, tCsB(_, _, _0{}), tCrB_copy_view(_, _, _0{}));
     #pragma unroll
     for (int i = 0; i < size<2>(tCrA); ++i) { cute::gemm(tiled_mma, tCrA(_, _, i), tCrB(_, _, _0{}), acc); }
+}
+
+// FA2's gemm / gemm_rs with the B fragment loaded only on even k steps (odd steps reuse it): smem-byte sensitivity probe
+template <bool A_in_regs, typename Tensor0, typename Tensor1, typename Tensor2, typename Tensor3, typename Tensor4,
+          typename TiledMma, typename TiledCopyA, typename TiledCopyB, typename ThrCopyA, typename ThrCopyB>
+__forceinline__ __device__ void gemm_halfb(Tensor0 &acc, Tensor1 &tCrA, Tensor2 &tCrB, Tensor3 const &tCsA,
+                                           Tensor4 const &tCsB, TiledMma tiled_mma, TiledCopyA smem_tiled_copy_A,
+                                           TiledCopyB smem_tiled_copy_B, ThrCopyA smem_thr_copy_A, ThrCopyB smem_thr_copy_B) {
+    Tensor tCrA_copy_view = smem_thr_copy_A.retile_D(tCrA);
+    Tensor tCrB_copy_view = smem_thr_copy_B.retile_D(tCrB);
+    if (!A_in_regs) { cute::copy(smem_tiled_copy_A, tCsA(_, _, _0{}), tCrA_copy_view(_, _, _0{})); }
+    cute::copy(smem_tiled_copy_B, tCsB(_, _, _0{}), tCrB_copy_view(_, _, _0{}));
+    #pragma unroll
+    for (int i = 0; i < size<2>(tCrA); ++i) {
+        if (i < size<2>(tCrA) - 1) {
+            if (!A_in_regs) { cute::copy(smem_tiled_copy_A, tCsA(_, _, i + 1), tCrA_copy_view(_, _, i + 1)); }
+            if ((i + 1) % 2 == 0) { cute::copy(smem_tiled_copy_B, tCsB(_, _, i + 1), tCrB_copy_view(_, _, i + 1)); }
+        }
+        cute::gemm(tiled_mma, tCrA(_, _, i), tCrB(_, _, i - (i % 2)), acc);
+    }
+}
+
+template <typename Tensor0, typename Tensor1, typename Tensor2, typename Tensor3, typename TiledMma,
+          typename TiledCopy, typename ThrCopy>
+__forceinline__ __device__ void gemm_rs_halfb(Tensor0 &acc, Tensor1 &tCrA, Tensor2 &tCrB, Tensor3 const &tCsB,
+                                              TiledMma tiled_mma, TiledCopy smem_tiled_copy_B, ThrCopy smem_thr_copy_B) {
+    Tensor tCrB_copy_view = smem_thr_copy_B.retile_D(tCrB);
+    cute::copy(smem_tiled_copy_B, tCsB(_, _, _0{}), tCrB_copy_view(_, _, _0{}));
+    #pragma unroll
+    for (int i = 0; i < size<2>(tCrA); ++i) {
+        if (i < size<2>(tCrA) - 1 && (i + 1) % 2 == 0) {
+            cute::copy(smem_tiled_copy_B, tCsB(_, _, i + 1), tCrB_copy_view(_, _, i + 1));
+        }
+        cute::gemm(tiled_mma, tCrA(_, _, i), tCrB(_, _, i - (i % 2)), acc);
+    }
 }
 
 // FA2 2.7.4 Softmax::softmax_rescale_o (Is_first = false) with the acc_o rescale skipped when all factors are 1.0
@@ -255,6 +293,9 @@ inline __device__ void fa2_1rowblock(const Params &params, const int bidb, const
         } else if constexpr (P & NOLDSM) {
             gemm_once(acc_s, tSrQ, tSrK, tSsQ, tSsK, tiled_mma, smem_tiled_copy_Q, smem_tiled_copy_K, smem_thr_copy_Q,
                       smem_thr_copy_K);
+        } else if constexpr (P & HALFK) {
+            gemm_halfb</*A_in_regs=*/false>(acc_s, tSrQ, tSrK, tSsQ, tSsK, tiled_mma, smem_tiled_copy_Q, smem_tiled_copy_K,
+                                            smem_thr_copy_Q, smem_thr_copy_K);
         } else {
             F::gemm</*A_in_regs=*/false>(acc_s, tSrQ, tSrK, tSsQ, tSsK, tiled_mma, smem_tiled_copy_Q, smem_tiled_copy_K,
                                          smem_thr_copy_Q, smem_thr_copy_K);
@@ -301,6 +342,8 @@ inline __device__ void fa2_1rowblock(const Params &params, const int bidb, const
         if constexpr (P & NOPV) {
         } else if constexpr (P & NOLDSM) {
             gemm_rs_once(acc_o, tOrP, tOrVt, tOsVt, tiled_mma, smem_tiled_copy_V, smem_thr_copy_V);
+        } else if constexpr (P & HALFV) {
+            gemm_rs_halfb(acc_o, tOrP, tOrVt, tOsVt, tiled_mma, smem_tiled_copy_V, smem_thr_copy_V);
         } else {
             F::gemm_rs(acc_o, tOrP, tOrVt, tOsVt, tiled_mma, smem_tiled_copy_V, smem_thr_copy_V);
         }
