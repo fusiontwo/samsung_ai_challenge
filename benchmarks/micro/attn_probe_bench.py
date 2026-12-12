@@ -45,6 +45,8 @@ VARIANTS = [  # label, kind, bits, causal allowed
     ("fa2_halfk", "fa2", HALFK, False), ("fa2_halfv", "fa2", HALFV, False), ("fa2_halfkv", "fa2", HALFK | HALFV, False),
     # round 5: KSQ (csrc/hx_attn/ksq_fwd.h), key-split QK warp pairs; ksq / ksq_lazyrs exact, ksq_noxchg diagnostic
     ("ksq", "ksq", 0, True), ("ksq_lazyrs", "ksq_lazyrs", 0, True), ("ksq_noxchg", "ksq_noxchg", 0, False),
+    # round 6: PPG (csrc/hx_attn/ppg_fwd.h), two ping-pong warp groups with named barriers; both exact
+    ("ppg", "ppg", 0, True), ("ppg_free", "ppg_free", 0, True),
 ]
 SHAPES = [
     ("seg16k_q7616", False, [(7616, 16384)]),
@@ -118,7 +120,7 @@ def run_exact(mod, fa2, dev):
                          softmax_scale=scale, out=o_v, return_softmax_lse=True, fa_version=2)
             row = {"name": name, "seed": seed, "causal": causal, "seqs": seqs}
             for lab, kind, bits in (("fa2_copy", "fa2", 0), ("fa2_lazyrs", "fa2", LAZYRS), ("ksq", "ksq", 0),
-                                    ("ksq_lazyrs", "ksq_lazyrs", 0)):
+                                    ("ksq_lazyrs", "ksq_lazyrs", 0), ("ppg", "ppg", 0), ("ppg_free", "ppg_free", 0)):
                 o = torch.full_like(q, float("nan"))
                 l = torch.empty(16, q.shape[0], dtype=torch.float32, device=dev)
                 rec = torch.full((n_cta * (KH + NW * NP),), -1, dtype=torch.int64, device=dev)
@@ -127,15 +129,16 @@ def run_exact(mod, fa2, dev):
                 same = bool(torch.equal(o.view(torch.int16), o_v.view(torch.int16)) and torch.equal(l.view(torch.int32), l_v.view(torch.int32)))
                 row[lab] = {"bit_identical_vs_vllm": same,
                             "max_abs_diff": float((o.float() - o_v.float()).abs().nan_to_num(float("inf")).max())}
-                if lab.startswith("ksq"):
+                if lab.startswith(("ksq", "ppg")):
                     ok = ok and same
             out.append(row)
-            print("exact %-14s seed %d bit fa2_copy %s lazyrs %s ksq %s (max |d| %.3g) ksq_lazyrs %s" % (
+            print("exact %-14s seed %d bit fa2_copy %s lazyrs %s ksq %s (max |d| %.3g) ksq_lazyrs %s ppg %s (max |d| %.3g) ppg_free %s" % (
                 name, seed, row["fa2_copy"]["bit_identical_vs_vllm"], row["fa2_lazyrs"]["bit_identical_vs_vllm"],
-                row["ksq"]["bit_identical_vs_vllm"], row["ksq"]["max_abs_diff"], row["ksq_lazyrs"]["bit_identical_vs_vllm"]),
+                row["ksq"]["bit_identical_vs_vllm"], row["ksq"]["max_abs_diff"], row["ksq_lazyrs"]["bit_identical_vs_vllm"],
+                row["ppg"]["bit_identical_vs_vllm"], row["ppg"]["max_abs_diff"], row["ppg_free"]["bit_identical_vs_vllm"]),
                 flush=True)
             del q, k, v, o_v
-    print("KSQ EXACT %s" % ("PASS" if ok else "FAIL"), flush=True)
+    print("KSQ EXACT %s" % ("PASS" if ok else "FAIL"), flush=True)  # covers KSQ and PPG variants
     return out
 
 
@@ -151,7 +154,7 @@ def run_edge(mod, fa2, dev):
         row = {"name": name, "causal": causal, "seqs": seqs,
                "v_subnormal_frac": round(float((v.float().abs() < 1.1754944e-38).float().mean()), 4)}
         for lab, kind, bits in (("fa2_copy", "fa2", 0), ("fa2_lazyrs", "fa2", LAZYRS), ("fa2_lazyrs_count", "fa2", LAZYRS | COUNT),
-                                ("ksq", "ksq", 0), ("ksq_lazyrs", "ksq_lazyrs", 0)):
+                                ("ksq", "ksq", 0), ("ksq_lazyrs", "ksq_lazyrs", 0), ("ppg", "ppg", 0), ("ppg_free", "ppg_free", 0)):
             o = torch.empty_like(q)
             l = torch.empty(16, q.shape[0], dtype=torch.float32, device=dev)
             rec = torch.full((n_cta * (KH + NW * NP),), -1, dtype=torch.int64, device=dev)
@@ -163,9 +166,10 @@ def run_edge(mod, fa2, dev):
             if bits & COUNT:
                 row[lab].update(lazy_counts(rec, n_cta))
         out.append(row)
-        print("edge %-12s bit fa2_copy %s lazyrs %s ksq %s ksq_lazyrs %s count-variant %s | skip %.3f lane %.3f | V subnormal %.3f" % (
+        print("edge %-12s bit fa2_copy %s lazyrs %s ksq %s ksq_lazyrs %s ppg %s ppg_free %s count-variant %s | skip %.3f lane %.3f | V subnormal %.3f" % (
             name, row["fa2_copy"]["bit_identical_vs_vllm"], row["fa2_lazyrs"]["bit_identical_vs_vllm"],
             row["ksq"]["bit_identical_vs_vllm"], row["ksq_lazyrs"]["bit_identical_vs_vllm"],
+            row["ppg"]["bit_identical_vs_vllm"], row["ppg_free"]["bit_identical_vs_vllm"],
             row["fa2_lazyrs_count"]["bit_identical_vs_vllm"], row["fa2_lazyrs_count"]["skip_rate"],
             row["fa2_lazyrs_count"]["lane_all_one_rate"], row["v_subnormal_frac"]), flush=True)
         del q, k, v, o_v
@@ -263,7 +267,7 @@ def main():
         torch.cuda.synchronize()
         bit = {}
         for lab in ("fa2_copy", "fa2_timer", "hx", "hx_timer", "fa2_64x64_2cta", "fa2_64x64_1cta", "fa2_lazyrs",
-                    "fa2_lazyrs_count", "ksq", "ksq_lazyrs"):
+                    "fa2_lazyrs_count", "ksq", "ksq_lazyrs", "ppg", "ppg_free"):
             if lab in outs:
                 o, l, _ = outs[lab]
                 bit[lab] = bool(torch.equal(o.view(torch.int16), o_v.view(torch.int16))

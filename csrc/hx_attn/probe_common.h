@@ -47,3 +47,4 @@ bool launch_fa2_b(int p, bool causal, F::Flash_fwd_params &params, cudaStream_t 
 bool launch_hx(int p, bool causal, F::Flash_fwd_params &params, cudaStream_t stream);
 bool launch_fa2_c(const std::string &kind, int p, bool causal, F::Flash_fwd_params &params, cudaStream_t stream);
 bool launch_ksq(const std::string &kind, bool causal, F::Flash_fwd_params &params, cudaStream_t stream);
+bool launch_ppg(const std::string &kind, bool causal, F::Flash_fwd_params &params, cudaStream_t stream);

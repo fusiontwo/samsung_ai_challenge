@@ -634,3 +634,57 @@ Decision rule:
 - `ksq` >= 3 % faster in pairs AND bit-identical on every exact / edge input: keep it, add lazy rescale and E2E-validate.
 - < 3 %: KSQ alone does not pay. The exchange numbers then decide between the KS-QK + DS-PV form (section 15) and
   Design B.
+
+## 17. q77 result: KSQ is exact and 0 % faster; the exchange costs what the reuse saves. Next: PPG
+
+q77: A100 80GB PCIe, pod vixsmjktmw8oot, 17:30:30-17:32:25 KST (~2 min). Results in `results/a100pod/20261212-p4-attn-probe`.
+
+**Exactness:** KSQ and KSQ + lazy rescale are bit-identical to vLLM's FA2 on all 12 irregular inputs (one block,
+1-/5-row causal sequences, ragged varlen, causal q < k, tail rows, prefix-causal; 2 seeds each) and on the 3 timing
+shapes. KSQ is also bit-identical on all 6 edge inputs, including subnormal V. KSQ + lazy rescale fails only on
+subnormal V, as FA2 + lazy rescale does.
+
+**Timing (A/B pairs vs the FA2 copy, ms; cycles at the sampled clock where it differed):**
+
+| Variant | seg16k | seg6k | causal chunk |
+|---|---:|---:|---:|
+| vLLM FA2 (control) | -0.26 % | -0.20 % | +0.08 % |
+| FA2 + lazy rescale | -1.43 % | -1.16 % | -1.20 % |
+| FA2 half K loads (q76 anchor) | -9.06 % (cyc -10.2 %) | -8.53 % (-9.7 %) | - |
+| **KSQ (exact)** | **-0.12 %** | **+0.12 %** | **-0.14 %** |
+| KSQ + lazy rescale | -0.12 % | +0.13 % | +0.15 % |
+| KSQ without the exchange (diagnostic, wrong output) | -4.69 % (cyc -5.9 %) | -5.14 % (-6.3 %) | - |
+
+The registered prediction (-2 to -5 %) is **refuted**: measured ~0 %.
+
+**EXPLAIN:**
+- The key-split pairs remove 64 KB of Q + K ldmatrix traffic per CTA and block. Without the exchange that is worth
+  -4.7 to -5.1 %.
+- The exchange moves 16 KB through shared memory and reads it back right after the CTA barrier (another 16 KB). It
+  costs the same ~5 %, about 290 cycles, at ~1 cycle per 128 B because it sits on the critical path behind the
+  barrier.
+- So in this kernel every shared-memory byte costs time, including bytes that move between warps. On SM80 a warp
+  cannot read another warp's registers, so any cooperative-reuse design pays its savings back in exchange traffic.
+  The exact variant of section 15 (P + row-max + row-sum exchange) moves 26 KB instead of 32 KB: <= 1 % better on this
+  evidence.
+- **Design A is closed for exact hd256 on SM80.** The full KS-QK + DS-PV form saves V reads in PV, which is balanced
+  (q76: half V +2-3 %). Net MODEL ~-2 %, so it is not built.
+- Lazy rescale adds nothing on top of KSQ (+-0.15 %). KSQ's softmax phase already waits on the exchange read, so the
+  saved multiplies are not on its critical path.
+
+**Next (decision rule of section 16: < 3 %, so Design B): PPG, two ping-pong warp groups** (`csrc/hx_attn/ppg_fwd.h`,
+probe kinds `ppg` and `ppg_free`).
+- Every warp's arithmetic is FA2's (same rows, same instruction order per block): exact by construction.
+- Only the synchronization changes: G0 = warps 0-3, G1 = warps 4-7. Four named barriers replace FA2's two CTA-wide
+  barriers in the loop and enforce the tensor-pipe turn order G0 QK -> G1 QK -> G0 PV -> G1 PV. So G0's softmax runs
+  under G1's QK and G1's softmax under G0's PV.
+- G1 issues all in-loop K/V copies. The single K and V buffers stay, so shared memory is FA2's 128 KB. `ppg_free`
+  keeps only the data dependencies.
+- Static: 0 spills, 255 registers, 6 barriers. Per warp and block 256 HMMA as FA2; the compiler duplicates the PV code
+  for the two groups.
+- **Prediction (MODEL, registered before q78): `ppg` -5 to -15 % vs the FA2 copy (bound: shared memory 5,000 of
+  ~5,950 cycles per block = -16 %); `ppg_free` between FA2 and `ppg`.** Risk: only one warp per SM sub-partition
+  issues GEMM work at a time. q74's 64 x 64 x 4 kernel (one warp per sub-partition) suggests the per-warp GEMM keeps
+  the shared-memory pipe nearly busy.
+- Decision: >= 5 % and bit-identical, then integrate behind a flag, E2E-validate, then lazy rescale on top. < 3 %,
+  then analyse the turn waits. Not exact, then stop.

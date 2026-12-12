@@ -1,0 +1,96 @@
+{
+ "campaign_id": "hx-ksq-probe-20261212",
+ "target_gpu_sku": [
+  {
+   "sku": "NVIDIA A100-PCIE-40GB",
+   "request_files": [
+    "40-community.json",
+    "40-secure.json"
+   ],
+   "note": "evaluator card type"
+  },
+  {
+   "sku": "NVIDIA A100 80GB PCIe",
+   "request_files": [
+    "80-community.json",
+    "80-secure.json"
+   ],
+   "note": "proxy"
+  }
+ ],
+ "approved_budget": {
+  "pod_minutes": 9,
+  "usd_per_hour": 2.09,
+  "approved_by": "user",
+  "approved_at": "2026-12-12 <= $12 GPU; before q77: billing API $9.673 (my 11 billed pods, through 17:00 KST) + ~$0.18 unbilled (q76, q76b) = ~$9.85; q77 cap 9 min = $0.31"
+ },
+ "maximum_runtime": {
+  "cap_min": 8,
+  "deadman_min": 9
+ },
+ "images": {
+  "candidate": "v1.3.6-rc6-exact",
+  "fallback": null,
+  "arm": null
+ },
+ "runtime_configs": [],
+ "reference_ids": {},
+ "workload_ids": {
+  "seg16k": "7,616 x 16,384 non-causal",
+  "seg6k": "7,616 x 6,000 non-causal",
+  "chunk": "7,616 causal"
+ },
+ "queues": [
+  "scripts/runpod/q77_ksq_probe.sh"
+ ],
+ "experiment_order": [
+  {
+   "run": "ksq-probe",
+   "queue": "scripts/runpod/q77_ksq_probe.sh",
+   "what": "KSQ exact sweep (irregular shapes) + edge inputs; A/B pairs vs FA2 copy: ksq, ksq_lazyrs, ksq_noxchg, fa2_lazyrs, fa2_halfk",
+   "est_min": 4,
+   "decides": "KSQ kept (>= 3 % faster and bit-identical) or replaced (KS-QK + DS-PV / Design B)"
+  }
+ ],
+ "expected_measurements": [
+  "KSQ bit identity vs vLLM FA2 on 12 exact + 6 edge inputs",
+  "pair ratios ms / cycles vs FA2 copy",
+  "exchange cost (ksq_noxchg - ksq)"
+ ],
+ "stop_conditions": [
+  "queue exits",
+  "deadman 9 min",
+  "watcher cap 8 min"
+ ],
+ "fallback_conditions": [
+  "40GB not in stock -> 80GB PCIe (same SM80, different power limit: recorded)"
+ ],
+ "artifact_output_path": "results/a100pod/20261212-p4-attn-probe",
+ "watchdog_configuration": {
+  "watcher": "rest_attach.py",
+  "deadman": "pod_deadman.sh 9 min"
+ },
+ "notes": "q77: KSQ (key-split QK warp pairs, csrc/hx_attn/ksq_fwd.h); prediction -2..-5 % registered in prefill_ceiling_a100.md s16; ncu not attempted",
+ "derived": {
+  "git_commits": {
+   "head": "c3eb949e03b15d4260a7a89ae5ecfbeed556dd69",
+   "branch": "hx/prefill-1212",
+   "dirty": []
+  },
+  "image_ids": {
+   "candidate": {
+    "bundle": "v1.3.6-rc6-exact",
+    "image_id": "sha256:9cbc9b3db07200a6ad8863563cce0d36dc4954334d2555af6b2e6bbafcf4f111",
+    "revision": "3ffbd7c06faeb8fb5206ddd86bca40537d6dca43",
+    "manifest_sha256": "d50565c6f9dd05d664d01f104fea0f4ff4ca2aebf9b6015834ac687d5e2f53bc"
+   },
+   "fallback": null,
+   "arm": null
+  },
+  "config_sha256": {},
+  "reference_sha256": {},
+  "queue_sha256": {
+   "scripts/runpod/q77_ksq_probe.sh": "bdf5c8cecd2e0c8ee3f51a18e4275ef220a695bd9064678043fbd5745917f8be"
+  }
+ }
+}

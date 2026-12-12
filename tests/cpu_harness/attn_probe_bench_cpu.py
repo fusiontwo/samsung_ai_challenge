@@ -39,8 +39,8 @@ sys.argv = ["x", "--so", "fake", "--json", "/out/h.json", "--iters", "1", "--rou
 apb.main()
 # the q77 call (KSQ): exact sweep, variant filter, KSQ pairs
 sys.argv = ["x", "--so", "fake", "--json", "/out/k.json", "--iters", "1", "--rounds", "2", "--exact", "--edge",
-            "--variants", "fa2_lazyrs,fa2_halfk,ksq,ksq_lazyrs,ksq_noxchg",
-            "--pairs", "vllm,fa2_lazyrs,fa2_halfk,ksq,ksq_lazyrs,ksq_noxchg", "--pair-ms", "1", "--pair-rounds", "2"]
+            "--variants", "fa2_lazyrs,ksq,ppg,ppg_free",
+            "--pairs", "vllm,fa2_lazyrs,ksq,ppg,ppg_free", "--pair-ms", "1", "--pair-rounds", "2"]
 apb.main()
 import json; k = json.load(open("/out/k.json"))
 print("ksq run: exact rows", len(k["exact"]), "variants", list(k["shapes"][0]["variants"]), "pairs", list(k["shapes"][0]["pairs"]),

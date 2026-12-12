@@ -46,6 +46,7 @@ void probe_run(std::string kind, int64_t p, at::Tensor q, at::Tensor k, at::Tens
     bool ok = false;
     if (kind == "fa2") { ok = launch_fa2_a(p, causal, params, stream) || launch_fa2_b(p, causal, params, stream); }
     else if (kind == "hx") { ok = launch_hx(p, causal, params, stream); }
+    else if (kind.rfind("ppg", 0) == 0) { ok = p == 0 && launch_ppg(kind, causal, params, stream); }
     else if (kind.rfind("ksq", 0) == 0) { ok = p == 0 && launch_ksq(kind, causal, params, stream); }
     else { ok = launch_fa2_c(kind, p, causal, params, stream); }
     TORCH_CHECK(ok, "probe not built: ", kind, " bits ", p, causal ? " causal" : " non-causal");
