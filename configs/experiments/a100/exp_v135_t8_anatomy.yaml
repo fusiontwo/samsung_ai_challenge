@@ -1,0 +1,12 @@
+# Instrumentation only (2026-12-12, q68): golden v1.3.5 on T8 with the kernel-level step profiler, to split the decode
+# step (14.6 ms at 1 row vs a ~10.1 ms weight + KV read floor) and the prefill step into kernels, GPU idle and host
+# syncs at the real T8 contexts. Profiled steps are slower: an observation, never a QPS or gate number.
+extends: ../../production/submission.yaml
+name: exp-v135-t8-anatomy
+hermes:
+  dev_only: true
+  env:
+    HERMES_STEP_PROF: "70"
+    HERMES_STEP_PROF_EVERY: "60"
+    HERMES_STEP_PROF_SKIP: "30"
+    HERMES_STEP_PROF_CPU: "1"

@@ -86,29 +86,38 @@ def main():
         n = len(lens)
         q = q1.repeat_interleave(qt, 0).contiguous() if qt > 1 else q1
         kv_bytes = sum(lens) * HKV * 2 * (D + 4)
-        outs = {}
-        for conv in (0, 1):
-            out = torch.empty_like(q)
-            dec = P.PthDecode(max_seqs=n, device=q.device, tile=64, warps=4, stages=2, waves=8, max_qt=qt, conv=conv)
-            if qt > 1:
-                f = lambda: dec.mq(q, kc, vc, im._k_scale_cache, im._v_scale_cache, bt, sl, out, D ** -0.5, n, qt)  # noqa
-            else:
-                f = lambda: dec(q, kc, vc, im._k_scale_cache, im._v_scale_cache, bt, sl, out, D ** -0.5, n)  # noqa
-            ms, calls, mhz, w = timed(f, nv, a.min_s)
-            f()
-            torch.cuda.synchronize()
-            outs[conv] = out.clone()
-            r = {"lens": lens, "qt": qt, "conv": conv, "ms_per_layer": round(ms, 4), "ms_per_step_8_layers": round(8 * ms, 3),
-                 "kv_GBps": round(kv_bytes / (ms * 1e-3) / 1e9, 1), "calls": calls, "sm_mhz": mhz, "power_w": w}
-            rows.append(r)
-        eq = torch.equal(outs[0], outs[1])
-        rows[-1]["equal_to_conv0"] = eq
-        r0, r1 = rows[-2], rows[-1]
-        print(json.dumps({"lens": lens, "qt": qt, "conv0_ms": r0["ms_per_layer"], "conv1_ms": r1["ms_per_layer"],
-                          "speedup": round(r0["ms_per_layer"] / r1["ms_per_layer"], 3),
-                          "conv0_GBps": r0["kv_GBps"], "conv1_GBps": r1["kv_GBps"], "mhz": [r0["sm_mhz"], r1["sm_mhz"]],
-                          "equal": eq}), flush=True)
-        del im, kc, vc, bt, sl, q, q1, outs
+        # layout "rec": vLLM's int8_per_token_head record (520 B per token-head: K 256 | scale | V 256 | scale; K rows
+        # 8-B, V rows 4-B aligned). layout "soa": the same values copied into separate K, V, scale arrays (rows 256 B,
+        # 16-B aligned) = what a redesigned cache would hold; same bytes per token, so same pool capacity.
+        caches = {"rec": (kc, vc, im._k_scale_cache, im._v_scale_cache),
+                  "soa": (kc.contiguous(), vc.contiguous(), im._k_scale_cache.contiguous(), im._v_scale_cache.contiguous())}
+        outs, res = {}, {}
+        for lay in ("rec", "soa"):
+            K, V, KS, VS = caches[lay]
+            for conv in (0, 1):
+                out = torch.empty_like(q)
+                dec = P.PthDecode(max_seqs=n, device=q.device, tile=64, warps=4, stages=2, waves=8, max_qt=qt,
+                                  conv=conv, page_scalar=(lay == "soa"))
+                if qt > 1:
+                    f = lambda: dec.mq(q, K, V, KS, VS, bt, sl, out, D ** -0.5, n, qt)  # noqa
+                else:
+                    f = lambda: dec(q, K, V, KS, VS, bt, sl, out, D ** -0.5, n)  # noqa
+                ms, calls, mhz, w = timed(f, nv, a.min_s)
+                f()
+                torch.cuda.synchronize()
+                outs[(lay, conv)] = out.clone()
+                r = {"lens": lens, "qt": qt, "layout": lay, "conv": conv, "k_align": P.row_align(K),
+                     "v_align": P.row_align(V), "ms_per_layer": round(ms, 4), "ms_per_step_8_layers": round(8 * ms, 3),
+                     "kv_GBps": round(kv_bytes / (ms * 1e-3) / 1e9, 1), "calls": calls, "sm_mhz": mhz, "power_w": w,
+                     "equal_to_prod": torch.equal(out, outs[("rec", 0)])}
+                rows.append(r)
+                res[(lay, conv)] = r
+        p0 = res[("rec", 0)]["ms_per_layer"]
+        print(json.dumps({"lens": lens, "qt": qt, "prod_ms": p0,
+                          **{f"{l}{c}": [res[(l, c)]["ms_per_layer"], round(p0 / res[(l, c)]["ms_per_layer"], 3),
+                                         res[(l, c)]["kv_GBps"], res[(l, c)]["equal_to_prod"]]
+                             for (l, c) in res}}), flush=True)
+        del im, kc, vc, bt, sl, q, q1, outs, caches
         torch.cuda.empty_cache()
     Path(a.out).write_text(json.dumps({"gpu": torch.cuda.get_device_name(), "rows": rows}, indent=1))
 

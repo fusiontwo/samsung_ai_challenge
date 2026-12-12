@@ -105,6 +105,8 @@ try:
             bundles = ["v1.3.5-rc7", "v1.3.5-rc9"]
         if name.endswith("-prefill-micro"):
             bundles = ["v1.3.5-rc9"]
+        if name.endswith("-decode-anatomy"):
+            bundles = ["v1.3.5-rc9"]
         paths = [p for p in tracked+[f"artifacts/image_overlay/{b}" for b in bundles] if Path(p).exists()]
         blob = subprocess.check_output(["tar","--exclude=.git","--exclude=__pycache__","-czf","-",*paths])
         upload(blob)
@@ -120,6 +122,14 @@ try:
                            f"PYTORCH_TUNABLEOP_TUNING=1 PYTORCH_TUNABLEOP_FILENAME={mb}/tunableop_results%d.csv python3 "
                            f"benchmarks/micro/prefill_kernels_bench.py --part gemm --rows 7616 1088 --min-s 0.5 "
                            f"--out {mb}/prefill_kernels_tunableop.json > {mb}/prefill_kernels_tunableop.log 2>&1; ")
+        if name.endswith("-decode-anatomy"):
+            mb = f"{out}/micro"
+            early_micro = (f"mkdir -p {mb}; (python3 -m pip install -q pytest >/dev/null 2>&1; cd tests/correctness && "
+                           f"timeout 300 env PYTHONPATH=/root/hermes/src PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q "
+                           f"-p no:cacheprovider test_pth_decode_conv.py) > {mb}/conv_test.log 2>&1; "
+                           f"timeout 600 env PYTHONPATH=/root/hermes/src PYTHONDONTWRITEBYTECODE=1 python3 "
+                           f"benchmarks/micro/pth_decode_conv_bench.py --min-s 1.0 --out {mb}/pth_decode_conv.json "
+                           f"> {mb}/pth_decode_conv.log 2>&1; ")
         setup = (
           "set -o pipefail; cd /root/hermes; "
           "scripts/fetch_model.sh /root/models/Qwen3.5-9B > /root/fetch_model.log 2>&1 & model_pid=$!; "
