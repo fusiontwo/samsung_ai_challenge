@@ -27,6 +27,7 @@ N = int(os.environ.get("HERMES_STEP_PROF", "0") or 0)                 # total nu
 EVERY = int(os.environ.get("HERMES_STEP_PROF_EVERY", "25"))           # at least this many steps between two profiles
 SKIP = int(os.environ.get("HERMES_STEP_PROF_SKIP", "20"))             # first steps of the process (JIT, warmup)
 CPU = os.environ.get("HERMES_STEP_PROF_CPU", "0") == "1"              # also record CPU ops (host syncs; more overhead)
+STACK = os.environ.get("HERMES_STEP_PROF_STACK", "0") == "1"          # + Python stacks: source of syncs / generic kernels
 SMALL = 2048
 CLASSES = ("decode", "mixed-small", "mixed-large", "prefill-small", "prefill-large")
 
@@ -101,6 +102,57 @@ def summarize(kern, wall_us, top=12, gap_us=100.0) -> dict:
     }
 
 
+SYNC_OPS = ("aten::item", "aten::_local_scalar_dense", "cudaStreamSynchronize", "cudaDeviceSynchronize",
+            "cudaEventSynchronize", "aten::nonzero", "aten::to", "aten::copy_")
+GENERIC_KERNELS = ("elementwise_kernel", "index_elementwise", "vectorized_elementwise", "reduce_kernel", "CatArrayBatched",
+                   "Memcpy", "Memset", "fill_kernel", "copy_kernel")
+
+
+_PYFRAME = __import__("re").compile(r"\.py\(\d+\): ")
+_SKIP = ("torch/", "module.py(", "<built-in", "step_prof", "profiler", "contextlib", "threading.py", "_contextlib")
+
+
+def _frames(e, n=6):
+    """Python frames above a profiler CPU event (torch >= 2.x with_stack records them as parent events named
+    'file.py(def line): function'), innermost first, without torch-internal frames."""
+    out, p = [], getattr(e, "cpu_parent", None)
+    while p is not None and len(out) < n:
+        nm = p.name
+        if _PYFRAME.search(nm) and not any(x in nm for x in _SKIP):
+            out.append(nm[-90:])
+        p = p.cpu_parent
+    return out
+
+
+def stack_summary(prof, top=14) -> dict:
+    """Source attribution from a with_stack profile: (1) CPU ops that synchronize with the device, by stack, with
+    count and CPU time; (2) generic (non-library) GPU kernels by the stack of the CPU op that launched them, with GPU
+    time. Grouping is by the innermost 6 Python frames (function granularity: the profiler names a frame by its def line)."""
+    syncs, kern = {}, {}
+    for e in prof.events():
+        if e.device_type == __import__("torch").autograd.DeviceType.CUDA:
+            continue
+        if e.name not in SYNC_OPS and not (getattr(e, "kernels", None)):
+            continue
+        st = tuple(_frames(e))
+        if e.name in SYNC_OPS and st:
+            k = (e.name,) + st
+            c = syncs.setdefault(k, [0, 0.0])
+            c[0] += 1
+            c[1] += e.time_range.elapsed_us() / 1e3
+        for kv in getattr(e, "kernels", []) or []:
+            if any(g in kv.name for g in GENERIC_KERNELS) and st:
+                k = (e.name, kv.name[:60]) + st
+                c = kern.setdefault(k, [0, 0.0])
+                c[0] += 1
+                c[1] += kv.duration / 1e3
+    rs = sorted(syncs.items(), key=lambda x: -x[1][1])[:top]
+    rk = sorted(kern.items(), key=lambda x: -x[1][1])[:top]
+    return {"syncs": [{"op": k[0], "n": v[0], "cpu_ms": round(v[1], 3), "stack": list(k[1:])} for k, v in rs],
+            "generic_kernels": [{"op": k[0], "kernel": k[1], "n": v[0], "gpu_ms": round(v[1], 3), "stack": list(k[2:])}
+                                for k, v in rk]}
+
+
 def install(log=print) -> None:
     if N <= 0:
         return
@@ -113,7 +165,7 @@ def install(log=print) -> None:
     orig_exec, orig_sample = GPUModelRunner.execute_model, GPUModelRunner.sample_tokens
     st = {"k": 0, "last": -10 ** 9, "done": collections.Counter(), "cur": None, "total": 0}
     per_class = max(2, N // len(CLASSES))
-    acts = [ProfilerActivity.CUDA] + ([ProfilerActivity.CPU] if CPU else [])
+    acts = [ProfilerActivity.CUDA] + ([ProfilerActivity.CPU] if CPU or STACK else [])
 
     def finish():
         cur, st["cur"] = st["cur"], None
@@ -131,6 +183,11 @@ def install(log=print) -> None:
             if CPU:
                 r["host_syncs"] = sum(1 for e in ev if e.name in ("cudaStreamSynchronize", "cudaDeviceSynchronize",
                                                                     "aten::item", "aten::_local_scalar_dense"))
+                # the line above counts one .item() up to three times (item, _local_scalar_dense, the stream sync)
+                r["stream_syncs"] = sum(1 for e in ev if e.name in ("cudaStreamSynchronize", "cudaDeviceSynchronize",
+                                                                      "cudaEventSynchronize"))
+            if STACK:
+                r["stacks"] = stack_summary(prof)
             log("stepprof " + json.dumps(r))
         except Exception as e:  # noqa: BLE001
             log("stepprof error (ignored): %s: %s" % (type(e).__name__, e))
@@ -146,7 +203,7 @@ def install(log=print) -> None:
                 cls, meta = classify(toks)
                 if st["done"][cls] < per_class:
                     torch.cuda.synchronize()
-                    prof = profile(activities=acts)
+                    prof = profile(activities=acts, with_stack=STACK, record_shapes=False)
                     prof.__enter__()
                     st["done"][cls] += 1
                     st["total"] += 1
@@ -166,5 +223,5 @@ def install(log=print) -> None:
     GPUModelRunner.execute_model = execute_model
     GPUModelRunner.sample_tokens = sample_tokens
     GPUModelRunner._hermes_step_prof = True
-    log("stepprof: installed (N=%d, every %d steps, %d per class, cpu ops %s): OBSERVATION RUN, not a gate number"
-        % (N, EVERY, per_class, CPU))
+    log("stepprof: installed (N=%d, every %d steps, %d per class, cpu ops %s, stacks %s): OBSERVATION RUN, not a gate "
+        "number" % (N, EVERY, per_class, CPU, STACK))
