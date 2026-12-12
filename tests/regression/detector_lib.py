@@ -33,6 +33,7 @@ ACTIVATION = {
     "HERMES_EMB_SO": "plugin: EMB-SO stream-ordered embedding gather active (8 pool threads)",
     "HERMES_GDN_BV8": "plugin: GDN-BV8 installed (SM80 + FP32 state: packed GDN decode BV 32 -> 8; 2 references rebound)",
     "HERMES_GDN_TRIL_ILP": "gdn_tril: solve_tril BT=64 -> interleaved forward substitution (bit-identical per launch config; solve_tril, chunk, kda)",
+    "HERMES_PTH_DEC_PAGE_SCALAR": "pth_seg: split-KV decode kernel on (tile 64, warps 4, stages 2, waves 8, max seqs 16, max splits 256, page scalar True, early V False)",
     "HERMES_HX_ATTN": "hx_attn: HX-PV2 hd256 prefill attention on (sm_80 128 x 64 tile, PV warps 4 x 2; bit-identical to vLLM FA2 on 5 self-check shapes)",
     "HERMES_FE_TOK": "fe_tok: installed (min 65536 chars, 8 pieces)",
     "HERMES_API_FLUSH": "api_flush: installed (yields=3, AsyncMPClient.get_output_async)",
