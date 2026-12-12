@@ -10,6 +10,7 @@ Features
     `--enable-prompt-embeds --language-model-only` so the runner computes embeddings outside the CUDA graph.
     Cost: one D2H copy of the step's token ids (a stream sync) per step.
 - HERMES_GDN_BV8=1          vLLM PR #68576 backport: SM80 + FP32 GDN state -> packed decode value tile 8 (bit-identical).
+- HERMES_GDN_LIFETIME=1     research: release GDN prefill intermediates early (C1/C2/C4); exact, lowers the transient peak.
 - HERMES_EMB_SO=1           (with HERMES_EMBED_ON_CPU=copy) EMB-SO: the same gather made stream-ordered (async D2H ids
     -> host function copying the rows, src/hermes/csrc/emb_gather.cpp -> async H2D): no CPU wait per step. Exact.
 - HERMES_EMBED_ON_CPU=uva   Same table, but the GPU reads the rows in place through a UVA view of pinned memory
@@ -80,6 +81,9 @@ def register() -> None:
     if os.environ.get("HERMES_GDN_BV8", "0") == "1":
         from hermes.engine import gdn_bv8
         gdn_bv8.install(log=_log)
+    if os.environ.get("HERMES_GDN_LIFETIME", "0") == "1":
+        from hermes.engine import gdn_lifetime
+        gdn_lifetime.install(log=_log)
     if os.environ.get("HERMES_FE_TOK", "0") == "1":
         # FE-TOK: exact parallel tokenization of long prompts in the API server (src/hermes/engine/fe_tok.py)
         try:
