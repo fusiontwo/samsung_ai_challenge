@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -110,6 +111,13 @@ def problems(man: dict, root: Path = ROOT, first_queue: str | None = None, cap: 
             bad.append(f"{k} changed since the manifest was written")
     if first_queue is not None and (not man["queues"] or Path(first_queue).name != Path(man["queues"][0]).name):
         bad.append(f"session starts with {first_queue}, manifest with {man['queues'][0] if man['queues'] else None}")
+    for q in man["queues"]:   # 12-12 q72 / q75: a traced release run fails the artifact check and stops the queue
+        qp = root / q
+        if qp.exists():
+            for n, line in enumerate(qp.read_text().splitlines(), 1):
+                code = line.split("#", 1)[0]
+                if re.search(r"\b(cand|irun)\s+release-\S*\b.*--trace\b", code):
+                    bad.append(f"{q}:{n}: release run with --trace (diagnostic, never the release artifact)")
     if cap is not None and cap != r["cap_min"]:
         bad.append(f"launcher cap {cap} min != manifest {r['cap_min']} min")
     if deadman is not None and deadman != r["deadman_min"]:

@@ -92,7 +92,7 @@ pod_within 54 release-burst-shuffled && cand release-burst-shuffled release-ref 
   "stress:--scenario t2-burst --order shuffle --seed 4242" 480 --warm
 NR="stress:--scenario t8-overload"
 if pod_within 62 release-no-reuse; then
-  cand release-no-reuse release-no-reuse-ref "$NR" 780 --warm --trace
+  cand release-no-reuse release-no-reuse-ref "$NR" 780 --warm   # never --trace in a release run (q72 / q75 error, 12-12)
   pod_within 72 release-no-reuse-ref && reference release-no-reuse-ref "$NR --arrival closed --concurrency 1" \
     && ok_in_ledger release-no-reuse && gate release-no-reuse release-no-reuse-ref
 fi
