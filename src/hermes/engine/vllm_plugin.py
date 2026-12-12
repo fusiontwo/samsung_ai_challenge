@@ -84,6 +84,9 @@ def register() -> None:
     if os.environ.get("HERMES_GDN_LIFETIME", "0") == "1":
         from hermes.engine import gdn_lifetime
         gdn_lifetime.install(log=_log)
+    if os.environ.get("HERMES_SIZING_SNAPSHOT"):
+        from hermes.engine import gdn_lifetime as _gls
+        _gls.install_sizing_snapshot(os.environ["HERMES_SIZING_SNAPSHOT"], log=_log)
     if os.environ.get("HERMES_GDN_LIFETIME_M2", "0") == "1":
         from hermes.engine import gdn_lifetime as _gl
         _gl.install_m2(log=_log)

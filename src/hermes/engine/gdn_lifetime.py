@@ -193,3 +193,41 @@ def install(log=print, c7: bool | None = None) -> bool:
     except Exception as e:                            # the stock path stays; the feature check reports it inactive
         log(f"gdn_lifetime: DISABLED ({type(e).__name__}: {e})")
         return False
+
+
+SIZING_MOD = "vllm.v1.worker.gpu.warmup"
+
+
+def install_sizing_snapshot(path: str, log=print) -> bool:
+    """Diagnostic (flag HERMES_SIZING_SNAPSHOT=<file>, dev only, never in a release config): record the CUDA caching
+    allocator history during vLLM's KV sizing warm-up steps (`_measure_sizing_step`, whose reserved growth sizes the
+    KV pool) and dump one snapshot (torch.cuda.memory._dump_snapshot) per sizing step, so the reserved high-water mark
+    (fragmentation included) can be attributed to allocations and stacks offline. Changes no tensor."""
+    try:
+        import contextlib
+        import torch
+        mod = importlib.import_module(SIZING_MOD)
+        old = mod._measure_sizing_step
+        count = {"n": 0}
+
+        @contextlib.contextmanager
+        def recorded(model_runner):
+            torch.cuda.memory._record_memory_history(max_entries=400000)
+            try:
+                with old(model_runner):
+                    yield
+            finally:
+                count["n"] += 1
+                out = f"{path}.{count['n']}.pickle"
+                try:
+                    torch.cuda.memory._dump_snapshot(out)
+                    log(f"gdn_lifetime: sizing snapshot {out}")
+                finally:
+                    torch.cuda.memory._record_memory_history(enabled=None)
+
+        mod._measure_sizing_step = recorded
+        log(f"gdn_lifetime: sizing-step allocator snapshots -> {path}.N.pickle (diagnostic)")
+        return True
+    except Exception as e:
+        log(f"gdn_lifetime: sizing snapshot DISABLED ({type(e).__name__}: {e})")
+        return False
