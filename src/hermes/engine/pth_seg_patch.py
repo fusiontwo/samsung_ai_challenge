@@ -41,6 +41,8 @@ DEC_MAX_SPLITS = int(os.environ.get("HERMES_PTH_DEC_MAX_SPLITS", "256"))
 DEC_PAGE_SCALAR = os.environ.get("HERMES_PTH_DEC_PAGE_SCALAR", "0") == "1"   # one block-table read per KV tile
 DEC_EARLY_V = os.environ.get("HERMES_PTH_DEC_EARLY_V", "0") == "1"           # K and V tile loads issued together
 DEC_SHARED = os.environ.get("HERMES_PTH_DEC_SHARED", "0") == "1"
+# 1 = int8 -> bf16 by byte permutes + packed FMA instead of the SM80 I2F unit (bit-identical; pth_decode CONV)
+DEC_CONV = int(os.environ.get("HERMES_PTH_DEC_CONV", "0") or 0)
 # Speculative decode rows (1 + k query tokens, native MTP / prompt lookup) on the split-KV decode kernel: each query
 # token becomes a pseudo-row of the same request (same block table, context length = the row's DEVICE-side length
 # minus the tokens behind it), so the kernel sees plain one-token rows. Device lengths only: graph-safe, and exact
@@ -153,11 +155,13 @@ def install(log=print) -> None:
             shared["dec"] = PthDecode(DEC_MAX_SEQS, HQ, HKV, HEAD, device=dev, tile=DEC_TILE, warps=DEC_WARPS,
                                       stages=DEC_STAGES, waves=DEC_WAVES, max_splits=DEC_MAX_SPLITS,
                                       page_scalar=DEC_PAGE_SCALAR, early_v=DEC_EARLY_V, max_qt=mq,
-                                      share_prefix=DEC_SHARED)
+                                      share_prefix=DEC_SHARED, conv=DEC_CONV)
             shared["spec_mq"] = mq > 1
             log("pth_seg: split-KV decode kernel on (tile %d, warps %d, stages %d, waves %d, max seqs %d, max splits "
                 "%d, page scalar %s, early V %s)" % (DEC_TILE, DEC_WARPS, DEC_STAGES, DEC_WAVES, DEC_MAX_SEQS,
                                                      DEC_MAX_SPLITS, DEC_PAGE_SCALAR, DEC_EARLY_V))
+            if DEC_CONV == 1:
+                log("pth_seg: decode int8->bf16 by byte permute + packed FMA (CONV 1, bit-identical)")
             if DEC_SHARED:
                 log("pth_seg: physical prefix tile sharing enabled for small decode batches")
             dq = 1 + shared.get("spec_k", 0)

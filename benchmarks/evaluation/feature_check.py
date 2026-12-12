@@ -63,6 +63,9 @@ FEATURES = {
                          []),
     "HERMES_PTH_DEC_SHARED": (ON, r"pth_seg: physical prefix tile sharing enabled", [],
                               [r"pth_seg: split-KV decode DISABLED"]),
+    # exact int8 -> bf16 conversion in the split-KV decode kernels (pth_decode CONV=1)
+    "HERMES_PTH_DEC_CONV": (lambda v: str(v) == "1", r"pth_seg: decode int8->bf16 by byte permute \+ packed FMA", [],
+                            [r"pth_seg: split-KV decode DISABLED"]),
     "HERMES_FINAL_LAYER_ROWS": (ON, r"final_layer_rows: installed", [r"pth LL-DCE NOT installed"], []),
     "HERMES_LLDCE": (ON, r"lldce: installed", [r"lldce: DISABLED"], []),
     "HERMES_SEG_FA2": (ON, r"seg_fa2: FlashInfer prefill wrapper replaced", [],

@@ -19,6 +19,37 @@ import triton.language as tl
 from hermes.kernels.fp8util import as_bits, e4m3_to_f32
 
 
+# CONV=1 (flag HERMES_PTH_DEC_CONV=1): int8 -> bf16 without the SM80 integer-to-float unit. `kx.to(tl.bfloat16)`
+# compiles to I2F (+ F2F) per element, which on SM80 issues at 16 results / clock / SM: a decode row at 125K cached
+# tokens converts 125K x 4 KV heads x 512 values x 8 layers = 2.05e9 elements, ~1.3 ms at 1.2 GHz -- as long as
+# reading the 2.08 GB of KV itself (1.17 ms at 1.78 TB/s), and the two do not overlap fully (decode step model of
+# 2026-12-09: 1.74-2.22 ms per 100K cached tokens against a 0.93 ms read floor). Here 4 packed int8 become 4 bf16
+# with byte permutes and one packed FMA per pair: for b = x & 0x7F, bf16 bits 0x4300 | b = 128 + b exactly; the sign
+# byte selects the offset 0xC300 (-128) or 0xC380 (-256); fma.rn.bf16x2 (SM80) adds it. Every result is an integer in
+# [-128, 127] (exact in bf16, the FMA does not round), identical bit for bit to `kx.to(tl.bfloat16)`, so the rest of
+# the kernel -- and the attention output -- is unchanged (tests/correctness/test_pth_decode_conv.py).
+@triton.jit
+def _i8_to_bf16_exact(x):
+    return tl.inline_asm_elementwise(
+        asm="""
+        {
+        .reg .b32 t, s, o0, o1, one, h43, hc3;
+        and.b32 t, $2, 0x7F7F7F7F;
+        and.b32 s, $2, 0x80808080;
+        mov.b32 one, 0x3F803F80;
+        mov.b32 h43, 0x43434343;
+        mov.b32 hc3, 0xC3C3C3C3;
+        prmt.b32 $0, t, h43, 0x5140;
+        prmt.b32 $1, t, h43, 0x5342;
+        prmt.b32 o0, s, hc3, 0x5140;
+        prmt.b32 o1, s, hc3, 0x5342;
+        fma.rn.bf16x2 $0, $0, one, o0;
+        fma.rn.bf16x2 $1, $1, one, o1;
+        }
+        """,
+        constraints="=r,=r,r", args=[x], dtype=tl.bfloat16, is_pure=True, pack=4)
+
+
 @triton.jit
 def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, po_ptr, pm_ptr, pl_ptr, sm_scale,
                       s_q_t, s_q_h,
@@ -29,7 +60,7 @@ def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, p
                       SPLITS: tl.constexpr, TILE: tl.constexpr, FP8_BITS: tl.constexpr,
                       K_ALIGN: tl.constexpr, V_ALIGN: tl.constexpr,
                       PAGE_SCALAR: tl.constexpr = False, EARLY_V: tl.constexpr = False,
-                      SHARED_ROWS: tl.constexpr = 0, CHECK_PAGES: tl.constexpr = 16):
+                      SHARED_ROWS: tl.constexpr = 0, CHECK_PAGES: tl.constexpr = 16, CONV: tl.constexpr = 0):
     seq = tl.program_id(0)
     kvh = tl.program_id(1)
     sp = tl.program_id(2)
@@ -111,6 +142,8 @@ def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, p
             vx = tl.load(vp, mask=tm[:, None], other=0)              # both tiles in flight before any math
         if FP8_BITS:
             kb = e4m3_to_f32(kx).to(tl.bfloat16)
+        elif CONV == 1:
+            kb = _i8_to_bf16_exact(kx)
         else:
             kb = kx.to(tl.bfloat16)
         s = tl.dot(q, tl.trans(kb)) * ksc[None, :]                     # [GP, TILE] fp32
@@ -123,6 +156,8 @@ def _pth_decode_split(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr, p
             vx = tl.load(vp, mask=tm[:, None], other=0)
         if FP8_BITS:
             vb = e4m3_to_f32(vx).to(tl.bfloat16)
+        elif CONV == 1:
+            vb = _i8_to_bf16_exact(vx)
         else:
             vb = vx.to(tl.bfloat16)
         acc = acc * alpha[:, None] + tl.dot((p * vsc[None, :]).to(tl.bfloat16), vb)
@@ -143,7 +178,8 @@ def _pth_decode_split_mq(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr
                          PAGE: tl.constexpr, G: tl.constexpr, GP: tl.constexpr, D: tl.constexpr,
                          SPLITS: tl.constexpr, TILE: tl.constexpr, FP8_BITS: tl.constexpr,
                          K_ALIGN: tl.constexpr, V_ALIGN: tl.constexpr, QT: tl.constexpr,
-                         PAGE_SCALAR: tl.constexpr = False, EARLY_V: tl.constexpr = False):
+                         PAGE_SCALAR: tl.constexpr = False, EARLY_V: tl.constexpr = False,
+                         CONV: tl.constexpr = 0):
     """Rows of QT query tokens (speculative decoding: the last sampled token + QT-1 draft tokens of one request).
 
     The single-token kernel above multiplies a [GP=16, D] query block of which only G=4 rows are used. Here the same
@@ -199,6 +235,8 @@ def _pth_decode_split_mq(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr
             vx = tl.load(vp, mask=tm[:, None], other=0)
         if FP8_BITS:
             kb = e4m3_to_f32(kx).to(tl.bfloat16)
+        elif CONV == 1:
+            kb = _i8_to_bf16_exact(kx)
         else:
             kb = kx.to(tl.bfloat16)
         s = tl.dot(q, tl.trans(kb)) * ksc[None, :]                     # [GP, TILE] fp32
@@ -214,6 +252,8 @@ def _pth_decode_split_mq(q_ptr, k_ptr, v_ptr, ks_ptr, vs_ptr, bt_ptr, seqlen_ptr
             vx = tl.load(vp, mask=tm[:, None], other=0)
         if FP8_BITS:
             vb = e4m3_to_f32(vx).to(tl.bfloat16)
+        elif CONV == 1:
+            vb = _i8_to_bf16_exact(vx)
         else:
             vb = vx.to(tl.bfloat16)
         acc = acc * alpha[:, None] + tl.dot((p * vsc[None, :]).to(tl.bfloat16), vb)
@@ -261,10 +301,11 @@ class PthDecode:
     def __init__(self, max_seqs: int, hq: int = 16, hkv: int = 4, d: int = 256, max_splits: int = 256,
                  device="cuda", tile: int = 64, warps: int = 2, stages: int = 1, waves: int = 8,
                  page_scalar: bool = False, early_v: bool = False, max_qt: int = 1,
-                 share_prefix: bool = False):
+                 share_prefix: bool = False, conv: int = 0):
         self.HQ, self.HKV, self.D, self.max_splits, self.waves = hq, hkv, d, max_splits, waves
         self.page_scalar, self.early_v = page_scalar, early_v
         self.share_prefix = share_prefix
+        self.conv = int(conv)
         self.tile, self.warps, self.stages = tile, warps, stages
         try:
             self.sms = torch.cuda.get_device_properties(device).multi_processor_count
@@ -308,6 +349,7 @@ class PthDecode:
             K_ALIGN=row_align(kb), V_ALIGN=row_align(vb),
             PAGE_SCALAR=bool(self.page_scalar and PAGE % self.tile == 0), EARLY_V=bool(self.early_v),
             SHARED_ROWS=nseq if self.share_prefix and 1 < nseq <= 16 // G else 0,
+            CONV=self.conv if not bits else 0,
             num_warps=self.warps, num_stages=self.stages)
         _pth_decode_merge[(nseq, HQ)](self.po, self.pm, self.pl, out, out.stride(0), out.stride(1),
                                       HQ=HQ, D=D, SPLITS=S, num_warps=4)
@@ -333,6 +375,7 @@ class PthDecode:
             PAGE=PAGE, G=G, GP=16, D=D, SPLITS=S, TILE=self.tile, FP8_BITS=bits,
             K_ALIGN=row_align(kb), V_ALIGN=row_align(vb), QT=qt,
             PAGE_SCALAR=bool(self.page_scalar and PAGE % self.tile == 0), EARLY_V=bool(self.early_v),
+            CONV=self.conv if not bits else 0,
             num_warps=self.warps, num_stages=self.stages)
         _pth_decode_merge[(nseq * qt, HQ)](self.po, self.pm, self.pl, out, out.stride(0), out.stride(1),
                                            HQ=HQ, D=D, SPLITS=S, num_warps=4)
