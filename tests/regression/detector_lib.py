@@ -32,6 +32,7 @@ ACTIVATION = {
     "HERMES_EMBED_ON_CPU": "plugin: embed_on_cpu=copy patch installed on vllm.model_executor.models.qwen3_5.Qwen3_5Model",
     "HERMES_EMB_SO": "plugin: EMB-SO stream-ordered embedding gather active (8 pool threads)",
     "HERMES_GDN_BV8": "plugin: GDN-BV8 installed (SM80 + FP32 state: packed GDN decode BV 32 -> 8; 2 references rebound)",
+    "HERMES_GDN_TRIL_ILP": "gdn_tril: solve_tril BT=64 -> interleaved forward substitution (bit-identical per launch config; solve_tril, chunk, kda)",
     "HERMES_FE_TOK": "fe_tok: installed (min 65536 chars, 8 pieces)",
     "HERMES_API_FLUSH": "api_flush: installed (yields=3, AsyncMPClient.get_output_async)",
     "HERMES_PREFIX_DEFER": "plugin: prefix_defer installed (min_blocks=4, max_hold=60s)",
