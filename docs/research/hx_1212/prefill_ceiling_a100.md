@@ -259,3 +259,29 @@ hd256 122.7 (16 calls), act_and_mul 10.8, GDN chunk_h 10.2, solve_tril 9.3, fuse
 causal_conv1d 5.7, pth_seg merge 5.1 (32 calls), index_elementwise 5.0, elementwise 4.4, recompute_w_u 4.3, post-conv
 4.0. GEMM at M = 7,616 runs at ~225 TF/s over ~6.9 B linear parameters: ~88 % of the bf16 peak at the power-capped
 1,155 MHz (255 TF/s); GEMM time falls only with less energy per FLOP, not with a better schedule.
+
+## 9. Bubble table (golden T8, A100 80GB PCIe 300 W, q67 trace + q68 profile; engine span 411.3 s)
+
+Wall-clock accounting (classes are disjoint, sum = engine span); kernel sums are per step and never added to it.
+
+| Component | Current cost | Mandatory | Removable (exact) | Critical-path gain | Evidence |
+|---|---:|---|---:|---:|---|
+| Scenario's first arrival (before first send) | 26.5 s | yes (workload) | 0 | 0 | client timestamps; not removable by rule |
+| Prefill GEMM (inside chunks) | ~169 s | yes: ~88 % of the clock-limited bf16 peak | ~0 | 0 | 2,756,743 prompt tokens x 61.4 us (q68: 467 ms / 7,616 tokens); 225 TF/s at 1,155 MHz |
+| Prefill attention FA2 + seg merge + dequant | ~131 s | mostly: ~2.4e16 causal FLOPs at ~175 TF/s = 69 % of the clock-limited peak | <= 2 s exact (merge passes); <= 18 s with a new SM80 hd256 kernel | <= 2 / <= 18 s | remainder of the 336.3 s prefill-carrying time after GEMM, the other kernels and idle |
+| GDN chunk chain (incl. conv1d, post-conv) | ~15 s | mostly | ~1 s (solve_tril ILP, built) | ~0.9 s | q68 9.3 ms solve_tril / chunk; dev 1.37x |
+| Memory-bound prefill (act_and_mul, norms, elementwise, index) | ~11 s | partly | ~3-4 s with GEMM-epilogue / conv fusion (not built; not bit-identical) | 3-4 s | q68 |
+| In-chunk GPU idle (launch gaps, syncs, H2D) | 3-6 s | partly (eager launches) | ~1 s | ~1 s | q68 gaps: 16 > 100 us = 4 ms / chunk |
+| Decode rows riding chunks (219 chunks) | ~0 | - | 0 | 0 | riding -5 ms (CI -20..+10) |
+| Decode-only, KV-paced | 45.8 s | yes at this pool size (2 long requests fit) | 0 without more KV | 0 | critical_path blocked_reason |
+| Decode-only, policy / banking | 19.8 s | yes: required tokens at the TPOT pace | <= 1-3 s by slower pacing (arm `dec-k45-t8`) | <= 1-3 s | section 8.3 |
+| Decode-only, nothing waiting | 9.2 s | yes (tail) | 0 | 0 | |
+| Decode step itself (all decode-only steps) | 14.5 ms (1 row) | GEMV 10.3 ms at 1.58 TB/s | attention 2.7 -> ~2.2 ms (CONV + page scalar, bit-identical) | ~2.3 s | q68 profile, q70 sweep |
+| Engine idle | 0.3 s | - | 0 | 0 | 5 steps |
+
+Why 0.3 s versus 8-15 ms: the 0.3 s is time with no step at all; the 8-15 ms are gaps between kernels inside a step.
+
+Waterfall (MODEL until measured; exact items first): golden 411.3 s -> decode attention -2.3 -> GDN-TRIL -0.9 -> host
+syncs -1 -> merge passes -1..-2 -> pacing -1..-3 -> memory-bound fusion -3..-4 -> co-run overlap -2.5..-5.4 (needs a
+second stream in the engine). Exact and built today: ~3.2 s (0.8 %). All items: ~12-19 s (3-5 %): T8 0.0502 ->
+0.052-0.053. Section 6's ceiling (0.0536 with existing kernels) stands.
