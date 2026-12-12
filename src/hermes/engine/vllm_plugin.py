@@ -84,6 +84,9 @@ def register() -> None:
     if os.environ.get("HERMES_GDN_LIFETIME", "0") == "1":
         from hermes.engine import gdn_lifetime
         gdn_lifetime.install(log=_log)
+    if os.environ.get("HERMES_GDN_LIFETIME_M2", "0") == "1":
+        from hermes.engine import gdn_lifetime as _gl
+        _gl.install_m2(log=_log)
     if os.environ.get("HERMES_FE_TOK", "0") == "1":
         # FE-TOK: exact parallel tokenization of long prompts in the API server (src/hermes/engine/fe_tok.py)
         try:

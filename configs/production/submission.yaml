@@ -57,7 +57,7 @@
 # Functional evidence only (dev GPU RTX 5080, CUDA-graph mode, image without a source mount): EXP-070 / 071 / 072.
 # v1.3.0's A100 measurements (W03 0.2499 / 0.2529 / 0.2482 QPS, official sample 0.1082) are NOT measurements of
 # this config: its TPOT pacing is tighter (MODEL: about -4% QPS on the W03 burst).
-name: v1.3.6-rc10-chunk
+name: v1.3.7-rc12-gl
 vllm_args:
   dtype: bfloat16                 # weights stay BF16 (rule)
   language_model_only: true
@@ -132,6 +132,7 @@ hermes:
     HERMES_INITIAL_CHUNK: "1"       # rc10 OPEN-CHUNK: opening SSE chunk = first 7-8 generated tokens (Q&A 12-12)
     HERMES_INITIAL_CHUNK_TOKENS: "7"
     HERMES_SEG_TRANSIENT: "1"       # rc11-workspace: SEG-FA2 prefill scratch per attention call, not resident (exact)
+    HERMES_GDN_LIFETIME: "1"        # rc12: GDN prefill intermediates released after their last reader (exact)
     HERMES_API_FLUSH: "1"           # rc9: queued tokens leave before another request's first detokenizer step (API process)
     HERMES_FE_TOK: "1"              # bundle
     HERMES_EMB_SO: "1"

@@ -28,6 +28,10 @@ import textwrap
 GDN_MOD = "vllm.model_executor.layers.mamba.gdn.qwen_gdn_linear_attn"
 GDN_CLS = "QwenGatedDeltaNetAttention"
 FLA_MOD = "vllm.third_party.flash_linear_attention.ops.chunk"
+MLP_MOD = "vllm.model_executor.models.qwen2_moe"
+MLP_CLS = "Qwen2MoeMLP"
+M2_ANCHOR = "    out = maybe_fused_act_quant(self.act_fn, gate_up, self.down_proj)\n"
+M2_INSERT = M2_ANCHOR + "    del gate_up  # HERMES GDN-LIFETIME M2: dead before down_proj\n"
 FLA_FN = "chunk_gated_delta_rule_fwd"
 
 C1_ANCHOR = "            metadata=attn_metadata,\n        ).transpose(0, 1)\n"
@@ -64,6 +68,31 @@ def fla_source(src: str) -> str:
         (C4_H, "    if SUPPRESS_LEVEL < 3:\n        A = None  # HERMES GDN-LIFETIME C4\n" + C4_H),
         (C4_O, "    if SUPPRESS_LEVEL < 3:\n        w = u = None  # HERMES GDN-LIFETIME C4\n" + C4_O),
     ])
+
+
+def mlp_source(src: str) -> str:
+    return _rewrite(src, [(M2_ANCHOR, M2_INSERT)])
+
+
+def install_m2(log=print) -> bool:
+    """M2 (flag HERMES_GDN_LIFETIME_M2=1): Qwen2MoeMLP.forward (Qwen3.5's dense MLP) keeps gate_up (2 x 12288 per
+    token, 384 MiB at 8192 tokens) bound while down_proj runs; it is dead once SiLU-mul has read it. Counts at the step
+    peak only once the GDN peak is below the MLP's (MODEL: after package A + C7)."""
+    try:
+        mod = importlib.import_module(MLP_MOD)
+        cls = getattr(mod, MLP_CLS)
+        old = cls.__dict__["forward"]
+        ns = dict(mod.__dict__)
+        exec(compile(mlp_source(inspect.getsource(old)), mod.__file__, "exec"), ns)
+        new = ns["forward"]
+        new._hermes_gdn_lifetime = True
+        new.__qualname__ = old.__qualname__
+        cls.forward = new
+        log("gdn_lifetime: M2 MLP gate_up released before down_proj")
+        return True
+    except Exception as e:
+        log(f"gdn_lifetime: M2 DISABLED ({type(e).__name__}: {e})")
+        return False
 
 
 def install(log=print) -> bool:

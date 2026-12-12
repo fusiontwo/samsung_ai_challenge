@@ -46,6 +46,7 @@ FEATURES = {
     # rc11-workspace: SEG-FA2 prefill scratch allocated per attention call (not resident); needs HERMES_PTH_SEG
     "HERMES_SEG_TRANSIENT": (ON, r"pth_seg: transient SEG-FA2 scratch", [], []),
     "HERMES_GDN_LIFETIME": (ON, r"gdn_lifetime: GDN prefill intermediates released early", [], []),
+    "HERMES_GDN_LIFETIME_M2": (ON, r"gdn_lifetime: M2 MLP gate_up released", [], []),
     "HERMES_PTH_DEC": (ON, r"pth_seg: split-KV decode kernel on", [],
                        [r"pth_seg: split-KV decode DISABLED"]),
     # speculative rows (1 + k query tokens) on the split-KV decode kernel as pseudo-rows; needs a speculator and
