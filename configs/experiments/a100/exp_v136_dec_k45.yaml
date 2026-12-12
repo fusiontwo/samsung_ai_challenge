@@ -1,0 +1,9 @@
+# Pacing arm (2026-12-12, q70, P3): exp_v136_dec + TPOT pacing floor kappa 4.5 (production 3.0; ceiling 6.0 kept).
+# Question: does slower decode pacing let more tokens ride prefill chunks (fewer banking decode-only steps) without
+# lengthening the KV-paced phase or breaking TTFT / TPOT? On W03 (12-09) uniform kappa 6/4 was worse: T8 measurement only.
+extends: exp_v136_dec.yaml
+name: exp-v136-dec-k45
+hermes:
+  dev_only: true
+  env:
+    HERMES_SLO_KAPPA: "4.5"

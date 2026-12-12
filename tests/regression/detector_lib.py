@@ -44,6 +44,7 @@ ACTIVATION = {
     "HERMES_PTH_DEC_SPEC": "pth_seg: speculative rows on the split-KV decode kernel (k=1: ragged, up to 64 requests per "
                            "step)",
     "HERMES_PTH_DEC_CONV": "pth_seg: decode int8->bf16 by byte permute + packed FMA (CONV 1, bit-identical)",
+    "HERMES_PTH_DEC_MERGE_DB": "pth_seg: split-KV merge tiled over the head dimension (DB 64; fp32 summation order differs)",
     "HERMES_KERNEL_WARM": "kernel_warm: done in 38.4 s (12 norm variants, segmented vs stock attention rel_l2 1.10e-03)",
     "HERMES_PTH_LLDCE": "lldce: installed (enabled=True)",
 }

@@ -66,6 +66,8 @@ FEATURES = {
     # exact int8 -> bf16 conversion in the split-KV decode kernels (pth_decode CONV=1)
     "HERMES_PTH_DEC_CONV": (lambda v: str(v) == "1", r"pth_seg: decode int8->bf16 by byte permute \+ packed FMA", [],
                             [r"pth_seg: split-KV decode DISABLED"]),
+    "HERMES_PTH_DEC_MERGE_DB": (lambda v: str(v) not in ("", "0"), r"pth_seg: split-KV merge tiled over the head dimension",
+                                [], [r"pth_seg: split-KV decode DISABLED"]),
     "HERMES_FINAL_LAYER_ROWS": (ON, r"final_layer_rows: installed", [r"pth LL-DCE NOT installed"], []),
     "HERMES_LLDCE": (ON, r"lldce: installed", [r"lldce: DISABLED"], []),
     "HERMES_SEG_FA2": (ON, r"seg_fa2: FlashInfer prefill wrapper replaced", [],

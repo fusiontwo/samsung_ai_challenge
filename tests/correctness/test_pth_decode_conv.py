@@ -61,3 +61,28 @@ def test_multi_query_rows_bit_identical(lens, qt):
 def test_variants_bit_identical(variant):
     lens = [33000, 4100]
     assert torch.equal(_run(lens, 0, **variant), _run(lens, 1, **variant))
+
+
+@pytest.mark.parametrize("db", [32, 64, 128])
+@pytest.mark.parametrize("lens,qt", [([70000], 2), ([125000], 1), ([90000, 3000], 2)])
+def test_merge_tiled_matches_stock(db, lens, qt):
+    """The head-dimension-tiled merge computes the same weighted sum with another fp32 summation tree: equal to the
+    stock merge within bf16 rounding (not required to be bit-identical)."""
+    im, kc, vc, bt, sl, q1 = _setup(lens, page=1088)
+    n = len(lens)
+    q = q1.repeat_interleave(qt, 0).contiguous() if qt > 1 else q1
+    outs = []
+    for m in (0, db):
+        out = torch.empty_like(q)
+        dec = P.PthDecode(max_seqs=n, device=q.device, tile=64, warps=4, stages=2, waves=8, max_qt=qt, merge_db=m)
+        if qt > 1:
+            dec.mq(q, kc, vc, im._k_scale_cache, im._v_scale_cache, bt, sl, out, D ** -0.5, n, qt)
+        else:
+            dec(q, kc, vc, im._k_scale_cache, im._v_scale_cache, bt, sl, out, D ** -0.5, n)
+        torch.cuda.synchronize()
+        outs.append(out.float())
+    ref = outs[0]
+    assert torch.isfinite(outs[1]).all()
+    # one bf16 ulp of the largest output magnitude, everywhere
+    tol = ref.abs().max().item() * 2 ** -7
+    assert (outs[1] - ref).abs().max().item() <= tol

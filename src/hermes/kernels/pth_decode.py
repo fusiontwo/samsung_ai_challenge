@@ -284,6 +284,28 @@ def _pth_decode_merge(po_ptr, pm_ptr, pl_ptr, out_ptr, s_o_t, s_o_h,
     tl.store(out_ptr + seq * s_o_t + h * s_o_h + d, o.to(out_ptr.dtype.element_ty))
 
 
+@triton.jit
+def _pth_decode_merge_dt(po_ptr, pm_ptr, pl_ptr, out_ptr, s_o_t, s_o_h,
+                         HQ: tl.constexpr, D: tl.constexpr, SPLITS: tl.constexpr, DB: tl.constexpr):
+    """Same merge, tiled over the head dimension: (rows, HQ, D // DB) programs, each [SPLITS, DB]. The stock kernel
+    runs rows x HQ programs that each hold a [SPLITS, D] fp32 tile (256 x 256 = 256 KB at one decode row: register
+    spill, 32 CTAs on 108 SMs). Same arithmetic, different fp32 summation tree over the splits: not bit-identical."""
+    seq = tl.program_id(0)
+    h = tl.program_id(1)
+    db = tl.program_id(2)
+    sp = tl.arange(0, SPLITS)
+    d = db * DB + tl.arange(0, DB)
+    base = (seq * HQ + h) * SPLITS + sp
+    m = tl.load(pm_ptr + base)
+    lsum = tl.load(pl_ptr + base)
+    mx = tl.max(m, 0)
+    w = tl.where(m > float("-inf"), tl.exp(m - mx), 0.0)
+    den = tl.sum(lsum * w, 0)
+    o = tl.load(po_ptr + base[:, None] * D + d[None, :])
+    o = tl.sum(o * w[:, None], 0) / tl.where(den > 0, den, 1.0)
+    tl.store(out_ptr + seq * s_o_t + h * s_o_h + d, o.to(out_ptr.dtype.element_ty))
+
+
 def row_align(t: torch.Tensor, dims=(0, 1, 2), cap: int = 16) -> int:
     """Largest power of two <= cap dividing the byte address of every row start of `t` (1-byte elements)."""
     g = t.data_ptr()
@@ -301,11 +323,12 @@ class PthDecode:
     def __init__(self, max_seqs: int, hq: int = 16, hkv: int = 4, d: int = 256, max_splits: int = 256,
                  device="cuda", tile: int = 64, warps: int = 2, stages: int = 1, waves: int = 8,
                  page_scalar: bool = False, early_v: bool = False, max_qt: int = 1,
-                 share_prefix: bool = False, conv: int = 0):
+                 share_prefix: bool = False, conv: int = 0, merge_db: int = 0):
         self.HQ, self.HKV, self.D, self.max_splits, self.waves = hq, hkv, d, max_splits, waves
         self.page_scalar, self.early_v = page_scalar, early_v
         self.share_prefix = share_prefix
         self.conv = int(conv)
+        self.merge_db = int(merge_db)        # 0 = stock merge; 32 / 64 / 128 = merge tiled over the head dimension
         self.tile, self.warps, self.stages = tile, warps, stages
         try:
             self.sms = torch.cuda.get_device_properties(device).multi_processor_count
@@ -351,9 +374,18 @@ class PthDecode:
             SHARED_ROWS=nseq if self.share_prefix and 1 < nseq <= 16 // G else 0,
             CONV=self.conv if not bits else 0,
             num_warps=self.warps, num_stages=self.stages)
-        _pth_decode_merge[(nseq, HQ)](self.po, self.pm, self.pl, out, out.stride(0), out.stride(1),
-                                      HQ=HQ, D=D, SPLITS=S, num_warps=4)
+        self._merge(nseq, out, S)
         return out
+
+    def _merge(self, rows: int, out, S: int):
+        HQ, D = self.HQ, self.D
+        if self.merge_db and D % self.merge_db == 0:
+            _pth_decode_merge_dt[(rows, HQ, D // self.merge_db)](self.po, self.pm, self.pl, out, out.stride(0),
+                                                                 out.stride(1), HQ=HQ, D=D, SPLITS=S,
+                                                                 DB=self.merge_db, num_warps=4)
+        else:
+            _pth_decode_merge[(rows, HQ)](self.po, self.pm, self.pl, out, out.stride(0), out.stride(1),
+                                          HQ=HQ, D=D, SPLITS=S, num_warps=4)
 
     def mq(self, q, k_cache, v_cache, k_scale, v_scale, block_table, seq_lens, out, sm_scale, nseq: int, qt: int):
         """Rows of exactly `qt` query tokens each (speculative decoding). q, out: [nseq * qt, HQ, D], token-major
@@ -377,6 +409,5 @@ class PthDecode:
             PAGE_SCALAR=bool(self.page_scalar and PAGE % self.tile == 0), EARLY_V=bool(self.early_v),
             CONV=self.conv if not bits else 0,
             num_warps=self.warps, num_stages=self.stages)
-        _pth_decode_merge[(nseq * qt, HQ)](self.po, self.pm, self.pl, out, out.stride(0), out.stride(1),
-                                           HQ=HQ, D=D, SPLITS=S, num_warps=4)
+        self._merge(nseq * qt, out, S)
         return out

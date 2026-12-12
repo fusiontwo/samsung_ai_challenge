@@ -1,0 +1,10 @@
+# Decode attention arm (2026-12-12, q70): golden v1.3.5 config + CONV=1 (exact int8->bf16, bit-identical, A100 micro
+# 8-13 % faster decode attention) + split-KV merge tiled over the head dimension (fp32 summation order differs: needs
+# the accuracy gate). Flags only; the image's baked production config is unchanged.
+extends: ../../production/submission.yaml
+name: exp-v136-dec
+hermes:
+  dev_only: true
+  env:
+    HERMES_PTH_DEC_CONV: "1"
+    HERMES_PTH_DEC_MERGE_DB: "64"
