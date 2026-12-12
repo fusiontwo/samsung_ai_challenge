@@ -23,3 +23,4 @@ artifacts/last_build_image_id
 results/**/prof/*.pt.trace.json.gz
 # image-overlay bundles (the image's own layers; rebuilt from the image with scripts/release/image_manifest.py)
 artifacts/image_overlay/
+build/

@@ -17,6 +17,13 @@ RUN mkdir -p /opt/hermes/lib && g++ -O3 -mavx2 -mfma -mf16c -fPIC -shared -std=c
 RUN g++ -O3 -fPIC -shared -std=c++17 -I/usr/local/cuda/include /opt/hermes/src-pkg/src/hermes/csrc/emb_gather.cpp \
       -L/usr/local/cuda/lib64 -lcudart -lpthread -o /opt/hermes/lib/libembso.so
 
+# HX-PV2 hd256 prefill attention (csrc/hx_attn): prebuilt for sm_80 by scripts/build_hx_attn.sh in the golden image from
+# pinned FA2 2.7.4 / CUTLASS 3.6 headers (licenses/). Loaded only with HERMES_HX_ATTN=1 on sm_80 and only after a
+# startup self-check that finds it bit-identical to vLLM's FA2 on that GPU (hermes.kernels.hx_attn.serving_attention).
+COPY build/hx_attn/hx_attn_a100.so /opt/hermes/lib/hx_attn_a100.so
+COPY build/hx_attn/provenance.json /opt/hermes/lib/hx_attn_a100.provenance.json
+COPY licenses /opt/hermes/licenses
+
 COPY configs/production /opt/hermes/configs/production
 COPY docker/hermes/entrypoint.sh /opt/hermes/entrypoint.sh
 RUN chmod 0755 /opt/hermes/entrypoint.sh

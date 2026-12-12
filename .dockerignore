@@ -6,4 +6,6 @@
 !docker/hermes/entrypoint.sh
 !LICENSE*
 !licenses/
+!build/hx_attn/hx_attn_a100.so
+!build/hx_attn/provenance.json
 **/__pycache__

@@ -35,6 +35,8 @@ FEATURES = {
                       [r"EMB-SO NOT active"], [r"EMB-SO disabled after a runtime error"]),
     "HERMES_GDN_BV8": (ON, r"GDN-BV8 installed", [r"GDN-BV8 NOT installed"], []),
     "HERMES_GDN_TRIL_ILP": (ON, r"gdn_tril: solve_tril BT=64 -> interleaved", [r"gdn_tril: not installed"], []),
+    "HERMES_HX_ATTN": (ON, r"hx_attn: HX-PV2 hd256 prefill attention on", [r"hx_attn: off \("],
+                       [r"hx_attn: disabled after error"]),
     "HERMES_FE_TOK": (ON, r"fe_tok: installed", [r"fe_tok:? not installed|fe_tok NOT installed"],
                       [r"fe_tok: fallback after", r"fe_tok: disabled for this tokenizer"]),
     "HERMES_API_FLUSH": (ON, r"api_flush: installed", [r"api_flush NOT installed"], [r"api_flush: disabled after"]),

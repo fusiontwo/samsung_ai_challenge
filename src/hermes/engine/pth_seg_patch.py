@@ -32,6 +32,8 @@ CHECK_CALLS = int(os.environ.get("HERMES_PTH_SEG_CHECKS", "16"))
 MAX_REL = float(os.environ.get("HERMES_PTH_SEG_MAX_REL", "0.02"))
 # split-KV decode kernel (hermes.kernels.pth_decode) for decode rows, pure-decode batches included (CUDA-graph safe)
 DEC = os.environ.get("HERMES_PTH_DEC", "0") == "1"
+# HX-PV2 hd256 prefill attention kernel (hermes.kernels.hx_attn) behind SEG-FA2: sm_80 only, bit-identical self-check
+HX_ATTN = os.environ.get("HERMES_HX_ATTN", "0") == "1"
 DEC_TILE = int(os.environ.get("HERMES_PTH_DEC_TILE", "64"))
 DEC_WARPS = int(os.environ.get("HERMES_PTH_DEC_WARPS", "2"))
 DEC_STAGES = int(os.environ.get("HERMES_PTH_DEC_STAGES", "1"))
@@ -143,7 +145,11 @@ def install(log=print) -> None:
 
     def _setup(dev):
         qc = min(Q_CHUNK, MAX_CHUNK)
-        seg = SegFA2(HKV, HEAD, seg_tokens=SEG_TOKENS, max_chunk=MAX_CHUNK, device=dev, q_chunk=qc)
+        attn = None
+        if HX_ATTN:
+            from hermes.kernels.hx_attn import serving_attention
+            attn = serving_attention(dev, log=log)
+        seg = SegFA2(HKV, HEAD, seg_tokens=SEG_TOKENS, max_chunk=MAX_CHUNK, device=dev, q_chunk=qc, attention=attn)
         seg._scratch(max(SEG_TOKENS, qc))
         shared["seg"] = seg
         shared["acc"] = torch.empty(qc, HQ, HEAD, device=dev, dtype=torch.float32)
