@@ -1,0 +1,193 @@
+# T8 critical path, two ceilings and the remaining exact headroom on one A100 (2026-12-12, q67-q69)
+
+Status: **MEASURED** on one A100 80GB PCIe (RunPod secure, pod `02caejxe12eqzb`, power limit 300 W fixed: min 150 /
+max 300, no root), image toolchain of golden v1.3.5 (torch 2.14 cu130, cuBLASLt 13.1.1, Triton 3.8, FlashInfer 0.7.3,
+vLLM 0.34 FA2). Raw: `results/a100pod/20261212-prefill-micro/micro/` (`prefill_kernels.json`, 148 rows;
+`prefill_kernels_tunableop.json`, 12 rows; `tunableop_results0.csv`). Every row is a steady-state loop of >= 1 s
+(0.5 s for TunableOp) with the SM clock and the board power sampled every 20 ms during that loop. Nothing here was
+measured on the 40GB evaluator card (250 W board limit: everything below that is power-bound gets slower there).
+
+Questions asked (user, 2026-12-12 12:30 and 13:10-13:50): is prefill GEMM / full attention the biggest remaining gain;
+why does decode average 1.27 rows; what do mixed batching and hybrid prefill/decode execution really give on a
+power-capped card; where is the decode step's overhead; what is the QPS ceiling. Short answers (details below):
+
+- **Existing-kernel ceiling:** the dense GEMMs run at 88-92 % of the peak the 300 W limit allows (no room); FA2 at
+  68 % of its clock-limited peak (<= ~18 s on T8, only from a new SM80 kernel). **New-structure ceiling:** no exact
+  restructuring removes GEMM FLOPs without reuse; the board is power-capped in prefill AND decode, so time ~ energy /
+  300 W and only work or data-movement reduction counts.
+- **Mixed batching already rides every eligible chunk** (219 of 219 chunks with a live decode carry it; an earlier
+  "0 of 398" was a trace-labelling error, fixed). Finer mixing costs more than it saves; co-running decode and
+  prefill on two streams saves 6-14 ms per chunk (A100, power-bound): <= 2.5-5.4 s on T8.
+- **1.27 rows is structural** (8 summaries over 336 s of serialized cold prefill, a pool that fits two long requests):
+  pairing by deferral is worth ~5.6 s (MODEL). The decode step's overhead above the weight read is decode attention
+  (2.70 of 14.5 ms), not launch or host time.
+- **Ceiling (joint model, exact, this card):** ~0.060 QPS on T8 (0.062 with MTP); 0.08 needs less engine time than the
+  GEMM + attention FLOPs take at 300 W; 0.1 is out of reach.
+
+## 1. Dense GEMM: power-bound, not kernel-bound
+
+Every prefill GEMM pins the board at 300 W and the SM clock drops to 1075-1110 MHz (the clock tables allow 1410).
+Peak at the clock actually reached = 108 SMs x 2048 BF16 FLOP/clk x f.
+
+| GEMM (M = 7,616 rows, one chunk) | N x K | per forward | cuBLAS ms | TF/s | SM MHz | W | % of peak at that clock | best other backend |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| MLP gate_up | 24576 x 4096 | 32 | 6.944 | 220.8 | 1107 | 300 | 90.2 | cuBLASLt 6.926 (-0.3 %) |
+| MLP down | 4096 x 12288 | 32 | 3.436 | 223.1 | 1092 | 299 | 92.4 | cuBLASLt 3.417 (-0.6 %) |
+| GDN in_proj_qkvz | 12288 x 4096 | 24 | 3.496 | 219.3 | 1107 | 299 | 89.6 | cuBLASLt 3.489 (-0.2 %) |
+| GDN out_proj | 4096 x 4096 | 24 | 1.174 | 217.6 | 1108 | 301 | 88.8 | none faster |
+| attention qkv | 10240 x 4096 | 8 | 2.951 | 216.5 | 1111 | 301 | 88.1 | cuBLASLt 2.948 (-0.1 %) |
+| attention o_proj | 4096 x 4096 | 8 | 1.178 | 217.0 | 1106 | 300 | 88.7 | none faster |
+
+- On T8 (22 requests, 2,756,743 prompt tokens) these six GEMMs are 3.81e16 FLOP = **172.8 s at the production
+  rates; the best backend per shape gives 172.3 s (-0.5 s)**. Triton (8 SM80 tile configurations, autotuned) is
+  2-4 % slower at every shape >= 2,176 rows.
+- TunableOp (cuBLAS + cuBLASLt algorithm search) picks cuBLASLt tiles for the large shapes from **short tuning
+  bursts** (gate_up 5.88 ms during tuning) that do not survive the steady state (7.09 ms, slower than cuBLAS 6.94):
+  the tuning burst runs before the power limit pulls the clock down. Steady-state gain only at 1,088 rows for the
+  4096 x 4096 shapes (split-K 3: 0.2345 -> 0.2057 ms, -12 %); T8 has few such steps (< 0.5 s in total).
+- The remaining 8-12 % to the clock-limited peak is the usual SM80 GEMM efficiency. The clock itself is set by the
+  300 W limit: a kernel can only get faster by spending less energy per FLOP, and every backend tried lands at the
+  same 1.08-1.11 GHz.
+- **Fused gate_up + SiLU x mul** (one Triton kernel, two accumulators): bit-identical to production in the exact
+  variant (0 mismatches), but 9.61 ms vs 7.39 ms for production (cuBLAS 6.94 + `silu_and_mul` 0.34 ms). The
+  activation it removes is 0.34 ms per 7,616-row chunk and layer = 4.0 s on T8 even if the fusion were free;
+  the Triton GEMM loses more than that. **Rejected on the A100** (it won on the dev RTX 5080: wrong proxy).
+
+## 2. Full attention (SEG-FA2 tile calls, head dim 256, GQA 16/4)
+
+| Shape (query rows x keys) | FA2 (production) | FlashInfer 0.7.3 | cuDNN SDPA | cuDNN, KV expanded |
+|---|---|---|---|---|
+| 7,616 x 32,768, non-causal (context segment) | **21.85 ms, 187.2 TF/s**, 1239 MHz | 26.76 ms, 152.8 | 45.44 ms, 90.0 | 46.75 ms, 87.5 |
+| 7,616 x 7,616, causal (chunk diagonal) | **2.91 ms, 163.5** | 3.36 ms, 141.4 | 5.51 ms, 86.2 | 5.78 ms, 82.2 |
+| 1,088 x 32,768, non-causal | **4.43 ms, 131.9** | 5.39 ms, 108.4 | 7.28 ms, 80.2 | 8.34 ms, 70.0 |
+| 1,088 x 1,088, causal | 0.114 ms, 85.3 | 0.113 ms, 85.9 | 0.158 ms, 61.6 | 0.207 ms, 47.0 |
+
+- FA2 is the fastest at every shape that matters (FlashInfer ties only on the tiny causal block). Outputs agree
+  within one BF16 step (FlashInfer LSE converted from base 2), so a swap would not have been exact anyway.
+- FA2 holds a **higher clock than the GEMMs at the same 300 W** (1239 vs ~1100 MHz) because its tensor cores are idle
+  ~32 % of the time: 187.2 TF/s = 68 % of the 274 TF/s peak at 1239 MHz. With 16 query rows per warp, head dim 256
+  costs 1/16 B of shared memory per FLOP (each warp reads the whole K and V tile), which equals the SM80 shared-memory
+  rate of 128 B/clk against 2048 FLOP/clk: FA2's hd256 kernel is co-limited by shared memory and tensor cores, and
+  the register file (16 x 256 fp32 accumulators = 128 registers/thread) forbids more rows per warp.
+- Ceiling for a better kernel: if attention reached the GEMMs' energy efficiency it would run at <= ~215-220 TF/s at
+  300 W (the clock falls as the tensor cores fill). On T8 attention is 2.22e16 FLOP = **~119 s at 187 TF/s, >= ~101 s
+  at 220 TF/s**: at most ~18 s (4 % of the T8 makespan), only with a new SM80 kernel (CUTLASS/CuTe, not a library
+  swap), multi-day and with numerics that differ from FA2 in the summation order.
+
+## 3. The golden T8 critical path (q67 trace, q68 kernel profile)
+
+Golden v1.3.5 (image sha256:31a9730e...), A100 80GB PCIe 300 W, T8 (22 requests, 2,756,743 prompt tokens, Poisson
+0.1/s, no reuse): 0.0502 QPS, 22/22, 0 errors, 0 runtime compiles, pool 286,261 tokens / 273 blocks, 0 preemptions.
+Raw: `results/a100pod/20261212-prefill-micro/base-nr-trace/` (step trace re-analysed with the riding fix below);
+profile: `results/a100pod/20261212-decode-anatomy/base-anatomy/` (observation run, 0.050 QPS with the profiler).
+
+| Part | Seconds | Steps | Note |
+|---|---:|---:|---|
+| Before the first send | 26.5 | | first Poisson arrival of the scenario: not engine time |
+| Prefill-only chunks | 167.0 | 179 | |
+| Mixed chunks (chunk + 1-2 decode rows) | 169.3 | 219 | every chunk with a live decode carries it |
+| Decode-only, kv-paced | 45.8 | 2,949 | the running prefill has no free blocks: decode work, **not idle** |
+| Decode-only, policy (banking) | 19.8 | 1,401 | I-19: decode-only until the TPOT allowance covers a full chunk |
+| Decode-only, nothing waiting | 9.2 | 587 | tail and gaps |
+| Idle | 0.3 | 5 | |
+| **Client makespan** | **438.4** | | engine span 411.3 s; GPU busy throughout |
+
+**Prefill-carrying steps, 336.3 s**, per kernel family (profiled chunks of 2,178-7,618 tokens, median 6,530; linear
+parts scaled per token, attention as the remainder): GEMM ~171 s (61.6 us/token; FLOP model 172.8 s) | FA2 ~119-135 s
+(FLOP model at 187 TF/s 119 s) | other kernels ~21 s (act_and_mul 9.2, GDN chunk kernels ~25, add-RMSNorm 7.9, conv1d 4.8,
+elementwise / index ~7 ms per chunk) | merge + dequant + riding decode attention ~4 s | idle ~5 s (8-15 ms per chunk,
+~24 host syncs per step: a Device->Pinned then Pinned->Device copy pair per GDN layer; not vLLM's FLA chunk indices,
+which v0.34 precomputes; source not yet pinned).
+
+**Decode-only steps, 74.8 s**: 3,589 one-row steps (p50 14.5 ms) + 1,348 two-row steps (16.7 ms); every decode row
+carries 2 tokens (n-gram k=1, 11.8 % acceptance). Profiled step, exclusive ms: weight GEMVs 10.3 (incl. 0.54 split-K
+reduce; 15.86 GB at ~1,540 GB/s) | decode attention 2.70 (split 2.08 + merge 0.62) | GDN 0.46 | norm / act / rope /
+cache write 0.6 | idle ~0.4 in CUDA-graph mode (unprofiled 14.5 ms vs busy 14.1). The ~4.5 ms above the weight read
+is therefore mostly KV traffic, not launch or host time.
+
+### 3.1 Correction: decode rows do ride the chunks
+
+The step line (`vllm_plugin.py`, `[hermes] step`) books any request with more than one scheduled token as a prefill
+row, and an n-gram decode row schedules 2 tokens. `critical_path.spec_rows_as_decode` relabelled such rows only in
+steps without a chunk, so every chunk looked prefill-only ("0 of 398 chunks carry a decode row", reported and then
+withdrawn on 12-12). `critical_path.rides_from_requests` now moves rows of requests already past their first token
+(from the engine's req lines) to the decode fields: 219 mixed chunks. Raw check: in the 24 chunks the token-count rule
+cannot classify, the request windows decide; in the 374 others, 206 carry 1-2 rows of 2 tokens and **every chunk with a
+live decode carries it (206 of 206)**. A riding row costs -5 ms (95 % CI -20 to +10 ms; 267 full chunks, controlled
+for context): free within noise, as expected for 2 rows on a 7,616-row forward.
+
+## 4. Why decode averages 1.27 rows
+
+Decode-only time by what else existed at that step (request windows from the engine's req lines):
+
+| State during the decode-only step | Seconds | Steps |
+|---|---:|---:|
+| 2 rows decoding | 22.4 | 1,348 |
+| 1 row; another summary still waiting for / in its prefill, would fit in the pool beside it | 27.0 | 1,891 |
+| 1 row; another summary waiting, does not fit beside it | 14.4 | 993 |
+| 1 row; nothing else pending | 8.5 | 542 |
+| 1 row; short answer alone (sprint) | 2.4 | 163 |
+
+- 7,022 of the 7,282 generated tokens belong to the 8 summaries (633-1,107 tokens each). Their prefills are serialized
+  behind 14 other cold ~125K-token prompts, so consecutive summaries reach their first token 17-127 s apart while a
+  summary decodes for 28-70 s. Rows come only from summaries that happen to overlap.
+- The pool (286K tokens) holds at most two long requests, so summary decode can never reach 3 rows; +~1.4 GiB would be
+  needed for a third, and only ~0.8 GiB is left (own peak 22.76 GiB + the provider's 0.41 GiB blip under 24 GiB).
+- TPOT slack exists: the summaries ran at 1.9-3.8x their reference TPOT (one at 5.7x) against a 7x internal limit.
+  Deferring the earlier summary of the pairs (82,142), (147,39), (86,5) by <= 32 s and decoding each pair together:
+  68.9 s instead of 74.5 s of decode-only steps, **-5.6 s (MODEL)**; (112,28) would need a 127 s wait. The runs that
+  overlap by chance already give 1,348 two-row steps, which is why the gain is small.
+- GDN state is per request (fixed size) and never limits the batch here; KV capacity and arrival structure do.
+
+## 5. Sequential, mixed, finer-mixed and co-run execution on a power-capped card
+
+Both phases run at the 300 W limit: prefill chunks 307 W / 1,155 MHz, decode-only steps 295-306 W / 1,305-1,320 MHz
+(nvidia-smi samples aligned to the trace, n = 39 / 7), and the weight-only decode step of the q69 micro 300 W with
+the power-cap throttle in 100 % of the samples (1,283 MHz, 1,579 GB/s, 10.04 ms for 15.86 GB). Time is energy / 300 W.
+
+| Execution | T8 effect vs golden | Basis |
+|---|---:|---|
+| Sequential (no riding) | +3.1 s | 217 riding rows x 14.5 ms; a ride costs ~0 (section 3.1) |
+| **Mixed batching at 7,616-token chunks (golden)** | 0 | rides every eligible chunk |
+| Finer mixing (1,088-token steps so every decode token rides), even with CUDA graphs, no host syncs, split-KV attention | **>= +1 ms per extra ride** | q67 steady state at 300 W: GEMM +12.1 % per token at M = 1,088 (+7 % at 2,176); per-step dequant 1.8 ms; one 7,616 chunk -> 7 steps costs >= ~79 ms for 6 rides = +13 ms per ride vs 11.8 ms saved (a decode step minus its own 2.7 ms attention) |
+| Co-run on two streams (decode graph on a high- or equal-priority stream during the chunk) | **-2.5 to -5.4 s at most** | q69 A100: 6.3 ms per GEMM-only chunk, 13.6 ms per chunk with FA2; the same per chunk with 4 or 12 decode steps co-run: power-bound, not unit-bound |
+
+Weight sharing between prefill and decode is bounded by the number of prefill-carrying steps (each visits each
+layer's weights once); golden already shares in all of them, and making steps smaller costs more GEMM efficiency
+than the decode weight reads it removes. A two-forward engine (separate persistent batches, separate cuBLAS
+workspaces: two graphs captured on one workspace deadlock when replayed concurrently, found on the dev GPU) would buy
+<= 1.3 %: not worth building now.
+
+## 6. Two ceilings and the QPS bound (one joint model; savings are not summed)
+
+| Component | Golden | Existing kernels, best scheduling | New structures, exact |
+|---|---:|---:|---:|
+| Dense GEMM | ~171 | 171 | 171 (no exact FLOP removal without reuse; a layer-0 projection table from the embedding saves ~1.3 s but is not bit-identical) |
+| Full attention prefill | ~119-135 | 119 | >= 101 (custom SM80 hd256 kernel at GEMM-like energy efficiency) |
+| Other prefill kernels + idle | ~30 | 25 (host syncs removed) | ~15 (fusion of the memory-bound kernels) |
+| Decode-only | 74.8 | 69 (pairing) | ~55 (pairing + GEMV at ~1,750 GB/s + attention at ~75 % of HBM) |
+| Engine span | 411 | ~384 | ~342 |
+| T8 QPS (incl. the 26.5 s before the first send) | **0.0502** | **~0.0536** | **~0.060** (~0.062 with MTP, which is RULE_UNCERTAIN) |
+
+- 0.08 QPS needs 275 s in total = 248.5 s of engine time; the GEMM + attention FLOPs alone take >= 272 s at 300 W.
+  Not reachable with exact computation on this card; 0.1 even less. The 250 W evaluator card is more power-bound.
+- KV waits are counted as the decode work that fills them (GPU busy), never as idle.
+
+## 7. Candidates by expected T8 seconds (exact unless stated)
+
+| # | Candidate | T8 seconds | Evidence | Cost |
+|---|---|---:|---|---|
+| 1 | Decode attention: CONV=1 (8-13 % per layer) + fused split/merge + launch config | -4 to -5 (-8 with a restructured kernel) | CONV: A100 micro, bit-identical 9/9; merge 0.62 ms per step profiled; config sweep NOT MEASURED (q69 packaging error) | small; bit-identical for CONV and tile-64 configs |
+| 2 | Remove the ~24 per-GDN-layer host syncs of prefill steps | -3 to -5 | q68 profile, source not pinned | small once located |
+| 3 | Pair summary decodes by deferral (controller) | -5.6 | MODEL from the trace | medium; TPOT margin of short summaries |
+| 4 | Fuse prefill memory-bound kernels (act_and_mul, add-RMSNorm, elementwise / index) | <= -10 | profile shares | medium; exactness per kernel |
+| 5 | Custom SM80 hd256 prefill attention | <= -18 | q67 FA2 at 68 % of the clock-limited peak | multi-day; summation order differs |
+| 6 | Decode GEMV for M = 2 at ~1,750 GB/s | <= -6 | 1,540-1,579 GB/s measured | medium; not bit-identical to cuBLAS |
+| 7 | Two-stream co-run engine | <= -5.4 | q69 A100 | multi-day; deprioritized |
+| 8 | MTP-W | -18 (measured, T8 +4.5 %) | A100 12-11 | parked: RULE_UNCERTAIN |
+| - | Rejected: aligned SoA KV layout (+-3 % on A100), fused gate_up+SiLU (slower), library swaps, TunableOp, finer mixing | | | |
+
+Joint estimate of 1-4 (the decode items share the decode-only steps, so they are applied in sequence, not summed):
+~-20 s -> ~0.0527 QPS (+5 %); with 5 and 6, ~0.055. Next: build 1 + 2 (+ 3 behind a flag) as one candidate and
+compare it with golden on T8 and the release workloads on the same pod; continue the prefill-structure research
+(attention kernel, GDN chunk kernels, memory-bound fusion), since prefill stays ~82 % of the engine time.

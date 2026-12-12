@@ -82,7 +82,8 @@ try:
         if no_model:
             tracked, bundles = ["src", "benchmarks/micro/pth_prefill_stage_repeat.py", "benchmarks/micro/pth_prefill_staging_bench.py", queue], []
             if name.endswith("-overlap-micro"):
-                tracked = ["src", "benchmarks/micro/overlap_power_bench.py", "benchmarks/micro/pth_decode_conv_bench.py", queue]
+                tracked = ["src", "benchmarks/micro/overlap_power_bench.py", "benchmarks/micro/pth_decode_conv_bench.py",
+                           "tests/correctness", queue]
         if name.endswith("-tpot-clock"):
             bundles = ["v1.3.5-rc5", "v1.3.2-rc11"]
         if name.endswith("-rc5-final"):

@@ -118,6 +118,27 @@ def spec_rows_as_decode(steps, k: int):
     return [[v[0], v[1], 0, 0, v[4] + v[2], v[5] + v[3], *v[6:]] if 0 < v[2] <= (1 + k) * v[3] else v for v in steps]
 
 
+def rides_from_requests(steps, ereqs, k: int):
+    """A decode row that rides a prompt chunk with a speculative draft schedules 1 + k tokens, so the step line books it
+    as a prefill row and the step looked like 'prefill-only' (golden T8, 12-12: 0 of 398 chunks seemed to carry a
+    decode row; in fact 206 did). In a step with a chunk, rows beyond the first that belong to requests already past
+    their first token (ft < step start, end > step end) are decode rows: move them (and 1 + k tokens each) to the
+    decode fields. Needs the engine's req lines; without them the steps are returned unchanged."""
+    if k <= 0 or not ereqs:
+        return steps
+    win = [(e["ft"], e["end"]) for e in ereqs if "ft" in e and "end" in e]
+    out = []
+    for v in steps:
+        if v[3] >= 2 and v[2] > (1 + k) * v[3]:
+            t1, t0 = v[0], v[0] - v[1]
+            alive = sum(1 for ft, end in win if ft < t0 and end > t1)
+            r = min(alive, v[3] - 1)
+            if r:
+                v = [v[0], v[1], v[2] - (1 + k) * r, v[3] - r, v[4] + (1 + k) * r, v[5] + r, *v[6:]]
+        out.append(v)
+    return out
+
+
 def blocked_reason(v, kv_full, kv_u):
     """Why a step with waiting requests scheduled no prefill. With the HERMES_STEP_TRACE=2 fields (free, held,
     partial prefills, their outstanding blocks, overcommit credit, head need, head hit): held / kv-paced /
@@ -151,6 +172,7 @@ def main():
         return 2
     m = SPEC.search((run / "server.log").read_text(errors="replace"))
     steps = spec_rows_as_decode(steps, int(m[1]) if m else 0)
+    steps = rides_from_requests(steps, ereqs, int(m[1]) if m else 0)
     # epoch = mono + offset (memtrace and step lines come from the same update_from_output call)
     offs = [m["t"] - t for m, t in mems if "t" in m]
     off = statistics.median(offs) if offs else None
