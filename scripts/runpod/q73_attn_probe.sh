@@ -18,9 +18,13 @@ led() { printf '%s\t%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$1" "$2" "$3" >> "$OUT/l
 PE="env PYTHONPATH=/root/hermes/src PYTHONDONTWRITEBYTECODE=1"
 SO=/root/hermes/build/attn_probe/attn_probe.so
 ( echo "$(sha256sum "$SO")"; cat build/attn_probe/attn_probe.so.sha256 ) > "$M/so_sha256.txt"
-timeout 900 $PE python3 benchmarks/micro/attn_probe_bench.py --so "$SO" --json "$M/attn_probe.json" > "$M/attn_probe.log" 2>&1
+# q76: every variant that decides something is re-measured as an A/B pair against the FA2 copy (power-cap neighbour bias)
+PAIRS=vllm,fa2_noexp,fa2_nogmem,fa2_noexp_nogmem,fa2_mma_only,fa2_bar3,fa2_noldsm,hx,hx_nobar3,hx_norescale,fa2_pstore,fa2_lazyrs,fa2_halfk,fa2_halfv,fa2_halfkv,fa2_64x64_1cta
+timeout 900 $PE python3 benchmarks/micro/attn_probe_bench.py --so "$SO" --json "$M/attn_probe.json" --pairs "$PAIRS" > "$M/attn_probe.log" 2>&1
 led attn-probe "$([[ -s $M/attn_probe.json ]] && echo OK || echo FAIL)" "$(grep -c '^== ' "$M/attn_probe.log") shapes; $(grep -m1 -o "bit-identical vs vLLM: {[^}]*}" "$M/attn_probe.log")"
-# Nsight Compute: install from the image's CUDA apt repository (network on the pod only), then profile 3 kernels
+# Nsight Compute: install from the image's CUDA apt repository (network on the pod only), then profile 3 kernels.
+# q73 and q74: BLOCKED by the provider (ERR_NVGPUCTRPERM: no counter access in the container) -> off unless PROBE_NCU=1.
+if [[ ${PROBE_NCU:-0} != 1 ]]; then led ncu SKIPPED "provider denies counters (q73: ERR_NVGPUCTRPERM)"; kill "$CLK" 2>/dev/null; exit 0; fi
 NCU=$(command -v ncu || ls /opt/nvidia/nsight-compute/*/ncu /usr/local/cuda/bin/ncu 2>/dev/null | head -1)
 if [[ -z $NCU ]]; then
   ( timeout 240 apt-get update -qq && timeout 300 apt-get install -y -qq --no-install-recommends cuda-nsight-compute-13-0 ) > "$M/ncu_install.log" 2>&1
