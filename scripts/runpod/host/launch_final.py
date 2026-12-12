@@ -92,3 +92,6 @@ finally:
     except Exception as e:
         print('Pod termination check:', type(e).__name__, str(e).replace(key,'[redacted]'),flush=True)
     print('Session finished',time.strftime('%T'),flush=True)
+    # durable + re-verifiable: SHA256SUMS, engine trace extract, backup tarball outside /tmp (q65/q66 loss, 12-12)
+    if pathlib.Path(out).is_dir():
+        subprocess.run([sys.executable, 'scripts/runpod/host/preserve_results.py', str(out)], timeout=300)
