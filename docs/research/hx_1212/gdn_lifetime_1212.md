@@ -178,3 +178,15 @@ said 48-64) and convert none of it into pages. Further live-byte cuts (C3, C6, M
 allocator high-water mark comes down: a lifetime-planned transient arena (fixed offsets per op, one reservation) or an
 allocation order that lets the 384 MiB gate_up reuse the GDN holes. C7 / M2 stay off (correct, no gain); rc12 carries
 package A only.
+
+## 9. Where the 0.83 GiB reserved growth comes from (dev, package A, MEASURED allocator trace, 21:35 KST)
+`HERMES_SIZING_SNAPSHOT` on `dev_gl_snap` (= package A, FLA forced); `benchmarks/analysis/sizing_snapshot.py`,
+raw `results/dev/20261212-sizing-snap/snap.1.pickle`. The sizing step empties the cache (802 MiB unmapped), then maps
+846 MiB (= the logged 0.83 GiB): 806 MiB during the first GDN layer (maps follow the allocations: EMB-SO input 64,
+mixed_qkvz 192, conv 128, FLA h 128 + v_new 64 ...; allocated peak 778 MiB = the logged 0.76 GiB), and a last 40 MiB
+when the MLP's 384 MiB gate_up output (`cuda_unquantized_gemm`) found no contiguous free range while only 128 MiB was
+live. Reserved growth - allocated peak = 68 MiB of fragmentation, all at gate_up. The MLP phase itself holds
+gate_up 384 + SiLU output 192 + input 128 = 704 MiB at the SiLU; so live-byte cuts below ~0.70 GiB (C7, M2, C3) do not
+lower the reservation unless the 384 + 192 MiB MLP pair is placed in one planned range (arena / allocation order).
+Next: a planned transient arena for the step (offsets from the lifetime table, one reservation), MODEL floor
+~0.70 GiB -> ~+8 blocks over package A.

@@ -1,0 +1,12 @@
+# DEV ONLY, functional memory comparison of GDN-LIFETIME (research/hx-gdn-lifetime-1212): arm a = rc11-workspace,
+# arm b = + HERMES_GDN_LIFETIME. The GDN prefill backend is forced to Triton/FLA (the A100 path; on SM120 vLLM would
+# pick FlashInfer, which does not materialise the FLA intermediates). 11 GiB cap, another project's process on the card.
+extends: dev_ws_b.yaml
+name: dev-gl-snap
+vllm_args:
+  additional_config:
+    gdn_prefill_backend: triton
+hermes:
+  env:
+    HERMES_GDN_LIFETIME: "1"
+    HERMES_SIZING_SNAPSHOT: "/snap/snap"
