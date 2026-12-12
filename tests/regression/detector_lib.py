@@ -104,6 +104,7 @@ def production_log(features: dict | None = None, drop=(), extra=(), prewarm: str
 # ---------------------------------------------------------------------------------------------------------------
 IMAGE_ID = "sha256:" + "5e" * 32
 GPU, HOST = "NVIDIA A100 80GB PCIe", "pod-regress"
+MODEL_REV = "regress-checkpoint"
 REF_CMD = ("vllm serve /model --served-model-name submission --dtype bfloat16 --kv-cache-dtype auto "
            "--disable-prefix-caching")
 
@@ -143,9 +144,9 @@ def release_pair(tmp: pathlib.Path, seed: int = 0, n: int = 12, jit=(812, 812), 
         t_ref, p_ref, score = n_in * 1.1e-4 * 1e3, 13.0 + n_in * 2e-5, rng.choice([0.5, 1.0])
         ref[rid] = (n_in, n_out, t_ref, p_ref, score)
         cand[rid] = (n_in, n_out, t_ref * slow, p_ref * slow, score)
-    rprov = {"gpu": GPU, "host": HOST, "config_name": "ref-bf16-uncapped-cold", "server_cmd": REF_CMD,
+    rprov = {"gpu": GPU, "host": HOST, "model_revision": MODEL_REV, "config_name": "ref-bf16-uncapped-cold", "server_cmd": REF_CMD,
              "memory_plan": {"cap_GiB": None}, "client": "single"}
-    cprov = {"gpu": GPU, "host": HOST, "mode": "image-overlay", "image_id": IMAGE_ID, "startup_s": 203.0,
+    cprov = {"gpu": GPU, "host": HOST, "model_revision": MODEL_REV, "mode": "image-overlay", "image_id": IMAGE_ID, "startup_s": 203.0,
              "cache_state": "cold", "trace": False, "config_name": "v1.3.5-rc9-flush", "model_dir_unchanged": True}
     extra = {"gpu_mem.json": {"peak_used_GiB": peak_gib, "peak_device_used_GiB": peak_gib},
              "server.log": production_log() if server_log is None else server_log}

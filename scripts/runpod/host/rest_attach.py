@@ -118,6 +118,9 @@ try:
             bundles = ["v1.3.6-rc4-dec", "v1.3.5-rc9"]
         if name.endswith("-exact-ab"):
             bundles = ["v1.3.6-rc5-exact", "v1.3.5-rc9"]
+        if name.endswith("-v136-rc6x"):
+            bundles = ["v1.3.6-rc6-exact"]
+            tracked = tracked + ["build/attn_probe/attn_probe.so", "build/attn_probe/attn_probe.so.sha256"]
         if name.endswith("-v136-rc6"):
             bundles = ["v1.3.6-rc6-hx", "v1.3.6-rc6-exact"]
             tracked = tracked + ["build/hx_attn/hx_attn_a100.so", "build/hx_attn/provenance.json"]
@@ -168,6 +171,14 @@ try:
                            f"test_gdn_tril.py) > {mb}/tril_tests.log 2>&1; "
                            f"timeout 300 {pe} python3 benchmarks/micro/gdn_tril_bench.py --lens '7616;6530' "
                            f"--out {mb}/gdn_tril_bench.json > {mb}/gdn_tril_bench.log 2>&1; ")
+        if name.endswith("-v136-rc6x"):
+            # no model needed: attention probes (round 3 = exact lazy acc_o rescale), before the venv and the model
+            mb = f"{out}/micro"
+            pe = "env PYTHONPATH=/root/hermes/src PYTHONDONTWRITEBYTECODE=1"
+            so = "/root/hermes/build/attn_probe/attn_probe.so"
+            early_micro = (f"mkdir -p {mb}; (sha256sum {so}; cat build/attn_probe/attn_probe.so.sha256) > {mb}/so_sha256.txt; "
+                           f"timeout 600 {pe} python3 benchmarks/micro/attn_probe_bench.py --so {so} "
+                           f"--json {mb}/attn_probe.json > {mb}/attn_probe.log 2>&1; ")
         if name.endswith("-dec-ab"):
             mb = f"{out}/micro"
             early_micro = (f"mkdir -p {mb}; (python3 -m pip install -q pytest >/dev/null 2>&1; cd tests/correctness && "

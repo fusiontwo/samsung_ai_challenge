@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hermes.kernels import hx_attn  # noqa: E402
 from hx_attn_bench import Sampler, flops, make  # noqa: E402
 
-TIMER, NOEXP, NOQK, NOPV, NOGMEM, BAR3, NOLDSM, NOBAR3, NORESCALE, PSTORE = 1, 2, 4, 8, 16, 32, 64, 128, 256, 512
+TIMER, NOEXP, NOQK, NOPV, NOGMEM, BAR3, NOLDSM, NOBAR3, NORESCALE, PSTORE, LAZYRS = 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024
 PHASES = ["top_barrier", "v_issue_qk", "second_barrier", "k_issue_softmax", "pv", "hx_p_store", "third_barrier",
           "epilogue"]
 VARIANTS = [  # label, kind, bits, causal allowed
@@ -38,6 +38,8 @@ VARIANTS = [  # label, kind, bits, causal allowed
     # round 2 (q74): P round trip in FA2, HX without the rescale, stock FA2 64 x 64 x 4 with 2 / 1 CTAs per SM
     ("fa2_pstore", "fa2p", PSTORE, False), ("hx_norescale", "hx", NORESCALE, False),
     ("fa2_64x64_2cta", "fa2s2", 0, True), ("fa2_64x64_1cta", "fa2s1", 0, True),
+    # round 3 (q75): exact lazy acc_o rescale (skip when every factor of the warp is 1.0)
+    ("fa2_lazyrs", "fa2", LAZYRS, True),
 ]
 SHAPES = [
     ("seg16k_q7616", False, [(7616, 16384)]),
@@ -138,7 +140,7 @@ def main():
             fns[lab]()
         torch.cuda.synchronize()
         bit = {}
-        for lab in ("fa2_copy", "fa2_timer", "hx", "hx_timer", "fa2_64x64_2cta", "fa2_64x64_1cta"):
+        for lab in ("fa2_copy", "fa2_timer", "hx", "hx_timer", "fa2_64x64_2cta", "fa2_64x64_1cta", "fa2_lazyrs"):
             if lab in outs:
                 o, l, _ = outs[lab]
                 bit[lab] = bool(torch.equal(o.view(torch.int16), o_v.view(torch.int16))

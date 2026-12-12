@@ -18,6 +18,9 @@
  *   NORESCALE (HX-PV2 only) the acc_o rescale by the row factors before PV removed
  *   PSTORE  (FA2, HX traits for the smem) P also stored to shared memory + one barrier, PV still from registers:
  *           HX-PV2's P round trip without its 4 x 2 PV
+ *   LAZYRS  (FA2) exact candidate, output kept: FA2's softmax_rescale_o, but the acc_o multiply is skipped when every
+ *           row factor of the warp is exactly 1.0 (row max unchanged): x * 1.0f == x except for a denormal accumulator
+ *           under FTZ, so the result is meant to stay bit-identical (checked against vLLM's FA2)
  * Phases (cycles, lane 0 of every warp): 0 top barrier (K landed, previous PV done), 1 V copy issue + QK, 2 second
  * barrier (V landed, QK done everywhere), 3 K copy issue + mask + softmax + convert, 4 PV (HX: rescale + PV),
  * 5 HX P / row-factor store, 6 HX third barrier, 7 epilogue.
@@ -41,7 +44,7 @@ using namespace cute;
 namespace F = FLASH_NAMESPACE;
 
 enum : int { TIMER = 1, NOEXP = 2, NOQK = 4, NOPV = 8, NOGMEM = 16, BAR3 = 32, NOLDSM = 64, NOBAR3 = 128, NORESCALE = 256,
-             PSTORE = 512 };
+             PSTORE = 512, LAZYRS = 1024 };
 constexpr int kPhases = 8;
 constexpr int kHdr = 4;   // per CTA: smid, globaltimer start, globaltimer end, KV blocks
 
@@ -100,6 +103,34 @@ __forceinline__ __device__ void gemm_rs_once(Tensor0 &acc, Tensor1 &tCrA, Tensor
     cute::copy(smem_tiled_copy_B, tCsB(_, _, _0{}), tCrB_copy_view(_, _, _0{}));
     #pragma unroll
     for (int i = 0; i < size<2>(tCrA); ++i) { cute::gemm(tiled_mma, tCrA(_, _, i), tCrB(_, _, _0{}), acc); }
+}
+
+// FA2 2.7.4 Softmax::softmax_rescale_o (Is_first = false) with the acc_o rescale skipped when all factors are 1.0
+template <bool Check_inf, typename SoftmaxT, typename Tensor0, typename Tensor1>
+__forceinline__ __device__ void lazy_rescale_o(SoftmaxT &sm, Tensor0 &acc_s, Tensor1 &acc_o, float softmax_scale_log2) {
+    Tensor scores = make_tensor(acc_s.data(), F::convert_layout_acc_rowcol(acc_s.layout()));
+    Tensor scores_max_prev = make_fragment_like(sm.row_max);
+    cute::copy(sm.row_max, scores_max_prev);
+    F::template reduce_max</*zero_init=*/false>(scores, sm.row_max);
+    Tensor acc_o_rowcol = make_tensor(acc_o.data(), F::convert_layout_acc_rowcol(acc_o.layout()));
+    float sc[decltype(size(sm.row_max))::value];
+    bool all_one = true;
+    #pragma unroll
+    for (int mi = 0; mi < size(sm.row_max); ++mi) {
+        float cur = !Check_inf ? sm.row_max(mi) : (sm.row_max(mi) == -INFINITY ? 0.0f : sm.row_max(mi));
+        sc[mi] = exp2f((scores_max_prev(mi) - cur) * softmax_scale_log2);
+        sm.row_sum(mi) *= sc[mi];
+        all_one &= (sc[mi] == 1.0f);
+    }
+    if (!__all_sync(0xffffffffu, all_one)) {
+        #pragma unroll
+        for (int mi = 0; mi < size(sm.row_max); ++mi) {
+            #pragma unroll
+            for (int ni = 0; ni < size<1>(acc_o_rowcol); ++ni) { acc_o_rowcol(mi, ni) *= sc[mi]; }
+        }
+    }
+    F::scale_apply_exp2(scores, sm.row_max, softmax_scale_log2);
+    F::reduce_sum</*zero_init=*/false>(scores, sm.row_sum);
 }
 
 template <typename Kernel_traits, bool Is_causal, bool Is_even_MN, bool Is_even_K, int P, typename Params>
@@ -247,6 +278,8 @@ inline __device__ void fa2_1rowblock(const Params &params, const int bidb, const
         if constexpr (P & NOEXP) {
             #pragma unroll
             for (int i = 0; i < size(acc_s); ++i) { acc_s(i) *= noexp_scale; }
+        } else if constexpr ((P & LAZYRS) && !kFirst) {
+            lazy_rescale_o</*Check_inf=*/kMasking && Is_causal>(softmax, acc_s, acc_o, params.scale_softmax_log2);
         } else {
             softmax.template softmax_rescale_o</*Is_first=*/kFirst, /*Check_inf=*/kMasking && Is_causal>(
                 acc_s, acc_o, params.scale_softmax_log2);
