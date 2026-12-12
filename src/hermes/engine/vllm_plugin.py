@@ -87,6 +87,13 @@ def register() -> None:
             fe_tok.install(log=_log)
         except Exception as e:  # noqa: BLE001
             _log("plugin: fe_tok NOT installed (%s: %s)", type(e).__name__, e)
+    if os.environ.get("HERMES_INITIAL_CHUNK", "0") == "1":
+        # OPEN-CHUNK: the opening SSE chunk carries the first 7-8 generated tokens (official Q&A 2026-12-12)
+        try:
+            from hermes.engine import initial_chunk
+            initial_chunk.install(log=_log)
+        except Exception as e:  # noqa: BLE001
+            _log("plugin: initial_chunk NOT installed (%s: %s)", type(e).__name__, e)
     if os.environ.get("HERMES_API_FLUSH", "0") == "1":
         # API-FLUSH: queued tokens leave before another request's first detokenizer step (src/hermes/engine/api_flush.py)
         try:

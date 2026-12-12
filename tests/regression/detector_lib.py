@@ -33,6 +33,7 @@ ACTIVATION = {
     "HERMES_EMB_SO": "plugin: EMB-SO stream-ordered embedding gather active (8 pool threads)",
     "HERMES_GDN_BV8": "plugin: GDN-BV8 installed (SM80 + FP32 state: packed GDN decode BV 32 -> 8; 2 references rebound)",
     "HERMES_FE_TOK": "fe_tok: installed (min 65536 chars, 8 pieces)",
+    "HERMES_INITIAL_CHUNK": "initial_chunk: installed (opening SSE chunk at 7 generated tokens or at finish)",
     "HERMES_API_FLUSH": "api_flush: installed (yields=3, AsyncMPClient.get_output_async)",
     "HERMES_PREFIX_DEFER": "plugin: prefix_defer installed (min_blocks=4, max_hold=60s)",
     "HERMES_PREFIX_PIN": "prefix_defer: junction pin on (max 30s, max 25% of the pool)",

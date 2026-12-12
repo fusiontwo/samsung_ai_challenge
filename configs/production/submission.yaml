@@ -1,3 +1,8 @@
+# CANDIDATE v1.3.6-rc10-chunk (2026-12-12 evening) = golden v1.3.5 (35de7ca) + two changes, nothing else:
+#   (1) OPEN-CHUNK: the opening SSE chunk carries the first 7-8 generated tokens (or the whole answer when shorter);
+#       allowed by the official Q&A of 2026-12-12 17:54 KST (discussion comment 20336450); compliance row 15a.
+#   (2) n-gram prompt lookup over n = 1..6 instead of 2..4 (still k = 1, same verification shape; compliance row 4b).
+# STATUS: NOT MEASURED on an A100 at the time of writing. No GHCR tag without the release gate and the user's approval.
 # PRODUCTION = v1.3.2 CANDIDATE (promoted 2026-12-10 20:05 KST on branch research/bubble-1210 so that the image bakes it
 # and the pod validates the artifact itself; staged copy: configs/candidates/release_v132.yaml, identical resolved
 # config; v1.3.0: configs/archive/v1.3.0_submission.yaml = configs/candidates/release_v130.yaml).
@@ -52,7 +57,7 @@
 # Functional evidence only (dev GPU RTX 5080, CUDA-graph mode, image without a source mount): EXP-070 / 071 / 072.
 # v1.3.0's A100 measurements (W03 0.2499 / 0.2529 / 0.2482 QPS, official sample 0.1082) are NOT measurements of
 # this config: its TPOT pacing is tighter (MODEL: about -4% QPS on the W03 burst).
-name: v1.3.5-rc9-flush
+name: v1.3.6-rc10-chunk
 vllm_args:
   dtype: bfloat16                 # weights stay BF16 (rule)
   language_model_only: true
@@ -73,8 +78,8 @@ vllm_args:
   speculative_config:
     method: ngram
     num_speculative_tokens: 1
-    prompt_lookup_min: 2
-    prompt_lookup_max: 4
+    prompt_lookup_min: 1           # rc10: n = 1..6 (golden 2..4); offline replay T8: summary forwards -4.4%
+    prompt_lookup_max: 6
 hermes:
   memory_cap_gib: 24
   memory_margin_gib: 1.7          # own peak ~22.9 GiB on the A100 80GB PCIe pod (2026-12-10); see header
@@ -124,6 +129,8 @@ hermes:
     HERMES_PTH_DEC_RAGGED: "1"
     HERMES_PTH_SEG_CHECKS: "2"      # online agreement checks vs the stock Triton prefill (all A100 runs agreed)
     HERMES_SLO_OVERCOMMIT: "1"      # I-13 overcommit admission + prefill pacing
+    HERMES_INITIAL_CHUNK: "1"       # rc10 OPEN-CHUNK: opening SSE chunk = first 7-8 generated tokens (Q&A 12-12)
+    HERMES_INITIAL_CHUNK_TOKENS: "7"
     HERMES_API_FLUSH: "1"           # rc9: queued tokens leave before another request's first detokenizer step (API process)
     HERMES_FE_TOK: "1"              # bundle
     HERMES_EMB_SO: "1"
