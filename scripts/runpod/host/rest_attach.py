@@ -128,7 +128,20 @@ try:
         if name.endswith("-v136-rc6"):
             bundles = ["v1.3.6-rc6-hx", "v1.3.6-rc6-exact"]
             tracked = tracked + ["build/hx_attn/hx_attn_a100.so", "build/hx_attn/provenance.json"]
-        paths = [p for p in tracked+[f"artifacts/image_overlay/{b}" for b in bundles] if Path(p).exists()]
+        # 2026-12-12 q80: a stale copy of this script lacked the campaign's bundle and the missing path was dropped
+        # silently, so the pod started a queue without its candidate. The campaign manifest names the images; every
+        # one of them must travel, and a missing bundle stops the session before any upload.
+        _man = out / "campaign_manifest.json"
+        if _man.exists():
+            _imgs = json.loads(_man.read_text()).get("images", {})
+            for _b in (_imgs.get("candidate"), _imgs.get("fallback"), _imgs.get("arm")):
+                if _b and _b not in bundles:
+                    bundles = bundles + [_b]
+        _missing = [b for b in bundles if not (Path("artifacts/image_overlay") / b / "MANIFEST.sha256").exists()]
+        if _missing:
+            raise SystemExit(f"bundle(s) missing locally: {_missing}; refusing to start the queue")
+        paths = [p for p in tracked if Path(p).exists()] + [f"artifacts/image_overlay/{b}" for b in bundles]
+        print(f"bundles: {bundles}", flush=True)
         blob = subprocess.check_output(["tar","--exclude=.git","--exclude=__pycache__","-czf","-",*paths])
         upload(blob)
         print(f"Transferred {len(blob):,} compressed bytes",flush=True)

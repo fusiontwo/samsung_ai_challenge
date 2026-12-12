@@ -33,6 +33,8 @@ if _other:
     sys.exit(f'Existing pod on account ({_other}), stopping this allocation.')
 subprocess.run([str(root/'.venv/bin/python'), 'scripts/runpod/campaign_manifest.py', 'check', str(work/f'{name}-manifest.json'),
                 '--first-queue', queue, '--cap', os.environ.get('HERMES_WATCH_CAP_MIN',str(mins-8)), '--deadman', str(mins)], check=True)
+# CPU preflight (2026-12-12, after the q80 blocked start): bundles, launcher/attach path, queue functions, no tracing
+subprocess.run([str(root/'.venv/bin/python'), 'scripts/runpod/host/preflight.py', str(work), name, queue], check=True)
 for request in ('40-community','40-secure','80-community','80-secure'):
     started = time.time()
     try:
@@ -69,7 +71,7 @@ try:
     pathlib.Path(out).mkdir(parents=True, exist_ok=True)
     (pathlib.Path(out)/'campaign_manifest.json').write_bytes((work/f'{name}-manifest.json').read_bytes())
     if os.environ.get('HERMES_POD_TRANSPORT') == 'rest':
-        subprocess.run([sys.executable, '-u', str(work/'rest_attach.py'), pod_id, str(deadline), name, queue],
+        subprocess.run([sys.executable, '-u', str(root/'scripts/runpod/host/rest_attach.py'), pod_id, str(deadline), name, queue],
                        timeout=max(30, deadline-int(time.time())), check=True)
         sys.exit(0)
     env=dict(os.environ, SSH_TRIES='18', SSH_TIMEOUT='5')
