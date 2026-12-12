@@ -285,3 +285,13 @@ Waterfall (MODEL until measured; exact items first): golden 411.3 s -> decode at
 syncs -1 -> merge passes -1..-2 -> pacing -1..-3 -> memory-bound fusion -3..-4 -> co-run overlap -2.5..-5.4 (needs a
 second stream in the engine). Exact and built today: ~3.2 s (0.8 %). All items: ~12-19 s (3-5 %): T8 0.0502 ->
 0.052-0.053. Section 6's ceiling (0.0536 with existing kernels) stands.
+
+### 9.1 KV-paced phases: the free blocks are the decode growth reserve
+
+Golden T8 step trace v2 (free blocks, partial prefills, outstanding blocks), decode-only steps with a waiting request
+(4,350 steps, 84.1 s incl. policy steps): 2,031 steps have exactly 5 free blocks (5,440 tokens) and one admitted
+partial prefill that still needs 51-162 blocks. 5 blocks = the growth the running summaries may still need at
+max_tokens 1,200 (output length unknown at runtime), so a 7-block chunk cannot start and nothing is idle by policy.
+Option (Track B, not built): let a partial chunk borrow the reserve and roll it back (free its trailing blocks,
+rewind num_computed_tokens) when a decoder needs a block; ~one 5-block chunk per KV-paced episode with the decode rows
+riding: <= ~5 s on T8 (MODEL), with a recompute risk of ~0.6 s per rollback and vLLM block-table surgery.
