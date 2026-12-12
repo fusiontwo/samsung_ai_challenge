@@ -25,7 +25,10 @@ def call(method, path='', data=None):
 # parallel session: the only pod allowed to exist already is HERMES_ALLOW_POD (the approved rc6 session's pod)
 _pods = call('GET')
 _pods = _pods if isinstance(_pods, list) else (_pods or {}).get('pods', [])
-_other = [p.get('id') for p in _pods if p.get('id') not in os.environ.get('HERMES_ALLOW_POD', '').split(',')]
+# the RunPod account is the lab's SHARED account (2026-12-12): pods of other members (any name not starting with
+# 'hermes') are neither ours to count nor ours to touch; only another HERMES pod blocks a new allocation
+_other = [p.get('id') for p in _pods if str(p.get('name') or '').startswith('hermes')
+          and p.get('id') not in os.environ.get('HERMES_ALLOW_POD', '').split(',')]
 if _other:
     sys.exit(f'Existing pod on account ({_other}), stopping this allocation.')
 subprocess.run([str(root/'.venv/bin/python'), 'scripts/runpod/campaign_manifest.py', 'check', str(work/f'{name}-manifest.json'),

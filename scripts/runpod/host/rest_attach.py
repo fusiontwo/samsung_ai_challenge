@@ -103,11 +103,23 @@ try:
             bundles = ["v1.3.6-rc2", "v1.3.6-rc1", "v1.3.5-rc9"]
         if name.endswith("-short-ab"):
             bundles = ["v1.3.5-rc7", "v1.3.5-rc9"]
+        if name.endswith("-prefill-micro"):
+            bundles = ["v1.3.5-rc9"]
         paths = [p for p in tracked+[f"artifacts/image_overlay/{b}" for b in bundles] if Path(p).exists()]
         blob = subprocess.check_output(["tar","--exclude=.git","--exclude=__pycache__","-czf","-",*paths])
         upload(blob)
         print(f"Transferred {len(blob):,} compressed bytes",flush=True)
         early_micro = (f"mkdir -p {out}; timeout 80 env PYTHONPATH=/root/hermes/src python3 benchmarks/micro/pth_prefill_repeat_check.py --out {out}/fa2_repeat.json > {out}/fa2_repeat.log 2>&1; " if name.endswith("-single-draft") else "")
+        if name.endswith("-prefill-micro"):
+            # kernel micro benchmarks need no model: they run while it downloads (q67 skips what is already there)
+            mb = f"{out}/micro"
+            early_micro = (f"mkdir -p {mb}; timeout 900 env -u PYTHONPATH PYTHONDONTWRITEBYTECODE=1 python3 "
+                           f"benchmarks/micro/prefill_kernels_bench.py --part attn gemm swiglu --min-s 1.0 "
+                           f"--out {mb}/prefill_kernels.json > {mb}/prefill_kernels.log 2>&1; "
+                           f"timeout 420 env -u PYTHONPATH PYTHONDONTWRITEBYTECODE=1 PYTORCH_TUNABLEOP_ENABLED=1 "
+                           f"PYTORCH_TUNABLEOP_TUNING=1 PYTORCH_TUNABLEOP_FILENAME={mb}/tunableop_results%d.csv python3 "
+                           f"benchmarks/micro/prefill_kernels_bench.py --part gemm --rows 7616 1088 --min-s 0.5 "
+                           f"--out {mb}/prefill_kernels_tunableop.json > {mb}/prefill_kernels_tunableop.log 2>&1; ")
         setup = (
           "set -o pipefail; cd /root/hermes; "
           "scripts/fetch_model.sh /root/models/Qwen3.5-9B > /root/fetch_model.log 2>&1 & model_pid=$!; "
