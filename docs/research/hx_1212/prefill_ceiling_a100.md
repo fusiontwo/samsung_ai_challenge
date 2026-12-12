@@ -295,3 +295,41 @@ max_tokens 1,200 (output length unknown at runtime), so a 7-block chunk cannot s
 Option (Track B, not built): let a partial chunk borrow the reserve and roll it back (free its trailing blocks,
 rewind num_computed_tokens) when a decoder needs a block; ~one 5-block chunk per KV-paced episode with the decode rows
 riding: <= ~5 s on T8 (MODEL), with a recompute risk of ~0.6 s per rollback and vLLM block-table surgery.
+
+## 10. q70 (A100 80GB PCIe, one pod, 14:27-15:04 KST, $1.27): what was run and what it shows
+
+Run: golden v1.3.5 (A), CONV + tiled merge DB 64 (C, hermes:v1.3.6-rc4-dec), C + kappa floor 4.5 (D). **CONV + page
+scalar (B) was NOT MEASURED end to end** (only in the micro sweep). All three on T8 with the step trace, in that order.
+
+| Metric | A golden | C CONV + merge | D C + kappa 4.5 |
+|---|---:|---:|---:|
+| Client makespan / raw QPS | 434.1 s / 0.0507 | 436.3 s / 0.0504 | 437.2 s / 0.0503 |
+| SLO vs 12-11 cold T8 reference (other pod: diagnostic) | 22/22, TTFT 7.66x, TPOT 5.66x | 22/22, 7.72x, 5.40x | 22/22, 7.74x, 5.34x |
+| Accuracy mean / min | 0.998 / 0.876 | 1.002 / 0.910 | 1.013 / 0.985 |
+| Generated tokens | 6,697 | 6,988 (+4.3 %) | 7,367 (+10.0 %) |
+| Engine span | 407.1 s | 409.3 s | 410.1 s |
+| Decode-only step, 1 row: n / p50 | 3,305 / 14.5 ms | 3,906 / **13.7 ms** | 3,611 / 13.7 ms |
+| Decode-only step, 2 rows: n / p50 | 1,235 / 16.7 ms | 1,036 / **16.1 ms** | 1,370 / 16.1 ms |
+| Decode-only steps / mean time | 4,540 / 15.18 ms | 4,942 / 14.29 ms | 4,981 / 14.43 ms |
+| Prefill-carrying time (mixed + prefill-only) | 337.9 s | 338.5 s | 338.1 s |
+| Decode-only kv-paced / policy / nothing waiting | 38.6 / 21.1 / 9.2 s | 37.0 / 24.3 / 9.3 s | 40.0 / 22.6 / 9.4 s |
+| KV pool | 273 blocks | 289 blocks | 289 blocks |
+| Own peak device memory | 22.705 GiB | 22.701 GiB | 22.73 GiB (23.11 incl. the host's foreign blip) |
+
+1. **E2E:** not resolvable. Output length differs by +4 % / +10 % between arms (golden itself: 7,259 tokens on the q67
+   pod, 6,697 here, -7.7 %): load-dependent numerics change answers' lengths, so one T8 run per arm cannot resolve
+   0.5-3 % effects. No QPS gain is claimed.
+2. **Same row count, same pod:** decode-only step -0.8 ms at 1 row (-5.5 %), -0.6 ms at 2 rows; per decode-only step on
+   average -0.9 ms. Prefill-carrying time unchanged (as expected: the change is in the decode kernel).
+3. **Length-normalised model (analysis only, not a QPS):** -0.9 ms x 4,540 decode-only steps = **-4.1 s** on T8 at
+   golden's output length (~1.0 %).
+4. **KV pool 273 vs 289 blocks is not caused by the code:** golden's JIT warmup compiled Triton kernels on a cold cache
+   (6.75 s), the rc4 arms found theirs compiled by the micro sweep (0.08 s); "Memory after warmup" shows 0.27 GiB less
+   free memory after a compiling warmup, and vLLM sizes the pool from it. Peak memory is the same. The evaluator starts
+   cold (273 blocks). Release comparisons must start every arm from the same cache state.
+5. **kappa 4.5** (S8 floor of the TPOT pacing target, tau = kappa x predicted batch-1 step; production 3.0, raised to
+   6.0 under TTFT pressure): spends TPOT margin, removes no redundant work; policy time -1.7 s but kv-paced +3.0 s and
+   10 % more tokens: no measurable gain. **Rejected.**
+6. Tiled merge vs page scalar: C's 0.8 ms per step is the merge + CONV; the bit-identical CONV + page scalar was 1.21x
+   vs 1.26x in the micro, i.e. ~85 % of C's gain without a numerical difference. **Adopt CONV + page scalar (exact) for
+   the next candidate; keep the tiled merge off** (its extra ~0.1 ms per step does not pay for an accuracy question).

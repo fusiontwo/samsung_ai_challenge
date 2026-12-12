@@ -1,0 +1,164 @@
+{
+ "golden": {
+  "run": "results/a100pod/20261212-dec-ab/golden-t8",
+  "dec1": {
+   "n": 3305,
+   "p50_ms": 14.5,
+   "mean_ms": 19.87,
+   "p10_ms": 13.9,
+   "p90_ms": 15.7
+  },
+  "dec2": {
+   "n": 1235,
+   "p50_ms": 16.7,
+   "mean_ms": 17.324,
+   "p10_ms": 16.1,
+   "p90_ms": 16.9
+  },
+  "dec3": {
+   "n": 0,
+   "p50_ms": NaN,
+   "mean_ms": null,
+   "p10_ms": NaN,
+   "p90_ms": NaN
+  },
+  "chunk_alone": {
+   "n": 172,
+   "p50_ms": 936.2,
+   "mean_ms": 974.45
+  },
+  "chunk_ride": {
+   "n": 119,
+   "p50_ms": 755.8,
+   "mean_ms": 774.64
+  },
+  "class_s": {
+   "prefill-only": 177.04,
+   "mixed": 160.89,
+   "decode-only, blocked, kv-paced (admitted prefill waits for blocks)": 38.64,
+   "decode-only, blocked, policy (S6 budget/sprint, other)": 21.06,
+   "decode-only, nothing waiting": 9.2,
+   "empty/idle (waiting>0)": 0.17,
+   "empty/idle": 0.06
+  },
+  "engine_s": 407.05,
+  "dec_steps": 4540,
+  "dec_rows_mean": 1.272,
+  "summary": {
+   "num_requests": 22,
+   "num_errors": 0,
+   "duration_s": 434.1,
+   "req_throughput": 0.0507,
+   "accuracy": 0.7615
+  },
+  "gen_tokens": 6697
+ },
+ "conv_merge": {
+  "run": "results/a100pod/20261212-dec-ab/dec-t8",
+  "dec1": {
+   "n": 3906,
+   "p50_ms": 13.7,
+   "mean_ms": 19.455,
+   "p10_ms": 13.1,
+   "p90_ms": 14.8
+  },
+  "dec2": {
+   "n": 1036,
+   "p50_ms": 16.1,
+   "mean_ms": 17.025,
+   "p10_ms": 16.0,
+   "p90_ms": 16.3
+  },
+  "dec3": {
+   "n": 0,
+   "p50_ms": NaN,
+   "mean_ms": null,
+   "p10_ms": NaN,
+   "p90_ms": NaN
+  },
+  "chunk_alone": {
+   "n": 167,
+   "p50_ms": 936.8,
+   "mean_ms": 975.36
+  },
+  "chunk_ride": {
+   "n": 108,
+   "p50_ms": 731.1,
+   "mean_ms": 748.97
+  },
+  "class_s": {
+   "mixed": 170.28,
+   "prefill-only": 168.22,
+   "decode-only, blocked, kv-paced (admitted prefill waits for blocks)": 36.97,
+   "decode-only, blocked, policy (S6 budget/sprint, other)": 24.3,
+   "decode-only, nothing waiting": 9.34,
+   "empty/idle (waiting>0)": 0.12,
+   "empty/idle": 0.06
+  },
+  "engine_s": 409.29,
+  "dec_steps": 4942,
+  "dec_rows_mean": 1.21,
+  "summary": {
+   "num_requests": 22,
+   "num_errors": 0,
+   "duration_s": 436.33,
+   "req_throughput": 0.0504,
+   "accuracy": 0.7648
+  },
+  "gen_tokens": 6988
+ },
+ "conv_merge_k45": {
+  "run": "results/a100pod/20261212-dec-ab/dec-k45-t8",
+  "dec1": {
+   "n": 3611,
+   "p50_ms": 13.7,
+   "mean_ms": 19.315,
+   "p10_ms": 13.1,
+   "p90_ms": 14.8
+  },
+  "dec2": {
+   "n": 1370,
+   "p50_ms": 16.1,
+   "mean_ms": 17.131,
+   "p10_ms": 15.7,
+   "p90_ms": 16.3
+  },
+  "dec3": {
+   "n": 0,
+   "p50_ms": NaN,
+   "mean_ms": null,
+   "p10_ms": NaN,
+   "p90_ms": NaN
+  },
+  "chunk_alone": {
+   "n": 174,
+   "p50_ms": 933.8,
+   "mean_ms": 961.84
+  },
+  "chunk_ride": {
+   "n": 111,
+   "p50_ms": 765.9,
+   "mean_ms": 767.8
+  },
+  "class_s": {
+   "prefill-only": 174.83,
+   "mixed": 163.23,
+   "decode-only, blocked, kv-paced (admitted prefill waits for blocks)": 40.0,
+   "decode-only, blocked, policy (S6 budget/sprint, other)": 22.55,
+   "decode-only, nothing waiting": 9.35,
+   "empty/idle (waiting>0)": 0.11,
+   "empty/idle": 0.05
+  },
+  "engine_s": 410.12,
+  "dec_steps": 4981,
+  "dec_rows_mean": 1.275,
+  "summary": {
+   "num_requests": 22,
+   "num_errors": 0,
+   "duration_s": 437.19,
+   "req_throughput": 0.0503,
+   "accuracy": 0.7728
+  },
+  "gen_tokens": 7367
+ }
+}
